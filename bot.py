@@ -1471,7 +1471,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war421"
+BUILD = "2026-11-28 war422"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18691,7 +18691,8 @@ def on_restore_data(message):
     if doc is None:
         return
     name = (doc.file_name or "").lower()
-    if not name.startswith("data.json"):
+    is_stats = name.startswith("stats.json")
+    if not (name.startswith("data.json") or is_stats):
         bot.reply_to(message, "\u041f\u0440\u0438\u0448\u043b\u0438 "
                               "\u0444\u0430\u0439\u043b "
                               "\u0441 \u0438\u043c\u0435\u043d\u0435\u043c "
@@ -18701,10 +18702,16 @@ def on_restore_data(message):
         info = bot.get_file(doc.file_id)
         raw = bot.download_file(info.file_path)
         data = json.loads(raw.decode("utf-8"))
-        if not isinstance(data, dict) or "names" not in data:
-            raise ValueError("\u043f\u043e\u0445\u043e\u0436\u0435, "
-                             "\u044d\u0442\u043e \u043d\u0435 "
-                             "\u0431\u0430\u0437\u0430")
+        if not isinstance(data, dict):
+            raise ValueError("\u0444\u0430\u0439\u043b \u043d\u0435 "
+                             "\u043f\u043e\u0445\u043e\u0436 \u043d\u0430 "
+                             "\u0431\u0430\u0437\u0443")
+        if is_stats:
+            if "chat_stats" not in data:
+                raise ValueError("\u044d\u0442\u043e \u043d\u0435 "
+                                 "\u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430")
+        elif "names" not in data:
+            raise ValueError("\u044d\u0442\u043e \u043d\u0435 \u0431\u0430\u0437\u0430")
     except Exception as err:
         bot.reply_to(message, "\u274c \u041d\u0435 "
                               "\u0441\u043c\u043e\u0433 "
@@ -18712,12 +18719,29 @@ def on_restore_data(message):
                               "{}: {}".format(type(err).__name__, err))
         return
     try:
-        with open(DATA_FILE, "wb") as f:
+        target = STATS_FILE if is_stats else DATA_FILE
+        with open(target, "wb") as f:
             f.write(raw)
-        print("RESTORE: база заменена админом {}".format(message.from_user.id),
-              flush=True)
-        load_data()
-        save_data()
+        print("RESTORE: {} заменён админом {}".format(
+            os.path.basename(target), message.from_user.id), flush=True)
+        if is_stats:
+            try:
+                chat_stats.clear()
+                for cid, users in (data.get("chat_stats") or {}).items():
+                    bucket = chat_stats.setdefault(int(cid), {})
+                    for uid, item in (users or {}).items():
+                        bucket[int(uid)] = {
+                            "msgs": int(item.get("msgs", 0)),
+                            "rw": int(item.get("rw", 0)),
+                            "rl": int(item.get("rl", 0)),
+                            "dw": int(item.get("dw", 0)),
+                            "dl": int(item.get("dl", 0))}
+            except Exception as err:
+                print("RESTORE STATS MEM FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+        else:
+            load_data()
+            save_data()
         try:
             gh_push_data()
         except Exception:
@@ -18726,6 +18750,12 @@ def on_restore_data(message):
         bot.reply_to(message, "\u274c \u041e\u0448\u0438\u0431\u043a\u0430 "
                               "\u0437\u0430\u043f\u0438\u0441\u0438: "
                               "{}: {}".format(type(err).__name__, err))
+        return
+    if is_stats:
+        bot.reply_to(message, "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430 "
+                              "\u0437\u0430\u043c\u0435\u043d\u0435\u043d\u0430: "
+                              "{} \u0447\u0430\u0442\u043e\u0432.".format(
+                                  len(data.get("chat_stats", {}))))
         return
     bot.reply_to(message, "\u2705 \u0411\u0430\u0437\u0430 "
                           "\u0437\u0430\u043c\u0435\u043d\u0435\u043d\u0430: "
