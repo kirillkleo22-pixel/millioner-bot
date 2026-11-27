@@ -159,7 +159,7 @@ def seed_data_snapshot():
               flush=True)
 
 
-GH_SYNC_SECONDS = 90
+GH_SYNC_SECONDS = 86400
 GH_TOKEN = (os.environ.get("GH_TOKEN") or "").strip()
 GH_REPO = (os.environ.get("GH_REPO") or "").strip()
 GH_PATH = (os.environ.get("GH_PATH") or "data.json").strip()
@@ -1437,7 +1437,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war416"
+BUILD = "2026-11-28 war418"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18666,6 +18666,10 @@ def on_restore_data(message):
               flush=True)
         load_data()
         save_data()
+        try:
+            gh_push_data()
+        except Exception:
+            pass
     except Exception as err:
         bot.reply_to(message, "\u274c \u041e\u0448\u0438\u0431\u043a\u0430 "
                               "\u0437\u0430\u043f\u0438\u0441\u0438: "
