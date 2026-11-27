@@ -164,9 +164,10 @@ def seed_data_snapshot():
 GH_SYNC_SECONDS = 600
 GH_TOKEN = (os.environ.get("GH_TOKEN") or "").strip()
 GH_REPO = (os.environ.get("GH_REPO") or "").strip()
-GH_PATH = (os.environ.get("GH_PATH") or "data.json").strip()
 GH_API = "https://api.github.com"
-gh_state = {"sha": None, "pushed_mtime": 0.0}
+GH_SYNC_FILES = (("data.json", lambda: DATA_FILE),
+                 ("stats.json", lambda: STATS_FILE))
+gh_state = {"files": {}}
 
 
 def gh_enabled():
@@ -186,77 +187,100 @@ def gh_request(method, url, payload=None):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def gh_pull_data():
-    """Забирает базу из GitHub — чтобы база не терялась при пересборке."""
-    if not gh_enabled():
-        return False
+def gh_url(repo_path):
+    return "{}/repos/{}/contents/{}".format(GH_API, GH_REPO, repo_path)
+
+
+def gh_pull_one(repo_path, local_path, must_be_data=False):
+    info = gh_request("GET", gh_url(repo_path))
+    raw = base64.b64decode(info.get("content", ""))
     try:
-        url = "{}/repos/{}/contents/{}".format(GH_API, GH_REPO, GH_PATH)
-        info = gh_request("GET", url)
-        raw = base64.b64decode(info.get("content", ""))
-        try:
-            raw = gzip.decompress(raw)
-        except Exception:
-            pass
+        raw = gzip.decompress(raw)
+    except Exception:
+        pass
+    if must_be_data:
         data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict) or "names" not in data:
-            raise ValueError("в файле не база")
-        with open(DATA_FILE, "wb") as f:
-            f.write(raw)
-        gh_state["sha"] = info.get("sha")
-        print("GH PULL: база загружена из GitHub ({} игроков)".format(
-            len(data.get("names", {}))), flush=True)
-        return True
+            raise ValueError("\u0432 \u0444\u0430\u0439\u043b\u0435 "
+                             "\u043d\u0435 \u0431\u0430\u0437\u0430")
+    with open(local_path, "wb") as fh:
+        fh.write(raw)
+    gh_state["files"][repo_path] = {"sha": info.get("sha"), "digest": None}
+    return True
+
+
+def gh_pull_data():
+    """Тянет базу и статистику из GitHub при старте."""
+    if not gh_enabled():
+        return False
+    ok = False
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+    except Exception:
+        pass
+    try:
+        if gh_pull_one("data.json", DATA_FILE, True):
+            data = json.loads(open(DATA_FILE, encoding="utf-8").read())
+            print("GH PULL: база загружена из GitHub ({} игроков)".format(
+                len(data.get("names", {}))), flush=True)
+            ok = True
     except Exception as err:
         print("GH PULL SKIP: {}: {}".format(type(err).__name__, err),
               flush=True)
-        return False
+    try:
+        gh_pull_one("stats.json", STATS_FILE)
+        print("GH PULL: статистика загружена", flush=True)
+    except Exception as err:
+        print("GH PULL STATS SKIP: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    return ok
+
+
+def gh_push_one(repo_path, local_path):
+    with open(local_path, "rb") as fh:
+        raw = fh.read()
+    digest = hashlib.md5(raw).hexdigest()
+    state = gh_state["files"].get(repo_path) or {}
+    if state.get("digest") == digest and state.get("sha"):
+        return True
+    payload = {
+        "message": "{}: автосохранение {}".format(
+            repo_path, datetime.now(MSK).strftime("%d.%m %H:%M")),
+        "content": base64.b64encode(gzip.compress(raw, 9)).decode(),
+    }
+    if state.get("sha"):
+        payload["sha"] = state["sha"]
+    res = gh_request("PUT", gh_url(repo_path), payload)
+    sha = res.get("content", {}).get("sha", state.get("sha"))
+    gh_state["files"][repo_path] = {"sha": sha, "digest": digest}
+    print("GH PUSH OK: {} {} байт".format(repo_path, len(raw)), flush=True)
+    return True
 
 
 def gh_push_data():
-    """Отправляет базу в GitHub."""
+    """Отправляет базу (и статистику) в GitHub."""
     if not gh_enabled():
         return False
-    try:
-        with open(DATA_FILE, "rb") as f:
-            raw = f.read()
-        json.loads(raw.decode("utf-8"))
-        digest = hashlib.md5(raw).hexdigest()
-        if digest == gh_state.get("digest") and gh_state.get("sha"):
-            return True
-        url = "{}/repos/{}/contents/{}".format(GH_API, GH_REPO, GH_PATH)
-        if gh_state["sha"] is None:
-            try:
-                info = gh_request("GET", url)
-                gh_state["sha"] = info.get("sha")
-            except Exception:
-                gh_state["sha"] = None
-        payload = {
-            "message": "data: автосохранение {}".format(
-                datetime.now(MSK).strftime("%d.%m %H:%M")),
-            "content": base64.b64encode(gzip.compress(raw, 9)).decode(),
-        }
-        if gh_state["sha"]:
-            payload["sha"] = gh_state["sha"]
-        res = gh_request("PUT", url, payload)
-        gh_state["sha"] = res.get("content", {}).get("sha", gh_state["sha"])
-        gh_state["digest"] = digest
-        print("GH PUSH OK: {} байт".format(len(raw)), flush=True)
-        return True
-    except Exception as err:
-        print("GH PUSH FAIL: {}: {}".format(type(err).__name__, err),
-              flush=True)
-        return False
+    ok = False
+    for repo_path, getter in GH_SYNC_FILES:
+        local_path = getter()
+        if not os.path.exists(local_path):
+            continue
+        try:
+            if gh_push_one(repo_path, local_path):
+                ok = True
+        except Exception as err:
+            print("GH PUSH FAIL {}: {}: {}".format(repo_path,
+                                                  type(err).__name__, err),
+                  flush=True)
+    return ok
 
 
 def gh_loop():
     while True:
         try:
-            if gh_enabled() and os.path.exists(DATA_FILE):
-                mtime = os.path.getmtime(DATA_FILE)
-                if mtime > gh_state["pushed_mtime"] + 1:
-                    if gh_push_data():
-                        gh_state["pushed_mtime"] = mtime
+            if gh_enabled():
+                gh_push_data()
         except Exception as err:
             print("GH LOOP FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
@@ -1447,7 +1471,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war419"
+BUILD = "2026-11-28 war421"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -1968,6 +1992,24 @@ def cmd_backup(message):
     except Exception as err:
         print("BACKUP FAIL: {}: {}".format(type(err).__name__, err), flush=True)
         bot.reply_to(message, "\u041d\u0435 \u0441\u043c\u043e\u0433 \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c \u0431\u0430\u0437\u0443: {}".format(err))
+
+    # статистику чатов отправляем отдельным файлом
+    try:
+        save_stats(force=True)
+    except Exception:
+        pass
+    if os.path.exists(STATS_FILE):
+        try:
+            with open(STATS_FILE, "rb") as f:
+                stats_doc = io.BytesIO(f.read())
+            stats_doc.name = "stats.json"
+            bot.send_document(
+                message.chat.id, stats_doc,
+                caption="\U0001f4ca \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430 "
+                        "\u0447\u0430\u0442\u043e\u0432")
+        except Exception as err:
+            print("BACKUP STATS FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
 
 
 @bot.message_handler(func=lambda m: is_play_command(m.text))
