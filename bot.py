@@ -1,4 +1,6 @@
 import base64
+import gzip
+import hashlib
 import html
 import io
 import json
@@ -159,7 +161,7 @@ def seed_data_snapshot():
               flush=True)
 
 
-GH_SYNC_SECONDS = 86400
+GH_SYNC_SECONDS = 600
 GH_TOKEN = (os.environ.get("GH_TOKEN") or "").strip()
 GH_REPO = (os.environ.get("GH_REPO") or "").strip()
 GH_PATH = (os.environ.get("GH_PATH") or "data.json").strip()
@@ -192,6 +194,10 @@ def gh_pull_data():
         url = "{}/repos/{}/contents/{}".format(GH_API, GH_REPO, GH_PATH)
         info = gh_request("GET", url)
         raw = base64.b64decode(info.get("content", ""))
+        try:
+            raw = gzip.decompress(raw)
+        except Exception:
+            pass
         data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict) or "names" not in data:
             raise ValueError("в файле не база")
@@ -215,6 +221,9 @@ def gh_push_data():
         with open(DATA_FILE, "rb") as f:
             raw = f.read()
         json.loads(raw.decode("utf-8"))
+        digest = hashlib.md5(raw).hexdigest()
+        if digest == gh_state.get("digest") and gh_state.get("sha"):
+            return True
         url = "{}/repos/{}/contents/{}".format(GH_API, GH_REPO, GH_PATH)
         if gh_state["sha"] is None:
             try:
@@ -225,12 +234,13 @@ def gh_push_data():
         payload = {
             "message": "data: автосохранение {}".format(
                 datetime.now(MSK).strftime("%d.%m %H:%M")),
-            "content": base64.b64encode(raw).decode(),
+            "content": base64.b64encode(gzip.compress(raw, 9)).decode(),
         }
         if gh_state["sha"]:
             payload["sha"] = gh_state["sha"]
         res = gh_request("PUT", url, payload)
         gh_state["sha"] = res.get("content", {}).get("sha", gh_state["sha"])
+        gh_state["digest"] = digest
         print("GH PUSH OK: {} байт".format(len(raw)), flush=True)
         return True
     except Exception as err:
@@ -1437,7 +1447,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war418"
+BUILD = "2026-11-28 war419"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
