@@ -10,6 +10,8 @@ import re
 import threading
 import time
 import types as pytypes
+import atexit
+import signal
 import subprocess
 import sys
 import urllib.error
@@ -185,7 +187,7 @@ def seed_data_snapshot():
               flush=True)
 
 
-GH_SYNC_SECONDS = 600
+GH_SYNC_SECONDS = 1800
 GH_TOKEN = (os.environ.get("GH_TOKEN") or "").strip()
 GH_REPO = (os.environ.get("GH_REPO") or "").strip()
 GH_API = "https://api.github.com"
@@ -1495,7 +1497,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war435"
+BUILD = "2026-11-28 war437"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19775,6 +19777,34 @@ def process_updates_with_maintenance(updates):
 
 
 bot.process_new_updates = process_updates_with_maintenance
+
+
+def shutdown_save(*_args):
+    """Перед остановкой контейнера успеваем записать и выгрузить базу."""
+    try:
+        print("SHUTDOWN: сохраняю базу", flush=True)
+        save_data()
+        save_stats(force=True)
+        gh_push_data()
+        print("SHUTDOWN: сохранено и выгружено", flush=True)
+    except Exception as err:
+        print("SHUTDOWN FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+def _on_signal(signum, _frame):
+    shutdown_save()
+    os._exit(0)
+
+
+try:
+    signal.signal(signal.SIGTERM, _on_signal)
+    signal.signal(signal.SIGINT, _on_signal)
+except Exception as err:
+    print("SIGNAL SETUP FAIL: {}: {}".format(type(err).__name__, err),
+          flush=True)
+
+atexit.register(shutdown_save)
 
 
 
