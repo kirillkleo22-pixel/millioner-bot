@@ -1497,7 +1497,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war437"
+BUILD = "2026-11-28 war454"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2039,6 +2039,55 @@ def cmd_backup(message):
 
 
 MAINTENANCE = {"on": False, "warned": {}}
+
+# подписи всех кнопок нижней клавиатуры, которые бот когда-либо показывал
+REPLY_LABELS = set()
+
+_orig_kb_row = types.ReplyKeyboardMarkup.row
+
+
+def _kb_row_capture(self, *buttons, **kwargs):
+    for button in buttons:
+        text = getattr(button, "text", None)
+        if isinstance(text, str) and text.strip():
+            REPLY_LABELS.add(text.strip().lower())
+    return _orig_kb_row(self, *buttons, **kwargs)
+
+
+types.ReplyKeyboardMarkup.row = _kb_row_capture
+
+
+def maint_is_command(msg):
+    """Команда это или нажатие кнопки (на обычные сообщения не реагируем)."""
+    if msg is None:
+        return False
+    text = (getattr(msg, "text", None) or getattr(msg, "caption", None) or "").strip()
+    if not text:
+        return False
+    for entity in (getattr(msg, "entities", None) or ()):
+        if getattr(entity, "type", "") == "bot_command":
+            return True
+    if text.startswith("/"):
+        return True
+    value = text.lower()
+    if value in REPLY_LABELS:
+        return True
+    bare = re.sub(r"^[^\w]+", "", value)
+    if bare and bare in REPLY_LABELS:
+        return True
+    if not bare:
+        return False
+    word = bare.split()[0].strip(".,!?:;()")
+    if word in ("все", "всё", "all"):
+        return False
+    if word in LETTERS or word in CITY_GAME_WORDS:
+        return True
+    try:
+        if city_command_like(bare):
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def maintenance_save():
@@ -10335,14 +10384,18 @@ ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005, "range": 0.4,
-                    "row": 0.4, "color": 0.5, "parity": 0.5, "half": 0.5}
-# шанс отдельно по дюжинам: 1-12 и 25-36 обычные, 13-24 пониже
-ROULETTE_RANGE_CHANCES = {1: 0.4, 13: 0.4, 25: 0.4}
+ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005, "range": 0.49,
+                    "row": 0.49, "color": 0.5, "parity": 0.5, "half": 0.5}
+# шанс отдельно по каждой дюжине
+ROULETTE_RANGE_CHANCES = {1: 0.49, 13: 0.49, 25: 0.49}
 # у богатых (5 мм и больше) шанс на равные ставки ниже
 ROULETTE_RICH_BALANCE = 5 * 10 ** 12
 ROULETTE_RICH_CHANCE = 0.45
+# у богатых дюжина и ряд тоже ниже
+ROULETTE_RICH_RANGE_CHANCE = 0.4
 ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
+
+
 ROULETTE_RED_WORDS = {"\u043a\u0440\u0430", "\u043a\u0440", "\u043a\u0440\u0430\u0441\u043d", "\u043a\u0440\u0430\u0441\u043d\u043e\u0435", "\u043a\u0440\u0430\u0441\u043d\u044b\u0439", "red"}
 ROULETTE_BLACK_WORDS = {"\u0447\u0435\u0440", "\u0447\u0451\u0440", "\u0447\u043d", "\u0447\u0435\u0440\u043d", "\u0447\u0435\u0440\u043d\u043e\u0435", "\u0447\u0451\u0440\u043d\u043e\u0435",
                         "\u0447\u0435\u0440\u043d\u044b\u0439", "\u0447\u0451\u0440\u043d\u044b\u0439", "black"}
@@ -10630,9 +10683,12 @@ def roulette_spin(bet, uid=None):
             chance = ROULETTE_RANGE_CHANCES.get(start, chance)
         except Exception:
             pass
-    if kind in ("color", "parity", "half") and uid is not None:
-        if balances.get(int(uid), 0) >= ROULETTE_RICH_BALANCE:
+    if uid is not None and \
+            balances.get(int(uid), 0) >= ROULETTE_RICH_BALANCE:
+        if kind in ("color", "parity", "half"):
             chance = ROULETTE_RICH_CHANCE
+        elif kind in ("range", "row"):
+            chance = ROULETTE_RICH_RANGE_CHANCE
     if random.random() < chance:
         return random.choice(winners)
     return random.choice(losers)
@@ -13416,8 +13472,9 @@ def on_adm_target(message):
         bot.send_message(
             message.chat.id,
             "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0434\u0430\u0442\u044c?\n\u0418\u0433\u0440\u043e\u043a: {}\n\u0415\u0433\u043e \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
-                names[target], dotted(balances.get(target, 0))),
+                name_soft_link(target), dotted(balances.get(target, 0))),
             reply_markup=adm_keyboard(),
+            parse_mode="HTML",
         )
         return
 
@@ -13832,6 +13889,9 @@ def shop_menu_markup():
                                    callback_data="shop:pets"))
     markup.row(types.InlineKeyboardButton("\U0001f6d2 \u0420\u044b\u043d\u043e\u043a",
                                           callback_data="shop:resale"))
+    markup.row(types.InlineKeyboardButton(
+        "\U0001f3e0 \u041a\u0430\u0441\u0442\u043e\u043c \u0434\u043e\u043c\u0430",
+        callback_data="shop:chouse"))
     return markup
 
 def skin_purchase_note(uid, code):
@@ -14314,10 +14374,9 @@ def chouse_text(uid, code=None):
     lot = chouse_lot(house["code"])
     lines = ["\U0001f3e0 {}".format(house["name"]), ""]
     if is_burned(house["code"]) and not owned:
-        return ("\U0001f3e0 Кастом дома\n\n"
-                "Выбери что хочешь купить\n\n"
-                "Пока никто ничего не выложил.\n\n"
-                "Страница 1 из 1")
+        return ("\U0001f3e0 {}\n\n"
+                "Этот дом сдан государству и больше не продаётся.".format(
+                    house["name"]))
     if lot and lot["seller"]:
         lines.append("Сейчас на рынке: ${}".format(dotted(int(lot["price"]))))
         lines.append("Продаёт: {}".format(name_link(lot["seller"])))
@@ -14333,6 +14392,15 @@ def chouse_text(uid, code=None):
     else:
         lines.append("Один дом в мире — кто купит, тот и владеет.")
     return "\n".join(lines)
+
+
+def chouse_nav(code, step):
+    codes = [h["code"] for h in CUSTOM_HOUSES]
+    if not codes:
+        return code
+    if code not in codes:
+        return codes[0]
+    return codes[(codes.index(code) + step) % len(codes)]
 
 
 def chouse_markup(uid, code=None):
@@ -14354,10 +14422,6 @@ def chouse_markup(uid, code=None):
         if lot:
             markup.row(types.InlineKeyboardButton(
                 "Снять лот", callback_data="chs:take:{}".format(code)))
-        else:
-            markup.row(types.InlineKeyboardButton(
-                "\U0001f4b0 Выставить на рынок",
-                callback_data="chs:list:{}".format(code)))
     elif lot and lot["seller"]:
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(int(lot["price"]))),
@@ -14370,6 +14434,17 @@ def chouse_markup(uid, code=None):
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(house["price"])),
             callback_data="chs:buy:{}".format(code)))
+    codes = [h["code"] for h in CUSTOM_HOUSES]
+    if len(codes) > 1:
+        markup.row(types.InlineKeyboardButton(
+            "\u2b05\ufe0f", callback_data="chs:nav:{}".format(
+                chouse_nav(code, -1))),
+            types.InlineKeyboardButton(
+                "{}/{}".format(codes.index(code) + 1, len(codes)),
+                callback_data="chs:nav:{}".format(code)),
+            types.InlineKeyboardButton(
+                "\u27a1\ufe0f", callback_data="chs:nav:{}".format(
+                    chouse_nav(code, 1))))
     markup.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f Назад", callback_data="shop:menu"))
     return markup
@@ -14434,6 +14509,13 @@ def on_chouse(call):
         bot.answer_callback_query(call.id, "Сначала напиши имя в лс")
         return
 
+    if action in ("buy", "buyok") and is_burned(code):
+        bot.answer_callback_query(
+            call.id,
+            "Этот дом сдан государству и больше не продаётся",
+            show_alert=True)
+        return
+
     if action == "open":
         bot.answer_callback_query(call.id)
         send_chouse(chat_id, uid, code)
@@ -14457,6 +14539,11 @@ def on_chouse(call):
             return
         bot.answer_callback_query(call.id)
         chouse_buy_confirm(chat_id, uid, code, message_id)
+        return
+
+    if action == "nav":
+        bot.answer_callback_query(call.id)
+        send_chouse(chat_id, uid, code)
         return
 
     if action == "back":
@@ -14493,6 +14580,13 @@ def on_chouse(call):
         return
 
     if action == "list":
+        bot.answer_callback_query(
+            call.id,
+            "Кастомный дом нельзя выставить на рынок",
+            show_alert=True)
+        return
+
+    if action == "list_old":
         if house_owned.get(uid) != code:
             bot.answer_callback_query(call.id, "Этот дом не у тебя")
             return
@@ -14548,7 +14642,8 @@ def on_chouse(call):
         balances[uid] = balances.get(uid, 0) + refund
         save_data()
         bot.answer_callback_query(call.id, "Сдано")
-        bot.send_message(chat_id, "\u2705 Дом продан.",
+        bot.send_message(chat_id,
+                         "\u2705 Дом сдан. Он больше не появится на рынке.",
                          reply_markup=shop_back_keyboard())
         return
 
@@ -16181,7 +16276,7 @@ CUSTOM_HOUSES = [
     {"code": "kirk", "name": "дом kirienko",
      "price": 600_000_000_000, "lot_price": 300_000_000_000},
     {"code": "chss", "name": "\u0434\u043e\u043c \u0448\u0430\u0445\u043c\u0430\u0442\u044b",
-     "price": 350_000_000_000, "no_lot": True},
+     "price": 350_000_000_000},
 ]
 
 
@@ -19739,6 +19834,37 @@ def seed_custom_lots():
 _orig_process_updates = bot.process_new_updates
 
 
+def maintenance_notice(msg, call):
+    """Говорим игроку про техработы — в обход блокировки отправки."""
+    text = ("\U0001f6e0 Бот на техобслуживании.\n"
+            "Зайди чуть позже.")
+    chat_id = None
+    reply_to = None
+    if call is not None:
+        try:
+            bot.answer_callback_query(call.id)
+        except Exception:
+            pass
+        inner = getattr(call, "message", None)
+        if inner is not None and getattr(inner, "chat", None) is not None:
+            chat_id = inner.chat.id
+            reply_to = getattr(inner, "message_id", None)
+    elif msg is not None and getattr(msg, "chat", None) is not None:
+        chat_id = msg.chat.id
+        reply_to = getattr(msg, "message_id", None)
+    if chat_id is None:
+        return
+    try:
+        if reply_to and _is_group_chat_id(chat_id):
+            _inner_send_message(chat_id, text,
+                                reply_to_message_id=reply_to)
+        else:
+            _inner_send_message(chat_id, text)
+    except Exception as err:
+        print("MAINT NOTICE FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
 def process_updates_with_maintenance(updates):
     if not MAINTENANCE["on"]:
         return _orig_process_updates(updates)
@@ -19755,22 +19881,18 @@ def process_updates_with_maintenance(updates):
         if uid is not None and is_owner(uid):
             allowed.append(update)
             continue
-        last = MAINTENANCE["warned"].get(uid, 0)
-        if uid is not None and now - last > 120:
-            MAINTENANCE["warned"][uid] = now
-            try:
-                if call is not None:
-                    bot.answer_callback_query(
-                        call.id, "\U0001f6e0 \u0422\u0435\u0445\u0440\u0430\u0431\u043e\u0442\u044b")
-                elif msg is not None:
-                    bot.send_message(
-                        msg.chat.id,
-                        "\U0001f6e0 \u0411\u043e\u0442 "
-                        "\u043d\u0430 \u0442\u0435\u0445\u043e\u0431\u0441\u043b\u0443\u0436\u0438\u0432\u0430\u043d\u0438\u0438. "
-                        "\u0417\u0430\u0439\u0434\u0438 \u0447\u0443\u0442\u044c "
-                        "\u043f\u043e\u0437\u0436\u0435.")
-            except Exception:
-                pass
+        chat_id = None
+        if msg is not None and getattr(msg, "chat", None) is not None:
+            chat_id = msg.chat.id
+        elif call is not None and getattr(call, "message", None) is not None \
+                and getattr(call.message, "chat", None) is not None:
+            chat_id = call.message.chat.id
+        if call is not None:
+            maintenance_notice(None, call)
+            continue
+        if not maint_is_command(msg):
+            continue
+        maintenance_notice(msg, None)
     if not allowed:
         return
     return _orig_process_updates(allowed)
