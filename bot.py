@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war555"
+BUILD = "2026-11-28 war556"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9366,7 +9366,6 @@ def city_cleanup(now_ts=None, max_age=None):
     if changed:
         save_data()
         print("CITY STALE CLEAN: {}".format(limit), flush=True)
-    return changed
 
 
 def city_tick(now_ts=None):
@@ -10395,7 +10394,6 @@ def taxi_ride_tick(now_ts=None):
         save_data()
     for item in events:
         taxi_spawn(_taxi_notify, item)
-    return changed
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -12173,8 +12171,9 @@ def on_pay(message):
     if target_uid is None and target_username:
         found = uid_by_username(target_username)
         if found is None:
-            back("Не нашёл @{}: или ник другой, или игрок ещё не писал боту.\n"
-                 "Ответь на его сообщение — так перевод пройдёт.".format(target_username))
+            back("Не нашёл @{}.\n"
+                 "Ответь на его сообщение командой — так перевод точно пройдёт.".format(
+                     target_username))
             return
         target_uid = found
 
@@ -21374,7 +21373,39 @@ def _maint_notice_once(update, msg, call):
     return True
 
 
+def remember_users_from_updates(updates):
+    """Запоминаем @ники всех, кто пишет в любом чате — чтобы «дать @ник» работал."""
+    for update in updates:
+        sources = []
+        for attr in ("message", "edited_message", "channel_post",
+                     "inline_query", "chosen_inline_result"):
+            item = getattr(update, attr, None)
+            if item is not None:
+                sources.append(item)
+        call = getattr(update, "callback_query", None)
+        if call is not None:
+            sources.append(call)
+        for item in sources:
+            user = getattr(item, "from_user", None)
+            uid = getattr(user, "id", None)
+            uname = getattr(user, "username", None)
+            if uid is not None and uname:
+                remember_username_pair(uid, uname)
+            replied = getattr(item, "reply_to_message", None)
+            if replied is not None:
+                ruser = getattr(replied, "from_user", None)
+                rid = getattr(ruser, "id", None)
+                runame = getattr(ruser, "username", None)
+                if rid is not None and runame:
+                    remember_username_pair(rid, runame)
+
+
 def process_updates_with_maintenance(updates):
+    try:
+        remember_users_from_updates(updates)
+    except Exception as err:
+        print("USERNAME CACHE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
     updates = _dedupe_callbacks(updates)
     blocked = []
     if FLOOD_ENABLED:
