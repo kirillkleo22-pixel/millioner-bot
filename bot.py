@@ -1497,7 +1497,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war454"
+BUILD = "2026-11-28 war459"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10393,6 +10393,10 @@ ROULETTE_RICH_BALANCE = 5 * 10 ** 12
 ROULETTE_RICH_CHANCE = 0.45
 # у богатых дюжина и ряд тоже ниже
 ROULETTE_RICH_RANGE_CHANCE = 0.4
+# свыше 10 мм — шансы ещё ниже (считаем только деньги в кармане)
+ROULETTE_SUPER_BALANCE = 10 * 10 ** 12
+ROULETTE_SUPER_CHANCE = 0.35
+ROULETTE_SUPER_RANGE_CHANCE = 0.3
 ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
 
 
@@ -10683,12 +10687,26 @@ def roulette_spin(bet, uid=None):
             chance = ROULETTE_RANGE_CHANCES.get(start, chance)
         except Exception:
             pass
-    if uid is not None and \
-            balances.get(int(uid), 0) >= ROULETTE_RICH_BALANCE:
-        if kind in ("color", "parity", "half"):
-            chance = ROULETTE_RICH_CHANCE
-        elif kind in ("range", "row"):
-            chance = ROULETTE_RICH_RANGE_CHANCE
+    if uid is not None:
+        # считаем все деньги: карман + банк + милликоины, иначе их прячут в банк
+        wallet = (int(balances.get(int(uid), 0))
+                  + int(accounts.get(int(uid), 0))
+                  + int(mlk_value(uid))
+                  + int(biz_capital(uid)))
+        if wallet > ROULETTE_SUPER_BALANCE:
+            even_chance = ROULETTE_SUPER_CHANCE
+            slot_chance = ROULETTE_SUPER_RANGE_CHANCE
+        elif wallet >= ROULETTE_RICH_BALANCE:
+            even_chance = ROULETTE_RICH_CHANCE
+            slot_chance = ROULETTE_RICH_RANGE_CHANCE
+        else:
+            even_chance = None
+            slot_chance = None
+        if even_chance is not None:
+            if kind in ("color", "parity", "half"):
+                chance = even_chance
+            elif kind in ("range", "row"):
+                chance = slot_chance
     if random.random() < chance:
         return random.choice(winners)
     return random.choice(losers)
@@ -12971,6 +12989,7 @@ ADM_BROADCAST = "\U0001f4e2 \u0420\u0430\u0441\u0441\u044b\u043b\u043a\u0430"
 ADM_DM = "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u0438\u0433\u0440\u043e\u043a\u0443"
 DM_HEADER = "\u2757 \u0412\u0430\u043c \u043f\u0438\u0448\u0435\u0442 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440"
 ADM_PLAYERS = "👥 Игроки"
+ADM_MONEY = "\U0001f4b0 Деньги игрока"
 ADM_RESET = "♻️ Сбросить стату"
 ADM_EXIT = "Выйти"
 
@@ -12988,7 +13007,8 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_BROADCAST),
                  types.KeyboardButton(ADM_DM))
     keyboard.row(types.KeyboardButton(ADM_PLAYERS),
-                 types.KeyboardButton(ADM_RESET))
+                 types.KeyboardButton(ADM_MONEY))
+    keyboard.row(types.KeyboardButton(ADM_RESET))
     keyboard.row(types.KeyboardButton(ADM_EXIT))
     return keyboard
 
@@ -13002,6 +13022,51 @@ def support_button_markup():
 def adm_panel(chat_id, uid):
     adm_step[uid] = "panel"
     bot.send_message(chat_id, "\U0001f6e0 \u0410\u0434\u043c\u0438\u043d\u043a\u0430\n\u0412\u044b\u0431\u0435\u0440\u0438 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435.", reply_markup=adm_keyboard())
+
+
+def adm_money_text(target):
+    """Все деньги игрока: карман, банк, милликоины и имущество."""
+    wallet = int(balances.get(target, 0))
+    account = int(accounts.get(target, 0))
+    coins = int(mlk.get(target, 0))
+    coins_value = int(mlk_value(target))
+    total = wallet + account + coins_value + int(biz_capital(target))
+
+    lines = ["\U0001f4b0 Деньги игрока {}".format(name_soft_link(target))]
+    lines.append("<code>{}</code>".format(target))
+    lines.append("")
+    lines.append("\U0001f45b В кармане: ${}".format(dotted(wallet)))
+    lines.append("\U0001f3e6 В банке: ${}".format(dotted(account)))
+    lines.append("\U0001f310 MLK: {} шт. (\u2248${})".format(
+        coins, dotted(coins_value)))
+    lines.append("")
+    lines.append("\U0001f4ca Всего: <b>${}</b>".format(dotted(total)))
+
+    house = house_by_code(house_owned.get(target))
+    if house:
+        if any(house["code"] == item["code"] for item in CUSTOM_HOUSES):
+            refund = int(house["price"]) * CHouse_SELL_PERCENT // 100
+        else:
+            refund = house_refund(house)
+        lines.append("")
+        lines.append("\U0001f3e0 Дом: {} (сдать за ${})".format(
+            house["name"], dotted(refund)))
+
+    biz = business_owned.get(target) or {}
+    if biz:
+        lines.append("\U0001f3e2 Бизнесов: {} (\u2248${})".format(
+            len(biz), dotted(biz_capital(target))))
+
+    skins = len(owned_skins(target))
+    pets = len(pet_list(target))
+    if skins or pets:
+        lines.append("\U0001f455 Скинов: {} | \U0001f43e Петов: {}".format(
+            skins, pets))
+
+    if target in banned:
+        lines.append("")
+        lines.append("\U0001f6ab Забанен")
+    return "\n".join(lines)
 
 
 def adm_ask_target(chat_id, uid, action):
@@ -13166,7 +13231,8 @@ def on_adm_reset_cb(call):
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
-                    and (m.text or "").strip() in (ADM_GIVE, ADM_WIPE, ADM_BAN, ADM_UNBAN))
+                    and (m.text or "").strip() in (ADM_GIVE, ADM_WIPE, ADM_BAN,
+                                    ADM_UNBAN, ADM_MONEY))
 def on_adm_action(message):
     uid = message.from_user.id
     text = (message.text or "").strip()
@@ -13176,6 +13242,7 @@ def on_adm_action(message):
         ADM_WIPE: "wipe",
         ADM_BAN: "ban",
         ADM_UNBAN: "unban",
+        ADM_MONEY: "money",
     }[text]
 
     adm_ask_target(message.chat.id, uid, action)
@@ -13476,6 +13543,12 @@ def on_adm_target(message):
             reply_markup=adm_keyboard(),
             parse_mode="HTML",
         )
+        return
+
+    if action == "money":
+        adm_step[uid] = "panel"
+        bot.send_message(message.chat.id, adm_money_text(target),
+                         reply_markup=adm_keyboard(), parse_mode="HTML")
         return
 
     adm_step[uid] = "panel"
@@ -17307,6 +17380,22 @@ def biz_photo(code, kind="out"):
 
 def biz_owned(uid):
     return business_owned.setdefault(uid, {})
+
+
+def biz_capital(uid):
+    """Сколько денег вложено в бизнесы (цена + незабранный доход)."""
+    store = business_owned.get(int(uid), {}) or {}
+    total = 0
+    for biz in BUSINESSES:
+        item = store.get(biz["code"])
+        if not item:
+            continue
+        total += int(biz["price"])
+        try:
+            total += int(item.get("pending", 0) or 0)
+        except Exception:
+            pass
+    return total
 
 
 def biz_codes(uid):
