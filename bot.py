@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war505"
+BUILD = "2026-11-28 war506"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20381,6 +20381,7 @@ def maintenance_notice(msg, call):
             type(err).__name__, err), flush=True)
 
 
+FLOOD_ENABLED = False   # антифлуд выключен
 FLOOD_WINDOW = 2.0      # окно, в котором считаем частые действия
 FLOOD_LIMIT = 2         # два действия можно, третье — уже «слишком быстро»
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
@@ -20568,7 +20569,8 @@ def _maint_notice_once(update, msg, call):
 def process_updates_with_maintenance(updates):
     updates = _dedupe_callbacks(updates)
     blocked = []
-    updates = _flood_filter(updates, blocked)
+    if FLOOD_ENABLED:
+        updates = _flood_filter(updates, blocked)
     try:
         return _process_after_flood(updates, blocked)
     finally:
