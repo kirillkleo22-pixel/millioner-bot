@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war588"
+BUILD = "2026-11-29 war589"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7576,8 +7576,8 @@ def gang_ask_name(chat_id, uid):
     gang_name_wait.add(int(uid))
     bot.send_message(chat_id,
                      "\U0001f451 \u041f\u0440\u0438\u0434\u0443\u043c\u0430\u0439 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0431\u0430\u043d\u0434\u044b\n\n"
-                     "\u0414\u043e {} \u0441\u0438\u043c\u0432\u043e\u043b\u043e\u0432. \u0421\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c \u0441\u043e\u0437\u0434\u0430\u043d\u0438\u044f \u2014 100 \u043c\u043a.\n"
-                     "\u041e\u0442\u043f\u0440\u0430\u0432\u044c /cancel, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043c\u0435\u043d\u0438\u0442\u044c.".format(GANG_NAME_LIMIT))
+                     "\u0414\u043e {} \u0441\u0438\u043c\u0432\u043e\u043b\u043e\u0432. \u0421\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c \u0441\u043e\u0437\u0434\u0430\u043d\u0438\u044f \u2014 {} \u043c\u043a.\n"
+                     "\u041e\u0442\u043f\u0440\u0430\u0432\u044c /cancel, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043c\u0435\u043d\u0438\u0442\u044c.".format(GANG_NAME_LIMIT, GANG_CREATE_COST // GANG_DM_USD))
 
 
 @bot.message_handler(func=lambda m: m.from_user.id in gang_name_wait)
