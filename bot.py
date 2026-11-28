@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war587"
+BUILD = "2026-11-29 war588"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3030,17 +3030,15 @@ def daily_give(message):
             "Следующий раз — после 00:00 по МСК.")
         return
     daily_claim[uid] = today
-    amount = DAILY_MONEY * 2 if vip_active(uid) else DAILY_MONEY
-    daily_dm = DAILY_DM * 2 if vip_active(uid) else DAILY_DM
-    balances[uid] = int(balances.get(uid, 0)) + amount
+    balances[uid] = int(balances.get(uid, 0)) + DAILY_MONEY
     save_data()
-    text = ("🎁 Ты забрал {}мк (${})\n"
-            "Твой баланс ${}\n\n"
-            "Следующий раз — после 00:00 по МСК.").format(
-                daily_dm, dotted(amount), dotted(balances.get(uid, 0)))
-    if vip_active(uid):
-        text += "\n\n💎 VIP: выдача удвоена."
-    bot.reply_to(message, text, parse_mode="HTML")
+    bot.reply_to(
+        message,
+        "🎁 Ты забрал {}мк (${})\n"
+        "Твой баланс ${}\n\n"
+        "Следующий раз — после 00:00 по МСК.".format(
+            DAILY_DM, dotted(DAILY_MONEY), dotted(balances.get(uid, 0))),
+        parse_mode="HTML")
 
 
 @bot.message_handler(commands=["выдать", "забрать"])
@@ -3103,8 +3101,7 @@ def donate_shop_caption(page=0):
                 "• бонус дня ×1,5\n"
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
-                "• зарплата +50%\n"
-                "• «выдать 50мк» → 100мк\n\n").format(
+                "• зарплата +50%\n\n").format(
                     VIP_DAYS, VIP_PRICE_RUB)
     else:
         body = ("🛒 Пополнение мк\n"
@@ -3596,8 +3593,7 @@ def on_donate_action(call):
                 "• бонус дня ×1,5\n"
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
-                "• зарплата +50%\n"
-                "• «выдать 50мк» → 100мк\n\n"
+                "• зарплата +50%\n\n"
                 "Переведи {}₽ на карту:\n"
                 "<code>{}</code>\n\n"
                 "Или оплати звёздами Telegram — {}⭐.\n"
