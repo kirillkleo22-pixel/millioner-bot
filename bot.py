@@ -1761,7 +1761,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war583"
+BUILD = "2026-11-29 war584"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3085,13 +3085,51 @@ def donate_bonus_markup():
     return keyboard
 
 
-def donate_shop_markup():
+DONATE_PAGES = 2
+
+
+def donate_shop_caption(page=0):
+    head = "💎 Донат-магазин — стр. {}/{}\n\n".format(page + 1, DONATE_PAGES)
+    if page == 0:
+        body = ("💎 VIP на {} дней — {}₽\n"
+                "• бейдж 💎 рядом с ником\n"
+                "• ежедневный бонус ×1,5\n\n").format(
+                    VIP_DAYS, VIP_PRICE_RUB)
+    else:
+        body = ("🛒 {}мк — {}₽\n"
+                "• начислим на баланс сразу после оплаты\n\n").format(
+                    DONATE_RATE_DM, donate_rubles(DONATE_RATE_DM))
+    return (head + body +
+            "Все покупки игровые и не имеют реальной ценности, "
+            "обмену и возврату не подлежат.")
+
+
+def donate_shop_markup(page=0):
     keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton(
-        "💎 VIP на {} дней — {}₽".format(VIP_DAYS, VIP_PRICE_RUB),
-        callback_data="don:vip"))
-    keyboard.row(types.InlineKeyboardButton(
-        "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
+    if page == 0:
+        keyboard.row(types.InlineKeyboardButton(
+            "💎 VIP на {} дней — {}₽".format(VIP_DAYS, VIP_PRICE_RUB),
+            callback_data="don:vip"))
+        keyboard.row(types.InlineKeyboardButton(
+            "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
+    else:
+        keyboard.row(types.InlineKeyboardButton(
+            "🛒 Купить {}мк за {}₽".format(
+                DONATE_RATE_DM, donate_rubles(DONATE_RATE_DM)),
+            callback_data="don:pay500"))
+        keyboard.row(types.InlineKeyboardButton(
+            "⭐ Оплатить {} звёзд".format(donate_stars(DONATE_RATE_DM)),
+            callback_data="don:star:{}".format(DONATE_RATE_DM)))
+    nav = []
+    if page > 0:
+        nav.append(types.InlineKeyboardButton(
+            "⬅️", callback_data="don:page:{}".format(page - 1)))
+    nav.append(types.InlineKeyboardButton(
+        "{}/{}".format(page + 1, DONATE_PAGES), callback_data="don:noop"))
+    if page < DONATE_PAGES - 1:
+        nav.append(types.InlineKeyboardButton(
+            "➡️", callback_data="don:page:{}".format(page + 1)))
+    keyboard.row(*nav)
     return keyboard
 
 
@@ -3312,11 +3350,12 @@ def donate_screen(message):
                     "Все покупки игровые и не имеют реальной ценности, "
                     "обмену и возврату не подлежат.").format(
                         VIP_DAYS, VIP_PRICE_RUB)
+    shop_caption = donate_shop_caption(0)
     sent_shop = None
     try:
         sent_shop = bot.send_photo(chat_id, donate_shop_photo(),
                                    caption=shop_caption,
-                                   reply_markup=donate_shop_markup())
+                                   reply_markup=donate_shop_markup(0))
     except Exception as err:
         print("DONATE SHOP PHOTO FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
@@ -3490,6 +3529,34 @@ def on_donate_action(call):
             bot.edit_message_caption(caption, chat_id, message_id, reply_markup=None)
         except Exception:
             bot.send_message(chat_id, caption)
+        return
+
+    if call.data == "don:noop":
+        bot.answer_callback_query(call.id)
+        return
+
+    if call.data.startswith("don:page:"):
+        try:
+            page = int(call.data.rsplit(":", 1)[-1])
+        except ValueError:
+            page = 0
+        page = max(0, min(DONATE_PAGES - 1, page))
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_caption(
+                donate_shop_caption(page), chat_id, message_id,
+                reply_markup=donate_shop_markup(page), parse_mode="HTML")
+        except Exception:
+            sent = bot.send_photo(
+                chat_id, donate_shop_photo(),
+                caption=donate_shop_caption(page),
+                reply_markup=donate_shop_markup(page))
+            donate_track(uid, chat_id, sent)
+        return
+
+    if call.data == "don:pay500":
+        bot.answer_callback_query(call.id)
+        donate_pay_screen(chat_id, uid, DONATE_RATE_DM)
         return
 
     if call.data == "don:vip":
