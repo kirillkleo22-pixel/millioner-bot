@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war589"
+BUILD = "2026-11-29 war590"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3022,6 +3022,13 @@ def daily_give(message):
     if uid not in names:
         reply_no_kb(message, go_to_dm())
         return
+    if not vip_active(uid):
+        reply_no_kb(
+            message,
+            "💎 Выдача 50мк доступна только с VIP.\n"
+            "Купить: меню → 💎 Донат → «VIP на {} дней — {}₽».".format(
+                VIP_DAYS, VIP_PRICE_RUB))
+        return
     today = datetime.now(MSK).date().isoformat()
     if daily_claim.get(uid) == today:
         reply_no_kb(
@@ -3101,7 +3108,8 @@ def donate_shop_caption(page=0):
                 "• бонус дня ×1,5\n"
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
-                "• зарплата +50%\n\n").format(
+                "• зарплата +50%\n"
+                "• команда «выдать 50мк»\n\n").format(
                     VIP_DAYS, VIP_PRICE_RUB)
     else:
         body = ("🛒 Пополнение мк\n"
@@ -3593,7 +3601,8 @@ def on_donate_action(call):
                 "• бонус дня ×1,5\n"
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
-                "• зарплата +50%\n\n"
+                "• зарплата +50%\n"
+                "• команда «выдать 50мк»\n\n"
                 "Переведи {}₽ на карту:\n"
                 "<code>{}</code>\n\n"
                 "Или оплати звёздами Telegram — {}⭐.\n"
