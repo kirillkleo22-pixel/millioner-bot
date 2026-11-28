@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war547"
+BUILD = "2026-11-28 war549"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5453,19 +5453,44 @@ def gang_photo_for(uid):
     return gang_photo()
 
 
+GANG_FONT_PATHS = (
+    "DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "arialbd.ttf", "arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+    "C:\\Windows\\Fonts\\arialbd.ttf",
+    "C:\\Windows\\Fonts\\arial.ttf",
+)
+_gang_font_cache = {}
+
+
 def gang_map_font(size):
     if not GANG_PIL:
         return None
-    for name in ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "arialbd.ttf",
-                 "arial.ttf"):
+    key = int(size)
+    if key in _gang_font_cache:
+        return _gang_font_cache[key]
+    font = None
+    for name in GANG_FONT_PATHS:
         try:
-            return ImageFont.truetype(name, size)
+            font = ImageFont.truetype(name, key)
+            break
         except Exception:
             continue
-    try:
-        return ImageFont.load_default()
-    except Exception:
-        return None
+    if font is None:
+        # без файла шрифта PIL рисует микроскопическим — берём масштабируемый
+        try:
+            font = ImageFont.load_default(size=key)
+        except Exception:
+            try:
+                font = ImageFont.load_default()
+            except Exception:
+                font = None
+    _gang_font_cache[key] = font
+    return font
 
 
 def gang_fit_font(draw, text, size, max_width, min_size=12):
@@ -6265,24 +6290,24 @@ def gang_top_photo():
                       fill=(18, 22, 40), anchor="mm")
 
             name = str(gang.get("name", "-"))
-            name_font = gang_map_font(46 * S)
+            name_font = gang_map_font(50 * S)
             limit = (W - 430) * S
             while name and draw.textlength(name, font=name_font) > limit:
                 name = name[:-2] + "\u2026" if len(name) > 2 else ""
-            draw.text(((left + 120) * S, (y + 26) * S), name,
+            draw.text(((left + 120) * S, (y + 24) * S), name,
                       font=name_font, fill=(240, 244, 255))
 
             chief = int(gang.get("chief", 0) or 0)
             sub = "{} \u0431\u043e\u0439\u0446\u043e\u0432 \u00b7 {} \u0442\u0435\u0440\u0440. \u00b7 \u0433\u043b\u0430\u0432\u0430 {}".format(
                 len(gang.get("members", {})), len(gang_owned(gid)),
                 str(names.get(chief) or "\u0438\u0433\u0440\u043e\u043a"))
-            while sub and draw.textlength(sub, font=gang_map_font(28 * S)) > limit:
+            while sub and draw.textlength(sub, font=gang_map_font(30 * S)) > limit:
                 sub = sub[:-2] + "\u2026" if len(sub) > 2 else ""
             draw.text(((left + 120) * S, (y + 92) * S), sub,
-                      font=gang_map_font(28 * S), fill=(168, 184, 216))
+                      font=gang_map_font(30 * S), fill=(168, 184, 216))
 
             money = "\u2248 ${}".format(dotted(gang_income(gid)))
-            money_font = gang_map_font(36 * S)
+            money_font = gang_map_font(38 * S)
             while draw.textlength(money, font=money_font) > 300 * S:
                 money_font = gang_map_font(int(money_font.size) - 2)
             draw.text(((right - 30) * S, (y + panel_h // 2) * S), money,
