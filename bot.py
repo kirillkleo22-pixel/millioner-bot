@@ -1687,7 +1687,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war563"
+BUILD = "2026-11-28 war564"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21564,7 +21564,7 @@ seed_custom_lots()
 DA_TOKEN = os.getenv("DA_TOKEN", "").strip()
 DA_URL = os.getenv("DA_URL", "").strip() or \
     "https://www.donationalerts.com/r/kirienko211"
-DA_API = "https://www.donation.alerts.com/api/v1/alerts/donations"
+DA_API = "https://www.donationalerts.com/api/v1/alerts/donations"
 DS_URL = os.getenv("DS_URL", "").strip()
 DA_POLL_SECONDS = 45
 import urllib.parse
@@ -21574,7 +21574,7 @@ DA_CLIENT_SECRET = os.getenv(
     "DA_CLIENT_SECRET", "wxQdmpfntpe70OambWMPysdC4yLbkAMEcIyl5Tz8").strip()
 DA_REDIRECT = os.getenv("DA_REDIRECT", "https://localhost").strip()
 DA_AUTH_URL = "https://www.donationalerts.com/oauth/authorize"
-DA_TOKEN_URL = "https://www.donation.alerts.com/api/v1/oauth/token"
+DA_TOKEN_URL = "https://www.donationalerts.com/oauth/token"
 DA_SCOPES = "oauth-user-show oauth-donation-index"
 da_seen = globals().get("da_seen") or set()
 da_tokens = globals().get("da_tokens") or {}
