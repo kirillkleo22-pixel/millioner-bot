@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war535"
+BUILD = "2026-11-28 war536"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19849,29 +19849,68 @@ def on_exit_text(message):
 # ---------- игра в числа ----------
 
 number_games = []
-NUMBER_MIN = 0
-NUMBER_MAX = 999
+NUMBER_MIN = 1
+NUMBER_MIN_LIMIT = 3
+NUMBER_MAX = 1000
+NUMBER_LIFETIME = 3600
 
 
 def number_games_of(chat_id):
-    return [game for game in number_games
-            if int(game["chat"]) == int(chat_id)]
+    """Активные игры чата; просроченные сгорают и удаляются."""
+    now = time.time()
+    alive = []
+    for game in number_games:
+        if float(game.get("until", 0) or 0) <= now:
+            continue
+        alive.append(game)
+    if len(alive) != len(number_games):
+        number_games[:] = alive
+        save_data()
+    return [game for game in alive if int(game["chat"]) == int(chat_id)]
 
 
-def number_game_entry(game):
-    return ("{}\nИгрок загадал число от {} до {},\nПриз: ${}".format(
-        name_soft_link(game["creator"]), game["low"], game["high"],
-        dotted(game["prize"])))
+def number_info_text():
+    return ("🔢 В этом чате сейчас нет активных игр «число».\n\n"
+            "❓ Чтобы загадать число, используй:\n"
+            "число сумма верхняя граница\n\n"
+            "💡 Примеры:\n"
+            "число 1мк 10 — число будет от 1 до 10\n"
+            "число 25мк 1000 — число будет от 1 до 1000 (по умолчанию)\n\n"
+            "🎲 Можно загадать сколько угодно чисел одновременно — первый, "
+            "кто напишет загаданное число прямо в чат, заберёт приз этой "
+            "конкретной игры. Если за 1ч игру никто не угадает, она сгорает — "
+            "деньги никому не возвращаются.")
+
+
+def number_limit_error():
+    return ("🔢 Верхняя граница должна быть целым числом от {} до {}.\n\n"
+            "💡 Пример: число 1мк 10\n"
+            "- число будет от 1 до 10".format(NUMBER_MIN_LIMIT, NUMBER_MAX))
 
 
 def number_games_text(chat_id):
     games = number_games_of(chat_id)
     if not games:
-        return "Нет актуальных игр чисел."
-    if len(games) == 1:
-        return number_game_entry(games[0])
-    return "Вот все загаданные числа\n\n" + "\n\n".join(
-        number_game_entry(game) for game in games)
+        return number_info_text()
+    lines = ["🔢 Активные игры «число» в этом чате ({}):".format(len(games))]
+    for index, game in enumerate(games, start=1):
+        lines.append("{}. диапазон {}-{} · приз ${} · загадал {}".format(
+            index, game["low"], game["high"], dotted(game["prize"]),
+            name_soft_link(game["creator"])))
+    lines.append("")
+    lines.append("Пиши число прямо в чат — угадаешь любое из них, "
+                 "заберёшь его приз 💸")
+    return "\n".join(lines)
+
+
+def number_created_text(game):
+    return ("🔢 Игрок загадал число от {} до {}!\n\n"
+            "💰 Приз — ${}\n\n"
+            "Пиши число прямо в чат — кто угадает первым, тот и заберёт "
+            "весь приз 💸\n"
+            "⏰ Если за 1ч никто не угадает, игра сгорает — деньги никому "
+            "не возвращаются".format(game["low"], game["high"],
+                                     dotted(game["prize"])))
 
 
 @bot.message_handler(func=lambda m: in_group(m)
@@ -19885,22 +19924,27 @@ def on_number_command(message):
 
     raw = join_bet_units((message.text or "").strip())
     parts = raw.split()
-    if len(parts) < 3 or not parts[1].isdigit():
-        bot.reply_to(message, "Формат: число 20 100мк")
+    if len(parts) < 2:
+        bot.reply_to(message, number_info_text())
         return
 
-    limit = int(parts[1])
-    if limit < 1 or limit > NUMBER_MAX:
-        bot.reply_to(message, "Загадать можно число от 1 до {}.".format(NUMBER_MAX))
-        return
-
-    prize = parse_amount(parts[2].lstrip("$"))
+    prize = parse_amount(parts[1].lstrip("$"))
     if prize == "all":
         prize = int(balances.get(uid, 0))
     if prize is None or int(prize) < 1:
-        bot.reply_to(message, "Не понял сумму приза. Пример: число 20 100мк")
+        bot.reply_to(message, number_info_text())
         return
     prize = int(prize)
+
+    limit = NUMBER_MAX
+    if len(parts) > 2:
+        if not parts[2].isdigit():
+            bot.reply_to(message, number_limit_error())
+            return
+        limit = int(parts[2])
+        if limit < NUMBER_MIN_LIMIT or limit > NUMBER_MAX:
+            bot.reply_to(message, number_limit_error())
+            return
 
     if prize > int(balances.get(uid, 0)):
         bot.reply_to(message, "Недостаточно средств. Твой баланс ${}.".format(
@@ -19908,32 +19952,29 @@ def on_number_command(message):
         return
 
     balances[uid] = int(balances.get(uid, 0)) - prize
-    number_games.append({"chat": int(chat_id), "creator": int(uid),
-                         "low": NUMBER_MIN, "high": limit,
-                         "number": random.randint(NUMBER_MIN, limit),
-                         "prize": prize})
+    game = {"chat": int(chat_id), "creator": int(uid),
+            "low": NUMBER_MIN, "high": limit,
+            "number": random.randint(NUMBER_MIN, limit),
+            "prize": prize, "until": time.time() + NUMBER_LIFETIME}
+    number_games.append(game)
     save_data()
 
-    bot.reply_to(message,
-                 "🎲\nЧисло от {} до {}\nКто первый угадает —\nполучит: ${}".format(
-                     NUMBER_MIN, limit, dotted(prize)),
-                 parse_mode="HTML")
+    bot.reply_to(message, number_created_text(game), parse_mode="HTML")
 
 
 @bot.message_handler(func=lambda m: in_group(m)
                     and (m.text or "").strip().isdigit()
-                    and len((m.text or "").strip()) <= 3)
+                    and len((m.text or "").strip()) <= 4)
 def on_number_guess(message):
     uid = message.from_user.id
     if uid not in names:
         return
     chat_id = message.chat.id
-    text = (message.text or "").strip()
-    value = int(text)
+    value = int((message.text or "").strip())
     games = number_games_of(chat_id)
 
     if not games:
-        bot.reply_to(message, "Нет актуальных игр чисел.")
+        bot.reply_to(message, number_info_text())
         return
 
     for game in list(games):
