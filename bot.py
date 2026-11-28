@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war595"
+BUILD = "2026-11-29 war596"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11702,6 +11702,7 @@ def roulette_spin(bet, uid=None):
             gang_share = 0
         bank_capital = (int(balances.get(int(uid), 0))
                         + int(accounts.get(int(uid), 0))
+                        + int(mlk_value(uid))
                         + int(biz_capital(uid))
                         + gang_share)
         wallet = (int(balances.get(int(uid), 0))
