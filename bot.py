@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war527"
+BUILD = "2026-11-28 war528"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11275,11 +11275,12 @@ def on_duel_button(call):
         return
 
     if bet > balances.get(uid, 0):
-        bot.answer_callback_query(call.id)
-        bot.send_message(
-            chat_id,
-            "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(dotted(balances.get(uid, 0))),
-        )
+        # не пишем в чат: показываем всплывающее окно поверх экрана
+        bot.answer_callback_query(
+            call.id,
+            "\u274c \u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432.\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
+                dotted(balances.get(uid, 0))),
+            show_alert=True)
         return
 
     duels.pop(key, None)
