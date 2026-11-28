@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war596"
+BUILD = "2026-11-29 war598"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8015,7 +8015,6 @@ def on_war_callback(call):
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("gng:"))
 def on_gang_callback(call):
-    bot.answer_callback_query(call.id)
     parts = (call.data or "").split(":")
     action = parts[1] if len(parts) > 1 else ""
     arg = parts[2] if len(parts) > 2 else ""
@@ -8184,8 +8183,54 @@ def on_gang_callback(call):
         return
 
     if action == "cap":
+        gang = gang_of_uid(uid)
+        bot.answer_callback_query(call.id)
+        if not gang or not gang_can_manage(uid):
+            return
+        try:
+            size = int(arg)
+        except Exception:
+            return
+        price = dict(GANG_SLOT_STEPS).get(size)
+        if price is None:
+            return
+        cap_now = int(gang.get("cap", GANG_DEFAULT_CAP))
+        if cap_now >= size:
+            bot.send_message(chat_id, "Уже расширено до {}.".format(cap_now))
+            return
+        price_mk = int(price / GANG_DM_USD)
+        money = int(balances.get(uid, 0))
+        note = ""
+        if money < price:
+            note = "\n\nНе хватает: ${}".format(dotted(price - money))
+        kb = types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton(
+            "✅ Купить {} мест — {}мк".format(size, price_mk),
+            callback_data="gng:capok:{}".format(size)))
+        kb.row(types.InlineKeyboardButton(
+            "❌ Отмена", callback_data="gng:slots"))
+        bot.send_message(
+            chat_id,
+            "📈 Расширить банду?\n\n"
+            "Мест станет: {}\nСтоимость: {}мк{}\n"
+            "Твой баланс: ${}".format(size, price_mk, note, dotted(money)),
+            reply_markup=kb, parse_mode="HTML")
+        return
+
+    if action == "capok":
+        bot.answer_callback_query(call.id)
         error = gang_set_slot(uid, arg)
-        bot.answer_callback_query(call.id, error or "\u2705 \u0421\u043b\u043e\u0442\u044b \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043d\u044b")
+        if error:
+            bot.send_message(chat_id, "⚠️ " + error)
+            return
+        gang = gang_of_uid(uid)
+        cap_now = int((gang or {}).get("cap", GANG_DEFAULT_CAP))
+        text = "✅ Слоты расширены: {} мест.".format(cap_now)
+        try:
+            bot.edit_message_text(text, chat_id, message_id,
+                                  reply_markup=None)
+        except Exception:
+            bot.send_message(chat_id, text)
         return
 
     if action == "pm" or action == "dm":
