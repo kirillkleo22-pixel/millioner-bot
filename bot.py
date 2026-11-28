@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war497"
+BUILD = "2026-11-28 war499"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20373,7 +20373,7 @@ def maintenance_notice(msg, call):
 FLOOD_WINDOW = 2.0      # окно, в котором считаем частые действия
 FLOOD_LIMIT = 2         # два действия можно, третье — уже «слишком быстро»
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
-FLOOD_COOL_SECONDS = 2.5  # после «не так быстро» столько секунд полная тишина
+FLOOD_COOL_SECONDS = 1.0  # после «не так быстро» секунда тишины
 
 _flood_hits = {}
 _flood_last = {}
@@ -20477,6 +20477,7 @@ def _flood_filter(updates, blocked=None):
             print("FLOOD BLOCK: uid={} hits={}".format(uid, len(hits)),
                   flush=True)
             _flood_cool[uid] = now + FLOOD_COOL_SECONDS
+            hits.clear()
             if call is not None:
                 try:
                     bot.answer_callback_query(call.id)
