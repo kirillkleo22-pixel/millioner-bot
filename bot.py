@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war601"
+BUILD = "2026-11-29 war603"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19371,6 +19371,9 @@ def biz_card_text(uid, code):
     if len(codes) > 1 and code in codes:
         lines.append("")
         lines.append("Бизнес {} из {}".format(codes.index(code) + 1, len(codes)))
+    if not vip:
+        lines.append("")
+        lines.append("\U0001f48e VIP получает x3/30 мин!")
     return "\n".join(lines)
 
 
