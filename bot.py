@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war543"
+BUILD = "2026-11-28 war544"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19965,6 +19965,18 @@ def on_number_command(message):
         # без аргументов — показываем список активных игр
         bot.reply_to(message, number_games_text(chat_id), parse_mode="HTML")
         return
+
+    def _moneyish(token):
+        low = token.lstrip("$").lower()
+        if low in ALL_WORDS:
+            return True
+        return any(low.endswith(suffix) and len(low) > len(suffix)
+                   for suffix in BET_SPLIT_UNITS)
+
+    limit_token = parts[2] if len(parts) > 2 else ""
+    if len(parts) > 2 and parts[1].isdigit() and _moneyish(limit_token):
+        # обратный порядок: число <граница> <сумма>
+        parts[1], parts[2] = parts[2], parts[1]
 
     prize = parse_amount(parts[1].lstrip("$"))
     if prize == "all":
