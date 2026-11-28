@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war495"
+BUILD = "2026-11-28 war496"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20370,9 +20370,8 @@ def maintenance_notice(msg, call):
             type(err).__name__, err), flush=True)
 
 
-FLOOD_FAST_GAP = 0.8    # два действия ближе этого интервала = «слишком быстро»
-FLOOD_WINDOW = 3.2      # окно для серии частых действий
-FLOOD_LIMIT = 3         # сколько действий за окно разрешено
+FLOOD_WINDOW = 2.0      # окно, в котором считаем частые действия
+FLOOD_LIMIT = 2         # два действия можно, третье — уже «слишком быстро»
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
 FLOOD_COOL_SECONDS = 2.5  # после «не так быстро» столько секунд полная тишина
 
@@ -20443,7 +20442,7 @@ def _flood_filter(updates, blocked=None):
         target = _flood_target(update)
         if target is not None:
             counts[target[0]] = counts.get(target[0], 0) + 1
-    spam = {uid for uid, n in counts.items() if n > 1}
+    spam = {uid for uid, n in counts.items() if n >= 3}
     if spam:
         # игрок «долбит»: не выполняем ни одного действия из пачки
         kept = []
@@ -20491,17 +20490,7 @@ def _flood_filter(updates, blocked=None):
                 except Exception:
                     pass
             continue
-        last = _flood_last.get(uid)
-        if last is not None and now - last < FLOOD_FAST_GAP:
-            _flood_cool[uid] = now + FLOOD_COOL_SECONDS
-            if call is not None:
-                try:
-                    bot.answer_callback_query(call.id)
-                except Exception:
-                    pass
-            if blocked is not None:
-                blocked.append((uid, chat.id))
-            continue
+
         hits = _flood_hits.setdefault(uid, [])
         hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
         if len(hits) >= FLOOD_LIMIT:
