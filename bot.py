@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war499"
+BUILD = "2026-11-28 war501"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20373,12 +20373,13 @@ def maintenance_notice(msg, call):
 FLOOD_WINDOW = 2.0      # окно, в котором считаем частые действия
 FLOOD_LIMIT = 2         # два действия можно, третье — уже «слишком быстро»
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
-FLOOD_COOL_SECONDS = 1.0  # после «не так быстро» секунда тишины
+FLOOD_QUIET_SECONDS = 1.0  # столько игрок должен помолчать, чтобы бот ответил
 
 _flood_hits = {}
 _flood_last = {}
 _flood_warned = {}
-_flood_cool = {}
+_flood_seen = {}
+_flood_stop = set()
 
 
 def _flood_private_only(chat_type):
@@ -20430,11 +20431,11 @@ def _flood_target(update):
 
 
 def _flood_filter(updates, blocked=None):
-    """Лс: два действия за 2 сек можно, с третьего — «не так быстро».
+    """Лс: пока игрок «долбит», бот молчит.
 
-    Заблокированные действия не выполняются; предупреждение отправляется
-    позже (см. process_updates_with_maintenance), после обычных ответов.
-    Пачка из трёх и более действий от одного игрока режется целиком.
+    Два действия за 2 секунды проходят, третье даёт предупреждение.
+    После предупреждения бот отвечает только когда игрок реально замолчал
+    хотя бы на FLOOD_QUIET_SECONDS и написал заново.
     """
     now = time.time()
 
@@ -20452,9 +20453,14 @@ def _flood_filter(updates, blocked=None):
             fresh.append(update)
             continue
         uid, chat_id, call = target
+        prev = _flood_seen.get(uid)
+        _flood_seen[uid] = now
+        quiet = prev is None or now - prev >= FLOOD_QUIET_SECONDS
         if uid in spam:
             print("FLOOD BATCH BLOCK: uid={} n={}".format(uid, counts[uid]),
                   flush=True)
+            _flood_stop.add(uid)
+            _flood_hits.setdefault(uid, []).clear()
             if call is not None:
                 try:
                     bot.answer_callback_query(call.id)
@@ -20463,7 +20469,7 @@ def _flood_filter(updates, blocked=None):
             if blocked is not None:
                 blocked.append((uid, chat_id))
             continue
-        if now < _flood_cool.get(uid, 0):
+        if uid in _flood_stop and not quiet:
             print("FLOOD COOL: uid={}".format(uid), flush=True)
             if call is not None:
                 try:
@@ -20473,10 +20479,12 @@ def _flood_filter(updates, blocked=None):
             continue
         hits = _flood_hits.setdefault(uid, [])
         hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
+        if quiet:
+            hits.clear()
         if len(hits) >= FLOOD_LIMIT:
             print("FLOOD BLOCK: uid={} hits={}".format(uid, len(hits)),
                   flush=True)
-            _flood_cool[uid] = now + FLOOD_COOL_SECONDS
+            _flood_stop.add(uid)
             hits.clear()
             if call is not None:
                 try:
@@ -20493,7 +20501,7 @@ def _flood_filter(updates, blocked=None):
     if len(_flood_hits) > 3000:
         _flood_hits.clear()
         _flood_last.clear()
-        _flood_cool.clear()
+        _flood_seen.clear()
     return fresh
 
 
