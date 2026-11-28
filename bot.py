@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war528"
+BUILD = "2026-11-28 war529"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2049,9 +2049,9 @@ HELP_BUTTON = "\u041f\u043e\u043c\u043e\u0449\u044c"
 SETTINGS_BUTTON = "\u2699\ufe0f"
 DONATE_BUTTON = "\U0001f48e \u0414\u043e\u043d\u0430\u0442"
 DONATE_BUTTON_NEW = "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757"
-DONATE_RATE_DM = 100
-DONATE_RATE_RUB = 50
-DONATE_MIN_DM = 100
+DONATE_RATE_DM = 500
+DONATE_RATE_RUB = 75
+DONATE_MIN_DM = 500
 DONATE_STARS_PER_100DM = 15
 DONATE_CARD = "2202209207164996"
 
@@ -2967,6 +2967,17 @@ def donate_stars(dm):
     return max(1, int(round(int(dm) * DONATE_STARS_PER_100DM / 100.0)))
 
 
+DONATE_OWNER_ID = 5162726919
+
+
+def donate_owner_url():
+    """Ссылка на личные сообщения владельца."""
+    uname = str(usernames.get(DONATE_OWNER_ID) or "").lstrip("@")
+    if uname:
+        return "https://t.me/{}".format(uname)
+    return "tg://user?id={}".format(DONATE_OWNER_ID)
+
+
 def donate_rate_text():
     return "{}\u20bd = ${}".format(
         donate_rubles(DONATE_RATE_DM), dotted(donate_money(DONATE_RATE_DM)))
@@ -2987,7 +2998,9 @@ def donate_pay_screen(chat_id, uid, dm):
         "\u2b50 \u041e\u043f\u043b\u0430\u0442\u0438\u0442\u044c {} \u0437\u0432\u0451\u0437\u0434".format(donate_stars(dm)),
         callback_data="don:star:{}".format(dm)))
     keyboard.row(types.InlineKeyboardButton(
-        "\u042f \u043e\u043f\u043b\u0430\u0442\u0438\u043b", callback_data="don:paid:{}".format(dm)))
+        "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043d\u0435", url=donate_owner_url()))
+    keyboard.row(types.InlineKeyboardButton(
+        "\U0001f6df \u0422\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0430", url=SUPPORT_URL))
     old = donate_pay_msg.get(uid)
     if old:
         try:
@@ -3000,7 +3013,7 @@ def donate_pay_screen(chat_id, uid, dm):
         "\u0422\u044b \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u0448\u044c {}\u043c\u043a (${})\n\n"
         "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
         "<code>{}</code>\n\n"
-        "\u041f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u043d\u0430\u0436\u043c\u0438 \u00ab\u042f \u043e\u043f\u043b\u0430\u0442\u0438\u043b\u00bb.\n\n"
+        "\u041f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u043d\u0430\u0447\u0438\u0441\u043b\u044e \u0434\u0435\u043d\u044c\u0433\u0438.\n\n"
         "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.".format(
             dotted(rub), dm, dotted(donate_money(dm)), dotted(rub),
             donate_card_text(), donate_stars(dm)),
@@ -3148,14 +3161,14 @@ def on_donate_amount(message):
             message.chat.id,
             "\u041d\u0435 \u043f\u043e\u043d\u044f\u043b \u0441\u0443\u043c\u043c\u0443.\n"
             "\u043d\u0430\u043f\u0438\u0448\u0438 \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440:\n\n"
-            "100\u043c\u043a \u0438\u043b\u0438 50\u20bd\n"
+            "500\u043c\u043a \u0438\u043b\u0438 75\u20bd\n"
             "50\u0440 - 50 \u0440\u0443\u0431(\u043b\u0435\u0439).")
         return
     if dm < DONATE_MIN_DM:
         bot.send_message(
             message.chat.id,
             "\u274c \u041c\u0438\u043d\u0438\u043c\u0443\u043c {}\u20bd ({}\u043c\u043a).\n"
-            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 100\u043c\u043a \u0438\u043b\u0438 50\u20bd".format(
+            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 500\u043c\u043a \u0438\u043b\u0438 75\u20bd".format(
                 donate_rubles(DONATE_MIN_DM), DONATE_MIN_DM))
         return
 
@@ -3243,7 +3256,7 @@ def on_donate_action(call):
             "\U0001f6d2 \u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 \u0442\u0435\u0431\u0435 \u043d\u0443\u0436\u043d\u043e?\n\n"
             "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443.\n\n"
             "\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440:\n"
-            "100\u043c\u043a; 50\u20bd;\n\n"
+            "500\u043c\u043a; 75\u20bd;\n\n"
             "{}".format(donate_rate_text()))
         return
 
