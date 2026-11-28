@@ -1699,7 +1699,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war569"
+BUILD = "2026-11-28 war570"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13979,7 +13979,8 @@ def adm_vip_panel(chat_id, uid):
     bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
 
 
-@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
                     and (m.text or "").strip() == ADM_VIP)
 def on_adm_vip(message):
     adm_step[message.from_user.id] = "panel"
@@ -13994,7 +13995,7 @@ def on_adm_vip_cb(call):
         owner = int(parts[2])
     except Exception:
         owner = 0
-    if call.from_user.id != owner or owner not in admins:
+    if call.from_user.id != owner or not (owner in admins or is_owner(owner)):
         bot.answer_callback_query(call.id, "Это не твоя кнопка",
                                   show_alert=True)
         return
