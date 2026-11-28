@@ -313,6 +313,145 @@ def gh_loop():
         time.sleep(GH_SYNC_SECONDS)
 
 
+# ---------- автообновление кода из GitHub ----------
+
+UPDATE_REPO = (os.environ.get("GH_CODE_REPO")
+               or "kirillkleo22-pixel/millioner-bot").strip()
+UPDATE_PATH = (os.environ.get("GH_CODE_FILE") or "bot.py").strip()
+try:
+    UPDATE_SECONDS = int(os.environ.get("SELF_UPDATE_SECONDS") or 3600)
+except Exception:
+    UPDATE_SECONDS = 3600
+SELF_PATH = os.path.abspath(__file__)
+
+
+def gh_code_download(path=None):
+    """Скачивает файл кода из репозитория (raw)."""
+    url = "{}/repos/{}/contents/{}".format(
+        GH_API, UPDATE_REPO, path or UPDATE_PATH)
+    req = urllib.request.Request(url, method="GET")
+    req.add_header("Authorization", "Bearer " + GH_TOKEN)
+    req.add_header("Accept", "application/vnd.github.raw")
+    req.add_header("User-Agent", "millioner-bot")
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read()
+
+
+def self_restart():
+    """Перезапускаем сами себя тем же способом, каким нас запустили."""
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    except Exception:
+        pass
+    try:
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+    except Exception as err:
+        print("SELF RESTART FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        os._exit(1)
+
+
+def self_update_check(notify_chat=None):
+    """Тянет свежий bot.py с GitHub. Меняет файл только если код целый."""
+    def say(text):
+        if not notify_chat:
+            return
+        try:
+            bot.send_message(notify_chat, text)
+        except Exception:
+            pass
+
+    if not GH_TOKEN:
+        say("\u2699\ufe0f Нет GH_TOKEN — автообновление не работает.")
+        return "off"
+    if MAINTENANCE.get("on"):
+        print("SELF UPDATE: техработы, проверку отложил", flush=True)
+        return "maint"
+    try:
+        raw = gh_code_download()
+    except Exception as err:
+        print("SELF UPDATE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        say("Не смог скачать код: {}".format(type(err).__name__))
+        return "error"
+    if not raw:
+        return "empty"
+    try:
+        text = raw.decode("utf-8-sig")
+    except Exception:
+        print("SELF UPDATE: файл не в UTF-8, пропускаю", flush=True)
+        return "bad"
+    if "BUILD = " not in text or "def " not in text:
+        print("SELF UPDATE: в файле нет кода, пропускаю", flush=True)
+        return "bad"
+    new_build = ""
+    for line in text.splitlines():
+        if line.startswith("BUILD = "):
+            new_build = line.split("=", 1)[1].strip().strip('"')
+            break
+    try:
+        with open(SELF_PATH, "rb") as fh:
+            current = fh.read()
+    except Exception as err:
+        print("SELF UPDATE READ FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        return "error"
+    # сверяем без учёта переводов строк, иначе CRLF выглядит как новая версия
+    if (hashlib.md5(raw.replace(b"\r\n", b"\n")).hexdigest()
+            == hashlib.md5(current.replace(b"\r\n", b"\n")).hexdigest()):
+        print("SELF UPDATE: сборка {} уже стоит".format(BUILD), flush=True)
+        say("\u2705 Уже свежая сборка {}.".format(BUILD))
+        return "same"
+    try:
+        compile(text, SELF_PATH, "exec")
+    except Exception as err:
+        print("SELF UPDATE: новый код с ошибкой: {}".format(err), flush=True)
+        say("Новый код не компилируется, не ставлю: {}".format(err))
+        return "syntax"
+    # база должна уехать в GitHub до перезапуска, иначе старт её откатит
+    try:
+        save_data()
+        save_stats(force=True)
+    except Exception as err:
+        print("SELF UPDATE SAVE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    if gh_enabled() and not gh_push_data():
+        print("SELF UPDATE: база не выгрузилась, обновление отложил",
+              flush=True)
+        say("Не смог выгрузить базу в GitHub, обновление отложено.")
+        return "push"
+    try:
+        with open(SELF_PATH + ".old", "wb") as fh:
+            fh.write(current)
+        tmp = SELF_PATH + ".new"
+        with open(tmp, "wb") as fh:
+            fh.write(raw)
+        os.replace(tmp, SELF_PATH)
+    except Exception as err:
+        print("SELF UPDATE WRITE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        say("Не смог записать файл: {}".format(type(err).__name__))
+        return "write"
+    print("SELF UPDATE: ставлю сборку {}, перезапуск".format(
+        new_build or "?"), flush=True)
+    say("\U0001f504 Обновился до {}.".format(new_build or "новой сборки"))
+    time.sleep(1.5)
+    self_restart()
+    return "updated"
+
+
+def self_update_loop():
+    time.sleep(90)
+    while True:
+        try:
+            self_update_check()
+        except Exception as err:
+            print("SELF UPDATE LOOP FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        time.sleep(UPDATE_SECONDS)
+
+
 stats_lock = threading.Lock()
 stats_last_write = [0.0]
 MODULE_READY = False
@@ -1497,7 +1636,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war459"
+BUILD = "2026-11-28 war479"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2056,9 +2195,20 @@ def _kb_row_capture(self, *buttons, **kwargs):
 
 types.ReplyKeyboardMarkup.row = _kb_row_capture
 
+try:
+    # сразу знаем подписи нижней клавиатуры, не дожидаясь первого показа меню
+    main_keyboard()
+except Exception as _seed_err:
+    print("REPLY LABELS SEED FAIL: {}: {}".format(
+        type(_seed_err).__name__, _seed_err), flush=True)
+
+
 
 def maint_is_command(msg):
-    """Команда это или нажатие кнопки (на обычные сообщения не реагируем)."""
+    """Во время техработ отвечаем только на команды и нажатия кнопок.
+
+    Никакой угадайки по словам: «рул кра все мда» — это болтовня, а не команда.
+    """
     if msg is None:
         return False
     text = (getattr(msg, "text", None) or getattr(msg, "caption", None) or "").strip()
@@ -2069,25 +2219,10 @@ def maint_is_command(msg):
             return True
     if text.startswith("/"):
         return True
-    value = text.lower()
-    if value in REPLY_LABELS:
-        return True
-    bare = re.sub(r"^[^\w]+", "", value)
-    if bare and bare in REPLY_LABELS:
-        return True
-    if not bare:
-        return False
-    word = bare.split()[0].strip(".,!?:;()")
-    if word in ("все", "всё", "all"):
-        return False
-    if word in LETTERS or word in CITY_GAME_WORDS:
-        return True
-    try:
-        if city_command_like(bare):
-            return True
-    except Exception:
-        pass
-    return False
+    value = text.lower().strip()
+    bare = re.sub(r"^[^\w]+", "", value).strip()
+    # подпись кнопки нижней клавиатуры приходит как текст — это нажатие
+    return value in REPLY_LABELS or bare in REPLY_LABELS
 
 
 def maintenance_save():
@@ -10670,6 +10805,26 @@ def roulette_multiplier(bet, number):
     return 0
 
 
+ROULETTE_LAST = {}
+
+def roulette_pick(pool, uid=None, keep=3):
+    """Берёт число из пула, не повторяя те, что выпадали последними."""
+    pool = list(pool)
+    if not pool:
+        return 0
+    if uid is not None and len(pool) > 1:
+        recent = ROULETTE_LAST.get(int(uid), [])
+        fresh = [n for n in pool if n not in recent]
+        if fresh:
+            pool = fresh
+    pick = random.choice(pool)
+    if uid is not None:
+        recent = ROULETTE_LAST.setdefault(int(uid), [])
+        recent.append(pick)
+        del recent[:-keep]
+    return pick
+
+
 def roulette_spin(bet, uid=None):
     winners = [n for n in range(37) if roulette_multiplier(bet, n)]
     # зеро в проигрышные спины не подмешиваем — оно падает только своей ставкой
@@ -10677,7 +10832,7 @@ def roulette_spin(bet, uid=None):
     if not winners:
         return random.randint(0, 36)
     if not losers:
-        return random.choice(winners)
+        return roulette_pick(winners, uid)
     kind = "zero" if bet == ("straight", 0) else bet[0]
     chance = ROULETTE_CHANCES.get(kind, ROULETTE_WIN_CHANCE)
     if kind == "range":
@@ -10708,8 +10863,8 @@ def roulette_spin(bet, uid=None):
             elif kind in ("range", "row"):
                 chance = slot_chance
     if random.random() < chance:
-        return random.choice(winners)
-    return random.choice(losers)
+        return roulette_pick(winners, uid)
+    return roulette_pick(losers, uid)
 
 
 def roulette_say(message, text=None):
@@ -13075,6 +13230,39 @@ def adm_ask_target(chat_id, uid, action):
     bot.send_message(chat_id, "\u041d\u0430\u043f\u0438\u0448\u0438 @\u043d\u0438\u043a \u0438\u043b\u0438 ID \u0438\u0433\u0440\u043e\u043a\u0430.", reply_markup=adm_keyboard())
 
 
+def maint_switch(chat_id, turn_on):
+    MAINTENANCE["on"] = bool(turn_on)
+    maintenance_save()
+    if turn_on:
+        bot.send_message(
+            chat_id,
+            "⏸ Бот выключен "
+            "для игроков. "
+            "Балансы зафиксированы "
+            "и выгружены. "
+            "Теперь /bak, потом /on.")
+    else:
+        bot.send_message(
+            chat_id,
+            "▶️ Бот снова "
+            "работает для всех. "
+            "База сохранена.")
+
+
+@bot.message_handler(commands=["off"])
+def cmd_off(message):
+    if not (is_owner(message.from_user.id) or message.from_user.id in admins):
+        return
+    maint_switch(message.chat.id, True)
+
+
+@bot.message_handler(commands=["on"])
+def cmd_on(message):
+    if not (is_owner(message.from_user.id) or message.from_user.id in admins):
+        return
+    maint_switch(message.chat.id, False)
+
+
 @bot.message_handler(commands=['adm'])
 def cmd_adm(message):
     uid = message.from_user.id
@@ -13105,6 +13293,13 @@ def cmd_adm(message):
                 "\u25b6\ufe0f \u0411\u043e\u0442 \u0441\u043d\u043e\u0432\u0430 "
                 "\u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442 \u0434\u043b\u044f \u0432\u0441\u0435\u0445. "
                 "\u0411\u0430\u0437\u0430 \u0441\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0430.")
+        return
+
+    if _arg in ("update", "upd", "\u043e\u0431\u043d\u043e\u0432\u0430"):
+        bot.send_message(message.chat.id,
+                         "\U0001f504 Проверяю обновление кода…")
+        threading.Thread(target=self_update_check,
+                         args=(message.chat.id,), daemon=True).start()
         return
 
     if in_group(message):
@@ -13962,9 +14157,6 @@ def shop_menu_markup():
                                    callback_data="shop:pets"))
     markup.row(types.InlineKeyboardButton("\U0001f6d2 \u0420\u044b\u043d\u043e\u043a",
                                           callback_data="shop:resale"))
-    markup.row(types.InlineKeyboardButton(
-        "\U0001f3e0 \u041a\u0430\u0441\u0442\u043e\u043c \u0434\u043e\u043c\u0430",
-        callback_data="shop:chouse"))
     return markup
 
 def skin_purchase_note(uid, code):
@@ -14945,6 +15137,14 @@ def resale_sorted(kind="normal"):
     lots = []
     for lot in resale:
         lot_type = lot.get("kind") or lot_kind(lot["code"])
+        if lot_type == "house":
+            code = lot["code"]
+            if is_burned(code):
+                continue
+            if not lot.get("seller") and code in house_owned.values():
+                continue
+            lots.append(lot)
+            continue
         if lot_type == "pet":
             # кастом петы продаёт бот, обычные — игроки
             if kind == "npet" and lot.get("seller"):
@@ -15085,8 +15285,9 @@ def resale_menu_markup():
                                           callback_data="rss:custom"),
                types.InlineKeyboardButton("\U0001f43e \u041a\u0430\u0441\u0442\u043e\u043c \u043f\u0435\u0442\u044b",
                                           callback_data="rss:pets"))
-    markup.row(types.InlineKeyboardButton("\U0001f3e0 \u041a\u0430\u0441\u0442\u043e\u043c \u0434\u043e\u043c\u0430",
-                                          callback_data="rss:houses"))
+    if resale_sorted("house"):
+        markup.row(types.InlineKeyboardButton("\U0001f3e0 \u041a\u0430\u0441\u0442\u043e\u043c \u0434\u043e\u043c\u0430",
+                                              callback_data="rss:houses"))
     return markup
 
 
@@ -15420,22 +15621,27 @@ def trade_code():
     return trade_seq
 
 
-def trade_part(skin, money, house=None, pet=None):
+def trade_part(skin, money, house=None, pet=None, pets=None):
+    """Что сторона отдаёт — каждый предмет с новой строки."""
     items = []
-    pet_obj = pet_by_code(pet) if pet else None
-    if pet_obj:
-        items.append("{} {}".format(pet_obj["emoji"], pet_obj["name"]))
+    pet_codes = list(pets or [])
+    if pet and pet not in pet_codes:
+        pet_codes.insert(0, pet)
+    skin_obj = skin_by_code(skin) if skin else None
+    if skin_obj:
+        items.append("{} {}".format(skin_obj["emoji"], skin_obj["name"]))
+    if money:
+        items.append("\U0001f4b0 ${}".format(dotted(money)))
+    for code in pet_codes:
+        pet_obj = pet_by_code(code)
+        if pet_obj:
+            items.append("{} {}".format(pet_obj["emoji"], pet_obj["name"]))
     house_obj = house_by_code(house) if house else None
     if house_obj:
         items.append("\U0001f3e0 {}".format(house_obj["name"]))
     elif house:
         items.append("\U0001f3e0 \u0424\u043e\u043d")
-    skin_obj = skin_by_code(skin) if skin else None
-    if skin_obj:
-        items.append("{} {}".format(skin_obj["emoji"], skin_obj["name"]))
-    if money:
-        items.append("${}".format(dotted(money)))
-    return ", ".join(items) if items else "\u2014"
+    return "\n".join(items) if items else "\u2014"
 
 
 def trade_status(uid, ok):
@@ -15466,12 +15672,12 @@ def trade_text(trade, viewer):
     key = "a" if viewer == a else "b"
     okey = "b" if viewer == a else "a"
     mine = (trade.get(key + "_skin"), trade.get(key + "_money") or 0,
-            trade.get(key + "_house"), trade.get(key + "_pet"))
+            trade.get(key + "_house"), None, list(trade_my_pets(trade, viewer)))
     theirs = (trade.get(okey + "_skin"), trade.get(okey + "_money") or 0,
-              trade.get(okey + "_house"), trade.get(okey + "_pet"))
+              trade.get(okey + "_house"), None, list(trade_other_pets(trade, viewer)))
 
-    def side(skin, money, house, pet):
-        return trade_part(skin, money, house, pet) or "\u043f\u0443\u0441\u0442\u043e"
+    def side(skin, money, house, pet, pets=None):
+        return trade_part(skin, money, house, pet, pets) or "\u043f\u0443\u0441\u0442\u043e"
 
     lines = ["\U0001f91d \u041e\u0431\u043c\u0435\u043d \u0441 {}".format(name_link(other)), ""]
     if stage == "final":
@@ -15494,6 +15700,27 @@ def trade_skins(trade, viewer):
 
 def trade_button(text, data):
     return types.InlineKeyboardButton(text, callback_data=data)
+
+
+def trade_side_pets(trade, side):
+    """Петы, которые сторона отдаёт. Старое поле a_pet/b_pet тоже понимаем."""
+    key = side + "_pets"
+    pets = trade.get(key)
+    if pets is None:
+        pets = []
+        old = trade.get(side + "_pet")
+        if old:
+            pets.append(old)
+        trade[key] = pets
+    return pets
+
+
+def trade_my_pets(trade, viewer):
+    return trade_side_pets(trade, "a" if viewer == trade["a"] else "b")
+
+
+def trade_other_pets(trade, viewer):
+    return trade_side_pets(trade, "b" if viewer == trade["a"] else "a")
 
 
 def trade_markup(trade, viewer):
@@ -15541,28 +15768,55 @@ def trade_markup(trade, viewer):
         return markup
 
     if view == "pets":
-        called_pet = trade.get("a_pet" if viewer == trade["a"] else "b_pet")
-        my_pets = player_pets(viewer)
-        for my_pet in my_pets:
-            label = "{} {}".format(my_pet["emoji"], my_pet["name"])
-            if called_pet == my_pet["code"]:
+        chosen_pets = trade_side_pets(trade, "a" if viewer == trade["a"] else "b")
+        codes = [code for code in pet_list(viewer) if pet_by_code(code)]
+        pages = max(1, (len(codes) + TRADE_PAGE_SIZE - 1) // TRADE_PAGE_SIZE)
+        page = max(0, min(trade.setdefault("pet_page", {}).get(viewer, 0), pages - 1))
+        for code in codes[page * TRADE_PAGE_SIZE:(page + 1) * TRADE_PAGE_SIZE]:
+            pet = pet_by_code(code)
+            label = "{} {}".format(pet["emoji"], pet["name"])
+            if code in chosen_pets:
                 label += " \u2705"
-            markup.row(trade_button(label, "trd:pet:{}:{}".format(tid, my_pet["code"])))
-        if not my_pets:
+            markup.row(trade_button(label, "trd:pet:{}:{}".format(tid, code)))
+        if not codes:
             markup.row(trade_button("\u041f\u0435\u0442\u043e\u0432 \u043d\u0435\u0442",
                                     "trd:men:{}".format(tid)))
+        nav = []
+        if page > 0:
+            nav.append(trade_button("\u2b05\ufe0f", "trd:pp:{}:{}".format(tid, page - 1)))
+        nav.append(trade_button("{}/{}".format(page + 1, pages), "trd:men:{}".format(tid)))
+        if page + 1 < pages:
+            nav.append(trade_button("\u27a1\ufe0f", "trd:pp:{}:{}".format(tid, page + 1)))
+        markup.row(*nav)
         markup.row(trade_button("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
                                 "trd:men:{}".format(tid)))
         return markup
 
+
     markup.row(trade_button("\U0001f455 \u0422\u0432\u043e\u0438 \u0432\u0435\u0449\u0438", "trd:inv:{}".format(tid)),
                trade_button("\U0001f4b0 \u0414\u0435\u043d\u044c\u0433\u0438", "trd:mon:{}".format(tid)))
-    chosen_pet = trade.get("a_pet" if viewer == trade["a"] else "b_pet")
+    chosen_pets = trade_side_pets(trade, "a" if viewer == trade["a"] else "b")
     pet_label = "\u2795 \u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u043f\u0435\u0442\u0430"
-    chosen_pet_obj = pet_by_code(chosen_pet) if chosen_pet else None
-    if chosen_pet_obj:
-        pet_label = "{} {} \u2705".format(chosen_pet_obj["emoji"],
-                                         chosen_pet_obj["name"])
+    if chosen_pets:
+        pet_names = []
+        for code in chosen_pets:
+            obj = pet_by_code(code)
+            if obj:
+                pet_names.append(obj["name"])
+        if pet_names:
+            # на кнопке — сами названия петов, длинный список подрезаем
+            text_part = ""
+            shown = 0
+            for name in pet_names:
+                piece = (", " if text_part else "") + name
+                if shown and len(text_part) + len(piece) > 40:
+                    break
+                text_part += piece
+                shown += 1
+            left = len(pet_names) - shown
+            if left:
+                text_part += " +{}".format(left)
+            pet_label = "\U0001f43e {} \u2705".format(text_part)
     markup.row(trade_button(pet_label, "trd:petv:{}".format(tid)))
     my_house = house_owned.get(viewer)
     if my_house:
@@ -15608,18 +15862,38 @@ def trade_send_fresh(trade):
                   flush=True)
 
 
+def trade_send_fresh_one(trade, uid):
+    """Свежий экран трейда только одному игроку — второй увидит обычное обновление."""
+    ref = trade.get("dm", {}).get(uid)
+    if ref:
+        try:
+            bot.delete_message(ref[0], ref[1])
+        except Exception:
+            pass
+    try:
+        sent = bot.send_message(uid, trade_text(trade, uid),
+                                reply_markup=trade_markup(trade, uid),
+                                parse_mode="HTML")
+        trade.setdefault("dm", {})[uid] = (uid, getattr(sent, "message_id", None))
+    except Exception as err:
+        print("TRADE FRESH ONE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
 def trade_finish_text(trade, title, note=None):
     a, b = trade["a"], trade["b"]
     lines = [title, ""]
     if note:
         lines.append(note)
         lines.append("")
-    lines.append("{} \u2192 {}".format(
+    lines.append("{} \u2192\n{}".format(
         name_link(a), trade_part(trade["a_skin"], trade["a_money"],
-                                 trade["a_house"])))
-    lines.append("{} \u2192 {}".format(
+                                 trade["a_house"],
+                                 pets=trade_side_pets(trade, "a"))))
+    lines.append("{} \u2192\n{}".format(
         name_link(b), trade_part(trade["b_skin"], trade["b_money"],
-                                 trade["b_house"])))
+                                 trade["b_house"],
+                                 pets=trade_side_pets(trade, "b"))))
     return "\n".join(lines)
 
 
@@ -15677,11 +15951,26 @@ def trade_problems(trade):
                 names.get(target, "\u043f\u043eлучател\u044c")))
 
     for who in ("a", "b"):
-        pet = trade.get(who + "_pet")
         owner = a if who == "a" else b
-        if pet and not has_pet(owner, pet):
-            problems.append("у {} уже нет этого питомца".format(
-                names.get(owner, "отправитель")))
+        target = b if who == "a" else a
+        given = list(trade_side_pets(trade, who))
+        for pet in given:
+            if not has_pet(owner, pet):
+                problems.append("у {} уже нет питомца {}".format(
+                    names.get(owner, "отправитель"),
+                    (pet_by_code(pet) or {}).get("name", pet)))
+        if given:
+            # место в шкафу у получателя: свои отданные петы освобождают полки,
+            # а если на нём не надет ни один пет — один можно носить бесплатно
+            outgoing = list(trade_side_pets(trade, "b" if who == "a" else "a"))
+            free = pet_slots_free(target)
+            free += len([code for code in outgoing
+                         if code in wardrobe.get(target, [])])
+            if not player_pets(target):
+                free += 1
+            if len(given) > free:
+                problems.append("у {} не хватит места в шкафу".format(
+                    names.get(target, "получатель")))
 
     if trade["a_skin"] and trade["a_skin"] not in owned_skins(a):
         problems.append("{} \u0443\u0436\u0435 \u043d\u0435 \u0432\u043b\u0430\u0434\u0435\u0435\u0442 \u0441\u043a\u0438\u043d\u043e\u043c".format(names.get(a, "\u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c")))
@@ -15708,7 +15997,7 @@ def trade_problems(trade):
 
     if not (trade["a_skin"] or trade["a_money"] or trade["b_skin"]
             or trade["b_money"] or a_house or b_house
-            or trade.get("a_pet") or trade.get("b_pet")):
+            or trade.get("a_pets") or trade.get("b_pets")):
         problems.append("\u0432 \u0442\u0440\u0435\u0439\u0434\u0435 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442")
 
     return problems
@@ -15749,7 +16038,8 @@ def trade_apply(trade):
     a, b = trade["a"], trade["b"]
     a_skin, b_skin = trade["a_skin"], trade["b_skin"]
     a_house, b_house = trade["a_house"], trade["b_house"]
-    a_pet, b_pet = trade.get("a_pet"), trade.get("b_pet")
+    a_pets = list(trade_side_pets(trade, "a"))
+    b_pets = list(trade_side_pets(trade, "b"))
     a_money, b_money = trade["a_money"], trade["b_money"]
 
     for uid, skin in ((a, a_skin), (b, b_skin)):
@@ -15762,9 +16052,11 @@ def trade_apply(trade):
         if skin in wardrobe.get(uid, []):
             wardrobe[uid].remove(skin)
 
-    for uid, pet in ((a, a_pet), (b, b_pet)):
-        if pet:
+    for uid, pets in ((a, a_pets), (b, b_pets)):
+        for pet in pets:
             pet_remove(uid, pet)
+            if pet in wardrobe.get(uid, []):
+                wardrobe[uid].remove(pet)
 
     for uid, house in ((a, a_house), (b, b_house)):
         if house and house_owned.get(uid) == house:
@@ -15791,9 +16083,12 @@ def trade_apply(trade):
         else:
             skin_now[uid] = skin
 
-    for uid, pet in ((b, a_pet), (a, b_pet)):
-        if pet:
+    for uid, pets in ((b, a_pets), (a, b_pets)):
+        for pet in pets:
             pet_take(uid, pet)
+            stored = wardrobe.setdefault(uid, [])
+            if len(stored) < wardrobe_capacity(uid):
+                stored.append(pet)
 
     if b_house:
         house_owned[a] = b_house
@@ -15899,7 +16194,7 @@ def on_trade(message):
     trade = {"id": trade_code(), "chat_id": chat_id, "a": uid, "b": target,
              "stage": "invite", "a_skin": None, "a_money": 0,
              "a_house": None, "b_skin": None, "b_money": 0,
-             "b_house": None, "a_pet": None, "b_pet": None,
+             "b_house": None, "a_pets": [], "b_pets": [],
              "a_ok": False, "b_ok": False,
              "dm": {}, "chat_ref": None, "timer": None,
              "view": {}, "page": {}}
@@ -15990,7 +16285,7 @@ def on_trade_callback(call):
 
     if trade["stage"] == "final":
         if action in ("skn", "mon", "hse", "inv", "pg", "men", "petv", "pet",
-                        "add"):
+                        "pp", "add"):
             if trade.get("timer") is not None:
                 try:
                     trade["timer"].cancel()
@@ -16031,6 +16326,17 @@ def on_trade_callback(call):
         trade_render(trade)
         return
 
+    if action == "pp":
+        try:
+            page = int(parts[3]) if len(parts) > 3 else 0
+        except Exception:
+            page = 0
+        trade.setdefault("view", {})[uid] = "pets"
+        trade.setdefault("pet_page", {})[uid] = max(0, page)
+        bot.answer_callback_query(call.id)
+        trade_render(trade)
+        return
+
     if action == "pg":
         try:
             page = int(parts[3]) if len(parts) > 3 else 0
@@ -16050,14 +16356,16 @@ def on_trade_callback(call):
                                                 "\u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442.")
             return
         key = "a" if uid == trade["a"] else "b"
-        if trade.get(key + "_pet") == code:
-            trade[key + "_pet"] = None
+        chosen = trade_side_pets(trade, key)
+        if code in chosen:
+            chosen.remove(code)
             bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
         else:
-            trade[key + "_pet"] = code
+            chosen.append(code)
             bot.answer_callback_query(call.id, "\u0412\u044b\u0431\u0440\u0430\u043d\u043e")
         trade[key + "_ok"] = False
-        trade.setdefault("view", {})[uid] = "menu"
+        # остаёмся в списке петов: галочка видна, можно выбрать ещё
+        trade.setdefault("view", {})[uid] = "pets"
         trade_render(trade)
         return
 
@@ -16145,6 +16453,14 @@ def on_trade_money(message):
     else:
         trade["b_money"] = int(amount)
         trade["b_ok"] = False
+    # показываем, что именно поставил: себе — новое сообщение, второму — обновление
+    try:
+        bot.send_message(uid, "\U0001f4b0 \u0422\u044b \u043f\u043e\u0441\u0442\u0430\u0432\u0438\u043b ${}.".format(
+            dotted(int(amount))))
+    except Exception as err:
+        print("TRADE MONEY NOTE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    trade_send_fresh_one(trade, uid)
     trade_render(trade)
 
 
@@ -19943,6 +20259,8 @@ def maintenance_notice(msg, call):
         reply_to = getattr(msg, "message_id", None)
     if chat_id is None:
         return
+    print("MAINT NOTICE: chat={} source={}".format(
+        chat_id, "button" if call is not None else "text"), flush=True)
     try:
         if reply_to and _is_group_chat_id(chat_id):
             _inner_send_message(chat_id, text,
@@ -19954,7 +20272,130 @@ def maintenance_notice(msg, call):
             type(err).__name__, err), flush=True)
 
 
+FLOOD_WINDOW = 1.0      # окно: одна секунда
+FLOOD_LIMIT = 3         # больше трёх действий в секунду — стоп
+FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
+
+_flood_hits = {}
+_flood_warned = {}
+
+
+def _flood_private_only(chat_type):
+    return (chat_type or "") == "private"
+
+
+def _flood_filter(updates):
+    """Только в лс: если игрок сыплет командами и кнопками — просим сбавить."""
+    fresh = []
+    now = time.time()
+    for update in updates:
+        msg = getattr(update, "message", None)
+        call = getattr(update, "callback_query", None)
+        chat = None
+        uid = None
+        if msg is not None:
+            chat = getattr(msg, "chat", None)
+            user = getattr(msg, "from_user", None)
+            uid = getattr(user, "id", None)
+        elif call is not None:
+            chat = getattr(call, "message", None)
+            chat = getattr(chat, "chat", None) if chat is not None else None
+            user = getattr(call, "from_user", None)
+            uid = getattr(user, "id", None)
+        if uid is None or chat is None:
+            fresh.append(update)
+            continue
+        if not _flood_private_only(getattr(chat, "type", "")):
+            fresh.append(update)
+            continue
+        uid = int(uid)
+        hits = _flood_hits.setdefault(uid, [])
+        hits[:] = [ts for ts in hits if now - ts < FLOOD_WINDOW]
+        if len(hits) >= FLOOD_LIMIT:
+            last = _flood_warned.get(uid, 0)
+            if now - last >= FLOOD_WARN_GAP:
+                _flood_warned[uid] = now
+                try:
+                    if call is not None:
+                        bot.answer_callback_query(call.id)
+                    _inner_send_message(
+                        chat.id,
+                        "\u23f3 \u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
+                        "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 "
+                        "\u0435\u0449\u0451 \u0440\u0430\u0437.")
+                except Exception as err:
+                    print("FLOOD WARN FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+            continue
+        hits.append(now)
+        fresh.append(update)
+    if len(_flood_hits) > 3000:
+        _flood_hits.clear()
+    return fresh
+
+
+_CB_LAST = {}
+
+
+def _dedupe_callbacks(updates):
+    """Двойное нажатие одной кнопки за <0.7 сек не выполняется дважды."""
+    fresh = []
+    now = time.time()
+    for update in updates:
+        call = getattr(update, "callback_query", None)
+        if call is None:
+            fresh.append(update)
+            continue
+        uid = getattr(getattr(call, "from_user", None), "id", None)
+        data = getattr(call, "data", None) or ""
+        inner = getattr(call, "message", None)
+        mid = getattr(inner, "message_id", None) if inner is not None else None
+        key = (uid, data, mid)
+        last = _CB_LAST.get(key)
+        if last is not None and now - last < 0.7:
+            try:
+                bot.answer_callback_query(call.id)
+            except Exception:
+                pass
+            continue
+        _CB_LAST[key] = now
+        if len(_CB_LAST) > 3000:
+            _CB_LAST.clear()
+        fresh.append(update)
+    return fresh
+
+
+_NOTICED_UPDATES = set()
+
+
+def _maint_advance_offset(updates):
+    """Двигаем offset сами: telebot делает это внутри process_new_updates,
+    а мы оттуда выходим раньше — иначе одни и те же апдейты идут по кругу."""
+    try:
+        for update in updates:
+            number = getattr(update, "update_id", None)
+            if number is not None and number > bot.last_update_id:
+                bot.last_update_id = number
+    except Exception as err:
+        print("MAINT OFFSET FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+def _maint_notice_once(update, msg, call):
+    number = getattr(update, "update_id", None)
+    if number is not None:
+        if number in _NOTICED_UPDATES:
+            return False
+        _NOTICED_UPDATES.add(number)
+        if len(_NOTICED_UPDATES) > 5000:
+            _NOTICED_UPDATES.clear()
+    maintenance_notice(msg, call)
+    return True
+
+
 def process_updates_with_maintenance(updates):
+    updates = _dedupe_callbacks(updates)
+    updates = _flood_filter(updates)
     if not MAINTENANCE["on"]:
         return _orig_process_updates(updates)
     allowed = []
@@ -19977,11 +20418,12 @@ def process_updates_with_maintenance(updates):
                 and getattr(call.message, "chat", None) is not None:
             chat_id = call.message.chat.id
         if call is not None:
-            maintenance_notice(None, call)
+            _maint_notice_once(update, None, call)
             continue
         if not maint_is_command(msg):
             continue
-        maintenance_notice(msg, None)
+        _maint_notice_once(update, msg, None)
+    _maint_advance_offset(updates)
     if not allowed:
         return
     return _orig_process_updates(allowed)
@@ -20035,6 +20477,10 @@ if __name__ == "__main__":
         threading.Thread(target=gh_loop, daemon=True).start()
         print("GH SYNC: включена синхронизация базы с {}".format(GH_REPO),
               flush=True)
+    if GH_TOKEN and UPDATE_SECONDS > 0:
+        threading.Thread(target=self_update_loop, daemon=True).start()
+        print("SELF UPDATE: проверка кода из {} раз в {} сек".format(
+            UPDATE_REPO, UPDATE_SECONDS), flush=True)
     try:
         bot.polling(non_stop=True, skip_pending=True)
     except Exception as err:
