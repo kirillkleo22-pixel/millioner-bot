@@ -1699,7 +1699,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war571"
+BUILD = "2026-11-28 war572"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2985,7 +2985,7 @@ def donate_shop_markup():
         "💎 VIP на {} дней — {}₽".format(VIP_DAYS, VIP_PRICE_RUB),
         callback_data="don:vip"))
     keyboard.row(types.InlineKeyboardButton(
-        "⭐ VIP за {} звезды".format(VIP_STARS), callback_data="don:vipstar"))
+        "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
     return keyboard
 
 
@@ -3033,7 +3033,7 @@ DONATE_OWNER_ID = 5162726919
 
 VIP_PRICE_RUB = 65
 VIP_DAYS = 30
-VIP_STARS = 43
+VIP_STARS = 40
 vip_until = globals().get("vip_until") or {}
 
 
