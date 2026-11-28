@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war591"
+BUILD = "2026-11-29 war592"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3016,35 +3016,113 @@ DAILY_DM = 50
 DAILY_MONEY = DAILY_DM * 10 ** 9
 
 
+def daily_left(uid):
+    """Сколько ещё можно забрать сегодня (мк)."""
+    today = datetime.now(MSK).date().isoformat()
+    item = daily_claim.get(uid)
+    if isinstance(item, dict):
+        if item.get("date") != today:
+            return DAILY_DM
+        try:
+            return max(0, int(item.get("left", 0)))
+        except Exception:
+            return 0
+    # старый формат: просто дата
+    if item == today:
+        return 0
+    return DAILY_DM
+
+
+def daily_take(uid, left):
+    today = datetime.now(MSK).date().isoformat()
+    daily_claim[uid] = {"date": today, "left": int(left)}
+
+
+def daily_parse_amount(raw):
+    """Сумма из текста: 25мк / 25 мк / 25 / все / всё. None — не понял."""
+    low = (raw or "").strip().lower().replace("\u00a0", " ")
+    if not low:
+        return None
+    if low.strip() in ("все", "всё", "all", "остаток"):
+        return "all"
+    digits = ""
+    for ch in low:
+        if ch.isdigit():
+            digits += ch
+        elif digits:
+            break
+    if not digits:
+        return None
+    try:
+        return int(digits)
+    except Exception:
+        return None
+
+
 def daily_give(message):
     uid = message.from_user.id
-    chat_id = message.chat.id
     if uid not in names:
         reply_no_kb(message, go_to_dm())
         return
     if not vip_active(uid):
         reply_no_kb(
             message,
-            "💎 Выдача 50мк доступна только с VIP.\n"
+            "💎 Выдача доступна только с VIP.\n"
             "Купить: меню → 💎 Донат → «VIP на {} дней — {}₽».".format(
                 VIP_DAYS, VIP_PRICE_RUB))
         return
-    today = datetime.now(MSK).date().isoformat()
-    if daily_claim.get(uid) == today:
+
+    left = daily_left(uid)
+    text = (message.text or "").strip()
+    for word in ("выдать", "выдать мне", "забрать", "забрать мне",
+                 "/выдать", "/забрать", "мне", "мк"):
+        text = text.lower().replace(word, " ")
+    want = daily_parse_amount(text)
+
+    if want is None:
         reply_no_kb(
             message,
-            "⏳ Ты уже забирал сегодня.\n"
-            "Следующий раз — после 00:00 по МСК.")
+            "🎁 Сколько выдать?\n"
+            "Напиши сумму от 1 до {}мк, например: «выдать 25мк»\n"
+            "Доступно сегодня: {}мк.".format(DAILY_DM, left))
         return
-    daily_claim[uid] = today
-    balances[uid] = int(balances.get(uid, 0)) + DAILY_MONEY
+
+    if want == "all":
+        want = left
+
+    if left <= 0:
+        reply_no_kb(
+            message,
+            "⏳ На сегодня лимит исчерпан.\n"
+            "Следующая выдача — после 00:00 по МСК.")
+        return
+
+    if want > left:
+        reply_no_kb(
+            message,
+            "Ты можешь вывести: {}мк\n"
+            "Столько осталось от дневных {}мк.".format(left, DAILY_DM))
+        return
+
+    if want < 1:
+        reply_no_kb(
+            message,
+            "Ты можешь вывести: {}мк\n"
+            "Минимальная сумма — 1мк.".format(left))
+        return
+
+    left -= want
+    daily_take(uid, left)
+    amount = int(want) * 10 ** 9
+    balances[uid] = int(balances.get(uid, 0)) + amount
     save_data()
+    tail = ("Остаток на сегодня: {}мк.".format(left) if left > 0
+            else "На сегодня лимит исчерпан — приходи после 00:00 по МСК.")
     bot.reply_to(
         message,
         "🎁 Ты забрал {}мк (${})\n"
-        "Твой баланс ${}\n\n"
-        "Следующий раз — после 00:00 по МСК.".format(
-            DAILY_DM, dotted(DAILY_MONEY), dotted(balances.get(uid, 0))),
+        "Твой баланс ${}\n\n{}".format(
+            want, dotted(amount), dotted(balances.get(uid, 0)), tail),
         parse_mode="HTML")
 
 
@@ -3053,11 +3131,8 @@ def cmd_daily(message):
     daily_give(message)
 
 
-@bot.message_handler(func=lambda m: (m.text or "").strip().lower() in (
-    "выдать 50мк", "выдать 50 мк", "выдать мне 50мк", "выдать мне 50 мк",
-    "забрать 50мк", "забрать 50 мк",
-    "выдать все", "выдать всё", "выдать мне все", "выдать мне всё",
-    "забрать все", "забрать всё"))
+@bot.message_handler(func=lambda m: (m.text or "").strip().lower().startswith(
+    ("выдать", "забрать")))
 def on_daily_word(message):
     daily_give(message)
 
@@ -3109,7 +3184,7 @@ def donate_shop_caption(page=0):
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
-                "• команда «выдать 50мк»\n\n").format(
+                "• «выдать» до 50мк в день\n\n").format(
                     VIP_DAYS, VIP_PRICE_RUB)
     else:
         body = ("🛒 Пополнение мк\n"
@@ -3602,7 +3677,7 @@ def on_donate_action(call):
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
-                "• команда «выдать 50мк»\n\n"
+                "• «выдать» до 50мк в день\n\n"
                 "Переведи {}₽ на карту:\n"
                 "<code>{}</code>\n\n"
                 "Или оплати звёздами Telegram — {}⭐.\n"
