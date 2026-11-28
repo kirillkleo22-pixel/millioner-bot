@@ -670,6 +670,8 @@ def load_data():
             since_store[int(uid)] = float(ts)
         except Exception:
             continue
+    for uid in list(names.keys()):
+        since_store.setdefault(int(uid), time.time())
     for uid, balance in data.get("balances", {}).items():
         balances[int(uid)] = int(balance)
     for uid, uname in data.get("usernames", {}).items():
@@ -1629,6 +1631,10 @@ def register(user):
 
 def refresh_username(user):
     remember_username(user)
+    # дата первого входа: запоминаем при любой активности
+    uid = getattr(user, "id", None)
+    if uid is not None:
+        player_since.setdefault(int(uid), time.time())
 
 
 def escape_html(text):
@@ -1671,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war533"
+BUILD = "2026-11-28 war534"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
