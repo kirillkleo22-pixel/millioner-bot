@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war536"
+BUILD = "2026-11-28 war538"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19849,24 +19849,27 @@ def on_exit_text(message):
 # ---------- игра в числа ----------
 
 number_games = []
+number_seq = 0
 NUMBER_MIN = 1
 NUMBER_MIN_LIMIT = 3
 NUMBER_MAX = 1000
 NUMBER_LIFETIME = 3600
 
 
-def number_games_of(chat_id):
-    """Активные игры чата; просроченные сгорают и удаляются."""
+def number_games_alive():
+    """Активные игры всех чатов; просроченные убираем."""
     now = time.time()
-    alive = []
-    for game in number_games:
-        if float(game.get("until", 0) or 0) <= now:
-            continue
-        alive.append(game)
+    alive = [game for game in number_games
+             if float(game.get("until", 0) or 0) > now]
     if len(alive) != len(number_games):
         number_games[:] = alive
         save_data()
-    return [game for game in alive if int(game["chat"]) == int(chat_id)]
+    return alive
+
+
+def number_games_of(chat_id):
+    return [game for game in number_games_alive()
+            if int(game["chat"]) == int(chat_id)]
 
 
 def number_info_text():
@@ -19893,10 +19896,17 @@ def number_games_text(chat_id):
     if not games:
         return number_info_text()
     lines = ["🔢 Активные игры «число» в этом чате ({}):".format(len(games))]
-    for index, game in enumerate(games, start=1):
+    number = 0
+    for game in games:
+        if not int(game.get("prize", 0) or 0):
+            continue
+        number += 1
         lines.append("{}. диапазон {}-{} · приз ${} · загадал {}".format(
-            index, game["low"], game["high"], dotted(game["prize"]),
-            name_soft_link(game["creator"])))
+            number, game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
+            dotted(game.get("prize", 0)),
+            name_link_quiet(game["creator"])))
+    if number == 0:
+        return number_info_text()
     lines.append("")
     lines.append("Пиши число прямо в чат — угадаешь любое из них, "
                  "заберёшь его приз 💸")
@@ -19913,9 +19923,36 @@ def number_created_text(game):
                                      dotted(game["prize"])))
 
 
+def number_expire(chat_id, gid):
+    """Час прошёл — игра сгорает, деньги не возвращаются."""
+    game = None
+    for item in list(number_games):
+        if int(item.get("gid", 0)) == int(gid):
+            game = item
+            break
+    if game is None:
+        return
+    if float(game.get("until", 0) or 0) > time.time():
+        return
+    number_games.remove(game)
+    save_data()
+    try:
+        bot.send_message(
+            chat_id,
+            "⏰ Игра «число» (диапазон {}-{}, приз ${}, загадал {})\n"
+            "сгорела — никто не угадал число за час.".format(
+                game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
+                dotted(game.get("prize", 0)), name_link_quiet(game["creator"])),
+            parse_mode="HTML")
+    except Exception as err:
+        print("NUMBER EXPIRE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
 @bot.message_handler(func=lambda m: in_group(m)
                     and (m.text or "").strip().lower().startswith("число"))
 def on_number_command(message):
+    global number_seq
     uid = message.from_user.id
     chat_id = message.chat.id
     if uid not in names:
@@ -19952,12 +19989,19 @@ def on_number_command(message):
         return
 
     balances[uid] = int(balances.get(uid, 0)) - prize
+    number_seq += 1
     game = {"chat": int(chat_id), "creator": int(uid),
             "low": NUMBER_MIN, "high": limit,
             "number": random.randint(NUMBER_MIN, limit),
-            "prize": prize, "until": time.time() + NUMBER_LIFETIME}
+            "prize": prize, "until": time.time() + NUMBER_LIFETIME,
+            "gid": number_seq}
     number_games.append(game)
     save_data()
+
+    timer = threading.Timer(NUMBER_LIFETIME, number_expire,
+                            args=(int(chat_id), number_seq))
+    timer.daemon = True
+    timer.start()
 
     bot.reply_to(message, number_created_text(game), parse_mode="HTML")
 
@@ -19987,8 +20031,10 @@ def on_number_guess(message):
             save_data()
             bot.reply_to(
                 message,
-                "🎲 {} отгадал!\nЧисло {}\nОн получает: ${}".format(
-                    name_link(uid), value, dotted(prize)),
+                "🎉 {} угадал число {}.\nОн забирает ${}!\n\n"
+                "Твой баланс ${}.".format(
+                    name_link_quiet(uid), value, dotted(prize),
+                    dotted(balances.get(uid, 0))),
                 parse_mode="HTML")
             return
 
