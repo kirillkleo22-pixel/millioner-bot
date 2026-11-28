@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war541"
+BUILD = "2026-11-28 war542"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19895,7 +19895,7 @@ def number_games_text(chat_id):
     games = number_games_of(chat_id)
     if not games:
         return number_info_text()
-    lines = ["🔢 Активные игры «число» в этом чате ({}):".format(len(games))]
+    lines = ["🔢 Активные игры «число» в этом чате ({}):".format(len(games)), ""]
     number = 0
     for game in games:
         if not int(game.get("prize", 0) or 0):
