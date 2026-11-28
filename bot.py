@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war520"
+BUILD = "2026-11-28 war522"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13168,6 +13168,7 @@ DM_HEADER = "\u2757 \u0412\u0430\u043c \u043f\u0438\u0448\u0435\u0442 \u0430\u04
 ADM_PLAYERS = "👥 Игроки"
 ADM_MONEY = "\U0001f4b0 Деньги игрока"
 ADM_RESET = "♻️ Сбросить стату"
+ADM_DELSKIN = "🗑 Удалить скин"
 ADM_EXIT = "Выйти"
 
 
@@ -13185,7 +13186,8 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_DM))
     keyboard.row(types.KeyboardButton(ADM_PLAYERS),
                  types.KeyboardButton(ADM_MONEY))
-    keyboard.row(types.KeyboardButton(ADM_RESET))
+    keyboard.row(types.KeyboardButton(ADM_RESET),
+                 types.KeyboardButton(ADM_DELSKIN))
     keyboard.row(types.KeyboardButton(ADM_EXIT))
     return keyboard
 
@@ -13449,7 +13451,7 @@ def on_adm_reset_cb(call):
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
                     and (m.text or "").strip() in (ADM_GIVE, ADM_WIPE, ADM_BAN,
-                                    ADM_UNBAN, ADM_MONEY))
+                                    ADM_UNBAN, ADM_MONEY, ADM_DELSKIN))
 def on_adm_action(message):
     uid = message.from_user.id
     text = (message.text or "").strip()
@@ -13460,6 +13462,7 @@ def on_adm_action(message):
         ADM_BAN: "ban",
         ADM_UNBAN: "unban",
         ADM_MONEY: "money",
+        ADM_DELSKIN: "delskin",
     }[text]
 
     adm_ask_target(message.chat.id, uid, action)
@@ -13731,6 +13734,132 @@ def on_adm_dm_cb(call):
     bot.send_message(chat_id, report, reply_markup=adm_keyboard())
 
 
+def adm_owned_skin_codes(uid):
+    """Все скины игрока: надетый и лежащие в шкафу, без повторов."""
+    codes = []
+    for code in list(owned_skins(uid)) + list(wardrobe.get(uid, [])) + \
+            [skin_now.get(uid)]:
+        code = str(code) if code else ""
+        if not code or code in codes:
+            continue
+        if skin_by_code(code) is None:
+            continue
+        codes.append(code)
+    return codes
+
+
+def adm_skin_name(code):
+    skin = skin_by_code(code)
+    return skin["name"] if skin else code
+
+
+def adm_skins_markup(owner, target):
+    markup = types.InlineKeyboardMarkup()
+    for code in adm_owned_skin_codes(target):
+        worn = " ✅" if str(skin_now.get(target)) == code else ""
+        markup.row(types.InlineKeyboardButton(
+            "🗑 {}{}".format(adm_skin_name(code), worn),
+            callback_data="admskin:{}:{}:{}".format(owner, target, code)))
+    return markup
+
+
+def send_adm_skins(chat_id, owner, target):
+    codes = adm_owned_skin_codes(target)
+    if not codes:
+        bot.send_message(chat_id,
+                         "🗑 У игрока {} нет скинов.".format(
+                             names.get(target, target)),
+                         reply_markup=adm_keyboard())
+        return
+    bot.send_message(
+        chat_id,
+        "🗑 Скины игрока {}\nЖми на скин, чтобы удалить его у игрока.".format(
+            name_soft_link(target)),
+        reply_markup=adm_skins_markup(owner, target),
+        parse_mode="HTML")
+
+
+def adm_remove_skin(target, code):
+    """Снимает скин с игрока: из шкафа, из списка и с тела."""
+    code = str(code)
+    removed = False
+    if code in owned_skins(target):
+        owned_skins(target).remove(code)
+        removed = True
+    stored = wardrobe.get(target, [])
+    if code in stored:
+        stored.remove(code)
+        removed = True
+    if str(skin_now.get(target)) == code:
+        skin_now.pop(target, None)
+        replaced = None
+        for other in adm_owned_skin_codes(target):
+            if other not in wardrobe.get(target, []):
+                replaced = other
+                break
+        if replaced:
+            skin_now[target] = replaced
+        removed = True
+    if removed:
+        save_data()
+    return removed
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admskin:"))
+def on_adm_skin_del(call):
+    parts = (call.data or "").split(":")
+    if len(parts) < 4:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    try:
+        owner = int(parts[1])
+        target = int(parts[2])
+    except Exception:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    code = parts[3]
+
+    if call.from_user.id != owner or owner not in admins:
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    if target not in names:
+        bot.answer_callback_query(call.id, "Игрок не найден")
+        return
+
+    name = adm_skin_name(code)
+    if adm_remove_skin(target, code):
+        bot.answer_callback_query(call.id, "Удалено")
+        try:
+            bot.send_message(target,
+                             "🗑 Админ забрал у вас {}.".format(name))
+        except Exception:
+            pass
+    else:
+        bot.answer_callback_query(call.id, "Уже нет")
+
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+    codes = adm_owned_skin_codes(target)
+    if codes:
+        text = "🗑 Скины игрока {}\nЖми на скин, чтобы удалить его у игрока.".format(
+            name_soft_link(target))
+        try:
+            bot.edit_message_text(text, chat_id, message_id,
+                                  reply_markup=adm_skins_markup(owner, target),
+                                  parse_mode="HTML")
+        except Exception:
+            send_adm_skins(chat_id, owner, target)
+    else:
+        try:
+            bot.edit_message_text(
+                "🗑 У игрока {} больше нет скинов.".format(
+                    name_soft_link(target)),
+                chat_id, message_id, parse_mode="HTML")
+        except Exception:
+            bot.send_message(chat_id, "🗑 У игрока {} больше нет скинов.".format(
+                name_soft_link(target)))
+
+
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
                     and adm_step.get(m.from_user.id) == "target")
 def on_adm_target(message):
@@ -13766,6 +13895,11 @@ def on_adm_target(message):
         adm_step[uid] = "panel"
         bot.send_message(message.chat.id, adm_money_text(target),
                          reply_markup=adm_keyboard(), parse_mode="HTML")
+        return
+
+    if action == "delskin":
+        adm_step[uid] = "panel"
+        send_adm_skins(message.chat.id, uid, target)
         return
 
     adm_step[uid] = "panel"
@@ -16966,12 +17100,14 @@ def house_compose(code, variant, uid=None):
                         # машина заходит за человечка, но целиком влезает в кадр
                         if side == "left":
                             limit = char_x + int(cut.size[0] * 0.72)
-                            if pet_im.size[0] > limit:
-                                w2 = max(1, limit)
+                            # оставляем отступ от края кадра, чтобы не резало борт
+                            room = limit - 12
+                            if pet_im.size[0] > room:
+                                w2 = max(1, room)
                                 h2 = max(1, int(pet_im.size[1] * w2 /
                                                 float(pet_im.size[0])))
                                 pet_im = pet_im.resize((w2, h2), Image.LANCZOS)
-                            px_pos = max(0, limit - pet_im.size[0])
+                            px_pos = max(12, limit - pet_im.size[0])
                         else:
                             limit = char_x + int(cut.size[0] * 0.68)
                             px_pos = limit
