@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war534"
+BUILD = "2026-11-28 war535"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11777,7 +11777,12 @@ def played_text(uid):
     ts = (globals().get("player_since") or {}).get(int(uid))
     if not ts:
         return "1 день"
-    days = int((time.time() - float(ts)) // 86400)
+    # считаем по календарным дням МСК: смена наступает в 00:00
+    try:
+        started = datetime.fromtimestamp(float(ts), MSK).date()
+    except Exception:
+        return "1 день"
+    days = (datetime.now(MSK).date() - started).days + 1
     if days < 1:
         days = 1
     months = days // 30
