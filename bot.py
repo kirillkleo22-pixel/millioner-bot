@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war501"
+BUILD = "2026-11-28 war502"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20459,7 +20459,6 @@ def _flood_filter(updates, blocked=None):
         if uid in spam:
             print("FLOOD BATCH BLOCK: uid={} n={}".format(uid, counts[uid]),
                   flush=True)
-            _flood_stop.add(uid)
             _flood_hits.setdefault(uid, []).clear()
             if call is not None:
                 try:
@@ -20469,14 +20468,6 @@ def _flood_filter(updates, blocked=None):
             if blocked is not None:
                 blocked.append((uid, chat_id))
             continue
-        if uid in _flood_stop and not quiet:
-            print("FLOOD COOL: uid={}".format(uid), flush=True)
-            if call is not None:
-                try:
-                    bot.answer_callback_query(call.id)
-                except Exception:
-                    pass
-            continue
         hits = _flood_hits.setdefault(uid, [])
         hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
         if quiet:
@@ -20484,7 +20475,6 @@ def _flood_filter(updates, blocked=None):
         if len(hits) >= FLOOD_LIMIT:
             print("FLOOD BLOCK: uid={} hits={}".format(uid, len(hits)),
                   flush=True)
-            _flood_stop.add(uid)
             hits.clear()
             if call is not None:
                 try:
