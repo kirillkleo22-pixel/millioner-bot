@@ -1682,7 +1682,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war558"
+BUILD = "2026-11-28 war559"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3051,15 +3051,21 @@ def donate_pay_screen(chat_id, uid, dm):
             bot.edit_message_reply_markup(old[0], old[1], reply_markup=None)
         except Exception:
             pass
+    da_hint = (
+        "Через DonationAlerts — в сообщении доната укажи свой ID или @ник, "
+        "зачислю автоматически.\n\n"
+        if da_enabled() else
+        "Через DonationAlerts — после оплаты напиши мне в личку, "
+        "начислю вручную.\n\n")
     sent = bot.send_message(
         chat_id,
-        "\U0001f48e \u041a \u043e\u043f\u043b\u0430\u0442\u0435 {}\u20bd\n\n"
-        "\u0422\u044b \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u0448\u044c {}\u043c\u043a (${})\n\n"
-        "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
+        ("💎 К оплате {}₽\n\n"
+        "Ты покупаешь {}мк (${})\n\n"
+        "Переведи {}₽ на карту:\n"
         "<code>{}</code>\n\n"
-        "\u041f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u043d\u0430\u0447\u0438\u0441\u043b\u044e \u0434\u0435\u043d\u044c\u0433\u0438.\n"
-        "\u0427\u0435\u0440\u0435\u0437 DonationAlerts \u2014 \u0432 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0438 \u0434\u043e\u043d\u0430\u0442\u0430 \u0443\u043a\u0430\u0436\u0438 \u0441\u0432\u043e\u0439 ID \u0438\u043b\u0438 @\u043d\u0438\u043a, \u0437\u0430\u0447\u0438\u0441\u043b\u044e \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438.\n\n"
-        "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.".format(
+        "После перевода напиши мне в личку — начислю деньги.\n"
+        + da_hint +
+        "Или оплати звёздами Telegram — {}⭐.").format(
             dotted(rub), dm, dotted(donate_money(dm)), dotted(rub),
             donate_card_text(), donate_stars(dm)),
         reply_markup=keyboard, parse_mode="HTML")
@@ -21502,7 +21508,8 @@ seed_custom_lots()
 # ---------- автоплатежи DonationAlerts ----------
 
 DA_TOKEN = os.getenv("DA_TOKEN", "").strip()
-DA_URL = os.getenv("DA_URL", "").strip()
+DA_URL = os.getenv("DA_URL", "").strip() or \
+    "https://www.donationalerts.com/r/kirienko211"
 DA_API = "https://www.donation.alerts.com/api/v1/alerts/donations"
 DS_URL = os.getenv("DS_URL", "").strip()
 DA_POLL_SECONDS = 45
