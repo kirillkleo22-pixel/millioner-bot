@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war518"
+BUILD = "2026-11-28 war519"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16963,11 +16963,18 @@ def house_compose(code, variant, uid=None):
                                     float(im_pet.size[1])))
                     pet_im = im_pet.resize((w, height), Image.LANCZOS)
                     if pet.get("behind"):
-                        # машина заходит за человечка, но не заслоняет его
+                        # машина заходит за человечка, но целиком влезает в кадр
                         if side == "left":
-                            px_pos = char_x + int(cut.size[0] * 0.10) - pet_im.size[0]
+                            limit = char_x + int(cut.size[0] * 0.45)
+                            if pet_im.size[0] > limit:
+                                w2 = max(1, limit)
+                                h2 = max(1, int(pet_im.size[1] * w2 /
+                                                float(pet_im.size[0])))
+                                pet_im = pet_im.resize((w2, h2), Image.LANCZOS)
+                            px_pos = max(0, limit - pet_im.size[0])
                         else:
-                            px_pos = char_x + int(cut.size[0] * 0.68)
+                            limit = char_x + int(cut.size[0] * 0.68)
+                            px_pos = limit
                     else:
                         # широкие петы (машины) не должны вылезать за кадр
                         max_w = int(slot * 0.94)
