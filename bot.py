@@ -701,6 +701,9 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    da_store = globals().setdefault("da_seen", set())
+    for ident in data.get("da_seen") or []:
+        da_store.add(str(ident))
     games_store = globals().setdefault("number_games", [])
     for game in data.get("number_games", []) or []:
         try:
@@ -1225,6 +1228,8 @@ def save_data():
                 for k, items in business_owned.items()},
             "player_since": {str(k): int(v) for k, v in
                              (globals().get("player_since") or {}).items()},
+            "da_seen": sorted(str(x) for x in
+                              (globals().get("da_seen") or set())),
             "custom_burned": sorted(custom_burned),
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
@@ -1677,7 +1682,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war556"
+BUILD = "2026-11-28 war558"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3032,6 +3037,12 @@ def donate_pay_screen(chat_id, uid, dm):
         callback_data="don:star:{}".format(dm)))
     keyboard.row(types.InlineKeyboardButton(
         "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043d\u0435", url=donate_owner_url()))
+    if DS_URL:
+        keyboard.row(types.InlineKeyboardButton(
+            "\U0001f4b3 Donate.stream", url=DS_URL))
+    if DA_URL:
+        keyboard.row(types.InlineKeyboardButton(
+            "\U0001f4b3 DonationAlerts", url=DA_URL))
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f6df \u0422\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0430", url=SUPPORT_URL))
     old = donate_pay_msg.get(uid)
@@ -3046,7 +3057,8 @@ def donate_pay_screen(chat_id, uid, dm):
         "\u0422\u044b \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u0448\u044c {}\u043c\u043a (${})\n\n"
         "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
         "<code>{}</code>\n\n"
-        "\u041f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u043d\u0430\u0447\u0438\u0441\u043b\u044e \u0434\u0435\u043d\u044c\u0433\u0438.\n\n"
+        "\u041f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u043d\u0430\u0447\u0438\u0441\u043b\u044e \u0434\u0435\u043d\u044c\u0433\u0438.\n"
+        "\u0427\u0435\u0440\u0435\u0437 DonationAlerts \u2014 \u0432 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0438 \u0434\u043e\u043d\u0430\u0442\u0430 \u0443\u043a\u0430\u0436\u0438 \u0441\u0432\u043e\u0439 ID \u0438\u043b\u0438 @\u043d\u0438\u043a, \u0437\u0430\u0447\u0438\u0441\u043b\u044e \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438.\n\n"
         "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.".format(
             dotted(rub), dm, dotted(donate_money(dm)), dotted(rub),
             donate_card_text(), donate_stars(dm)),
@@ -21487,6 +21499,123 @@ atexit.register(shutdown_save)
 seed_custom_lots()
 
 
+# ---------- автоплатежи DonationAlerts ----------
+
+DA_TOKEN = os.getenv("DA_TOKEN", "").strip()
+DA_URL = os.getenv("DA_URL", "").strip()
+DA_API = "https://www.donation.alerts.com/api/v1/alerts/donations"
+DS_URL = os.getenv("DS_URL", "").strip()
+DA_POLL_SECONDS = 45
+da_seen = set()
+
+
+def da_enabled():
+    return bool(DA_TOKEN)
+
+
+def da_parse_uid(text, da_username):
+    """Кого пополнить: ищем ID Telegram, @ник или игровое имя в сообщении доната."""
+    raw = str(text or "")
+    for token in raw.replace(",", " ").replace(":", " ").split():
+        digits = "".join(ch for ch in token if ch.isdigit())
+        if len(digits) >= 5:
+            uid = int(digits)
+            if uid in names:
+                return uid
+    low = raw.lower()
+    for uid, uname in list(usernames.items()):
+        uname = str(uname or "").lower()
+        if uname and ("@" + uname) in low:
+            return int(uid)
+    for uid, name in list(names.items()):
+        name = str(name or "").strip().lower()
+        if len(name) >= 3 and name in low:
+            return int(uid)
+    return None
+
+
+def da_fetch():
+    req = urllib.request.Request(
+        "{}?limit=50".format(DA_API),
+        headers={"Authorization": "Bearer " + DA_TOKEN,
+                 "User-Agent": "MillionerBot",
+                 "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def da_credit(item):
+    rub = int(round(float(item.get("amount") or 0)))
+    text = item.get("message") or ""
+    who = item.get("username") or ""
+    dm = donate_dm_from_rubles(rub) if rub > 0 else 0
+    uid = da_parse_uid(text, who)
+    if uid is None or dm < 1:
+        for admin_id in set(admins) | set(OWNER_IDS):
+            try:
+                bot.send_message(
+                    admin_id,
+                    "💳 Донат DonationAlerts не зачислен\n"
+                    "Сумма: {}₽, от: {}\nСообщение: {}\n\n"
+                    "Начисли вручную: /adm → Выдать деньги.".format(
+                        rub, who or "-", text or "-"))
+            except Exception:
+                pass
+        print("DA CREDIT SKIP: rub={} uid={} text={}".format(rub, uid, text),
+              flush=True)
+        return
+    amount = dm * 10 ** 9
+    balances[uid] = int(balances.get(uid, 0)) + amount
+    save_data()
+    try:
+        bot.send_message(
+            uid,
+            "✅ Оплата через DonationAlerts прошла\n\n"
+            "{} ₽ → {}мк\n+${}\nТвой баланс ${}".format(
+                dotted(rub), dotted(dm), dotted(amount),
+                dotted(balances.get(uid, 0))),
+            reply_markup=main_keyboard(uid))
+    except Exception as err:
+        print("DA USER MSG FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    print("DA CREDIT OK: uid={} rub={} dm={}".format(uid, rub, dm), flush=True)
+
+
+def da_poll_once(first_run=False):
+    data = da_fetch()
+    items = data if isinstance(data, list) else data.get("data") or []
+    changed = False
+    for item in items:
+        try:
+            ident = str(item.get("id"))
+        except Exception:
+            continue
+        if not ident or ident in da_seen:
+            continue
+        da_seen.add(ident)
+        changed = True
+        if first_run:
+            continue
+        try:
+            da_credit(item)
+        except Exception as err:
+            print("DA CREDIT FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+    if changed:
+        save_data()
+
+
+def da_loop():
+    first = True
+    while True:
+        try:
+            da_poll_once(first_run=first)
+            first = False
+        except Exception as err:
+            print("DA POLL FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+        time.sleep(DA_POLL_SECONDS)
+
+
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
@@ -21499,6 +21628,9 @@ if __name__ == "__main__":
         threading.Thread(target=gh_loop, daemon=True).start()
         print("GH SYNC: включена синхронизация базы с {}".format(GH_REPO),
               flush=True)
+    if da_enabled():
+        threading.Thread(target=da_loop, daemon=True).start()
+        print("DA SYNC: автоплатежи DonationAlerts включены", flush=True)
     if GH_TOKEN and UPDATE_SECONDS > 0:
         threading.Thread(target=self_update_loop, daemon=True).start()
         print("SELF UPDATE: проверка кода из {} раз в {} сек".format(
