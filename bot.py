@@ -613,6 +613,7 @@ balances = {}
 usernames = {}
 last_bonus = {}
 donate_step = {}
+daily_claim = {}
 bonus_day = {}
 job_shifts = {}
 job_start = {}
@@ -750,6 +751,12 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    _daily = globals().setdefault("daily_claim", {})
+    for _k, _v in (data.get("daily_claim") or {}).items():
+        try:
+            _daily[int(_k)] = str(_v)
+        except Exception:
+            pass
     _vip = globals().setdefault("vip_until", {})
     for _k, _v in (data.get("vip_until") or {}).items():
         try:
@@ -1242,6 +1249,8 @@ def save_data():
     try:
         payload = {
             "saved_at": int(time.time()),
+            "daily_claim": {str(k): v for k, v in
+                            (globals().get("daily_claim") or {}).items()},
             "names": {str(k): v for k, v in names.items()},
             "balances": {str(k): v for k, v in balances.items()},
             "usernames": {str(k): v for k, v in usernames.items()},
@@ -1752,7 +1761,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war580"
+BUILD = "2026-11-29 war581"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3000,6 +3009,47 @@ def grant_bonus(message, now=None):
 
     _, caption, day = apply_bonus(uid, now)
     send_bonus_photo(message, caption, day)
+
+
+DAILY_DM = 50
+DAILY_MONEY = DAILY_DM * 10 ** 9
+
+
+def daily_give(message):
+    uid = message.from_user.id
+    chat_id = message.chat.id
+    if uid not in names:
+        reply_no_kb(message, go_to_dm())
+        return
+    today = datetime.now(MSK).date().isoformat()
+    if daily_claim.get(uid) == today:
+        reply_no_kb(
+            message,
+            "⏳ Ты уже забирал сегодня.\n"
+            "Следующий раз — после 00:00 по МСК.")
+        return
+    daily_claim[uid] = today
+    balances[uid] = int(balances.get(uid, 0)) + DAILY_MONEY
+    save_data()
+    bot.reply_to(
+        message,
+        "🎁 Ты забрал {}мк (${})\n"
+        "Твой баланс ${}\n\n"
+        "Следующий раз — после 00:00 по МСК.".format(
+            DAILY_DM, dotted(DAILY_MONEY), dotted(balances.get(uid, 0))),
+        parse_mode="HTML")
+
+
+@bot.message_handler(commands=["выдать", "забрать"])
+def cmd_daily(message):
+    daily_give(message)
+
+
+@bot.message_handler(func=lambda m: (m.text or "").strip().lower() in (
+    "выдать", "выдать 50мк", "выдать 50 мк", "забрать", "забрать 50мк",
+    "забрать 50 мк", "50мк выдать"))
+def on_daily_word(message):
+    daily_give(message)
 
 
 @bot.message_handler(commands=['bonus'])
