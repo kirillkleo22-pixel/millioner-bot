@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war503"
+BUILD = "2026-11-28 war504"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10857,7 +10857,9 @@ def roulette_spin(bet, uid=None):
             pass
     if uid is not None:
         # считаем все деньги: карман + банк + милликоины, иначе их прячут в банк
-        bank_capital = (int(accounts.get(int(uid), 0))
+        # для самого низкого уровня считаем всё: карман + банк + бизнесы
+        bank_capital = (int(balances.get(int(uid), 0))
+                        + int(accounts.get(int(uid), 0))
                         + int(biz_capital(uid)))
         wallet = (int(balances.get(int(uid), 0))
                   + int(accounts.get(int(uid), 0))
