@@ -692,6 +692,17 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    games_store = globals().setdefault("number_games", [])
+    for game in data.get("number_games", []) or []:
+        try:
+            games_store.append({"chat": int(game["chat"]),
+                                "creator": int(game["creator"]),
+                                "low": int(game.get("low", 0)),
+                                "high": int(game["high"]),
+                                "number": int(game["number"]),
+                                "prize": int(game["prize"])})
+        except Exception:
+            continue
     for uid, inviter in data.get("referrals", {}).items():
         referrals[int(uid)] = int(inviter)
     for uid, inviter in data.get("ref_wait", {}).items():
@@ -1204,6 +1215,11 @@ def save_data():
                          for code, item in items.items()}
                 for k, items in business_owned.items()},
             "custom_burned": sorted(custom_burned),
+            "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
+                              "low": int(g["low"]), "high": int(g["high"]),
+                              "number": int(g["number"]),
+                              "prize": int(g["prize"])}
+                             for g in (globals().get("number_games") or [])],
             "resale": [{"seller": lot["seller"], "code": lot["code"],
                         "price": lot["price"], "id": lot["id"],
                         "kind": lot.get("kind", lot_kind(lot["code"]))}
@@ -1645,7 +1661,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war529"
+BUILD = "2026-11-28 war530"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19782,6 +19798,114 @@ def on_exit_text(message):
     except Exception:
         pass
     send_menu(message)
+
+
+# ---------- игра в числа ----------
+
+number_games = []
+NUMBER_MIN = 0
+NUMBER_MAX = 999
+
+
+def number_games_of(chat_id):
+    return [game for game in number_games
+            if int(game["chat"]) == int(chat_id)]
+
+
+def number_game_entry(game):
+    return ("{}\nИгрок загадал число от {} до {},\nПриз: ${}".format(
+        name_soft_link(game["creator"]), game["low"], game["high"],
+        dotted(game["prize"])))
+
+
+def number_games_text(chat_id):
+    games = number_games_of(chat_id)
+    if not games:
+        return "Нет актуальных игр чисел."
+    if len(games) == 1:
+        return number_game_entry(games[0])
+    return "Вот все загаданные числа\n\n" + "\n\n".join(
+        number_game_entry(game) for game in games)
+
+
+@bot.message_handler(func=lambda m: in_group(m)
+                    and (m.text or "").strip().lower().startswith("число"))
+def on_number_command(message):
+    uid = message.from_user.id
+    chat_id = message.chat.id
+    if uid not in names:
+        reply_no_kb(message, go_to_dm())
+        return
+
+    raw = join_bet_units((message.text or "").strip())
+    parts = raw.split()
+    if len(parts) < 3 or not parts[1].isdigit():
+        bot.reply_to(message, "Формат: число 20 100мк")
+        return
+
+    limit = int(parts[1])
+    if limit < 1 or limit > NUMBER_MAX:
+        bot.reply_to(message, "Загадать можно число от 1 до {}.".format(NUMBER_MAX))
+        return
+
+    prize = parse_amount(parts[2].lstrip("$"))
+    if prize == "all":
+        prize = int(balances.get(uid, 0))
+    if prize is None or int(prize) < 1:
+        bot.reply_to(message, "Не понял сумму приза. Пример: число 20 100мк")
+        return
+    prize = int(prize)
+
+    if prize > int(balances.get(uid, 0)):
+        bot.reply_to(message, "Недостаточно средств. Твой баланс ${}.".format(
+            dotted(balances.get(uid, 0))))
+        return
+
+    balances[uid] = int(balances.get(uid, 0)) - prize
+    number_games.append({"chat": int(chat_id), "creator": int(uid),
+                         "low": NUMBER_MIN, "high": limit,
+                         "number": random.randint(NUMBER_MIN, limit),
+                         "prize": prize})
+    save_data()
+
+    bot.reply_to(message,
+                 "🎲\nЧисло от {} до {}\nКто первый угадает —\nполучит: ${}".format(
+                     NUMBER_MIN, limit, dotted(prize)),
+                 parse_mode="HTML")
+
+
+@bot.message_handler(func=lambda m: in_group(m)
+                    and (m.text or "").strip().isdigit()
+                    and len((m.text or "").strip()) <= 3)
+def on_number_guess(message):
+    uid = message.from_user.id
+    if uid not in names:
+        return
+    chat_id = message.chat.id
+    text = (message.text or "").strip()
+    value = int(text)
+    games = number_games_of(chat_id)
+
+    if not games:
+        bot.reply_to(message, "Нет актуальных игр чисел.")
+        return
+
+    for game in list(games):
+        if int(game["creator"]) == int(uid):
+            continue
+        if value == int(game["number"]):
+            prize = int(game["prize"])
+            number_games.remove(game)
+            balances[uid] = int(balances.get(uid, 0)) + prize
+            save_data()
+            bot.reply_to(
+                message,
+                "🎲 {} отгадал!\nЧисло {}\nОн получает: ${}".format(
+                    name_link(uid), value, dotted(prize)),
+                parse_mode="HTML")
+            return
+
+    bot.reply_to(message, number_games_text(chat_id), parse_mode="HTML")
 
 
 @bot.message_handler(content_types=['text'])
