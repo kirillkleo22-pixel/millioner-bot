@@ -1699,7 +1699,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war567"
+BUILD = "2026-11-28 war568"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2986,8 +2986,6 @@ def donate_shop_markup():
         callback_data="don:vip"))
     keyboard.row(types.InlineKeyboardButton(
         "⭐ VIP за {} звезды".format(VIP_STARS), callback_data="don:vipstar"))
-    keyboard.row(types.InlineKeyboardButton(
-        "🛒 Пополнить мк", callback_data="don:buy"))
     return keyboard
 
 
@@ -3183,11 +3181,9 @@ def donate_screen(message):
                     "💎 VIP на {} дней — {}₽\n"
                     "• бейдж 💎 рядом с ником\n"
                     "• ежедневный бонус ×1,5\n\n"
-                    "🛒 Пополнить мк: {}₽ = {}мк\n\n"
                     "Все покупки игровые и не имеют реальной ценности, "
                     "обмену и возврату не подлежат.").format(
-                        VIP_DAYS, VIP_PRICE_RUB,
-                        donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
+                        VIP_DAYS, VIP_PRICE_RUB)
     try:
         bot.send_photo(chat_id, donate_shop_photo(), caption=shop_caption,
                        reply_markup=donate_shop_markup())
