@@ -701,6 +701,12 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    _vip = globals().setdefault("vip_until", {})
+    for _k, _v in (data.get("vip_until") or {}).items():
+        try:
+            _vip[int(_k)] = int(_v)
+        except Exception:
+            pass
     _dtok = globals().setdefault("da_tokens", {})
     for _k, _v in (data.get("da_tokens") or {}).items():
         if _k in ("access", "refresh", "expires_at", "at"):
@@ -1235,6 +1241,8 @@ def save_data():
             "da_seen": sorted(str(x) for x in
                               (globals().get("da_seen") or set())),
             "da_tokens": dict(globals().get("da_tokens") or {}),
+            "vip_until": {str(k): int(v) for k, v in
+                          (globals().get("vip_until") or {}).items()},
             "custom_burned": sorted(custom_burned),
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
@@ -1662,6 +1670,8 @@ def name_link_quiet(uid, text=None):
 def name_soft_link(uid, text=None):
     """Имя ссылкой на профиль: без отметки, без уведомления и без карточки."""
     base = names.get(uid, "Игрок") if text is None else text
+    if text is None and vip_active(uid):
+        base = "\U0001f48e " + str(base)
     safe = escape_html(base)
     uname = (usernames.get(uid) or "").strip().lstrip("@")
     if uname:
@@ -1672,6 +1682,8 @@ def name_soft_link(uid, text=None):
 def name_link(uid, text=None):
     """Имя синей ссылкой на профиль, но без отметки и уведомления игроку."""
     base = names.get(uid, "Игрок") if text is None else text
+    if text is None and vip_active(uid):
+        base = "\U0001f48e " + str(base)
     safe = escape_html(base)
     uname = (usernames.get(uid) or "").strip().lstrip("@")
     if uname:
@@ -1687,7 +1699,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war566"
+BUILD = "2026-11-28 war567"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2892,6 +2904,9 @@ def apply_bonus(uid, now=None):
     reward = bonus_day_reward(day)
     is_case = reward is None
     amount = bonus_case_amount() if is_case else reward
+    vip_boost = vip_active(uid)
+    if vip_boost:
+        amount = int(amount * 1.5)
 
     balances[uid] = balances.get(uid, 0) + amount
     last_bonus[uid] = today.isoformat()
@@ -2966,7 +2981,13 @@ def donate_bonus_markup():
 
 def donate_shop_markup():
     keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton("\u041f\u0440\u0438\u043e\u0431\u0440\u0435\u0441\u0442\u0438", callback_data="don:buy"))
+    keyboard.row(types.InlineKeyboardButton(
+        "💎 VIP на {} дней — {}₽".format(VIP_DAYS, VIP_PRICE_RUB),
+        callback_data="don:vip"))
+    keyboard.row(types.InlineKeyboardButton(
+        "⭐ VIP за {} звезды".format(VIP_STARS), callback_data="don:vipstar"))
+    keyboard.row(types.InlineKeyboardButton(
+        "🛒 Пополнить мк", callback_data="don:buy"))
     return keyboard
 
 
@@ -3011,6 +3032,49 @@ def donate_stars(dm):
 
 
 DONATE_OWNER_ID = 5162726919
+
+VIP_PRICE_RUB = 65
+VIP_DAYS = 30
+VIP_STARS = 43
+vip_until = globals().get("vip_until") or {}
+
+
+def vip_ts(uid):
+    try:
+        return int((globals().get("vip_until") or {}).get(int(uid)) or 0)
+    except Exception:
+        return 0
+
+
+def vip_active(uid):
+    return vip_ts(uid) > int(time.time())
+
+
+def vip_left_text(uid):
+    left = vip_ts(uid) - int(time.time())
+    if left <= 0:
+        return "нет"
+    days = left // 86400
+    if days >= 1:
+        return "{} дн.".format(int(days))
+    return "{} ч.".format(max(1, int(left // 3600)))
+
+
+def vip_until_text(uid):
+    ts = vip_ts(uid)
+    if ts <= 0:
+        return "-"
+    try:
+        return datetime.fromtimestamp(ts, MSK).strftime("%d.%m.%Y")
+    except Exception:
+        return "-"
+
+
+def vip_grant(uid, days=None):
+    days = int(days or VIP_DAYS)
+    base = max(vip_ts(uid), int(time.time()))
+    vip_until[int(uid)] = base + days * 86400
+    save_data()
 
 
 def donate_owner_url():
@@ -3115,10 +3179,15 @@ def donate_screen(message):
               flush=True)
         bot.send_message(chat_id, caption, reply_markup=markup)
 
-    shop_caption = ("\U0001f48e \u0414\u043e\u043d\u0430\u0442 \u2014 \u043c\u0430\u0433\u0430\u0437\u0438\u043d\n\n"
-                    "{}\n\n"
-                    "\u0412\u0441\u0435 \u043f\u043e\u043a\u0443\u043f\u043a\u0438 \u0438\u0433\u0440\u043e\u0432\u044b\u0435 \u0438 \u043d\u0435 \u0438\u043c\u0435\u044e\u0442 \u0440\u0435\u0430\u043b\u044c\u043d\u043e\u0439 \u0446\u0435\u043d\u043d\u043e\u0441\u0442\u0438, "
-                    "\u043e\u0431\u043c\u0435\u043d\u0443 \u0438 \u0432\u043e\u0437\u0432\u0440\u0430\u0442\u0443 \u043d\u0435 \u043f\u043e\u0434\u043b\u0435\u0436\u0430\u0442.").format(donate_rate_text())
+    shop_caption = ("💎 Донат-магазин\n\n"
+                    "💎 VIP на {} дней — {}₽\n"
+                    "• бейдж 💎 рядом с ником\n"
+                    "• ежедневный бонус ×1,5\n\n"
+                    "🛒 Пополнить мк: {}₽ = {}мк\n\n"
+                    "Все покупки игровые и не имеют реальной ценности, "
+                    "обмену и возврату не подлежат.").format(
+                        VIP_DAYS, VIP_PRICE_RUB,
+                        donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
     try:
         bot.send_photo(chat_id, donate_shop_photo(), caption=shop_caption,
                        reply_markup=donate_shop_markup())
@@ -3294,6 +3363,53 @@ def on_donate_action(call):
             bot.send_message(chat_id, caption)
         return
 
+    if call.data == "don:vip":
+        bot.answer_callback_query(call.id)
+        status = ""
+        if vip_active(uid):
+            status = "\n\nУ тебя VIP уже активен до {}.".format(vip_until_text(uid))
+        text = ("💎 VIP на {} дней — {}₽{}\n\n"
+                "Что даёт:\n"
+                "• бейдж 💎 рядом с ником\n"
+                "• ежедневный бонус ×1,5\n\n"
+                "Переведи {}₽ на карту:\n"
+                "<code>{}</code>\n\n"
+                "Или оплати звёздами Telegram — {}⭐.\n"
+                "После оплаты картой напиши мне в личку — выдам VIP.").format(
+                    VIP_DAYS, VIP_PRICE_RUB, status, VIP_PRICE_RUB,
+                    donate_card_text(), VIP_STARS)
+        kb = types.InlineKeyboardMarkup()
+        copyb = donate_copy_button()
+        if copyb is not None:
+            kb.row(copyb)
+        kb.row(types.InlineKeyboardButton(
+            "⭐ Оплатить {} звёзд".format(VIP_STARS),
+            callback_data="don:vipstar"))
+        kb.row(types.InlineKeyboardButton(
+            "✉️ Написать мне", url=donate_owner_url()))
+        bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
+        return
+
+    if call.data == "don:vipstar":
+        bot.answer_callback_query(call.id)
+        title = "VIP на {} дней".format(VIP_DAYS)
+        try:
+            bot.send_invoice(
+                chat_id,
+                title=title,
+                description="VIP в боте Миллионер на {} дней".format(VIP_DAYS),
+                invoice_payload="vip:{}".format(uid),
+                provider_token="",
+                currency="XTR",
+                prices=[types.LabeledPrice(title, VIP_STARS)])
+        except Exception as err:
+            print("VIP STARS FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+            bot.send_message(
+                chat_id,
+                "Не получилось выставить счёт. Напиши мне в личку — выдам VIP.")
+        return
+
     if call.data == "don:buy":
         bot.answer_callback_query(call.id)
         donate_step[uid] = "amount"
@@ -3449,6 +3565,56 @@ def on_donate_action(call):
         return
 
 
+@bot.message_handler(commands=["vip"])
+def cmd_vip(message):
+    uid = message.from_user.id
+    parts = (message.text or "").split()[1:]
+    if parts and (is_owner(uid) or uid in admins):
+        arg = parts[0].lstrip("@").strip()
+        target = None
+        if arg.isdigit():
+            target = int(arg)
+        else:
+            for key, val in list(usernames.items()):
+                if str(val).lower() == arg.lower():
+                    target = int(key)
+                    break
+            if target is None:
+                for key, val in list(names.items()):
+                    if str(val).lower() == arg.lower():
+                        target = int(key)
+                        break
+        if target is None:
+            bot.send_message(message.chat.id,
+                             "Не нашёл игрока. Формат: /vip <id|@ник> [дней]")
+            return
+        days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() \
+            else VIP_DAYS
+        vip_grant(target, days)
+        bot.send_message(
+            message.chat.id,
+            "✅ VIP выдан: {} на {} дней.".format(name_link(target), days),
+            parse_mode="HTML")
+        try:
+            bot.send_message(
+                target,
+                "💎 Тебе активировали VIP на {} дней!\n"
+                "Действует до {}.".format(days, vip_until_text(target)),
+                reply_markup=main_keyboard(target))
+        except Exception:
+            pass
+        return
+    if vip_active(uid):
+        bot.send_message(message.chat.id,
+                         "💎 VIP активен до {} (ещё {}).".format(
+                             vip_until_text(uid), vip_left_text(uid)))
+    else:
+        bot.send_message(
+            message.chat.id,
+            "💎 VIP не активен.\nКупить: меню → 💎 Донат → "
+            "«VIP на {} дней — {}₽».".format(VIP_DAYS, VIP_PRICE_RUB))
+
+
 @bot.pre_checkout_query_handler(func=lambda query: True)
 def on_donate_pre_checkout(query):
     try:
@@ -3463,6 +3629,30 @@ def on_donate_stars_paid(message):
     payment = message.successful_payment
     uid = message.from_user.id
     payload = (getattr(payment, "invoice_payload", "") or "").split(":")
+
+    if payload and payload[0] == "vip":
+        stars = int(getattr(payment, "total_amount", 0) or 0)
+        vip_grant(uid)
+        donate_clear_pay(uid, "✅ VIP активирован.")
+        try:
+            bot.send_message(
+                uid,
+                "💎 VIP активирован на {} дней!\n"
+                "Действует до {}.\n\n"
+                "Бонус теперь ×1,5, а рядом с ником — 💎".format(
+                    VIP_DAYS, vip_until_text(uid)),
+                reply_markup=main_keyboard(uid))
+        except Exception as err:
+            print("VIP USER MSG FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        text = "💎 Покупка VIP\n\nИгрок: {} (ID {})\n{} дней за {}⭐".format(
+            name_link(uid), uid, VIP_DAYS, stars)
+        for admin_id in list(admins) | set(OWNER_IDS):
+            try:
+                bot.send_message(admin_id, text, parse_mode="HTML")
+            except Exception:
+                pass
+        return
 
     dm = 0
     if len(payload) > 1 and payload[1].isdigit():
