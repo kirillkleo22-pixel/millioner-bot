@@ -1761,7 +1761,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war584"
+BUILD = "2026-11-29 war585"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3096,9 +3096,10 @@ def donate_shop_caption(page=0):
                 "• ежедневный бонус ×1,5\n\n").format(
                     VIP_DAYS, VIP_PRICE_RUB)
     else:
-        body = ("🛒 {}мк — {}₽\n"
-                "• начислим на баланс сразу после оплаты\n\n").format(
-                    DONATE_RATE_DM, donate_rubles(DONATE_RATE_DM))
+        body = ("🛒 Пополнение мк\n"
+                "• напиши сумму, покажу сколько это в рублях\n"
+                "• курс: {}₽ = {}мк\n\n").format(
+                    donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
     return (head + body +
             "Все покупки игровые и не имеют реальной ценности, "
             "обмену и возврату не подлежат.")
@@ -3114,12 +3115,7 @@ def donate_shop_markup(page=0):
             "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
     else:
         keyboard.row(types.InlineKeyboardButton(
-            "🛒 Купить {}мк за {}₽".format(
-                DONATE_RATE_DM, donate_rubles(DONATE_RATE_DM)),
-            callback_data="don:pay500"))
-        keyboard.row(types.InlineKeyboardButton(
-            "⭐ Оплатить {} звёзд".format(donate_stars(DONATE_RATE_DM)),
-            callback_data="don:star:{}".format(DONATE_RATE_DM)))
+            "Приобрести", callback_data="don:buy"))
     nav = []
     if page > 0:
         nav.append(types.InlineKeyboardButton(
