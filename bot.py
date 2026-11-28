@@ -649,10 +649,18 @@ def load_data():
     if not gh_pull_data():
         seed_data_snapshot()
     try:
+        MAINTENANCE["on"] = bool(MAINTENANCE.get("on"))
+    except Exception:
+        pass
+    try:
         with open(DATA_FILE, encoding="utf-8") as f:
             data = json.load(f)
     except Exception:
         return
+    try:
+        MAINTENANCE["on"] = bool(data.get("maintenance"))
+    except Exception:
+        pass
     for uid, name in data.get("names", {}).items():
         names[int(uid)] = name
     for uid, balance in data.get("balances", {}).items():
@@ -1173,6 +1181,7 @@ def save_data():
             "rob_victim_last": {str(k): v for k, v in rob_victim_last.items()},
             "accounts": {str(k): v for k, v in accounts.items()},
             "mlk": {str(k): v for k, v in mlk.items()},
+            "maintenance": bool(MAINTENANCE.get("on")),
             "banned": [str(uid) for uid in banned],
             "chat_mutes": {"{}:{}".format(c, u): int(t)
                            for (c, u), t in chat_mutes.items()},
@@ -1636,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war479"
+BUILD = "2026-11-28 war489"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -14687,6 +14696,10 @@ def chouse_markup(uid, code=None):
         if lot:
             markup.row(types.InlineKeyboardButton(
                 "Снять лот", callback_data="chs:take:{}".format(code)))
+        else:
+            markup.row(types.InlineKeyboardButton(
+                "\U0001f4b0 Выставить на рынок",
+                callback_data="chs:list:{}".format(code)))
     elif lot and lot["seller"]:
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(int(lot["price"]))),
@@ -14794,7 +14807,10 @@ def on_chouse(call):
         if house_owned.get(uid):
             bot.answer_callback_query(call.id, "У тебя уже есть дом", show_alert=True)
             return
-        if any(value == code for value in house_owned.values()):
+        lot = chouse_lot(code)
+        owner_now = next((k for k, v in house_owned.items() if v == code), None)
+        seller_id = lot.get("seller") if lot else None
+        if owner_now is not None and owner_now != seller_id:
             bot.answer_callback_query(call.id, "Дом уже купили", show_alert=True)
             return
         lot = chouse_lot(code)
@@ -14820,7 +14836,10 @@ def on_chouse(call):
         if house_owned.get(uid):
             bot.answer_callback_query(call.id, "У тебя уже есть дом", show_alert=True)
             return
-        if any(value == code for value in house_owned.values()):
+        lot = chouse_lot(code)
+        owner_now = next((k for k, v in house_owned.items() if v == code), None)
+        seller_id = lot.get("seller") if lot else None
+        if owner_now is not None and owner_now != seller_id:
             bot.answer_callback_query(call.id, "Дом уже купили", show_alert=True)
             return
         lot = chouse_lot(code)
@@ -14834,6 +14853,8 @@ def on_chouse(call):
             if seller:
                 balances[seller] = balances.get(seller, 0) + price
             resale.remove(lot)
+        if lot and lot.get("seller") and house_owned.get(lot["seller"]) == code:
+            house_owned.pop(lot["seller"], None)
         house_owned[uid] = code
         house_hide.discard(uid)
         house_step.add(uid)
@@ -14845,10 +14866,19 @@ def on_chouse(call):
         return
 
     if action == "list":
-        bot.answer_callback_query(
-            call.id,
-            "Кастомный дом нельзя выставить на рынок",
-            show_alert=True)
+        if house_owned.get(uid) != code:
+            bot.answer_callback_query(call.id, "Этот дом не у тебя")
+            return
+        if chouse_lot(code):
+            bot.answer_callback_query(call.id, "Дом уже на рынке")
+            return
+        bot.answer_callback_query(call.id)
+        shop_step[uid] = "price"
+        shop_skin[uid] = code
+        bot.send_message(chat_id,
+                         "За сколько выставить {}?\n"
+                         "Напиши цену, например 500мк.".format(house["name"]),
+                         reply_markup=shop_back_keyboard())
         return
 
     if action == "list_old":
@@ -14873,6 +14903,7 @@ def on_chouse(call):
             bot.answer_callback_query(call.id, "Это не твой лот")
             return
         resale.remove(lot)
+        house_owned[uid] = code
         save_data()
         bot.answer_callback_query(call.id, "Снято")
         send_chouse(chat_id, uid, code)
@@ -15050,7 +15081,6 @@ def on_resale_price(message):
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 500\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
-        house_owned.pop(int(uid), None)
         resale.append({"seller": uid, "code": code, "price": int(amount),
                        "id": next_lot_id(), "kind": "house"})
         shop_step.pop(uid, None)
@@ -15058,7 +15088,7 @@ def on_resale_price(message):
         save_data()
         market_send(message.chat.id, code,
                     "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n"
-                    "\u0414\u043e\u043c \u0443\u0448\u0451\u043b \u0441 \u0442\u0435\u0431\u044f.".format(chouse["name"], dotted(amount)),
+                    "\u0414\u043e\u043c \u043e\u0441\u0442\u0430\u0451\u0442\u0441\u044f \u0443 \u0442\u0435\u0431\u044f, \u043f\u043e\u043a\u0430 \u0435\u0433\u043e \u043d\u0435 \u043a\u0443\u043f\u044f\u0442.".format(chouse["name"], dotted(amount)),
                     reply_markup=shop_back_keyboard())
         return
 
@@ -15138,6 +15168,8 @@ def resale_sorted(kind="normal"):
     for lot in resale:
         lot_type = lot.get("kind") or lot_kind(lot["code"])
         if lot_type == "house":
+            if kind != "house":
+                continue
             code = lot["code"]
             if is_burned(code):
                 continue
@@ -15187,7 +15219,10 @@ def resale_list_text(page, kind="normal", uid=None):
     chunk = resale_sorted(kind)[page * RESALE_PAGE_SIZE:(page + 1) * RESALE_PAGE_SIZE]
     lines = ["\u267b\ufe0f \u0422\u044b \u0437\u0430\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a", "", "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043a\u0443\u043f\u0438\u0442\u044c", ""]
     if not chunk:
-        lines.append("\u041f\u043e\u043a\u0430 \u043d\u0438\u043a\u0442\u043e \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u043b\u043e\u0436\u0438\u043b.")
+        if kind == "house":
+            lines.append("Все кастомные дома уже разобраны.")
+        else:
+            lines.append("\u041f\u043e\u043a\u0430 \u043d\u0438\u043a\u0442\u043e \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u043b\u043e\u0436\u0438\u043b.")
     for index, lot in enumerate(chunk, start=page * RESALE_PAGE_SIZE + 1):
         lines.append("{}. {} \u2014 ${}".format(index, lot_name(lot),
                                           dotted(lot["price"])))
@@ -15285,9 +15320,8 @@ def resale_menu_markup():
                                           callback_data="rss:custom"),
                types.InlineKeyboardButton("\U0001f43e \u041a\u0430\u0441\u0442\u043e\u043c \u043f\u0435\u0442\u044b",
                                           callback_data="rss:pets"))
-    if resale_sorted("house"):
-        markup.row(types.InlineKeyboardButton("\U0001f3e0 \u041a\u0430\u0441\u0442\u043e\u043c \u0434\u043e\u043c\u0430",
-                                              callback_data="rss:houses"))
+    markup.row(types.InlineKeyboardButton("🏠 Кастом дома",
+                                          callback_data="rss:houses"))
     return markup
 
 
@@ -15527,6 +15561,8 @@ def on_resale_buy(call):
             balances[uid] = balances.get(uid, 0) - price
             if lot["seller"]:
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
+                if house_owned.get(lot["seller"]) == chouse["code"]:
+                    house_owned.pop(lot["seller"], None)
             house_owned[uid] = chouse["code"]
             house_hide.discard(uid)
             resale.remove(lot)
@@ -15621,15 +15657,19 @@ def trade_code():
     return trade_seq
 
 
-def trade_part(skin, money, house=None, pet=None, pets=None):
+def trade_part(skin, money, house=None, pet=None, pets=None, skins=None):
     """Что сторона отдаёт — каждый предмет с новой строки."""
     items = []
     pet_codes = list(pets or [])
     if pet and pet not in pet_codes:
         pet_codes.insert(0, pet)
-    skin_obj = skin_by_code(skin) if skin else None
-    if skin_obj:
-        items.append("{} {}".format(skin_obj["emoji"], skin_obj["name"]))
+    skin_codes = list(skins or [])
+    if skin and skin not in skin_codes:
+        skin_codes.insert(0, skin)
+    for code in skin_codes:
+        skin_obj = skin_by_code(code)
+        if skin_obj:
+            items.append("{} {}".format(skin_obj["emoji"], skin_obj["name"]))
     if money:
         items.append("\U0001f4b0 ${}".format(dotted(money)))
     for code in pet_codes:
@@ -15672,12 +15712,14 @@ def trade_text(trade, viewer):
     key = "a" if viewer == a else "b"
     okey = "b" if viewer == a else "a"
     mine = (trade.get(key + "_skin"), trade.get(key + "_money") or 0,
-            trade.get(key + "_house"), None, list(trade_my_pets(trade, viewer)))
+            trade.get(key + "_house"), None, list(trade_my_pets(trade, viewer)),
+            list(trade_my_skins(trade, viewer)))
     theirs = (trade.get(okey + "_skin"), trade.get(okey + "_money") or 0,
-              trade.get(okey + "_house"), None, list(trade_other_pets(trade, viewer)))
+              trade.get(okey + "_house"), None, list(trade_other_pets(trade, viewer)),
+              list(trade_other_skins(trade, viewer)))
 
-    def side(skin, money, house, pet, pets=None):
-        return trade_part(skin, money, house, pet, pets) or "\u043f\u0443\u0441\u0442\u043e"
+    def side(skin, money, house, pet, pets=None, skins=None):
+        return trade_part(skin, money, house, pet, pets, skins) or "\u043f\u0443\u0441\u0442\u043e"
 
     lines = ["\U0001f91d \u041e\u0431\u043c\u0435\u043d \u0441 {}".format(name_link(other)), ""]
     if stage == "final":
@@ -15723,6 +15765,27 @@ def trade_other_pets(trade, viewer):
     return trade_side_pets(trade, "b" if viewer == trade["a"] else "a")
 
 
+def trade_side_skins(trade, side):
+    """Скины, которые сторона отдаёт (старое одиночное поле тоже понимаем)."""
+    key = side + "_skins"
+    skins = trade.get(key)
+    if skins is None:
+        skins = []
+        old = trade.get(side + "_skin")
+        if old:
+            skins.append(old)
+        trade[key] = skins
+    return skins
+
+
+def trade_my_skins(trade, viewer):
+    return trade_side_skins(trade, "a" if viewer == trade["a"] else "b")
+
+
+def trade_other_skins(trade, viewer):
+    return trade_side_skins(trade, "b" if viewer == trade["a"] else "a")
+
+
 def trade_markup(trade, viewer):
     tid = trade["id"]
     markup = types.InlineKeyboardMarkup()
@@ -15736,8 +15799,10 @@ def trade_markup(trade, viewer):
             markup.row(exit_button)
         return markup
 
-    chosen = trade["a_skin"] if viewer == trade["a"] else trade["b_skin"]
+    side_key = "a" if viewer == trade["a"] else "b"
+    chosen_skins = trade_side_skins(trade, side_key)
     chosen_house = trade["a_house"] if viewer == trade["a"] else trade["b_house"]
+    my_money = int(trade.get(side_key + "_money") or 0)
     view = trade.get("view", {}).get(viewer, "menu")
 
     if trade["stage"] == "final":
@@ -15754,7 +15819,7 @@ def trade_markup(trade, viewer):
         for code in codes[page * TRADE_PAGE_SIZE:(page + 1) * TRADE_PAGE_SIZE]:
             skin = skin_by_code(code)
             label = "{} {}".format(skin["emoji"], skin["name"])
-            if chosen == code:
+            if code in chosen_skins:
                 label += " \u2705"
             markup.row(trade_button(label, "trd:skn:{}:{}".format(tid, code)))
         nav = []
@@ -15793,8 +15858,10 @@ def trade_markup(trade, viewer):
         return markup
 
 
+    money_label = "\U0001f4b0 \u0414\u0435\u043d\u044c\u0433\u0438" if not my_money else \
+        "\U0001f4b0 ${} \u2705".format(dotted(my_money))
     markup.row(trade_button("\U0001f455 \u0422\u0432\u043e\u0438 \u0432\u0435\u0449\u0438", "trd:inv:{}".format(tid)),
-               trade_button("\U0001f4b0 \u0414\u0435\u043d\u044c\u0433\u0438", "trd:mon:{}".format(tid)))
+               trade_button(money_label, "trd:mon:{}".format(tid)))
     chosen_pets = trade_side_pets(trade, "a" if viewer == trade["a"] else "b")
     pet_label = "\u2795 \u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u043f\u0435\u0442\u0430"
     if chosen_pets:
@@ -15887,13 +15954,15 @@ def trade_finish_text(trade, title, note=None):
         lines.append(note)
         lines.append("")
     lines.append("{} \u2192\n{}".format(
-        name_link(a), trade_part(trade["a_skin"], trade["a_money"],
+        name_link(a), trade_part(None, trade["a_money"],
                                  trade["a_house"],
-                                 pets=trade_side_pets(trade, "a"))))
+                                 pets=trade_side_pets(trade, "a"),
+                                 skins=trade_side_skins(trade, "a"))))
     lines.append("{} \u2192\n{}".format(
-        name_link(b), trade_part(trade["b_skin"], trade["b_money"],
+        name_link(b), trade_part(None, trade["b_money"],
                                  trade["b_house"],
-                                 pets=trade_side_pets(trade, "b"))))
+                                 pets=trade_side_pets(trade, "b"),
+                                 skins=trade_side_skins(trade, "b"))))
     return "\n".join(lines)
 
 
@@ -15938,17 +16007,25 @@ def trade_problems(trade):
     problems = []
 
     for who, target in (("a", b), ("b", a)):
-        if not trade[who + "_skin"]:
+        owner = a if who == "a" else b
+        given = list(trade_side_skins(trade, who))
+        for code in given:
+            if code not in owned_skins(owner):
+                problems.append("{} уже не владеет вещью {}".format(
+                    names.get(owner, "отправитель"),
+                    (skin_by_code(code) or {}).get("name", code)))
+        if not given:
             continue
+        # свои отданные вещи освобождают полки, а пустое место на теле — одно
+        outgoing = list(trade_side_skins(trade, "b" if who == "a" else "a"))
+        free = wardrobe_capacity(target) - len(wardrobe.get(target, []))
+        free += len([code for code in outgoing
+                     if code in wardrobe.get(target, [])])
         if not skin_by_code(skin_now.get(target)):
-            continue
-        if not house_owned.get(target):
-            continue
-        gives_away = trade[("b" if who == "a" else "a") + "_skin"]
-        if (not gives_away
-                and len(wardrobe.get(target, [])) >= wardrobe_capacity(target)):
-            problems.append("\u0443 {} \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 \u0432 \u0448\u043a\u0430\u0444\u0443".format(
-                names.get(target, "\u043f\u043eлучател\u044c")))
+            free += 1
+        if len(given) > free:
+            problems.append("у {} нет места в шкафу".format(
+                names.get(target, "получатель")))
 
     for who in ("a", "b"):
         owner = a if who == "a" else b
@@ -15972,11 +16049,6 @@ def trade_problems(trade):
                 problems.append("у {} не хватит места в шкафу".format(
                     names.get(target, "получатель")))
 
-    if trade["a_skin"] and trade["a_skin"] not in owned_skins(a):
-        problems.append("{} \u0443\u0436\u0435 \u043d\u0435 \u0432\u043b\u0430\u0434\u0435\u0435\u0442 \u0441\u043a\u0438\u043d\u043e\u043c".format(names.get(a, "\u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c")))
-    if trade["b_skin"] and trade["b_skin"] not in owned_skins(b):
-        problems.append("{} \u0443\u0436\u0435 \u043d\u0435 \u0432\u043b\u0430\u0434\u0435\u0435\u0442 \u0441\u043a\u0438\u043d\u043e\u043c".format(names.get(b, "\u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c")))
-
     if trade["a_money"] > balances.get(a, 0):
         problems.append("{} \u2014 \u043d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u0434\u0435\u043d\u0435\u0433".format(names.get(a, "\u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c")))
     if trade["b_money"] > balances.get(b, 0):
@@ -15995,9 +16067,9 @@ def trade_problems(trade):
             and not a_house):
         problems.append("\u0443 {} \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c".format(names.get(a, "\u043f\u043e\u043b\u0443\u0447\u0430\u0442\u0435\u043b\u044c")))
 
-    if not (trade["a_skin"] or trade["a_money"] or trade["b_skin"]
-            or trade["b_money"] or a_house or b_house
-            or trade.get("a_pets") or trade.get("b_pets")):
+    if not (trade["a_money"] or trade["b_money"] or a_house or b_house
+            or trade.get("a_pets") or trade.get("b_pets")
+            or trade.get("a_skins") or trade.get("b_skins")):
         problems.append("\u0432 \u0442\u0440\u0435\u0439\u0434\u0435 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435\u0442")
 
     return problems
@@ -16036,21 +16108,21 @@ def trade_give(giver, receiver, skin, money, house=None, pet=None):
 def trade_apply(trade):
     """Сначала снимаем всё, что отдают, потом выдаём — иначе обмен дом-на-дом теряется."""
     a, b = trade["a"], trade["b"]
-    a_skin, b_skin = trade["a_skin"], trade["b_skin"]
+    a_skins = list(trade_side_skins(trade, "a"))
+    b_skins = list(trade_side_skins(trade, "b"))
     a_house, b_house = trade["a_house"], trade["b_house"]
     a_pets = list(trade_side_pets(trade, "a"))
     b_pets = list(trade_side_pets(trade, "b"))
     a_money, b_money = trade["a_money"], trade["b_money"]
 
-    for uid, skin in ((a, a_skin), (b, b_skin)):
-        if not skin:
-            continue
-        if skin in owned_skins(uid):
-            owned_skins(uid).remove(skin)
-        if skin_now.get(uid) == skin:
-            skin_now.pop(uid, None)
-        if skin in wardrobe.get(uid, []):
-            wardrobe[uid].remove(skin)
+    for uid, skins in ((a, a_skins), (b, b_skins)):
+        for skin in skins:
+            if skin in owned_skins(uid):
+                owned_skins(uid).remove(skin)
+            if skin_now.get(uid) == skin:
+                skin_now.pop(uid, None)
+            if skin in wardrobe.get(uid, []):
+                wardrobe[uid].remove(skin)
 
     for uid, pets in ((a, a_pets), (b, b_pets)):
         for pet in pets:
@@ -16069,23 +16141,27 @@ def trade_apply(trade):
         balances[b] = balances.get(b, 0) - b_money
         balances[a] = balances.get(a, 0) + b_money
 
-    for uid, skin in ((b, a_skin), (a, b_skin)):
-        if not skin:
-            continue
-        if skin not in owned_skins(uid):
-            owned_skins(uid).append(skin)
-        if skin_by_code(skin_now.get(uid)) is None:
-            skin_now[uid] = skin
-        elif house_owned.get(uid):
+    for uid, skins in ((b, a_skins), (a, b_skins)):
+        for skin in skins:
+            if skin not in owned_skins(uid):
+                owned_skins(uid).append(skin)
+            if skin_by_code(skin_now.get(uid)) is None:
+                # на игроке пусто — надеваем сразу
+                skin_now[uid] = skin
+                continue
             stored = wardrobe.setdefault(uid, [])
             if skin not in stored and len(stored) < wardrobe_capacity(uid):
                 stored.append(skin)
-        else:
-            skin_now[uid] = skin
+            else:
+                skin_now[uid] = skin
 
     for uid, pets in ((b, a_pets), (a, b_pets)):
         for pet in pets:
+            worn_before = [p for p in player_pets(uid) if p["code"] != str(pet)]
             pet_take(uid, pet)
+            if not worn_before:
+                # на игроке нет петов — этот надевается
+                continue
             stored = wardrobe.setdefault(uid, [])
             if len(stored) < wardrobe_capacity(uid):
                 stored.append(pet)
@@ -16372,40 +16448,59 @@ def on_trade_callback(call):
     if action == "skn":
         code = parts[3] if len(parts) > 3 else ""
         if code not in owned_skins(uid):
-            bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u0441\u043a\u0438\u043d\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
+            bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e "
+                                                "\u0441\u043a\u0438\u043d\u0430 "
+                                                "\u0443 \u0442\u0435\u0431\u044f "
+                                                "\u043d\u0435\u0442")
             return
         key = "a" if uid == trade["a"] else "b"
-        if trade[key + "_skin"] == code:
-            trade[key + "_skin"] = None
+        chosen = trade_side_skins(trade, key)
+        if code in chosen:
+            chosen.remove(code)
             bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
         else:
-            trade[key + "_skin"] = code
+            chosen.append(code)
             bot.answer_callback_query(call.id, "\u0412\u044b\u0431\u0440\u0430\u043d\u043e")
         trade[key + "_ok"] = False
+        # остаёмся в списке вещей: галочки видны, можно выбрать ещё
+        trade.setdefault("view", {})[uid] = "skins"
         trade_render(trade)
         return
 
     if action == "hse":
         my_house = house_owned.get(uid)
         if not my_house:
-            bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u0434\u043e\u043c\u0430")
+            bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f "
+                                                "\u043d\u0435\u0442 "
+                                                "\u0434\u043e\u043c\u0430")
             return
-        if uid == trade["a"]:
-            trade["a_house"] = my_house
-            trade["a_ok"] = False
+        key = "a" if uid == trade["a"] else "b"
+        if trade.get(key + "_house") == my_house:
+            trade[key + "_house"] = None
+            bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
         else:
-            trade["b_house"] = my_house
-            trade["b_ok"] = False
-        bot.answer_callback_query(call.id, "\u0412\u044b\u0431\u0440\u0430\u043d\u043e")
+            trade[key + "_house"] = my_house
+            bot.answer_callback_query(call.id, "\u0412\u044b\u0431\u0440\u0430\u043d\u043e")
+        trade[key + "_ok"] = False
         trade_render(trade)
         return
 
     if action == "mon":
+        key = "a" if uid == trade["a"] else "b"
+        if int(trade.get(key + "_money") or 0) > 0:
+            trade[key + "_money"] = 0
+            trade[key + "_ok"] = False
+            bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
+            trade_render(trade)
+            return
         trade_input[uid] = tid
         bot.answer_callback_query(call.id)
         bot.send_message(
             uid,
-            "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 \u043e\u0442\u0434\u0430\u0451\u0448\u044c? \u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a.",
+            "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 "
+            "\u043e\u0442\u0434\u0430\u0451\u0448\u044c? "
+            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443, "
+            "\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a.",
             parse_mode="HTML")
         return
 
@@ -16471,7 +16566,7 @@ HOUSE_BUTTON = "\U0001f3e0 \u0414\u043e\u043c"
 HOUSE_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
 HOUSE_WARDROBE = "\U0001f455 \u0428\u043a\u0430\u0444"
 ITEM_ICON_STORED = "👕"
-ITEM_ICON_WORN = "🧍"
+ITEM_ICON_WORN = "✅"
 HOUSE_SETTINGS = "\u2699\ufe0f \u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438"
 HOUSE_SELL_PERCENT = 50
 
@@ -16586,6 +16681,16 @@ def wardrobe_slot_label(uid):
     return "{} (${})".format(WARDROBE_SLOT_BUTTON, dotted(wardrobe_slot_price(uid)))
 
 
+def item_worn(uid, code):
+    """Надето ли на игрока: скин в skin_now или пет не лежит в шкафу."""
+    code = str(code)
+    if skin_by_code(code):
+        return skin_now.get(int(uid)) == code
+    if pet_by_code(code):
+        return code in pet_list(uid) and code not in wardrobe.get(int(uid), [])
+    return False
+
+
 def house_item_button(code, worn=False):
     pet = pet_by_code(code)
     if pet is not None:
@@ -16620,10 +16725,9 @@ def house_wardrobe_keyboard(uid, page=None):
         page = wardrobe_page.get(uid, 0)
     items = wardrobe_items(uid)
     start = page * WARDROBE_PAGE_SIZE
-    worn = skin_now.get(uid)
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     for code in items[start:start + WARDROBE_PAGE_SIZE]:
-        label = house_item_button(code, code == worn)
+        label = house_item_button(code, item_worn(uid, code))
         if label:
             keyboard.row(types.KeyboardButton(label))
     if not items:
@@ -16647,11 +16751,10 @@ def house_settings_keyboard(uid):
 
 
 def house_item_by_label(uid, label, verb=None):
-    worn = skin_now.get(uid)
     codes = list(owned_skins(uid)) + list(wardrobe.get(uid, []))
     codes.extend(pet_list(uid))
     for code in codes:
-        if house_item_button(code, code == worn) == label:
+        if house_item_button(code, item_worn(uid, code)) == label:
             return code
     return None
 
@@ -20139,7 +20242,49 @@ except Exception as err:
           flush=True)
 city_install_guard()
 threading.Thread(target=city_map_warm, daemon=True).start()
+def mute_watch_loop():
+    """Раз в 15 секунд снимаем истёкшие муты и пишем в чат, что игрок снова может говорить."""
+    first_pass = True
+    while True:
+        try:
+            now = int(time.time())
+            expired = [(cid, target) for (cid, target), until
+                       in list(chat_mutes.items()) if until <= now]
+            if first_pass:
+                # старые муты из базы просто чистим, без сообщений в чаты
+                for cid, target in expired:
+                    chat_mutes.pop((cid, target), None)
+                expired = []
+                first_pass = False
+            for cid, target in expired:
+                chat_mutes.pop((cid, target), None)
+                try:
+                    bot.restrict_chat_member(cid, target,
+                                             permissions=mod_permissions(True))
+                except Exception as err:
+                    print("MUTE WATCH UNMUTE FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+                try:
+                    _inner_send_message(
+                        cid,
+                        "\U0001f50a {} \u0441\u043d\u043e\u0432\u0430 "
+                        "\u043c\u043e\u0436\u0435\u0442 "
+                        "\u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c.".format(
+                            mod_name(target)),
+                        parse_mode="HTML")
+                except Exception as err:
+                    print("MUTE WATCH SEND FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+            if expired:
+                save_data()
+        except Exception as err:
+            print("MUTE WATCH FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        time.sleep(15)
+
+
 threading.Thread(target=taxi_driver_loop, daemon=True).start()
+threading.Thread(target=mute_watch_loop, daemon=True).start()
 
 def seed_custom_lots():
     global lot_id
@@ -20176,64 +20321,17 @@ def seed_custom_lots():
         added = True
 
     for house in CUSTOM_HOUSES:
-        if house.get("no_lot"):
-            for lot in list(resale):
-                if lot["code"] == house["code"] and not lot["seller"]:
-                    resale.remove(lot)
-                    added = True
-            continue
+        # дома бот не продаёт: появятся на рынке только если владелец выставит
+        for lot in list(resale):
+            if lot["code"] == house["code"] and not lot["seller"]:
+                resale.remove(lot)
+                added = True
         if is_burned(house["code"]):
             for lot in list(resale):
                 if lot["code"] == house["code"]:
                     resale.remove(lot)
                     added = True
-            continue
-        taken = house["code"] in house_owned.values()
-        for lot in list(resale):
-            if lot["code"] == house["code"] and not lot["seller"] and taken:
-                resale.remove(lot)
-                added = True
-        lot_price = int(house.get("lot_price") or house["price"])
-        for lot in resale:
-            if lot["code"] == house["code"] and not lot["seller"] and not taken:
-                if int(lot["price"]) != lot_price:
-                    lot["price"] = lot_price
-                    added = True
-        if taken or any(lot["code"] == house["code"] for lot in resale):
-            continue
-        lot_id += 1
-        resale.append({"seller": 0, "code": house["code"],
-                       "price": lot_price, "id": lot_id,
-                       "kind": "house"})
-        added = True
 
-    for skin in CUSTOM_SETS:
-        if is_burned(skin["code"]):
-            for lot in list(resale):
-                if lot["code"] == skin["code"]:
-                    resale.remove(lot)
-                    added = True
-            continue
-        owned = any(skin["code"] in codes for codes in skins_owned.values())
-        # сет уже у игрока — лот бота держать не нужно
-        for lot in list(resale):
-            if lot["code"] == skin["code"] and not lot["seller"] and owned:
-                resale.remove(lot)
-                added = True
-        for lot in resale:
-            if lot["code"] == skin["code"] and not lot["seller"] and not owned:
-                if int(lot["price"]) != int(skin["price"]):
-                    lot["price"] = int(skin["price"])
-                    added = True
-        if any(lot["code"] == skin["code"] for lot in resale):
-            continue
-        if owned:
-            continue
-        lot_id += 1
-        resale.append({"seller": 0, "code": skin["code"],
-                       "price": int(skin["price"]), "id": lot_id,
-                       "kind": "custom"})
-        added = True
     if added:
         save_data()
 _orig_process_updates = bot.process_new_updates
@@ -20272,11 +20370,13 @@ def maintenance_notice(msg, call):
             type(err).__name__, err), flush=True)
 
 
-FLOOD_WINDOW = 1.0      # окно: одна секунда
-FLOOD_LIMIT = 3         # больше трёх действий в секунду — стоп
+FLOOD_FAST_GAP = 0.8    # два действия ближе этого интервала = «слишком быстро»
+FLOOD_WINDOW = 3.2      # окно для серии частых действий
+FLOOD_LIMIT = 3         # сколько действий за окно разрешено
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
 
 _flood_hits = {}
+_flood_last = {}
 _flood_warned = {}
 
 
@@ -20284,8 +20384,30 @@ def _flood_private_only(chat_type):
     return (chat_type or "") == "private"
 
 
+def _flood_warn(uid, chat_id, call=None):
+    now = time.time()
+    if now - _flood_warned.get(uid, 0) < FLOOD_WARN_GAP:
+        if call is not None:
+            try:
+                bot.answer_callback_query(call.id)
+            except Exception:
+                pass
+        return
+    _flood_warned[uid] = now
+    try:
+        if call is not None:
+            bot.answer_callback_query(call.id)
+        _inner_send_message(
+            chat_id,
+            "\u23f3 \u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
+            "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
+    except Exception as err:
+        print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
 def _flood_filter(updates):
-    """Только в лс: если игрок сыплет командами и кнопками — просим сбавить."""
+    """Только в лс: слишком частые команды и кнопки не выполняем."""
     fresh = []
     now = time.time()
     for update in updates:
@@ -20298,8 +20420,8 @@ def _flood_filter(updates):
             user = getattr(msg, "from_user", None)
             uid = getattr(user, "id", None)
         elif call is not None:
-            chat = getattr(call, "message", None)
-            chat = getattr(chat, "chat", None) if chat is not None else None
+            inner = getattr(call, "message", None)
+            chat = getattr(inner, "chat", None) if inner is not None else None
             user = getattr(call, "from_user", None)
             uid = getattr(user, "id", None)
         if uid is None or chat is None:
@@ -20309,28 +20431,21 @@ def _flood_filter(updates):
             fresh.append(update)
             continue
         uid = int(uid)
+        last = _flood_last.get(uid)
+        if last is not None and now - last < FLOOD_FAST_GAP:
+            _flood_warn(uid, chat.id, call)
+            continue
         hits = _flood_hits.setdefault(uid, [])
-        hits[:] = [ts for ts in hits if now - ts < FLOOD_WINDOW]
+        hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
         if len(hits) >= FLOOD_LIMIT:
-            last = _flood_warned.get(uid, 0)
-            if now - last >= FLOOD_WARN_GAP:
-                _flood_warned[uid] = now
-                try:
-                    if call is not None:
-                        bot.answer_callback_query(call.id)
-                    _inner_send_message(
-                        chat.id,
-                        "\u23f3 \u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
-                        "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 "
-                        "\u0435\u0449\u0451 \u0440\u0430\u0437.")
-                except Exception as err:
-                    print("FLOOD WARN FAIL: {}: {}".format(
-                        type(err).__name__, err), flush=True)
+            _flood_warn(uid, chat.id, call)
             continue
         hits.append(now)
+        _flood_last[uid] = now
         fresh.append(update)
     if len(_flood_hits) > 3000:
         _flood_hits.clear()
+        _flood_last.clear()
     return fresh
 
 
