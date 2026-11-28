@@ -758,6 +758,12 @@ def load_data():
             _daily[int(_k)] = str(_v)
         except Exception:
             pass
+    _vipn = globals().setdefault("vip_notified", {})
+    for _k, _v in (data.get("vip_notified") or {}).items():
+        try:
+            _vipn[int(_k)] = {str(mk): int(mv) for mk, mv in _v.items()}
+        except Exception:
+            pass
     _vip = globals().setdefault("vip_until", {})
     for _k, _v in (data.get("vip_until") or {}).items():
         try:
@@ -1303,6 +1309,9 @@ def save_data():
             "da_tokens": dict(globals().get("da_tokens") or {}),
             "vip_until": {str(k): int(v) for k, v in
                           (globals().get("vip_until") or {}).items()},
+            "vip_notified": {str(k): {mk: int(mv) for mk, mv in v.items()}
+                             for k, v in
+                             (globals().get("vip_notified") or {}).items()},
             "custom_burned": sorted(custom_burned),
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
@@ -1762,7 +1771,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war603"
+BUILD = "2026-11-29 war604"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3266,6 +3275,7 @@ VIP_PRICE_RUB = 65
 VIP_DAYS = 30
 VIP_STARS = 40
 vip_until = globals().get("vip_until") or {}
+vip_notified = globals().get("vip_notified") or {}
 
 
 def vip_ts(uid):
@@ -3297,6 +3307,63 @@ def vip_until_text(uid):
         return datetime.fromtimestamp(ts, MSK).strftime("%d.%m.%Y")
     except Exception:
         return "-"
+
+
+def vip_notify_check(now=None):
+    """За день до конца и в день окончания пишем игроку."""
+    now = int(now or time.time())
+    changed = False
+    for uid_raw, ts_raw in list((globals().get("vip_until") or {}).items()):
+        try:
+            uid = int(uid_raw)
+            ts = int(ts_raw)
+        except Exception:
+            continue
+        marks = vip_notified.setdefault(uid, {})
+        left = ts - now
+        if left > 0:
+            if left <= 86400 and marks.get("day") != ts:
+                hours = max(1, left // 3600)
+                try:
+                    bot.send_message(
+                        uid,
+                        "💎 VIP заканчивается {} (осталось {} ч).\n\n"
+                        "Продлить: меню → 💎 Донат → «VIP на {} дней — {}₽».".format(
+                            vip_until_text(uid), hours, VIP_DAYS, VIP_PRICE_RUB))
+                except Exception as err:
+                    print("VIP NOTIFY FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+                marks["day"] = ts
+                changed = True
+        else:
+            if marks.get("over") != ts:
+                try:
+                    bot.send_message(
+                        uid,
+                        "💎 VIP закончился.\n\n"
+                        "Бизнес снова приносит ×1, рефералы ×1, "
+                        "бонус дня обычный.\n"
+                        "Продлить: меню → 💎 Донат → «VIP на {} дней — {}₽».".format(
+                            VIP_DAYS, VIP_PRICE_RUB))
+                except Exception as err:
+                    print("VIP NOTIFY FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+                marks["over"] = ts
+                changed = True
+    if changed:
+        save_data()
+    return changed
+
+
+def vip_notify_loop():
+    time.sleep(120)
+    while True:
+        try:
+            vip_notify_check()
+        except Exception as err:
+            print("VIP LOOP FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        time.sleep(600)
 
 
 def vip_grant(uid, days=None):
@@ -22512,6 +22579,7 @@ if __name__ == "__main__":
         threading.Thread(target=gh_loop, daemon=True).start()
         print("GH SYNC: включена синхронизация базы с {}".format(GH_REPO),
               flush=True)
+    threading.Thread(target=vip_notify_loop, daemon=True).start()
     if da_enabled():
         da_start_loop()
         print("DA SYNC: автоплатежи DonationAlerts включены", flush=True)
