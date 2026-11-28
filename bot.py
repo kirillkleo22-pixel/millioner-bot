@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war491"
+BUILD = "2026-11-28 war492"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20374,10 +20374,12 @@ FLOOD_FAST_GAP = 0.8    # два действия ближе этого инте
 FLOOD_WINDOW = 3.2      # окно для серии частых действий
 FLOOD_LIMIT = 3         # сколько действий за окно разрешено
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
+FLOOD_COOL_SECONDS = 1.5  # после «не так быстро» столько секунд молчим
 
 _flood_hits = {}
 _flood_last = {}
 _flood_warned = {}
+_flood_cool = {}
 
 
 def _flood_private_only(chat_type):
@@ -20431,8 +20433,19 @@ def _flood_filter(updates):
             fresh.append(update)
             continue
         uid = int(uid)
+        # после предупреждения держим паузу: действия не выполняем,
+        # пока игрок не нажмёт заново уже спокойно
+        cool = _flood_cool.get(uid, 0)
+        if now < cool:
+            if call is not None:
+                try:
+                    bot.answer_callback_query(call.id)
+                except Exception:
+                    pass
+            continue
         last = _flood_last.get(uid)
         if last is not None and now - last < FLOOD_FAST_GAP:
+            _flood_cool[uid] = now + FLOOD_COOL_SECONDS
             _flood_warn(uid, chat.id, call)
             continue
         hits = _flood_hits.setdefault(uid, [])
