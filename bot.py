@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war522"
+BUILD = "2026-11-28 war523"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6017,6 +6017,23 @@ def gang_card_markup(uid):
 _gang_card_cache = {}
 
 
+def gang_fit_font(draw, text, max_width, start, low=36):
+    """Подбирает кегль, чтобы текст влез в ширину."""
+    size = start
+    while size > low and draw.textlength(text, font=gang_map_font(size)) > max_width:
+        size -= 4
+    return gang_map_font(size)
+
+
+def gang_shorten(draw, text, font, max_width):
+    if draw.textlength(text, font=font) <= max_width:
+        return text
+    text = str(text)
+    while text and draw.textlength(text + "\u2026", font=font) > max_width:
+        text = text[:-1]
+    return text + "\u2026"
+
+
 def gang_card_photo(gang):
     if not GANG_PIL or not gang:
         return None
@@ -6028,23 +6045,38 @@ def gang_card_photo(gang):
     if cached:
         return io.BytesIO(cached)
     try:
-        width, height = 1080, 530
-        image = Image.new("RGB", (width, height), (255, 255, 255))
+        width, height = 1080, 560
+        image = Image.new("RGB", (width, height), (10, 16, 36))
         draw = ImageDraw.Draw(image)
-        title_font = gang_map_font(76)
-        sub_font = gang_map_font(42)
-        title = "\u0411\u0430\u043d\u0434\u0430 {}".format(gang.get("name", ""))
+        for y in range(height):
+            k = y / float(height)
+            draw.line([(0, y), (width, y)],
+                      fill=(int(10 + 12 * k), int(18 + 18 * k), int(42 + 26 * k)))
+
+        color = gang_color(gang)
+        rgb = color[3] if len(color) > 3 else (52, 152, 219)
+        draw.rounded_rectangle([26, 26, width - 26, height - 26], radius=30,
+                               fill=(20, 28, 56), outline=(70, 86, 130), width=2)
+        draw.rounded_rectangle([26, 26, 46, height - 26], radius=10, fill=rgb)
+
+        draw.text((width // 2, 84), "\u0411\u0410\u041d\u0414\u0410",
+                  font=gang_map_font(34), fill=(255, 226, 140), anchor="ma")
+
+        max_w = width - 220
+        name = str(gang.get("name", "-"))
+        name_font = gang_fit_font(draw, name, max_w, 84)
+        name = gang_shorten(draw, name, name_font, max_w)
+        draw.text((width // 2, 250), name, font=name_font,
+                  fill=(240, 244, 255), anchor="mm")
+
         sub = "\u0433\u043b\u0430\u0432\u0430 {}".format(chief_name)
         if username:
             sub = "\u0433\u043b\u0430\u0432\u0430 {} (@{})".format(chief_name, username)
-        for text_line, font, offset in ((title, title_font, -45),
-                                        (sub, sub_font, 55)):
-            box = draw.textbbox((0, 0), text_line, font=font)
-            text_width = box[2] - box[0]
-            text_height = box[3] - box[1]
-            x = (width - text_width) // 2
-            y = (height - text_height) // 2 + offset
-            draw.text((x, y), text_line, font=font, fill=(17, 17, 17))
+        sub_font = gang_fit_font(draw, sub, max_w, 40, 26)
+        sub = gang_shorten(draw, sub, sub_font, max_w)
+        draw.text((width // 2, 372), sub, font=sub_font,
+                  fill=(168, 184, 216), anchor="mm")
+
         buffer = io.BytesIO()
         image.save(buffer, format="JPEG", quality=92)
         data = buffer.getvalue()
