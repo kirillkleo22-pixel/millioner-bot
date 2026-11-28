@@ -1661,7 +1661,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war531"
+BUILD = "2026-11-28 war532"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16772,7 +16772,7 @@ def on_trade_callback(call):
             "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 "
             "\u043e\u0442\u0434\u0430\u0451\u0448\u044c? "
             "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443, "
-            "\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a.",
+            "\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a \u0438\u043b\u0438 \u0432\u0441\u0435.",
             parse_mode="HTML")
         return
 
@@ -16802,8 +16802,12 @@ def on_trade_money(message):
         return
 
     amount = parse_amount((message.text or "").strip().replace(" ", ""))
-    if amount is None or amount == "all" or amount < 1:
-        bot.send_message(message.chat.id, "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0447\u0438\u0441\u043b\u043e\u043c, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a.")
+    if amount == "all":
+        # «все»/«всё» — ставим весь баланс в кармане
+        amount = int(balances.get(uid, 0))
+    if amount is None or amount < 1:
+        bot.send_message(message.chat.id,
+                         "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0447\u0438\u0441\u043b\u043e\u043c, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a \u0438\u043b\u0438 \u0432\u0441\u0435.")
         trade_input[uid] = tid
         return
 
