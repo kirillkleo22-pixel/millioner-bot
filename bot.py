@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war592"
+BUILD = "2026-11-29 war593"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7609,9 +7609,20 @@ def gang_set_slot(uid, size):
     price = dict(GANG_SLOT_STEPS).get(size)
     if price is None:
         return "\u0422\u0430\u043a\u043e\u0433\u043e \u0441\u043b\u043e\u0442\u0430 \u043d\u0435\u0442."
-    if int(gang.get("cap", GANG_DEFAULT_CAP)) >= size:
-        return "\u0423\u0436\u0435 \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043d\u043e \u0434\u043e {}.".format(
-            gang.get("cap"))
+    cap_now = int(gang.get("cap", GANG_DEFAULT_CAP))
+    if cap_now >= size:
+        return "\u0423\u0436\u0435 \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043d\u043e \u0434\u043e {}.".format(cap_now)
+    allowed = None
+    for step_size, step_price in GANG_SLOT_STEPS:
+        if cap_now < step_size:
+            allowed = (step_size, step_price)
+            break
+    if allowed is None:
+        return "\u0423\u0436\u0435 \u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c."
+    if allowed[0] < size:
+        return ("\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043a\u0443\u043f\u0438 {} \u0447\u0435\u043b\u043e\u0432\u0435\u043a \u0437\u0430 {} \u043c\u043a \u2014 "
+                "\u043f\u043e\u0442\u043e\u043c \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f {}.").format(
+                    allowed[0], int(allowed[1] / GANG_DM_USD), size)
     if balances.get(uid, 0) < price:
         return "\u041d\u0443\u0436\u043d\u043e ${}.".format(dotted(price))
     with gang_lock:
@@ -8156,12 +8167,16 @@ def on_gang_callback(call):
             return
         keyboard = types.InlineKeyboardMarkup()
         cap = int(gang.get("cap", GANG_DEFAULT_CAP))
+        nxt = None
         for size, price in GANG_SLOT_STEPS:
             if cap < size:
-                keyboard.row(types.InlineKeyboardButton(
-                    "\u0414\u043e {} \u0447\u0435\u043b\u043e\u0432\u0435\u043a \u2014 {} \u043c\u043a".format(
-                        size, int(price / GANG_DM_USD)),
-                    callback_data="gng:cap:{}".format(size)))
+                nxt = (size, price)
+                break
+        if nxt is not None:
+            keyboard.row(types.InlineKeyboardButton(
+                "➕ До {} человек — {} мк".format(
+                    nxt[0], int(nxt[1] / GANG_DM_USD)),
+                callback_data="gng:cap:{}".format(nxt[0])))
         keyboard.row(types.InlineKeyboardButton(
             "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:manage"))
         bot.send_message(chat_id, "\U0001f4c8 \u0421\u043b\u043e\u0442\u044b \u0431\u0430\u043d\u0434\u044b\n\u0421\u0435\u0439\u0447\u0430\u0441: {}/{}".format(
