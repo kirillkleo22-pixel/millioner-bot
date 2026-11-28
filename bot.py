@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war546"
+BUILD = "2026-11-28 war547"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19861,6 +19861,11 @@ def number_games_alive():
     return alive
 
 
+def number_plain_name(uid):
+    """Имя игрока простым текстом: без ссылки и без отметки."""
+    return escape_html(str(names.get(int(uid)) or "Игрок"))
+
+
 def number_games_of(chat_id):
     return [game for game in number_games_alive()
             if int(game["chat"]) == int(chat_id)]
@@ -19898,7 +19903,7 @@ def number_games_text(chat_id):
         lines.append("{}. диапазон {}-{} · приз ${} · загадал {}".format(
             number, game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
             dotted(game.get("prize", 0)),
-            name_link_quiet(game["creator"])))
+            number_plain_name(game["creator"])))
     if number == 0:
         return number_info_text()
     lines.append("")
@@ -19936,7 +19941,7 @@ def number_expire(chat_id, gid):
             "⏰ Игра «число» (диапазон {}-{}, приз ${}, загадал {})\n"
             "сгорела — никто не угадал число за час.".format(
                 game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
-                dotted(game.get("prize", 0)), name_link_quiet(game["creator"])),
+                dotted(game.get("prize", 0)), number_plain_name(game["creator"])),
             parse_mode="HTML")
     except Exception as err:
         print("NUMBER EXPIRE FAIL: {}: {}".format(type(err).__name__, err),
@@ -20040,7 +20045,7 @@ def on_number_guess(message):
                 message,
                 "🎉 {} угадал число {}.\nОн забирает ${}!\n\n"
                 "Твой баланс ${}.".format(
-                    name_link_quiet(uid), value, dotted(prize),
+                    number_plain_name(uid), value, dotted(prize),
                     dotted(balances.get(uid, 0))),
                 parse_mode="HTML")
             return
