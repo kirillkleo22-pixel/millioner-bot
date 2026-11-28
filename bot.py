@@ -701,6 +701,9 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    for _k, _v in (data.get("da_tokens") or {}).items():
+        if _k in ("access", "refresh", "expires_at", "at"):
+            da_tokens[_k] = _v
     da_store = globals().setdefault("da_seen", set())
     for ident in data.get("da_seen") or []:
         da_store.add(str(ident))
@@ -1230,6 +1233,7 @@ def save_data():
                              (globals().get("player_since") or {}).items()},
             "da_seen": sorted(str(x) for x in
                               (globals().get("da_seen") or set())),
+            "da_tokens": dict(globals().get("da_tokens") or {}),
             "custom_burned": sorted(custom_burned),
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
@@ -1682,7 +1686,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war559"
+BUILD = "2026-11-28 war561"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13628,6 +13632,55 @@ def cmd_on(message):
     maint_switch(message.chat.id, False)
 
 
+@bot.message_handler(commands=["dalink"])
+def cmd_dalink(message):
+    if not is_owner(message.from_user.id):
+        return
+    bot.send_message(
+        message.chat.id,
+        "1. Открой ссылку и нажми «Разрешить»:\n"
+        "{}\n\n"
+        "2. Браузер перекинет на https://localhost/?code=... — страница не "
+        "откроется, это нормально.\n"
+        "3. Скопируй из адресной строки кусок после code= (до &) и пришли:\n"
+        "/datoken <код>".format(da_auth_link()))
+
+
+@bot.message_handler(commands=["datoken"])
+def cmd_datoken(message):
+    if not is_owner(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        bot.send_message(message.chat.id, "Формат: /datoken <код>")
+        return
+    code = parts[1].strip()
+    if code.lower().startswith("http"):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(code).query)
+        code = (q.get("code") or [""])[0]
+    if not code:
+        bot.send_message(message.chat.id, "В ссылке нет code. Начни с /dalink")
+        return
+    try:
+        ok = da_exchange_code(code)
+    except Exception as err:
+        bot.send_message(
+            message.chat.id,
+            "❌ Не удалось обменять код: {}: {}\n"
+            "Код живёт пару минут — начни заново: /dalink".format(
+                type(err).__name__, err))
+        return
+    if ok:
+        bot.send_message(
+            message.chat.id,
+            "✅ Токен DonationAlerts получен, автозачисление включено.\n"
+            "Проверяю донаты каждые {} сек.".format(DA_POLL_SECONDS))
+        da_start_loop()
+    else:
+        bot.send_message(
+            message.chat.id, "❌ Код не принят. Сгенерируй новый: /dalink")
+
+
 @bot.message_handler(commands=['adm'])
 def cmd_adm(message):
     uid = message.from_user.id
@@ -21513,11 +21566,76 @@ DA_URL = os.getenv("DA_URL", "").strip() or \
 DA_API = "https://www.donation.alerts.com/api/v1/alerts/donations"
 DS_URL = os.getenv("DS_URL", "").strip()
 DA_POLL_SECONDS = 45
+import urllib.parse
+
+DA_CLIENT_ID = os.getenv("DA_CLIENT_ID", "23585").strip()
+DA_CLIENT_SECRET = os.getenv(
+    "DA_CLIENT_SECRET", "wxQdmpfntpe70OambWMPysdC4yLbkAMEcIyl5Tz8").strip()
+DA_REDIRECT = os.getenv("DA_REDIRECT", "https://localhost").strip()
+DA_AUTH_URL = "https://www.donation.alerts.com/api/v1/oauth/authorize"
+DA_TOKEN_URL = "https://www.donation.alerts.com/api/v1/oauth/token"
+DA_SCOPES = "oauth-user-show oauth-donation-index"
 da_seen = set()
+da_tokens = {}
 
 
 def da_enabled():
-    return bool(DA_TOKEN)
+    return bool(DA_TOKEN or da_tokens.get("refresh") or da_tokens.get("access"))
+
+
+def da_post(url, fields):
+    body = urllib.parse.urlencode(fields).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+        "User-Agent": "MillionerBot"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def da_store_tokens(payload):
+    da_tokens["access"] = payload.get("access_token") or ""
+    if payload.get("refresh_token"):
+        da_tokens["refresh"] = payload["refresh_token"]
+    da_tokens["expires_at"] = int(time.time()) + \
+        int(payload.get("expires_in") or 3600) - 60
+    da_tokens["at"] = int(time.time())
+    save_data()
+
+
+def da_access_token():
+    if DA_TOKEN:
+        return DA_TOKEN
+    if da_tokens.get("access") and time.time() < da_tokens.get("expires_at", 0):
+        return da_tokens["access"]
+    refresh = da_tokens.get("refresh")
+    if not refresh:
+        return ""
+    payload = da_post(DA_TOKEN_URL, {
+        "grant_type": "refresh_token",
+        "client_id": DA_CLIENT_ID,
+        "client_secret": DA_CLIENT_SECRET,
+        "refresh_token": refresh,
+        "scope": DA_SCOPES})
+    da_store_tokens(payload)
+    return da_tokens.get("access", "")
+
+
+def da_exchange_code(code):
+    payload = da_post(DA_TOKEN_URL, {
+        "grant_type": "authorization_code",
+        "client_id": DA_CLIENT_ID,
+        "client_secret": DA_CLIENT_SECRET,
+        "redirect_uri": DA_REDIRECT,
+        "code": code})
+    da_store_tokens(payload)
+    return bool(da_tokens.get("access"))
+
+
+def da_auth_link():
+    return "{}?response_type=code&client_id={}&scope={}&redirect_uri={}".format(
+        DA_AUTH_URL, DA_CLIENT_ID, urllib.parse.quote(DA_SCOPES),
+        urllib.parse.quote(DA_REDIRECT, safe=""))
 
 
 def da_parse_uid(text, da_username):
@@ -21542,9 +21660,12 @@ def da_parse_uid(text, da_username):
 
 
 def da_fetch():
+    token = da_access_token()
+    if not token:
+        raise RuntimeError("нет токена DonationAlerts")
     req = urllib.request.Request(
         "{}?limit=50".format(DA_API),
-        headers={"Authorization": "Bearer " + DA_TOKEN,
+        headers={"Authorization": "Bearer " + token,
                  "User-Agent": "MillionerBot",
                  "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -21612,6 +21733,17 @@ def da_poll_once(first_run=False):
         save_data()
 
 
+da_loop_started = False
+
+
+def da_start_loop():
+    global da_loop_started
+    if da_loop_started:
+        return
+    da_loop_started = True
+    threading.Thread(target=da_loop, daemon=True).start()
+
+
 def da_loop():
     first = True
     while True:
@@ -21636,7 +21768,7 @@ if __name__ == "__main__":
         print("GH SYNC: включена синхронизация базы с {}".format(GH_REPO),
               flush=True)
     if da_enabled():
-        threading.Thread(target=da_loop, daemon=True).start()
+        da_start_loop()
         print("DA SYNC: автоплатежи DonationAlerts включены", flush=True)
     if GH_TOKEN and UPDATE_SECONDS > 0:
         threading.Thread(target=self_update_loop, daemon=True).start()
