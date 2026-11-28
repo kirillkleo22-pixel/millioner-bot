@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war540"
+BUILD = "2026-11-28 war541"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19850,7 +19850,7 @@ def on_exit_text(message):
 
 number_games = []
 number_seq = 0
-NUMBER_MIN = 1
+NUMBER_MIN = 3
 NUMBER_MIN_LIMIT = 3
 NUMBER_MAX = 1000
 NUMBER_LIFETIME = 3600
@@ -19877,8 +19877,8 @@ def number_info_text():
             "❓ Чтобы загадать число, используй:\n"
             "число сумма верхняя граница\n\n"
             "💡 Примеры:\n"
-            "число 1мк 10 — число будет от 1 до 10\n"
-            "число 25мк 1000 — число будет от 1 до 1000 (по умолчанию)\n\n"
+            "число 1мк 10 — число будет от 3 до 10\n"
+            "число 25мк 1000 — число будет от 3 до 1000 (по умолчанию)\n\n"
             "🎲 Можно загадать сколько угодно чисел одновременно — первый, "
             "кто напишет загаданное число прямо в чат, заберёт приз этой "
             "конкретной игры. Если за 1ч игру никто не угадает, она сгорает — "
@@ -19888,7 +19888,7 @@ def number_info_text():
 def number_limit_error():
     return ("🔢 Верхняя граница должна быть целым числом от {} до {}.\n\n"
             "💡 Пример: число 1мк 10\n"
-            "- число будет от 1 до 10".format(NUMBER_MIN_LIMIT, NUMBER_MAX))
+            "- число будет от 3 до 10".format(NUMBER_MIN_LIMIT, NUMBER_MAX))
 
 
 def number_games_text(chat_id):
