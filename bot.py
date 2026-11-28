@@ -1699,7 +1699,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war568"
+BUILD = "2026-11-28 war569"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13691,6 +13691,7 @@ ADM_PLAYERS = "👥 Игроки"
 ADM_MONEY = "\U0001f4b0 Деньги игрока"
 ADM_RESET = "♻️ Сбросить стату"
 ADM_DELSKIN = "🗑 Удалить скин"
+ADM_VIP = "💎 VIP"
 ADM_EXIT = "Выйти"
 
 
@@ -13710,6 +13711,7 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_MONEY))
     keyboard.row(types.KeyboardButton(ADM_RESET),
                  types.KeyboardButton(ADM_DELSKIN))
+    keyboard.row(types.KeyboardButton(ADM_VIP))
     keyboard.row(types.KeyboardButton(ADM_EXIT))
     return keyboard
 
@@ -13945,6 +13947,116 @@ def on_adm_exit(message):
     adm_target.pop(uid, None)
     adm_pending.pop(uid, None)
     send_menu(message)
+
+
+def adm_vip_active_list():
+    rows = []
+    for uid_raw, ts in sorted(vip_until.items(), key=lambda kv: -int(kv[1])):
+        try:
+            who = int(uid_raw)
+        except Exception:
+            continue
+        if int(ts) <= int(time.time()):
+            continue
+        rows.append((who, int(ts)))
+    return rows
+
+
+def adm_vip_panel(chat_id, uid):
+    rows = adm_vip_active_list()
+    text = ("💎 Админка VIP\n\n"
+            "Активных: <b>{}</b>\n"
+            "Цена в магазине: {}₽ или {}⭐ за {} дней\n\n"
+            "Что делаем?").format(len(rows), VIP_PRICE_RUB, VIP_STARS, VIP_DAYS)
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "💎 Выдать VIP", callback_data="admvip:give:{}".format(uid)),
+        types.InlineKeyboardButton(
+            "🚫 Снять VIP", callback_data="admvip:take:{}".format(uid)))
+    kb.row(types.InlineKeyboardButton(
+        "📋 Список VIP ({})".format(len(rows)),
+        callback_data="admvip:list:{}".format(uid)))
+    bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
+
+
+@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
+                    and (m.text or "").strip() == ADM_VIP)
+def on_adm_vip(message):
+    adm_step[message.from_user.id] = "panel"
+    adm_vip_panel(message.chat.id, message.from_user.id)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admvip:"))
+def on_adm_vip_cb(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    try:
+        owner = int(parts[2])
+    except Exception:
+        owner = 0
+    if call.from_user.id != owner or owner not in admins:
+        bot.answer_callback_query(call.id, "Это не твоя кнопка",
+                                  show_alert=True)
+        return
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+
+    if action == "give":
+        bot.answer_callback_query(call.id)
+        adm_ask_target(chat_id, owner, "vip")
+        return
+
+    if action == "take":
+        bot.answer_callback_query(call.id)
+        adm_ask_target(chat_id, owner, "vipoff")
+        return
+
+    if action == "list":
+        bot.answer_callback_query(call.id)
+        rows = adm_vip_active_list()
+        if not rows:
+            text = "💎 Активных VIP нет."
+        else:
+            lines = ["💎 Активные VIP: <b>{}</b>".format(len(rows)), ""]
+            for who, ts in rows:
+                lines.append("• {} — до {} (ещё {})".format(
+                    name_soft_link(who), vip_until_text(who),
+                    vip_left_text(who)))
+            text = "\n".join(lines)
+        try:
+            bot.edit_message_text(text, chat_id, message_id,
+                                  reply_markup=call.message.reply_markup,
+                                  parse_mode="HTML")
+        except Exception:
+            bot.send_message(chat_id, text, parse_mode="HTML")
+        return
+
+    if action == "more":
+        try:
+            target = int(parts[3])
+        except Exception:
+            bot.answer_callback_query(call.id, "Кнопка устарела")
+            return
+        vip_grant(target, VIP_DAYS)
+        bot.answer_callback_query(call.id, "+{} дней".format(VIP_DAYS))
+        try:
+            bot.edit_message_text(
+                "💎 VIP продлён\n\nИгрок: {}\nТеперь до {}".format(
+                    name_soft_link(target), vip_until_text(target)),
+                chat_id, message_id, parse_mode="HTML")
+        except Exception:
+            pass
+        try:
+            bot.send_message(
+                target,
+                "💎 VIP продлён на {} дней!\nДействует до {}.".format(
+                    VIP_DAYS, vip_until_text(target)),
+                reply_markup=main_keyboard(target))
+        except Exception:
+            pass
+        return
+
+    bot.answer_callback_query(call.id, "Неизвестное действие")
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
@@ -14471,6 +14583,42 @@ def on_adm_target(message):
     if action == "delskin":
         adm_step[uid] = "panel"
         send_adm_skins(message.chat.id, uid, target)
+        return
+
+    if action == "vip":
+        adm_step[uid] = "panel"
+        vip_grant(target, VIP_DAYS)
+        kb = types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton(
+            "+{} дней".format(VIP_DAYS),
+            callback_data="admvip:more:{}:{}".format(uid, target)))
+        bot.send_message(
+            message.chat.id,
+            "💎 VIP выдан\n\nИгрок: {}\nСрок: {} дней\nДействует до {}".format(
+                name_soft_link(target), VIP_DAYS, vip_until_text(target)),
+            reply_markup=kb, parse_mode="HTML")
+        try:
+            bot.send_message(
+                target,
+                "💎 Тебе активировали VIP на {} дней!\nДействует до {}.".format(
+                    VIP_DAYS, vip_until_text(target)),
+                reply_markup=main_keyboard(target))
+        except Exception:
+            pass
+        return
+
+    if action == "vipoff":
+        adm_step[uid] = "panel"
+        vip_until.pop(int(target), None)
+        save_data()
+        bot.send_message(
+            message.chat.id,
+            "🚫 VIP снят с игрока {}.".format(name_soft_link(target)),
+            reply_markup=adm_keyboard(), parse_mode="HTML")
+        try:
+            bot.send_message(target, "🚫 С тебя сняли VIP.")
+        except Exception:
+            pass
         return
 
     adm_step[uid] = "panel"
