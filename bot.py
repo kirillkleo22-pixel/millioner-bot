@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war496"
+BUILD = "2026-11-28 war497"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20430,84 +20430,69 @@ def _flood_target(update):
 
 
 def _flood_filter(updates, blocked=None):
-    """Только в лс: слишком частые команды и кнопки не выполняем.
+    """Лс: два действия за 2 сек можно, с третьего — «не так быстро».
 
-    Сами предупреждения отправляются позже — после ответов на нормальные
-    действия, иначе «не так быстро» приходит раньше обычного ответа.
+    Заблокированные действия не выполняются; предупреждение отправляется
+    позже (см. process_updates_with_maintenance), после обычных ответов.
+    Пачка из трёх и более действий от одного игрока режется целиком.
     """
-    fresh = []
     now = time.time()
+
     counts = {}
     for update in updates:
         target = _flood_target(update)
         if target is not None:
             counts[target[0]] = counts.get(target[0], 0) + 1
     spam = {uid for uid, n in counts.items() if n >= 3}
-    if spam:
-        # игрок «долбит»: не выполняем ни одного действия из пачки
-        kept = []
-        for update in updates:
-            target = _flood_target(update)
-            if target is not None and target[0] in spam:
-                if target[2] is not None:
-                    try:
-                        bot.answer_callback_query(target[2].id)
-                    except Exception:
-                        pass
-                if blocked is not None:
-                    blocked.append((target[0], target[1]))
-                continue
-            kept.append(update)
-        updates = kept
-    for update in updates:
-        msg = getattr(update, "message", None)
-        call = getattr(update, "callback_query", None)
-        chat = None
-        uid = None
-        if msg is not None:
-            chat = getattr(msg, "chat", None)
-            user = getattr(msg, "from_user", None)
-            uid = getattr(user, "id", None)
-        elif call is not None:
-            inner = getattr(call, "message", None)
-            chat = getattr(inner, "chat", None) if inner is not None else None
-            user = getattr(call, "from_user", None)
-            uid = getattr(user, "id", None)
-        if uid is None or chat is None:
-            fresh.append(update)
-            continue
-        if not _flood_private_only(getattr(chat, "type", "")):
-            fresh.append(update)
-            continue
-        uid = int(uid)
-        # после предупреждения держим паузу: действия не выполняем,
-        # пока игрок не нажмёт заново уже спокойно
-        cool = _flood_cool.get(uid, 0)
-        if now < cool:
-            if call is not None:
-                try:
-                    bot.answer_callback_query(call.id)
-                except Exception:
-                    pass
-            continue
 
-        hits = _flood_hits.setdefault(uid, [])
-        hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
-        if len(hits) >= FLOOD_LIMIT:
+    fresh = []
+    for update in updates:
+        target = _flood_target(update)
+        if target is None:
+            fresh.append(update)
+            continue
+        uid, chat_id, call = target
+        if uid in spam:
+            print("FLOOD BATCH BLOCK: uid={} n={}".format(uid, counts[uid]),
+                  flush=True)
             if call is not None:
                 try:
                     bot.answer_callback_query(call.id)
                 except Exception:
                     pass
             if blocked is not None:
-                blocked.append((uid, chat.id))
+                blocked.append((uid, chat_id))
+            continue
+        if now < _flood_cool.get(uid, 0):
+            print("FLOOD COOL: uid={}".format(uid), flush=True)
+            if call is not None:
+                try:
+                    bot.answer_callback_query(call.id)
+                except Exception:
+                    pass
+            continue
+        hits = _flood_hits.setdefault(uid, [])
+        hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
+        if len(hits) >= FLOOD_LIMIT:
+            print("FLOOD BLOCK: uid={} hits={}".format(uid, len(hits)),
+                  flush=True)
+            _flood_cool[uid] = now + FLOOD_COOL_SECONDS
+            if call is not None:
+                try:
+                    bot.answer_callback_query(call.id)
+                except Exception:
+                    pass
+            if blocked is not None:
+                blocked.append((uid, chat_id))
             continue
         hits.append(now)
         _flood_last[uid] = now
+        print("FLOOD OK: uid={} hits={}".format(uid, len(hits)), flush=True)
         fresh.append(update)
     if len(_flood_hits) > 3000:
         _flood_hits.clear()
         _flood_last.clear()
+        _flood_cool.clear()
     return fresh
 
 
