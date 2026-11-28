@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war492"
+BUILD = "2026-11-28 war493"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20374,7 +20374,7 @@ FLOOD_FAST_GAP = 0.8    # два действия ближе этого инте
 FLOOD_WINDOW = 3.2      # окно для серии частых действий
 FLOOD_LIMIT = 3         # сколько действий за окно разрешено
 FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
-FLOOD_COOL_SECONDS = 1.5  # после «не так быстро» столько секунд молчим
+FLOOD_COOL_SECONDS = 2.5  # после «не так быстро» столько секунд полная тишина
 
 _flood_hits = {}
 _flood_last = {}
