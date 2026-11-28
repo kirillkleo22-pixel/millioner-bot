@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war586"
+BUILD = "2026-11-29 war587"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3030,15 +3030,17 @@ def daily_give(message):
             "Следующий раз — после 00:00 по МСК.")
         return
     daily_claim[uid] = today
-    balances[uid] = int(balances.get(uid, 0)) + DAILY_MONEY
+    amount = DAILY_MONEY * 2 if vip_active(uid) else DAILY_MONEY
+    daily_dm = DAILY_DM * 2 if vip_active(uid) else DAILY_DM
+    balances[uid] = int(balances.get(uid, 0)) + amount
     save_data()
-    bot.reply_to(
-        message,
-        "🎁 Ты забрал {}мк (${})\n"
-        "Твой баланс ${}\n\n"
-        "Следующий раз — после 00:00 по МСК.".format(
-            DAILY_DM, dotted(DAILY_MONEY), dotted(balances.get(uid, 0))),
-        parse_mode="HTML")
+    text = ("🎁 Ты забрал {}мк (${})\n"
+            "Твой баланс ${}\n\n"
+            "Следующий раз — после 00:00 по МСК.").format(
+                daily_dm, dotted(amount), dotted(balances.get(uid, 0)))
+    if vip_active(uid):
+        text += "\n\n💎 VIP: выдача удвоена."
+    bot.reply_to(message, text, parse_mode="HTML")
 
 
 @bot.message_handler(commands=["выдать", "забрать"])
@@ -3098,7 +3100,11 @@ def donate_shop_caption(page=0):
     if page == 0:
         body = ("💎 VIP на {} дней — {}₽\n"
                 "• бейдж 💎 рядом с ником\n"
-                "• ежедневный бонус ×1,5\n\n").format(
+                "• бонус дня ×1,5\n"
+                "• бизнес приносит ×3\n"
+                "• рефералы платят ×2\n"
+                "• зарплата +50%\n"
+                "• «выдать 50мк» → 100мк\n\n").format(
                     VIP_DAYS, VIP_PRICE_RUB)
     else:
         body = ("🛒 Пополнение мк\n"
@@ -3587,7 +3593,11 @@ def on_donate_action(call):
         text = ("💎 VIP на {} дней — {}₽\n\n"
                 "Что даёт:\n"
                 "• бейдж 💎 рядом с ником\n"
-                "• ежедневный бонус ×1,5\n\n"
+                "• бонус дня ×1,5\n"
+                "• бизнес приносит ×3\n"
+                "• рефералы платят ×2\n"
+                "• зарплата +50%\n"
+                "• «выдать 50мк» → 100мк\n\n"
                 "Переведи {}₽ на карту:\n"
                 "<code>{}</code>\n\n"
                 "Или оплати звёздами Telegram — {}⭐.\n"
@@ -4199,6 +4209,9 @@ def settle_job(uid, chat_id=None, force=False):
         boosted = wheel_boost_active(uid)
         if boosted:
             amount *= 2
+        vip_bonus = vip_active(uid)
+        if vip_bonus:
+            amount = int(amount * 1.5)
         balances[uid] = balances.get(uid, 0) + amount
         job_shifts[uid] = shifts + 1
         save_data()
@@ -4206,6 +4219,8 @@ def settle_job(uid, chat_id=None, force=False):
             dotted(amount), dotted(balances[uid]))
         if boosted:
             text += "\n\U0001f525 \u0411\u0443\u0441\u0442\u0435\u0440 x2 \u0438\u0437 \u043a\u043e\u043b\u0435\u0441\u0430 \u0443\u0434\u0432\u043e\u0438\u043b \u0432\u044b\u043f\u043b\u0430\u0442\u0443."
+        if vip_bonus:
+            text += "\n\U0001f48e VIP \u0434\u0430\u043b +50% \u043a \u0437\u0430\u0440\u043f\u043b\u0430\u0442\u0435."
     else:
         if task is not None:
             text = "\u0422\u044b \u0442\u0430\u043a \u0438 \u043d\u0435 \u0432\u044b\u0431\u0440\u0430\u043b \u0432\u0430\u0440\u0438\u0430\u043d\u0442 ({}), \u0441\u043c\u0435\u043d\u0430 \u0443\u0448\u043b\u0430 \u0432\u043f\u0443\u0441\u0442\u0443\u044e.".format(
@@ -12833,6 +12848,8 @@ def ref_total_msgs(uid):
 
 
 def ref_pay_now(inviter, level, reward):
+    if vip_active(inviter):
+        reward = int(reward) * 2
     balances[inviter] = balances.get(inviter, 0) + reward
     ref_earned[inviter] = ref_earned.get(inviter, 0) + reward
     save_data()
@@ -19150,6 +19167,8 @@ def biz_accrue(uid, code, now=None):
         return 0
 
     earned = int(hours * biz["income"])
+    if vip_active(uid):
+        earned *= 3
     item["pending"] = int(item.get("pending", 0)) + earned
     item["stock"] = max(0.0, stock - hours * biz["per_hour"])
     return earned
