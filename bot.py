@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war513"
+BUILD = "2026-11-28 war514"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13989,6 +13989,20 @@ def pet_instance_code(uid, base):
     return "{}{}".format(base, number)
 
 
+def pet_owned_anywhere(code):
+    """Есть ли у кого-нибудь этот кастомный пет (включая копии tck2, tck3...)."""
+    base = str(code)
+    for lst in pet_of.values():
+        for owned in lst:
+            owned = str(owned)
+            if owned == base:
+                return True
+            tail = owned[len(base):] if owned.startswith(base) else ""
+            if tail.isdigit() and tail:
+                return True
+    return False
+
+
 def pet_count(uid, base):
     base = str(base)
     total = 0
@@ -20405,7 +20419,7 @@ def seed_custom_lots():
                     resale.remove(lot)
                     added = True
             continue
-        taken = any(pet["code"] in lst for lst in pet_of.values())
+        taken = pet_owned_anywhere(pet["code"])
         for lot in list(resale):
             if lot["code"] == pet["code"] and not lot["seller"] and taken:
                 resale.remove(lot)
