@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war508"
+BUILD = "2026-11-28 war509"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -14711,6 +14711,9 @@ def chouse_markup(uid, code=None):
             markup.row(types.InlineKeyboardButton(
                 "\U0001f4b0 Выставить на рынок",
                 callback_data="chs:list:{}".format(code)))
+    elif lot and lot.get("seller") == uid:
+        markup.row(types.InlineKeyboardButton(
+            "Снять лот", callback_data="chs:take:{}".format(code)))
     elif lot and lot["seller"]:
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(int(lot["price"]))),
@@ -15039,6 +15042,15 @@ def take_lot(chat_id, uid, code, call=None):
             if call is not None:
                 bot.answer_callback_query(call.id, "Это не твой лот")
             return
+        if house_owned.get(int(uid)):
+            if call is not None:
+                bot.answer_callback_query(call.id, "У тебя уже есть дом")
+            bot.send_message(chat_id,
+                             "У тебя уже есть дом — сначала сдай его "
+                             "государству или выставь на рынок, потом снимай "
+                             "этот лот.",
+                             reply_markup=shop_back_keyboard())
+            return
         resale.remove(lot)
         house_owned[uid] = code
         save_data()
@@ -15057,6 +15069,9 @@ def take_lot(chat_id, uid, code, call=None):
             return
         resale.remove(lot)
         pet_take(uid, code)
+        stored = wardrobe.setdefault(uid, [])
+        if len(stored) < wardrobe_capacity(uid):
+            stored.append(code)
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
@@ -15074,12 +15089,20 @@ def take_lot(chat_id, uid, code, call=None):
         owned_skins(uid).append(code)
 
     worn = skin_by_code(skin_now.get(uid))
-    if worn is None:
+    stored = wardrobe.setdefault(uid, [])
+    paid_space = len(stored) < wardrobe_capacity(uid)
+    if paid_space:
+        if code not in stored:
+            stored.append(code)
+        text = ("\u2705 Лот снят с рынка, {} лежит в гардеробе.".format(
+            skin["name"]))
+    elif worn is None:
         skin_now[uid] = code
-        text = "\u2705 \u041b\u043e\u0442 \u0441\u043d\u044f\u0442 \u0441 \u0440\u044b\u043d\u043a\u0430, {} \u0441\u043d\u043e\u0432\u0430 \u043d\u0430 \u0442\u0435\u0431\u0435.".format(skin["name"])
+        text = ("\u2705 Лот снят с рынка, {} снова на тебе.".format(
+            skin["name"]))
     else:
-        text = "\u2705 \u041b\u043e\u0442 \u0441\u043d\u044f\u0442 \u0441 \u0440\u044b\u043d\u043a\u0430, {} \u043b\u0435\u0436\u0438\u0442 \u0432 \u0433\u0430\u0440\u0434\u0435\u0440\u043e\u0431\u0435.".format(skin["name"])
-
+        text = ("\u274c Нет места в шкафу — освободи место в шкафу, "
+                "потом забирай лот.")
     save_data()
 
     if call is not None:
@@ -15109,6 +15132,7 @@ def on_resale_price(message):
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 500\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
+        house_owned.pop(int(uid), None)
         resale.append({"seller": uid, "code": code, "price": int(amount),
                        "id": next_lot_id(), "kind": "house"})
         shop_step.pop(uid, None)
@@ -15116,7 +15140,7 @@ def on_resale_price(message):
         save_data()
         market_send(message.chat.id, code,
                     "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n"
-                    "\u0414\u043e\u043c \u043e\u0441\u0442\u0430\u0451\u0442\u0441\u044f \u0443 \u0442\u0435\u0431\u044f, \u043f\u043e\u043a\u0430 \u0435\u0433\u043e \u043d\u0435 \u043a\u0443\u043f\u044f\u0442.".format(chouse["name"], dotted(amount)),
+                    "\u0414\u043e\u043c \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f \u0438 \u0443\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.".format(chouse["name"], dotted(amount)),
                     reply_markup=shop_back_keyboard())
         return
 
