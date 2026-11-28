@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war539"
+BUILD = "2026-11-28 war540"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20019,7 +20019,7 @@ def on_number_guess(message):
     games = number_games_of(chat_id)
 
     if not games:
-        bot.reply_to(message, number_info_text())
+        # просто число в чате — молчим, подсказку показываем только на «число»
         return
 
     for game in list(games):
