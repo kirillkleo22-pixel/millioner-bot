@@ -1436,7 +1436,10 @@ def greeting(uid, with_city=True):
                           {}).get("name", city)
     except Exception:
         pass
-    safe_name = html.escape(str(names[uid]), quote=False)
+    shown_name = str(names[uid])
+    if vip_active(uid):
+        shown_name = "\U0001f48e " + shown_name + " \U0001f48e"
+    safe_name = html.escape(shown_name, quote=False)
     safe_city = html.escape(str(city), quote=False)
     hello = greeting_word()
     if not with_city:
@@ -1700,7 +1703,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war576"
+BUILD = "2026-11-29 war577"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
