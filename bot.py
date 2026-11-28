@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war593"
+BUILD = "2026-11-29 war594"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11691,13 +11691,24 @@ def roulette_spin(bet, uid=None):
     if uid is not None:
         # считаем все деньги: карман + банк + милликоины, иначе их прячут в банк
         # для самого низкого уровня считаем всё: карман + банк + бизнесы
+        gang_share = 0
+        try:
+            _gid = gang_of.get(int(uid))
+            _gang = gangs.get(_gid) or {}
+            _members = _gang.get("members") or {}
+            if _members:
+                gang_share = int(_gang.get("bank", 0)) // max(1, len(_members))
+        except Exception:
+            gang_share = 0
         bank_capital = (int(balances.get(int(uid), 0))
                         + int(accounts.get(int(uid), 0))
-                        + int(biz_capital(uid)))
+                        + int(biz_capital(uid))
+                        + gang_share)
         wallet = (int(balances.get(int(uid), 0))
                   + int(accounts.get(int(uid), 0))
                   + int(mlk_value(uid))
-                  + int(biz_capital(uid)))
+                  + int(biz_capital(uid))
+                  + gang_share)
         if bank_capital >= ROULETTE_BANK_BALANCE:
             even_chance = ROULETTE_BANK_CHANCE
             slot_chance = ROULETTE_BANK_RANGE_CHANCE
