@@ -1761,7 +1761,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war581"
+BUILD = "2026-11-29 war582"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3046,8 +3046,8 @@ def cmd_daily(message):
 
 
 @bot.message_handler(func=lambda m: (m.text or "").strip().lower() in (
-    "выдать", "выдать 50мк", "выдать 50 мк", "забрать", "забрать 50мк",
-    "забрать 50 мк", "50мк выдать"))
+    "выдать 50мк", "выдать 50 мк", "выдать мне 50мк", "выдать мне 50 мк",
+    "забрать 50мк", "забрать 50 мк"))
 def on_daily_word(message):
     daily_give(message)
 
