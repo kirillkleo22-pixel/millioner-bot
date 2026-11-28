@@ -1700,7 +1700,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war575"
+BUILD = "2026-11-29 war576"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22149,7 +22149,11 @@ if __name__ == "__main__":
         print("SELF UPDATE: проверка кода из {} раз в {} сек".format(
             UPDATE_REPO, UPDATE_SECONDS), flush=True)
     try:
-        bot.polling(non_stop=True, skip_pending=True, threaded=False)
+        bot.threaded = False  # апдейты строго по одному
+    except Exception:
+        pass
+    try:
+        bot.polling(non_stop=True, skip_pending=True)
     except Exception as err:
         print("POLLING CRASH: {}: {}".format(type(err).__name__, err), flush=True)
         raise
