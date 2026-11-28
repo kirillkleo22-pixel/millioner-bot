@@ -1661,7 +1661,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war530"
+BUILD = "2026-11-28 war531"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2068,7 +2068,7 @@ DONATE_BUTTON_NEW = "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757"
 DONATE_RATE_DM = 500
 DONATE_RATE_RUB = 75
 DONATE_MIN_DM = 500
-DONATE_STARS_PER_100DM = 15
+DONATE_STARS_PER_100DM = 10
 DONATE_CARD = "2202209207164996"
 
 
