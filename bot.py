@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war542"
+BUILD = "2026-11-28 war543"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6063,15 +6063,15 @@ def gang_card_markup(uid):
 _gang_card_cache = {}
 
 
-def gang_fit_font(draw, text, max_width, start, low=36):
-    """Подбирает кегль, чтобы текст влез в ширину."""
+def gang_card_font(draw, text, max_width, start, low=36):
+    """Подбирает кегль, чтобы текст влез в ширину (карточка банды)."""
     size = start
     while size > low and draw.textlength(text, font=gang_map_font(size)) > max_width:
         size -= 4
     return gang_map_font(size)
 
 
-def gang_shorten(draw, text, font, max_width):
+def gang_card_shorten(draw, text, font, max_width):
     if draw.textlength(text, font=font) <= max_width:
         return text
     text = str(text)
@@ -6110,16 +6110,16 @@ def gang_card_photo(gang):
 
         max_w = width - 220
         name = str(gang.get("name", "-"))
-        name_font = gang_fit_font(draw, name, max_w, 84)
-        name = gang_shorten(draw, name, name_font, max_w)
+        name_font = gang_card_font(draw, name, max_w, 84)
+        name = gang_card_shorten(draw, name, name_font, max_w)
         draw.text((width // 2, 250), name, font=name_font,
                   fill=(240, 244, 255), anchor="mm")
 
         sub = "\u0433\u043b\u0430\u0432\u0430 {}".format(chief_name)
         if username:
             sub = "\u0433\u043b\u0430\u0432\u0430 {} (@{})".format(chief_name, username)
-        sub_font = gang_fit_font(draw, sub, max_w, 40, 26)
-        sub = gang_shorten(draw, sub, sub_font, max_w)
+        sub_font = gang_card_font(draw, sub, max_w, 40, 26)
+        sub = gang_card_shorten(draw, sub, sub_font, max_w)
         draw.text((width // 2, 372), sub, font=sub_font,
                   fill=(168, 184, 216), anchor="mm")
 
