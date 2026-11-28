@@ -701,9 +701,10 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    _dtok = globals().setdefault("da_tokens", {})
     for _k, _v in (data.get("da_tokens") or {}).items():
         if _k in ("access", "refresh", "expires_at", "at"):
-            da_tokens[_k] = _v
+            _dtok[_k] = _v
     da_store = globals().setdefault("da_seen", set())
     for ident in data.get("da_seen") or []:
         da_store.add(str(ident))
@@ -1686,7 +1687,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war561"
+BUILD = "2026-11-28 war563"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21572,11 +21573,11 @@ DA_CLIENT_ID = os.getenv("DA_CLIENT_ID", "23585").strip()
 DA_CLIENT_SECRET = os.getenv(
     "DA_CLIENT_SECRET", "wxQdmpfntpe70OambWMPysdC4yLbkAMEcIyl5Tz8").strip()
 DA_REDIRECT = os.getenv("DA_REDIRECT", "https://localhost").strip()
-DA_AUTH_URL = "https://www.donation.alerts.com/api/v1/oauth/authorize"
+DA_AUTH_URL = "https://www.donationalerts.com/oauth/authorize"
 DA_TOKEN_URL = "https://www.donation.alerts.com/api/v1/oauth/token"
 DA_SCOPES = "oauth-user-show oauth-donation-index"
-da_seen = set()
-da_tokens = {}
+da_seen = globals().get("da_seen") or set()
+da_tokens = globals().get("da_tokens") or {}
 
 
 def da_enabled():
