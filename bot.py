@@ -1687,7 +1687,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war564"
+BUILD = "2026-11-28 war566"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3045,9 +3045,6 @@ def donate_pay_screen(chat_id, uid, dm):
     if DS_URL:
         keyboard.row(types.InlineKeyboardButton(
             "\U0001f4b3 Donate.stream", url=DS_URL))
-    if DA_URL:
-        keyboard.row(types.InlineKeyboardButton(
-            "\U0001f4b3 DonationAlerts", url=DA_URL))
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f6df \u0422\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0430", url=SUPPORT_URL))
     old = donate_pay_msg.get(uid)
@@ -3056,12 +3053,6 @@ def donate_pay_screen(chat_id, uid, dm):
             bot.edit_message_reply_markup(old[0], old[1], reply_markup=None)
         except Exception:
             pass
-    da_hint = (
-        "Через DonationAlerts — в сообщении доната укажи свой ID или @ник, "
-        "зачислю автоматически.\n\n"
-        if da_enabled() else
-        "Через DonationAlerts — после оплаты напиши мне в личку, "
-        "начислю вручную.\n\n")
     sent = bot.send_message(
         chat_id,
         ("💎 К оплате {}₽\n\n"
@@ -3069,7 +3060,6 @@ def donate_pay_screen(chat_id, uid, dm):
         "Переведи {}₽ на карту:\n"
         "<code>{}</code>\n\n"
         "После перевода напиши мне в личку — начислю деньги.\n"
-        + da_hint +
         "Или оплати звёздами Telegram — {}⭐.").format(
             dotted(rub), dm, dotted(donate_money(dm)), dotted(rub),
             donate_card_text(), donate_stars(dm)),
@@ -21581,7 +21571,11 @@ da_tokens = globals().get("da_tokens") or {}
 
 
 def da_enabled():
-    return bool(DA_TOKEN or da_tokens.get("refresh") or da_tokens.get("access"))
+    # автоплатёж выключен; включается переменной DA_AUTO=1 в Bothost
+    if str(os.getenv("DA_AUTO", "")).strip().lower() not in ("1", "true", "yes"):
+        return False
+    tokens = globals().get("da_tokens") or {}
+    return bool(DA_TOKEN or tokens.get("refresh") or tokens.get("access"))
 
 
 def da_post(url, fields):
