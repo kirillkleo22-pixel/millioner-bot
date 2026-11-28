@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war504"
+BUILD = "2026-11-28 war505"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10529,7 +10529,7 @@ ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
 ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005, "range": 0.49,
-                    "row": 0.49, "color": 0.5, "parity": 0.5, "half": 0.5}
+                    "row": 0.49, "color": 0.48, "parity": 0.48, "half": 0.48}
 # шанс отдельно по каждой дюжине
 ROULETTE_RANGE_CHANCES = {1: 0.49, 13: 0.49, 25: 0.49}
 # у богатых (5 мм и больше) шанс на равные ставки ниже
