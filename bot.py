@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war524"
+BUILD = "2026-11-28 war525"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6192,7 +6192,7 @@ def gang_top_photo():
         draw = ImageDraw.Draw(img)
 
         title = "\u0422\u041e\u041f 3 \u0411\u0410\u041d\u0414\u042b"
-        draw.text((W * S // 2, 44 * S), title, font=gang_map_font(58 * S),
+        draw.text((W * S // 2, 20 * S), title, font=gang_map_font(52 * S),
                   fill=(255, 222, 128), anchor="ma")
 
         medals = ((255, 214, 102), (198, 210, 232), (208, 148, 100))
@@ -6200,12 +6200,12 @@ def gang_top_photo():
             draw.text((W * S // 2, H * S // 2), "\u041f\u043e\u043a\u0430 \u043d\u0438 \u043e\u0434\u043d\u043e\u0439 \u0431\u0430\u043d\u0434\u044b",
                       font=gang_map_font(40 * S), fill=(190, 200, 225), anchor="mm")
 
-        panel_h = 140
+        panel_h = 150
         for index, gid in enumerate(order, start=1):
             gang = gangs.get(gid) or {}
             color = gang_color(gang)
             rgb = color[3] if len(color) > 3 else (52, 152, 219)
-            y = 108 + (index - 1) * (panel_h + 22)
+            y = 98 + (index - 1) * (panel_h + 16)
             left, right = 56, W - 56
             draw.rounded_rectangle([left * S, y * S, right * S, (y + panel_h) * S],
                                    radius=22 * S, fill=(22, 30, 58),
@@ -6225,7 +6225,7 @@ def gang_top_photo():
             limit = (W - 430) * S
             while name and draw.textlength(name, font=name_font) > limit:
                 name = name[:-2] + "\u2026" if len(name) > 2 else ""
-            draw.text(((left + 120) * S, (y + 32) * S), name,
+            draw.text(((left + 120) * S, (y + 26) * S), name,
                       font=name_font, fill=(240, 244, 255))
 
             chief = int(gang.get("chief", 0) or 0)
@@ -6234,7 +6234,7 @@ def gang_top_photo():
                 str(names.get(chief) or "\u0438\u0433\u0440\u043e\u043a"))
             while sub and draw.textlength(sub, font=gang_map_font(28 * S)) > limit:
                 sub = sub[:-2] + "\u2026" if len(sub) > 2 else ""
-            draw.text(((left + 120) * S, (y + 94) * S), sub,
+            draw.text(((left + 120) * S, (y + 92) * S), sub,
                       font=gang_map_font(28 * S), fill=(168, 184, 216))
 
             money = "\u2248 ${}".format(dotted(gang_income(gid)))
