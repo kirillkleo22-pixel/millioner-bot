@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war525"
+BUILD = "2026-11-28 war526"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -14088,7 +14088,7 @@ PETS = [
      "price": 1_000_000_000_000, "attack": 350,
      "emoji": "\U0001f690", "side": "left", "scale": 0.80,
      "behind": True},
-    {"code": "p9t1", "name": "\u043a\u0430\u0440\u0430\u0431\u0430\u0441",
+    {"code": "p9t1", "name": "huànģ",
      "price": 50_000_000_000, "attack": 240, "emoji": "\U0001f43e",
      "side": "right"},
     {"code": "p9t2", "name": "\u0430\u043d\u0438\u043c\u0435\u0433",
