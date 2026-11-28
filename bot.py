@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war538"
+BUILD = "2026-11-28 war539"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19962,7 +19962,8 @@ def on_number_command(message):
     raw = join_bet_units((message.text or "").strip())
     parts = raw.split()
     if len(parts) < 2:
-        bot.reply_to(message, number_info_text())
+        # без аргументов — показываем список активных игр
+        bot.reply_to(message, number_games_text(chat_id), parse_mode="HTML")
         return
 
     prize = parse_amount(parts[1].lstrip("$"))
@@ -20038,7 +20039,7 @@ def on_number_guess(message):
                 parse_mode="HTML")
             return
 
-    bot.reply_to(message, number_games_text(chat_id), parse_mode="HTML")
+    # не угадал — молчим, чтобы не спамить список на каждое число
 
 
 @bot.message_handler(content_types=['text'])
