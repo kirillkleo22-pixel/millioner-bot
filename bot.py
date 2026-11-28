@@ -187,7 +187,7 @@ def seed_data_snapshot():
               flush=True)
 
 
-GH_SYNC_SECONDS = 300
+GH_SYNC_SECONDS = 3600
 GH_TOKEN = (os.environ.get("GH_TOKEN") or "").strip()
 GH_REPO = (os.environ.get("GH_REPO") or "").strip()
 GH_API = "https://api.github.com"
@@ -1752,7 +1752,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war579"
+BUILD = "2026-11-29 war580"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
