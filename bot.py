@@ -187,7 +187,7 @@ def seed_data_snapshot():
               flush=True)
 
 
-GH_SYNC_SECONDS = 1800
+GH_SYNC_SECONDS = 20
 GH_TOKEN = (os.environ.get("GH_TOKEN") or "").strip()
 GH_REPO = (os.environ.get("GH_REPO") or "").strip()
 GH_API = "https://api.github.com"
@@ -229,6 +229,19 @@ def gh_pull_one(repo_path, local_path, must_be_data=False):
         if not isinstance(data, dict) or "names" not in data:
             raise ValueError("\u0432 \u0444\u0430\u0439\u043b\u0435 "
                              "\u043d\u0435 \u0431\u0430\u0437\u0430")
+        remote_saved = int(data.get("saved_at") or 0)
+        local_saved = 0
+        try:
+            with open(local_path, encoding="utf-8") as lf:
+                local_saved = int(json.load(lf).get("saved_at") or 0)
+        except Exception:
+            local_saved = 0
+        if local_saved and remote_saved and local_saved > remote_saved:
+            print("GH PULL: \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f "
+                  "\u0431\u0430\u0437\u0430 \u043d\u043e\u0432\u0435\u0435 "
+                  "({} > {}), \u043d\u0435 \u043f\u0435\u0440\u0435\u0437\u0430\u043f\u0438\u0441\u044b\u0432\u0430\u044e".format(
+                      local_saved, remote_saved), flush=True)
+            return True
     with open(local_path, "wb") as fh:
         fh.write(raw)
     gh_state["files"][repo_path] = {"sha": info.get("sha"), "digest": None}
@@ -300,6 +313,41 @@ def gh_push_data():
                                                   type(err).__name__, err),
                   flush=True)
     return ok
+
+
+def gh_flush_on_exit(*_args):
+    """Перед остановкой сохраняем и выгружаем базу."""
+    try:
+        save_data()
+        save_stats(force=True)
+    except Exception:
+        pass
+    try:
+        if gh_enabled():
+            gh_push_data()
+    except Exception as err:
+        print("GH EXIT PUSH FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+try:
+    import atexit as _atexit
+    import signal as _signal
+    _atexit.register(gh_flush_on_exit)
+
+    def _on_term(_sig, _frm):
+        gh_flush_on_exit()
+        os._exit(0)
+
+    for _name in ("SIGTERM", "SIGINT"):
+        _sig = getattr(_signal, _name, None)
+        if _sig is not None:
+            try:
+                _signal.signal(_sig, _on_term)
+            except Exception:
+                pass
+except Exception:
+    pass
 
 
 def gh_loop():
@@ -1193,6 +1241,7 @@ def save_data():
         return
     try:
         payload = {
+            "saved_at": int(time.time()),
             "names": {str(k): v for k, v in names.items()},
             "balances": {str(k): v for k, v in balances.items()},
             "usernames": {str(k): v for k, v in usernames.items()},
@@ -1703,7 +1752,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war577"
+BUILD = "2026-11-29 war578"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
