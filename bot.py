@@ -560,6 +560,7 @@ WHEEL_SECTORS = [
 ]
 
 names = {}
+player_since = {}
 balances = {}
 usernames = {}
 last_bonus = {}
@@ -663,6 +664,12 @@ def load_data():
         pass
     for uid, name in data.get("names", {}).items():
         names[int(uid)] = name
+    since_store = globals().setdefault("player_since", {})
+    for uid, ts in (data.get("player_since") or {}).items():
+        try:
+            since_store[int(uid)] = float(ts)
+        except Exception:
+            continue
     for uid, balance in data.get("balances", {}).items():
         balances[int(uid)] = int(balance)
     for uid, uname in data.get("usernames", {}).items():
@@ -1214,6 +1221,8 @@ def save_data():
                                 "pending": item["pending"]}
                          for code, item in items.items()}
                 for k, items in business_owned.items()},
+            "player_since": {str(k): int(v) for k, v in
+                             (globals().get("player_since") or {}).items()},
             "custom_burned": sorted(custom_burned),
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
@@ -1613,6 +1622,7 @@ def register(user):
             auto = "\u0418\u0433\u0440\u043e\u043a"
         names[uid] = auto
         balances.setdefault(uid, 0)
+        player_since.setdefault(uid, time.time())
     remember_username(user)
     return uid
 
@@ -1661,7 +1671,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war532"
+BUILD = "2026-11-28 war533"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2566,6 +2576,7 @@ def on_settings_nick(message):
 
     names[uid] = text[:NAME_LIMIT]
     balances.setdefault(uid, 0)
+    player_since.setdefault(uid, time.time())
     nick_wait.discard(uid)
     settings_step.pop(uid, None)
     save_data()
@@ -11755,6 +11766,26 @@ def is_view_command(text):
     return parts[0].lower().split("@")[0] in VIEW_COMMANDS
 
 
+def played_text(uid):
+    """Сколько времени игрок в игре: 1 день, 10 дней, 1 мес., 1г 1 мес."""
+    ts = (globals().get("player_since") or {}).get(int(uid))
+    if not ts:
+        return "1 день"
+    days = int((time.time() - float(ts)) // 86400)
+    if days < 1:
+        days = 1
+    months = days // 30
+    if months < 1:
+        return "{} {}".format(days, mod_plural(days, ("день", "дня", "дней")))
+    if months < 12:
+        return "{} мес.".format(months)
+    years = months // 12
+    rest = months % 12
+    if rest == 0:
+        return "{}г".format(years)
+    return "{}г {} мес.".format(years, rest)
+
+
 @bot.message_handler(func=lambda m: is_view_command(m.text))
 def cmd_view(message):
     target = None
@@ -11783,9 +11814,9 @@ def cmd_view(message):
         bot.reply_to(message, "Ошибка, у игрока еще нету аккаунта!")
         return
 
-    caption = "\U0001f440 {} выглядит так:\n\nУ него: ${}\n\n\U0001f6e1\ufe0f защита: {}".format(
+    caption = "\U0001f440 {} выглядит так:\n\nУ него: ${}\n\nиграет уже: {}".format(
         name_link(target), dotted(balances.get(target, 0)),
-        player_defence(target))
+        played_text(target))
     photo = (house_profile_photo(target) or menu_scene_photo(target)
              or set_photo(skin_now.get(target)) or skin_photo())
     markup = types.InlineKeyboardMarkup()
@@ -19941,6 +19972,7 @@ def on_text(message):
 
     names[uid] = text[:NAME_LIMIT]
     balances.setdefault(uid, 0)
+    player_since.setdefault(uid, time.time())
     remember_username(message.from_user)
     save_data()
     pay_referral(uid)
