@@ -614,6 +614,7 @@ shop_skin = {}
 pending_pay = {}
 donate_admin_wait = {}
 donate_pay_msg = {}
+donate_msgs = {}
 chat_stats = {}
 _stats_last_save = 0.0
 house_owned = {}
@@ -1699,7 +1700,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war572"
+BUILD = "2026-11-28 war573"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2351,6 +2352,7 @@ def send_menu(message, text=None):
         shop_screen.pop(uid, None)
         shop_step.pop(uid, None)
         donate_step.pop(uid, None)
+        donate_forget(uid)
         house_step.discard(uid)
         biz_step.discard(uid)
         biz_deposit.pop(uid, None)
@@ -3127,6 +3129,7 @@ def donate_pay_screen(chat_id, uid, dm):
             donate_card_text(), donate_stars(dm)),
         reply_markup=keyboard, parse_mode="HTML")
     donate_pay_msg[uid] = (chat_id, getattr(sent, "message_id", None))
+    donate_track(uid, chat_id, sent)
 
 
 def donate_clear_pay(uid, text=None, markup=None):
@@ -3150,6 +3153,25 @@ def donate_clear_pay(uid, text=None, markup=None):
         return False
 
 
+def donate_track(uid, chat_id, sent):
+    mid = getattr(sent, "message_id", None)
+    if not mid:
+        return
+    donate_msgs.setdefault(int(uid), []).append((chat_id, mid))
+
+
+def donate_forget(uid, clear_buttons=True):
+    """Выход из доната: убираем кнопки у всех сообщений раздела."""
+    refs = donate_msgs.pop(int(uid), [])
+    if not clear_buttons:
+        return
+    for chat_id, mid in refs:
+        try:
+            bot.edit_message_reply_markup(chat_id, mid, reply_markup=None)
+        except Exception:
+            pass
+
+
 def donate_screen(message):
     uid = message.from_user.id
     chat_id = message.chat.id
@@ -3169,13 +3191,15 @@ def donate_screen(message):
                        bonus_time_left(now)))
         markup = None
 
+    sent_bonus = None
     try:
-        bot.send_photo(chat_id, photo, caption=caption,
-                       reply_markup=markup)
+        sent_bonus = bot.send_photo(chat_id, photo, caption=caption,
+                                    reply_markup=markup)
     except Exception as err:
         print("DONATE BONUS PHOTO FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        bot.send_message(chat_id, caption, reply_markup=markup)
+        sent_bonus = bot.send_message(chat_id, caption, reply_markup=markup)
+    donate_track(uid, chat_id, sent_bonus)
 
     shop_caption = ("💎 Донат-магазин\n\n"
                     "💎 VIP на {} дней — {}₽\n"
@@ -3184,13 +3208,17 @@ def donate_screen(message):
                     "Все покупки игровые и не имеют реальной ценности, "
                     "обмену и возврату не подлежат.").format(
                         VIP_DAYS, VIP_PRICE_RUB)
+    sent_shop = None
     try:
-        bot.send_photo(chat_id, donate_shop_photo(), caption=shop_caption,
-                       reply_markup=donate_shop_markup())
+        sent_shop = bot.send_photo(chat_id, donate_shop_photo(),
+                                   caption=shop_caption,
+                                   reply_markup=donate_shop_markup())
     except Exception as err:
         print("DONATE SHOP PHOTO FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        bot.send_message(chat_id, shop_caption, reply_markup=donate_shop_markup())
+        sent_shop = bot.send_message(chat_id, shop_caption,
+                                     reply_markup=donate_shop_markup())
+    donate_track(uid, chat_id, sent_shop)
 
     bot.send_message(chat_id, "\u041d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb, \u0447\u0442\u043e\u0431\u044b \u0432\u044b\u0439\u0442\u0438 \u0432 \u043c\u0435\u043d\u044e.",
                      reply_markup=donate_back_keyboard())
@@ -3214,6 +3242,7 @@ def on_donate_back(message):
     uid = message.from_user.id
     donate_step.pop(uid, None)
     donate_clear_pay(uid)
+    donate_forget(uid)
     send_menu(message)
 
 
