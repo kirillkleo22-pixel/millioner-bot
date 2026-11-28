@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war493"
+BUILD = "2026-11-28 war495"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20408,10 +20408,58 @@ def _flood_warn(uid, chat_id, call=None):
               flush=True)
 
 
-def _flood_filter(updates):
-    """Только в лс: слишком частые команды и кнопки не выполняем."""
+def _flood_target(update):
+    """(uid, chat_id, call) для личных сообщений и нажатий, иначе None."""
+    msg = getattr(update, "message", None)
+    call = getattr(update, "callback_query", None)
+    chat = None
+    uid = None
+    if msg is not None:
+        chat = getattr(msg, "chat", None)
+        user = getattr(msg, "from_user", None)
+        uid = getattr(user, "id", None)
+    elif call is not None:
+        inner = getattr(call, "message", None)
+        chat = getattr(inner, "chat", None) if inner is not None else None
+        user = getattr(call, "from_user", None)
+        uid = getattr(user, "id", None)
+    if uid is None or chat is None:
+        return None
+    if not _flood_private_only(getattr(chat, "type", "")):
+        return None
+    return int(uid), chat.id, call
+
+
+def _flood_filter(updates, blocked=None):
+    """Только в лс: слишком частые команды и кнопки не выполняем.
+
+    Сами предупреждения отправляются позже — после ответов на нормальные
+    действия, иначе «не так быстро» приходит раньше обычного ответа.
+    """
     fresh = []
     now = time.time()
+    counts = {}
+    for update in updates:
+        target = _flood_target(update)
+        if target is not None:
+            counts[target[0]] = counts.get(target[0], 0) + 1
+    spam = {uid for uid, n in counts.items() if n > 1}
+    if spam:
+        # игрок «долбит»: не выполняем ни одного действия из пачки
+        kept = []
+        for update in updates:
+            target = _flood_target(update)
+            if target is not None and target[0] in spam:
+                if target[2] is not None:
+                    try:
+                        bot.answer_callback_query(target[2].id)
+                    except Exception:
+                        pass
+                if blocked is not None:
+                    blocked.append((target[0], target[1]))
+                continue
+            kept.append(update)
+        updates = kept
     for update in updates:
         msg = getattr(update, "message", None)
         call = getattr(update, "callback_query", None)
@@ -20446,12 +20494,24 @@ def _flood_filter(updates):
         last = _flood_last.get(uid)
         if last is not None and now - last < FLOOD_FAST_GAP:
             _flood_cool[uid] = now + FLOOD_COOL_SECONDS
-            _flood_warn(uid, chat.id, call)
+            if call is not None:
+                try:
+                    bot.answer_callback_query(call.id)
+                except Exception:
+                    pass
+            if blocked is not None:
+                blocked.append((uid, chat.id))
             continue
         hits = _flood_hits.setdefault(uid, [])
         hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
         if len(hits) >= FLOOD_LIMIT:
-            _flood_warn(uid, chat.id, call)
+            if call is not None:
+                try:
+                    bot.answer_callback_query(call.id)
+                except Exception:
+                    pass
+            if blocked is not None:
+                blocked.append((uid, chat.id))
             continue
         hits.append(now)
         _flood_last[uid] = now
@@ -20523,7 +20583,16 @@ def _maint_notice_once(update, msg, call):
 
 def process_updates_with_maintenance(updates):
     updates = _dedupe_callbacks(updates)
-    updates = _flood_filter(updates)
+    blocked = []
+    updates = _flood_filter(updates, blocked)
+    try:
+        return _process_after_flood(updates, blocked)
+    finally:
+        for uid, chat_id in blocked:
+            _flood_warn(uid, chat_id, None)
+
+
+def _process_after_flood(updates, blocked=None):
     if not MAINTENANCE["on"]:
         return _orig_process_updates(updates)
     allowed = []
