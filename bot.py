@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war510"
+BUILD = "2026-11-28 war511"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13920,7 +13920,7 @@ def is_custom_skin(code):
 PETS = [
     {"code": "tck", "name": "\u0422\u0426\u041a \u0431\u0443\u0441\u0438\u043a",
      "price": 1_000_000_000_000, "attack": 0, "defence": 350,
-     "emoji": "\U0001f690", "side": "left", "shop": True, "scale": 0.55},
+     "emoji": "\U0001f690", "side": "left", "scale": 0.55},
     {"code": "p9t1", "name": "\u043a\u0430\u0440\u0430\u0431\u0430\u0441",
      "price": 50_000_000_000, "attack": 240, "emoji": "\U0001f43e",
      "side": "right"},
