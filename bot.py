@@ -1700,7 +1700,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war573"
+BUILD = "2026-11-28 war574"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3390,10 +3390,16 @@ def on_donate_action(call):
 
     if call.data == "don:vip":
         bot.answer_callback_query(call.id)
-        status = ""
         if vip_active(uid):
-            status = "\n\nУ тебя VIP уже активен до {}.".format(vip_until_text(uid))
-        text = ("💎 VIP на {} дней — {}₽{}\n\n"
+            sent = bot.send_message(
+                chat_id,
+                "💎 У тебя уже есть VIP\n\n"
+                "Действует до {} (осталось {}).\n"
+                "Продлевать пока не нужно.".format(
+                    vip_until_text(uid), vip_left_text(uid)))
+            donate_track(uid, chat_id, sent)
+            return
+        text = ("💎 VIP на {} дней — {}₽\n\n"
                 "Что даёт:\n"
                 "• бейдж 💎 рядом с ником\n"
                 "• ежедневный бонус ×1,5\n\n"
@@ -3401,7 +3407,7 @@ def on_donate_action(call):
                 "<code>{}</code>\n\n"
                 "Или оплати звёздами Telegram — {}⭐.\n"
                 "После оплаты картой напиши мне в личку — выдам VIP.").format(
-                    VIP_DAYS, VIP_PRICE_RUB, status, VIP_PRICE_RUB,
+                    VIP_DAYS, VIP_PRICE_RUB, VIP_PRICE_RUB,
                     donate_card_text(), VIP_STARS)
         kb = types.InlineKeyboardMarkup()
         copyb = donate_copy_button()
@@ -3412,11 +3418,20 @@ def on_donate_action(call):
             callback_data="don:vipstar"))
         kb.row(types.InlineKeyboardButton(
             "✉️ Написать мне", url=donate_owner_url()))
-        bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
+        sent = bot.send_message(chat_id, text, reply_markup=kb,
+                                parse_mode="HTML")
+        donate_track(uid, chat_id, sent)
         return
 
     if call.data == "don:vipstar":
         bot.answer_callback_query(call.id)
+        if vip_active(uid):
+            sent = bot.send_message(
+                chat_id,
+                "💎 У тебя уже есть VIP до {} (осталось {}).".format(
+                    vip_until_text(uid), vip_left_text(uid)))
+            donate_track(uid, chat_id, sent)
+            return
         title = "VIP на {} дней".format(VIP_DAYS)
         try:
             bot.send_invoice(
