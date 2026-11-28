@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war507"
+BUILD = "2026-11-28 war508"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15032,6 +15032,23 @@ def take_lot(chat_id, uid, code, call=None):
     lot = skin_lot(code)
     skin = skin_by_code(code)
     pet = pet_by_code(code)
+    chouse = next((h for h in CUSTOM_HOUSES if h["code"] == code), None)
+
+    if chouse is not None:
+        if lot is None or lot["seller"] != uid:
+            if call is not None:
+                bot.answer_callback_query(call.id, "Это не твой лот")
+            return
+        resale.remove(lot)
+        house_owned[uid] = code
+        save_data()
+        if call is not None:
+            bot.answer_callback_query(call.id, "Снято")
+        bot.send_message(chat_id,
+                         "\u2705 Лот снят с рынка, {} снова у тебя.".format(
+                             chouse["name"]),
+                         reply_markup=shop_back_keyboard())
+        return
 
     if pet is not None:
         if lot is None or lot["seller"] != uid:
