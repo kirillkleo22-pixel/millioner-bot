@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war594"
+BUILD = "2026-11-29 war595"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8174,7 +8174,7 @@ def on_gang_callback(call):
                 break
         if nxt is not None:
             keyboard.row(types.InlineKeyboardButton(
-                "➕ До {} человек — {} мк".format(
+                "➕ {} чел — {}мк".format(
                     nxt[0], int(nxt[1] / GANG_DM_USD)),
                 callback_data="gng:cap:{}".format(nxt[0])))
         keyboard.row(types.InlineKeyboardButton(
