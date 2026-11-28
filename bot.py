@@ -1700,7 +1700,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war574"
+BUILD = "2026-11-28 war575"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11019,7 +11019,7 @@ def on_slot_bet(message):
     if value is None:
         value = random.randint(1, 64)
 
-    balances[uid] = balances.get(uid, 0) - amount
+    balances[uid] = max(0, balances.get(uid, 0) - amount)
 
     multiplier = slot_win_multiplier(value)
     if multiplier:
@@ -11559,7 +11559,7 @@ def _roulette_bet(message):
     number = roulette_spin(bet, uid)
     multiplier = roulette_multiplier(bet, number)
 
-    balances[uid] = balances.get(uid, 0) - amount
+    balances[uid] = max(0, balances.get(uid, 0) - amount)
     if multiplier:
         balances[uid] = balances.get(uid, 0) + amount * multiplier
     stats_roulette(chat_id, uid, amount, multiplier)
@@ -11726,7 +11726,7 @@ def on_dice_offer(message):
         print("DICE PHOTO FAIL: {}: {}".format(type(err).__name__, err), flush=True)
         sent = bot.reply_to(message, duel_offer_text(uid, amount),
                             reply_markup=duel_markup(), parse_mode="HTML")
-    balances[uid] = balances.get(uid, 0) - amount
+    balances[uid] = max(0, balances.get(uid, 0) - amount)
     timer = threading.Timer(DUEL_EXPIRE_SECONDS, expire_duel,
                             args=(chat_id, sent.message_id))
     timer.daemon = True
@@ -11791,7 +11791,7 @@ def on_duel_button(call):
         return
 
     duels.pop(key, None)
-    balances[uid] = balances.get(uid, 0) - bet
+    balances[uid] = max(0, balances.get(uid, 0) - bet)
     save_data()
     bot.answer_callback_query(call.id, "\u041f\u0440\u0438\u043d\u044f\u0442\u043e")
     closed = "\U0001f3b2 {}, \u0445\u043e\u0447\u0435\u0442 \u0441\u044b\u0433\u0440\u0430\u0442\u044c \u0432 \u043a\u043e\u0441\u0442\u0438.\n\u0421\u0442\u0430\u0432\u043a\u0430 \u2014 ${}.\n\u0418\u0433\u0440\u0430 \u043e\u043a\u043e\u043d\u0447\u0435\u043d\u0430".format(
@@ -11998,7 +11998,7 @@ def on_cube_bet(message):
                                  dotted(balances.get(uid, 0))))
         return
 
-    balances[uid] = balances.get(uid, 0) - amount
+    balances[uid] = max(0, balances.get(uid, 0) - amount)
     save_data()
 
     cube_rolling[uid] = time.time()
@@ -12507,7 +12507,7 @@ def on_pay_confirm(call):
 
     processed_pays.add(key)
 
-    balances[sender] = balances.get(sender, 0) - amount
+    balances[sender] = max(0, balances.get(sender, 0) - amount)
     balances[target] = balances.get(target, 0) + amount
     save_data()
 
@@ -13357,7 +13357,7 @@ def on_account_amount(message):
                 reply_markup=account_keyboard(),
             )
             return
-        balances[uid] = balances.get(uid, 0) - amount
+        balances[uid] = max(0, balances.get(uid, 0) - amount)
         accounts[uid] = accounts.get(uid, 0) + amount
         save_data()
         bank_step[uid] = "account"
@@ -13531,7 +13531,7 @@ def on_mlk_amount(message):
                 reply_markup=mlk_keyboard(),
             )
             return
-        balances[uid] = balances.get(uid, 0) - cost
+        balances[uid] = max(0, balances.get(uid, 0) - cost)
         mlk[uid] = mlk_short(uid) + qty
         save_data()
         bank_step[uid] = "mlk"
@@ -15413,7 +15413,7 @@ def on_pets_shop(call):
                                           dotted(balances.get(uid, 0))),
                              reply_markup=shop_back_keyboard())
             return
-        balances[uid] = balances.get(uid, 0) - pet["price"]
+        balances[uid] = max(0, balances.get(uid, 0) - pet["price"])
         instance = pet_instance_code(uid, code)
         pet_take(uid, instance)
         wardrobe.setdefault(uid, []).append(instance)
@@ -15535,7 +15535,7 @@ def on_shop_callback(call):
             bot.send_message(chat_id, error, reply_markup=shop_back_keyboard())
             return
 
-        balances[uid] = balances.get(uid, 0) - skin["price"]
+        balances[uid] = max(0, balances.get(uid, 0) - skin["price"])
         if skin["code"] not in owned_skins(uid):
             owned_skins(uid).append(skin["code"])
         _, note = skin_purchase_note(uid, skin["code"])
@@ -15783,7 +15783,7 @@ def on_chouse(call):
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
             return
-        balances[uid] = balances.get(uid, 0) - price
+        balances[uid] = max(0, balances.get(uid, 0) - price)
         if lot:
             seller = lot["seller"]
             if seller:
@@ -16532,7 +16532,7 @@ def on_resale_buy(call):
                 bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
                     dotted(balances.get(uid, 0))), reply_markup=shop_back_keyboard())
                 return
-            balances[uid] = balances.get(uid, 0) - price
+            balances[uid] = max(0, balances.get(uid, 0) - price)
             if lot["seller"]:
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
                 if house_owned.get(lot["seller"]) == chouse["code"]:
@@ -16554,7 +16554,7 @@ def on_resale_buy(call):
                 bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
                     dotted(balances.get(uid, 0))), reply_markup=shop_back_keyboard())
                 return
-            balances[uid] = balances.get(uid, 0) - price
+            balances[uid] = max(0, balances.get(uid, 0) - price)
             if lot["seller"]:
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
             pet_take(uid, lot["code"])
@@ -16575,7 +16575,7 @@ def on_resale_buy(call):
         seller = lot["seller"]
         name = lot_name(lot)
 
-        balances[uid] = balances.get(uid, 0) - price
+        balances[uid] = max(0, balances.get(uid, 0) - price)
         if seller:
             balances[seller] = balances.get(seller, 0) + price
         resale.remove(lot)
@@ -17069,7 +17069,7 @@ def trade_give(giver, receiver, skin, money, house=None, pet=None):
         pet_remove(giver, pet)
         pet_take(receiver, pet)
     if money:
-        balances[giver] = balances.get(giver, 0) - money
+        balances[giver] = max(0, balances.get(giver, 0) - money)
         balances[receiver] = balances.get(receiver, 0) + money
     if house:
         if house_owned.get(giver) == house:
@@ -17109,10 +17109,10 @@ def trade_apply(trade):
             house_owned.pop(uid, None)
 
     if a_money:
-        balances[a] = balances.get(a, 0) - a_money
+        balances[a] = max(0, balances.get(a, 0) - a_money)
         balances[b] = balances.get(b, 0) + a_money
     if b_money:
-        balances[b] = balances.get(b, 0) - b_money
+        balances[b] = max(0, balances.get(b, 0) - b_money)
         balances[a] = balances.get(a, 0) + b_money
 
     for uid, skins in ((b, a_skins), (a, b_skins)):
@@ -18492,7 +18492,7 @@ def on_house_skin_callback(call):
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
             return
-        balances[uid] = balances.get(uid, 0) - price
+        balances[uid] = max(0, balances.get(uid, 0) - price)
         wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
         save_data()
         bot.answer_callback_query(call.id, "Место куплено")
@@ -18650,7 +18650,7 @@ def on_house_callback(call):
         if balances.get(uid, 0) < house["price"]:
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
             return
-        balances[uid] = balances.get(uid, 0) - house["price"]
+        balances[uid] = max(0, balances.get(uid, 0) - house["price"])
         house_owned[uid] = house["code"]
         house_hide.discard(uid)
         house_step.add(uid)
@@ -19016,7 +19016,7 @@ def biz_pay(uid, item, price):
         item["pending"] = account - price
         return True
     if balances.get(uid, 0) >= price:
-        balances[uid] = balances.get(uid, 0) - price
+        balances[uid] = max(0, balances.get(uid, 0) - price)
         return True
     return False
 
@@ -19421,7 +19421,7 @@ def biz_deposit_apply(chat_id, uid, raw):
         bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}.".format(
             dotted(balances.get(uid, 0))))
         return
-    balances[uid] = balances.get(uid, 0) - amount
+    balances[uid] = max(0, balances.get(uid, 0) - amount)
     item["pending"] = int(item.get("pending", 0)) + amount
     save_data()
     bot.send_message(chat_id, "\u2705 \u041f\u043e\u043b\u043e\u0436\u0438\u043b ${} \u043d\u0430 \u0441\u0447\u0451\u0442 \u0431\u0438\u0437\u043d\u0435\u0441\u0430.".format(
@@ -19600,7 +19600,7 @@ def on_biz_callback(call):
         if balances.get(uid, 0) < biz["price"]:
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
             return
-        balances[uid] = balances.get(uid, 0) - biz["price"]
+        balances[uid] = max(0, balances.get(uid, 0) - biz["price"])
         owned[biz["code"]] = {"stock": 0.0, "ts": time.time(), "pending": 0}
         biz_page[uid] = biz_codes(uid).index(biz["code"])
         biz_step.add(uid)
@@ -22149,7 +22149,7 @@ if __name__ == "__main__":
         print("SELF UPDATE: проверка кода из {} раз в {} сек".format(
             UPDATE_REPO, UPDATE_SECONDS), flush=True)
     try:
-        bot.polling(non_stop=True, skip_pending=True)
+        bot.polling(non_stop=True, skip_pending=True, threaded=False)
     except Exception as err:
         print("POLLING CRASH: {}: {}".format(type(err).__name__, err), flush=True)
         raise
