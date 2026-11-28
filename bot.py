@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war502"
+BUILD = "2026-11-28 war503"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10541,6 +10541,10 @@ ROULETTE_RICH_RANGE_CHANCE = 0.4
 ROULETTE_SUPER_BALANCE = 10 * 10 ** 12
 ROULETTE_SUPER_CHANCE = 0.35
 ROULETTE_SUPER_RANGE_CHANCE = 0.3
+# если в банке и бизнесе вместе 15 мм и больше — самый низкий шанс
+ROULETTE_BANK_BALANCE = 15 * 10 ** 12
+ROULETTE_BANK_CHANCE = 0.30
+ROULETTE_BANK_RANGE_CHANCE = 0.25
 ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
 
 
@@ -10853,11 +10857,16 @@ def roulette_spin(bet, uid=None):
             pass
     if uid is not None:
         # считаем все деньги: карман + банк + милликоины, иначе их прячут в банк
+        bank_capital = (int(accounts.get(int(uid), 0))
+                        + int(biz_capital(uid)))
         wallet = (int(balances.get(int(uid), 0))
                   + int(accounts.get(int(uid), 0))
                   + int(mlk_value(uid))
                   + int(biz_capital(uid)))
-        if wallet > ROULETTE_SUPER_BALANCE:
+        if bank_capital >= ROULETTE_BANK_BALANCE:
+            even_chance = ROULETTE_BANK_CHANCE
+            slot_chance = ROULETTE_BANK_RANGE_CHANCE
+        elif wallet > ROULETTE_SUPER_BALANCE:
             even_chance = ROULETTE_SUPER_CHANCE
             slot_chance = ROULETTE_SUPER_RANGE_CHANCE
         elif wallet >= ROULETTE_RICH_BALANCE:
