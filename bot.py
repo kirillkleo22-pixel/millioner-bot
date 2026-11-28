@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war600"
+BUILD = "2026-11-29 war601"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12986,6 +12986,11 @@ def ref_text(uid):
         lines.append("до уровня — <b>{}</b> пригл.".format(left))
     else:
         lines.append("уровень максимальный")
+    lines.append("")
+    if vip_active(uid):
+        lines.append("\U0001f48e VIP: доход ×2/реф")
+    else:
+        lines.append("\U0001f48e VIP получают x2/реф!")
     return "\n".join(lines)
 
 
