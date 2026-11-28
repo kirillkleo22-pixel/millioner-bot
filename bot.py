@@ -1762,7 +1762,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war590"
+BUILD = "2026-11-29 war591"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7589,7 +7589,6 @@ def gang_ask_name(chat_id, uid):
                      "\u041e\u0442\u043f\u0440\u0430\u0432\u044c /cancel, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043c\u0435\u043d\u0438\u0442\u044c.".format(GANG_NAME_LIMIT, GANG_CREATE_COST // GANG_DM_USD))
 
 
-@bot.message_handler(func=lambda m: m.from_user.id in gang_name_wait)
 def gang_rename(uid, raw):
     gang = gang_of_uid(uid)
     if not gang:
@@ -20934,6 +20933,9 @@ def on_text(message):
         return
 
     uid = message.from_user.id
+    if uid in gang_name_wait:
+        on_gang_name(message)
+        return
     refresh_username(message.from_user)
     text = (message.text or "").strip()
 
