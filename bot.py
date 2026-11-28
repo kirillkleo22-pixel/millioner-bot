@@ -1645,7 +1645,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war526"
+BUILD = "2026-11-28 war527"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -14045,7 +14045,7 @@ SKINS = [
      "defence": 280, "emoji": "🕶"},
     {"code": "spdr", "name": "сет человека-паука",
      "price": 35_000_000_000, "defence": 210, "emoji": "🕷"},
-    {"code": "capp", "name": "сет с кэпкой",
+    {"code": "capp", "name": "сет с панамой",
      "price": 40_000_000_000, "defence": 290, "emoji": "\U0001f9e2"},
     {"code": "4e6b", "name": "сет бизнесмена", "price": 45_000_000_000,
      "defence": 300, "emoji": "💼"},
@@ -14089,7 +14089,7 @@ PETS = [
      "emoji": "\U0001f690", "side": "left", "scale": 0.80,
      "behind": True},
     {"code": "p9t1", "name": "huànģ",
-     "price": 50_000_000_000, "attack": 240, "emoji": "\U0001f43e",
+     "price": 50_000_000_000, "attack": 320, "emoji": "\U0001f43e",
      "side": "right"},
     {"code": "p9t2", "name": "\u0430\u043d\u0438\u043c\u0435\u0433",
      "price": 200_000_000_000, "attack": 200, "emoji": "\U0001f574",
