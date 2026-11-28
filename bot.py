@@ -1677,7 +1677,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-28 war544"
+BUILD = "2026-11-28 war546"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5864,8 +5864,6 @@ def gang_button_ready(message):
 
 @bot.message_handler(func=gang_button_ready)
 def on_gang_button(message):
-    bot.reply_to(message, "\u2699\ufe0f \u0411\u0430\u043d\u0434\u0430 \u0432 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0435 \u2014 \u0441\u043a\u043e\u0440\u043e \u0432\u0435\u0440\u043d\u0451\u043c.")
-    return
     uid = message.from_user.id
     chat_id = message.chat.id
     text = (message.text or "").strip()
@@ -5913,16 +5911,16 @@ def on_gang_button(message):
 
 
 def gang_territories_text(gid=None):
-    return ("\U0001f5fa <b>\u0422\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0438</b>\n\n"
-            "\u2699\ufe0f \u0422\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0438 "
-            "\u0432 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0435.")
     now = war_now()
     lines = ["\U0001f5fa <b>Территории</b>", "",
              "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:00.".format(
                  WAR_START_HOUR, WAR_END_HOUR),
              ""]
+    mine = set(gang_owned(gid)) if gid else set()
     for territory in TERRITORIES:
         owner = territories_owner.get(territory["id"]) or {}
+        if not owner.get("gid") and territory["id"] in mine:
+            owner = {"gid": gid}
         gang = gangs.get(owner.get("gid")) if owner.get("gid") else None
         if gang:
             mark = gang_color(gang)[1]
@@ -7086,8 +7084,6 @@ def cmd_gang(message):
 
 @bot.message_handler(func=lambda m: is_gang_command(m.text))
 def on_gang_command(message):
-    bot.reply_to(message, "\u2699\ufe0f \u0411\u0430\u043d\u0434\u0430 \u0432 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0435 \u2014 \u0441\u043a\u043e\u0440\u043e \u0432\u0435\u0440\u043d\u0451\u043c.")
-    return
     uid = message.from_user.id
     parts = (message.text or "").split()
     if len(parts) > 1 and parts[1].lower() in ("\u0432\u0441\u0442\u0443\u043f\u0438\u0442\u044c", "join"):
@@ -7261,8 +7257,6 @@ def on_war_callback(call):
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("gng:"))
 def on_gang_callback(call):
     bot.answer_callback_query(call.id)
-    bot.send_message(call.message.chat.id, "\u2699\ufe0f \u0411\u0430\u043d\u0434\u0430 \u0432 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0435 \u2014 \u0441\u043a\u043e\u0440\u043e \u0432\u0435\u0440\u043d\u0451\u043c.")
-    return
     parts = (call.data or "").split(":")
     action = parts[1] if len(parts) > 1 else ""
     arg = parts[2] if len(parts) > 2 else ""
