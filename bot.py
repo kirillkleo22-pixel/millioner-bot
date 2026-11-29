@@ -1772,7 +1772,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war608"
+BUILD = "2026-11-29 war609"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16879,6 +16879,44 @@ def on_resale_shop(call):
         send_resale_list(chat_id, 0, kind, uid)
 
 
+def resale_confirm_markup(lot):
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "\u2705 \u041a\u0443\u043f\u0438\u0442\u044c \u0437\u0430 ${}".format(dotted(lot["price"])),
+        callback_data="rsb:buyok:{}".format(lot["id"])))
+    markup.row(types.InlineKeyboardButton(
+        "\u274c \u041e\u0442\u043c\u0435\u043d\u0430",
+        callback_data="rsb:view:{}".format(lot["id"])))
+    return markup
+
+
+def resale_confirm_text(uid, lot):
+    seller = int(lot.get("seller") or 0)
+    who = name_link(seller) if seller else "\u0431\u043e\u0442"
+    return ("\U0001f4b3 \u041f\u043e\u043a\u0443\u043f\u043a\u0430 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435\n\n"
+            "{}\n"
+            "\u0426\u0435\u043d\u0430: ${}\n"
+            "\u041f\u0440\u043e\u0434\u0430\u0451\u0442: {}\n"
+            "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}\n\n"
+            "\u0422\u043e\u0447\u043d\u043e \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u043c?").format(
+        lot_name(lot), dotted(lot["price"]), who,
+        dotted(balances.get(int(uid), 0)))
+
+
+def send_resale_confirm(chat_id, uid, lot):
+    markup = resale_confirm_markup(lot)
+    text = resale_confirm_text(uid, lot)
+    photo = market_photo(lot["code"]) or set_photo(lot["code"])
+    if photo is not None:
+        try:
+            bot.send_photo(chat_id, photo, caption=text, reply_markup=markup,
+                           parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
+
+
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("rsb:"))
 def on_resale_buy(call):
     uid = call.from_user.id
@@ -16968,6 +17006,15 @@ def on_resale_buy(call):
         return
 
     if action == "buy":
+        if lot["seller"] == uid:
+            bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
+            return
+        bot.answer_callback_query(call.id)
+        shop_screen[uid] = "view"
+        send_resale_confirm(chat_id, uid, lot)
+        return
+
+    if action == "buyok":
         if lot["seller"] == uid:
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
             return
