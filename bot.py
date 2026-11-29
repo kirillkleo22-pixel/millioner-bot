@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war630"
+BUILD = "2026-11-29 war631"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21770,6 +21770,18 @@ MOD_RANK_TITLES = {
 }
 
 
+def mod_fail_text(err, action_word):
+    text = str(err).lower()
+    if ("not enough rights" in text or "chat_admin_required" in text
+            or "not enough rights to restrict" in text):
+        return ("\u274c \u0411\u043e\u0442\u0443 \u043d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043f\u0440\u0430\u0432: \u0434\u043e\u0431\u0430\u0432\u044c \u043c\u0435\u043d\u044f "
+                "\u0432 \u0430\u0434\u043c\u0438\u043d\u044b \u0447\u0430\u0442\u0430 \u0441 \u043f\u0440\u0430\u0432\u043e\u043c "
+                "\u00ab\u0411\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u043e\u0432\u00bb \u2014 "
+                "\u0431\u0435\u0437 \u044d\u0442\u043e\u0433\u043e {} \u043d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u0442\u0441\u044f.".format(action_word))
+    return "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c {} {}.".format(
+        action_word, str(err)[:160])
+
+
 def mod_rank(chat_id, uid):
     """0 — нет прав, 1-5 — ранг. Владелец бота, владелец чата и админы = 5."""
     uid = int(uid)
@@ -22055,9 +22067,7 @@ def on_mod_command(message):
                                      permissions=mod_permissions(False),
                                      until_date=until)
         except Exception as err:
-            bot.reply_to(message, "\u274c \u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u043d\u0443\u0436\u043d\u043e\u0433\u043e "
-                                  "\u0440\u0430\u043d\u0433\u0430 \u0438\u043b\u0438 \u043f\u0440\u0430\u0432, \u0447\u0442\u043e\u0431\u044b \u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c "
-                                  "{}.".format(who),
+            bot.reply_to(message, mod_fail_text(err, "\u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c"),
                          parse_mode="HTML")
             return
         chat_mutes[(chat_id, target)] = until
@@ -22082,9 +22092,7 @@ def on_mod_command(message):
             bot.restrict_chat_member(chat_id, target,
                                      permissions=mod_permissions(True))
         except Exception as err:
-            bot.reply_to(message, "\u274c \u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u043d\u0443\u0436\u043d\u043e\u0433\u043e "
-                                  "\u0440\u0430\u043d\u0433\u0430 \u0438\u043b\u0438 \u043f\u0440\u0430\u0432, \u0447\u0442\u043e\u0431\u044b "
-                                  "\u0441\u043d\u044f\u0442\u044c \u043c\u0443\u0442 \u0441 {}.".format(who),
+            bot.reply_to(message, mod_fail_text(err, "\u0441\u043d\u044f\u0442\u044c \u043c\u0443\u0442"),
                          parse_mode="HTML")
             return
         chat_mutes.pop((chat_id, target), None)
@@ -22109,9 +22117,7 @@ def on_mod_command(message):
         try:
             bot.ban_chat_member(chat_id, target)
         except Exception as err:
-            bot.reply_to(message, "\u274c \u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u043d\u0443\u0436\u043d\u043e\u0433\u043e "
-                                  "\u0440\u0430\u043d\u0433\u0430 \u0438\u043b\u0438 \u043f\u0440\u0430\u0432, \u0447\u0442\u043e\u0431\u044b "
-                                  "\u0437\u0430\u0431\u0430\u043d\u0438\u0442\u044c {}.".format(who),
+            bot.reply_to(message, mod_fail_text(err, "\u0437\u0430\u0431\u0430\u043d\u0438\u0442\u044c"),
                          parse_mode="HTML")
             return
         chat_bans.setdefault(chat_id, {})[target] = int(time.time())
@@ -22135,9 +22141,7 @@ def on_mod_command(message):
         try:
             bot.unban_chat_member(chat_id, target)
         except Exception as err:
-            bot.reply_to(message, "\u274c \u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u043d\u0443\u0436\u043d\u043e\u0433\u043e "
-                                  "\u0440\u0430\u043d\u0433\u0430 \u0438\u043b\u0438 \u043f\u0440\u0430\u0432, \u0447\u0442\u043e\u0431\u044b "
-                                  "\u0440\u0430\u0437\u0431\u0430\u043d\u0438\u0442\u044c {}.".format(who),
+            bot.reply_to(message, mod_fail_text(err, "\u0440\u0430\u0437\u0431\u0430\u043d\u0438\u0442\u044c"),
                          parse_mode="HTML")
             return
         chat_bans.get(chat_id, {}).pop(target, None)
