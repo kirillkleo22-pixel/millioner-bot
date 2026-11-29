@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war646"
+BUILD = "2026-11-29 war647"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6631,8 +6631,8 @@ def on_gang_button(message):
 def gang_territories_text(gid=None, uid=None):
     now = war_now()
     lines = ["\U0001f5fa <b>Территории</b>", "",
-             "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:00.".format(
-                 WAR_START_HOUR, WAR_END_HOUR),
+             "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:{:02d}.".format(
+                 WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
              ""]
     if uid is not None:
         my_battle = war_battle_for(uid)
@@ -8461,6 +8461,7 @@ def on_gang_callback(call):
 
 WAR_START_HOUR = 19
 WAR_END_HOUR = 20
+WAR_DECLARE_END_MINUTE = 55
 WAR_MOVE_SECONDS = 60
 WAR_LIMIT_MINUTES = 90
 WAR_TEAM_SIZE = 4
@@ -8529,6 +8530,14 @@ def war_window(now=None):
     return WAR_START_HOUR <= now.hour < WAR_END_HOUR
 
 
+def war_declare_open(now=None):
+    """Атаку объявляют с 19:00 и только до 19:55 — позже уже не успеть."""
+    now = now or war_now()
+    minutes = now.hour * 60 + now.minute
+    return (WAR_START_HOUR * 60 <= minutes
+            < WAR_START_HOUR * 60 + WAR_DECLARE_END_MINUTE)
+
+
 def territory_sale_open(now=None):
     if int(territories_sale_closed or 0):
         return False
@@ -8564,9 +8573,9 @@ def war_can_declare(uid, tid, now=None):
     owner_gid = owner.get("gid")
     if owner_gid == own_gid:
         return "\u042d\u0442\u043e \u0442\u0432\u043e\u044f \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u044f."
-    if not war_window(now):
-        return "\u041d\u0430\u043f\u0430\u0434\u0430\u0442\u044c \u043c\u043e\u0436\u043d\u043e \u0441 {}:00 \u0434\u043e {}:00.".format(
-            WAR_START_HOUR, WAR_END_HOUR)
+    if not war_declare_open(now):
+        return ("\u041d\u0430\u043f\u0430\u0434\u0430\u0442\u044c \u043c\u043e\u0436\u043d\u043e \u0441 {}:00 \u0434\u043e {}:{:02d}.".format(
+            WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE))
     if int(owner.get("lock_until", 0) or 0) > war_ts(now):
         return "\u041d\u0430 \u044d\u0442\u043e\u0439 \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0438 \u043f\u0435\u0440\u0435\u043c\u0438\u0440\u0438\u0435 \u0434\u043e {}.".format(
             datetime.fromtimestamp(int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M"))
@@ -9756,8 +9765,6 @@ def war_tick(now=None):
                 war_finish(battle, walkover=battle["attacker"])
             elif atk_n == 0:
                 war_finish(battle, walkover=battle["defender"])
-            elif now.hour >= WAR_END_HOUR:
-                war_finish(battle)
             else:
                 war_start(battle)
             continue
