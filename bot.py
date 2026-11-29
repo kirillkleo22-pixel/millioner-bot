@@ -671,6 +671,7 @@ chat_stats = {}
 _stats_last_save = 0.0
 house_owned = {}
 house_hide = set()
+one_shot = set()
 house_step = set()
 house_page = {}
 house_try = {}
@@ -909,6 +910,8 @@ def load_data():
             house_hide.add(int(uid))
         except Exception:
             continue
+    global one_shot
+    one_shot = {str(x) for x in data.get("one_shot", [])}
     for uid, codes in data.get("wardrobe", {}).items():
         wardrobe[int(uid)] = [str(code) for code in codes]
     for uid, extra in data.get("wardrobe_slots", {}).items():
@@ -1302,6 +1305,7 @@ def save_data():
             "house_owned": {str(k): v for k, v in house_owned.items()},
             "pet_of": {str(k): list(v) for k, v in pet_of.items()},
             "house_hide": [str(uid) for uid in house_hide],
+            "one_shot": sorted(one_shot),
             "wardrobe": {str(k): list(v) for k, v in wardrobe.items()},
             "wardrobe_slots": {str(k): int(v) for k, v in wardrobe_slots.items()},
             "business_owned": {
@@ -1781,7 +1785,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war614"
+BUILD = "2026-11-29 war615"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22063,6 +22067,18 @@ threading.Thread(target=mute_watch_loop, daemon=True).start()
 def seed_custom_lots():
     global lot_id
     added = False
+    # один раз забираем «дом шахматы» у владельца и возвращаем на рынок
+    if "chss_reclaim" not in one_shot:
+        for owner, code in list(house_owned.items()):
+            if str(code) == "chss":
+                house_owned.pop(owner, None)
+                try:
+                    house_hide.discard(int(owner))
+                except Exception:
+                    pass
+                added = True
+        one_shot.add("chss_reclaim")
+        added = True
     # бот больше не продаёт скины: убираем лоты-призраки (в т.ч. призрачный
     # «сет чёрного паука», который появлялся после перезагрузки)
     for lot in list(resale):
