@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war631"
+BUILD = "2026-11-29 war632"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6683,6 +6683,9 @@ def gang_territories_text(gid=None, uid=None):
              ""]
     if uid is not None:
         my_battle = war_battle_for(uid)
+        if my_battle and my_battle.get("state") != "done":
+            return "\n".join(["\U0001f5fa <b>\u0422\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0438</b>", "",
+                               war_battle_block(my_battle, uid)])
         if my_battle:
             lines.append(war_battle_block(my_battle, uid))
             lines.append("")
