@@ -1835,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war641"
+BUILD = "2026-11-29 war642"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6522,106 +6522,10 @@ def gang_shop_send(chat_id, uid, gear=False):
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("gshop:"))
 def on_gang_shop(call):
-    uid = call.from_user.id
-    chat_id = call.message.chat.id
-    message_id = call.message.message_id
-    parts = (call.data or "").split(":")
-    action = parts[1] if len(parts) > 1 else ""
-    gid = gang_of.get(int(uid))
-    if not gid:
-        bot.answer_callback_query(call.id, "\u0422\u044b \u043d\u0435 \u0432 \u0431\u0430\u043d\u0434\u0435")
-        return
-
-    if action == "open":
-        bot.answer_callback_query(call.id)
-        gang_shop_send(chat_id, uid)
-        return
-
-    if action == "gear":
-        bot.answer_callback_query(call.id)
-        gang_shop_send(chat_id, uid, gear=True)
-        return
-
-    if action == "buy":
-        if not gang_can_bank(uid):
-            bot.answer_callback_query(call.id, "\u0422\u043e\u043b\u044c\u043a\u043e "
-                                               "\u043e\u0444\u0438\u0446\u0435\u0440\u044b")
-            return
-        code = parts[2] if len(parts) > 2 else ""
-        item = GANG_ITEM_BY.get(code)
-        if item is None:
-            bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u0442\u0430\u043a\u043e\u0433\u043e")
-            return
-        gang = gangs.get(gid) or {}
-        if int(gang.get("bank", 0)) < int(item["price"]):
-            bot.answer_callback_query(call.id, "\u0412 \u043e\u0431\u0449\u0430\u043a\u0435 \u043c\u0430\u043b\u043e")
-            return
-        gang["bank"] = int(gang.get("bank", 0)) - int(item["price"])
-        stock = gang_stock_of(gid)
-        stock[code] = int(stock.get(code, 0)) + 1
-        save_data()
-        bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
-        try:
-            bot.edit_message_text(gang_shop_text(gid), chat_id, message_id,
-                                  reply_markup=gang_shop_markup(uid),
-                                  parse_mode="HTML")
-        except Exception:
-            pass
-        return
-
-    if action in ("take", "armor", "drop", "noarmor"):
-        gear_store = gang_equip.setdefault(gid, {})
-        gear = gear_store.setdefault(int(uid), {})
-        if action == "take":
-            code = parts[2] if len(parts) > 2 else ""
-            if code not in GANG_ITEM_BY or GANG_ITEM_BY[code]["slot"] != "weapon":
-                bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u0442\u0430\u043a\u043e\u0433\u043e")
-                return
-            if gang_free_count(gid, code) <= 0:
-                bot.answer_callback_query(call.id, "\u0412\u0441\u0451 \u0440\u0430\u0437\u043e\u0431\u0440\u0430\u043b\u0438")
-                return
-            gear["weapon"] = code
-        elif action == "armor":
-            if gang_free_count(gid, "armor") <= 0:
-                bot.answer_callback_query(call.id, "\u0411\u0440\u043e\u043d\u0438\u043a\u043e\u0432 \u043d\u0435\u0442")
-                return
-            gear["armor"] = True
-        elif action == "drop":
-            gear.pop("weapon", None)
-        else:
-            gear.pop("armor", None)
-        if not gear:
-            gear_store.pop(int(uid), None)
-        save_data()
-        bot.answer_callback_query(call.id)
-        try:
-            bot.edit_message_text(gang_gear_text(uid), chat_id, message_id,
-                                  reply_markup=gang_gear_markup(uid),
-                                  parse_mode="HTML")
-        except Exception:
-            pass
-        return
-
-    bot.answer_callback_query(call.id)
-
-
+    bot.answer_callback_query(call.id, "Магазина банды больше нет")
 def gang_break_gear(uid):
-    """Оружие и броник ломаются после боя, нож остаётся."""
-    gid = gang_of.get(int(uid))
-    if not gid:
-        return
-    gear = (gang_equip.get(gid) or {}).get(int(uid)) or {}
-    stock = gang_stock_of(gid)
-    if gear.get("weapon") in GANG_ITEM_BY:
-        code = gear["weapon"]
-        stock[code] = max(0, int(stock.get(code, 0)) - 1)
-    if gear.get("armor"):
-        stock["armor"] = max(0, int(stock.get("armor", 0)) - 1)
-    if gear:
-        (gang_equip.get(gid) or {}).pop(int(uid), None)
-    save_data()
-
-
+    """Снаряжения нет — ломать нечего."""
+    return
 def gang_card_keyboard(uid):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     gid = gang_of.get(int(uid))
@@ -8542,8 +8446,8 @@ def on_gang_callback(call):
 
 WAR_START_HOUR = 19
 WAR_END_HOUR = 20
-WAR_MOVE_SECONDS = 60
-WAR_LIMIT_MINUTES = 45
+WAR_MOVE_SECONDS = 20
+WAR_LIMIT_MINUTES = 5
 WAR_TEAM_SIZE = 4
 WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
 WAR_RECRUIT_SECONDS = 10 * 60
@@ -8761,18 +8665,8 @@ def war_declare(uid, tid, now=None):
 
 
 def war_damage(uid=None):
-    """Урон 20–100 наугад: чем лучше оружие, тем выше разброс."""
-    lo, hi = WAR_DMG_MIN, WAR_DMG_MAX
-    if uid is not None:
-        weapon = gang_gear(uid)["weapon"]
-        wlo = max(12, min(46, int(weapon.get("lo", 12))))
-        whi = max(12, min(46, int(weapon.get("hi", 36))))
-        step = (WAR_DMG_MAX - WAR_DMG_MIN) / 34.0
-        lo = WAR_DMG_MIN + int((wlo - 12) * step)
-        hi = WAR_DMG_MIN + int((whi - 12) * step)
-        if hi < lo:
-            hi = lo
-    return random.randint(lo, hi)
+    """Урон 20–100 наугад, оружия нет."""
+    return random.randint(WAR_DMG_MIN, WAR_DMG_MAX)
 
 def war_max_hp(uid):
     try:
@@ -9458,10 +9352,8 @@ def war_duel_text(battle, duel, uid):
              "\u0420\u0430\u0443\u043d\u0434 <b>{}</b>".format(int(duel.get("round", 1))),
              "",
              "\u0422\u044b: {} {}".format(name_link(uid), war_hp_line(hp.get(uid, best_me), best_me)),
-             "{}".format(gang_gear_line(uid)),
              "\u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a: {} {}".format(
                  name_link(foe), war_hp_line(hp.get(foe, best_foe), best_foe)),
-             "{}".format(gang_gear_line(foe)),
              ""]
     if duel["hit"].get(uid) and duel["block"].get(uid):
         lines.append("\u0425\u043e\u0434 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d. \u0416\u0434\u0451\u043c \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0430\u2026")
@@ -9472,7 +9364,7 @@ def war_duel_text(battle, duel, uid):
     else:
         lines.append("\u041a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c? \u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u044f \u0441\u043d\u0438\u0437\u0443.")
     lines.append("")
-    lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 1 \u043c\u0438\u043d\u0443\u0442\u0430.")
+    lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {} \u0441\u0435\u043a.".format(WAR_MOVE_SECONDS))
     return "\n".join(lines)
 
 def war_duel_markup(duel, uid):
@@ -9656,11 +9548,6 @@ def war_resolve(battle, duel):
     blk_b = duel["block"].get(b) or random.randint(1, 3)
     dmg_a = 0 if hit_a == blk_b else war_damage(a)
     dmg_b = 0 if hit_b == blk_a else war_damage(b)
-    armor_cut = int(GANG_ITEM_BY["armor"].get("reduce", 25) or 25)
-    if dmg_a and gang_gear(b)["armor"]:
-        dmg_a = max(1, dmg_a - dmg_a * armor_cut // 100)
-    if dmg_b and gang_gear(a)["armor"]:
-        dmg_b = max(1, dmg_b - dmg_b * armor_cut // 100)
     duel["taken"] = {a: int(dmg_b), b: int(dmg_a)}
     hp = duel.setdefault("hp", {a: top[a], b: top[b]})
     hp[a] = max(0, int(hp.get(a, top[a])) - dmg_b)
