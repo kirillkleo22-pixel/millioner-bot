@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war651"
+BUILD = "2026-11-29 war652"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9239,7 +9239,7 @@ def war_start(battle):
     scores = battle["scores"]
     battle["log"] = []
     war_notify_users(atk + dfn, "\U0001f680 <b>Запускаем бой.</b>",
-                     war_lobby_keyboard())
+                     types.ReplyKeyboardRemove())
     total_pairs = len(war_pairs(battle))
     if int(scores.get(attacker, 0)) >= total_pairs or int(scores.get(defender, 0)) >= total_pairs:
         war_finish(battle)
