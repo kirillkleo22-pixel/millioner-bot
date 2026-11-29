@@ -1835,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war640"
+BUILD = "2026-11-29 war641"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8549,9 +8549,9 @@ WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
 WAR_RECRUIT_SECONDS = 10 * 60
 WAR_HP = 100
 WAR_BASE_HP = 500
-WAR_DMG_SCALE = 5
-WAR_DMG_MIN = 10
-WAR_DMG_MAX = 35
+WAR_DMG_SCALE = 1
+WAR_DMG_MIN = 20
+WAR_DMG_MAX = 100
 WAR_WIN_SCORE = 3
 WAR_CITY = "sochi"
 WAR_ITEMS = (("\u041a\u0443\u043b\u0430\u043a", 20), ("\u0411\u0438\u0442\u0430", 30),
@@ -8567,7 +8567,7 @@ GANG_ITEMS = (
      "emoji": "\U0001f52b", "price": 10_000_000_000, "lo": 22, "hi": 46,
      "slot": "weapon"},
     {"code": "armor", "name": "\u0411\u0440\u043e\u043d\u0435\u0436\u0438\u043b\u0435\u0442",
-     "emoji": "\U0001fa9a", "price": 6_000_000_000, "reduce": 8,
+     "emoji": "\U0001fa9a", "price": 6_000_000_000, "reduce": 25,
      "slot": "armor"},
 )
 GANG_ITEM_BY = {item["code"]: item for item in GANG_ITEMS}
@@ -8761,11 +8761,18 @@ def war_declare(uid, tid, now=None):
 
 
 def war_damage(uid=None):
+    """Урон 20–100 наугад: чем лучше оружие, тем выше разброс."""
     lo, hi = WAR_DMG_MIN, WAR_DMG_MAX
     if uid is not None:
         weapon = gang_gear(uid)["weapon"]
-        lo, hi = int(weapon.get("lo", lo)), int(weapon.get("hi", hi))
-    return random.randint(lo, hi) * WAR_DMG_SCALE
+        wlo = max(12, min(46, int(weapon.get("lo", 12))))
+        whi = max(12, min(46, int(weapon.get("hi", 36))))
+        step = (WAR_DMG_MAX - WAR_DMG_MIN) / 34.0
+        lo = WAR_DMG_MIN + int((wlo - 12) * step)
+        hi = WAR_DMG_MIN + int((whi - 12) * step)
+        if hi < lo:
+            hi = lo
+    return random.randint(lo, hi)
 
 def war_max_hp(uid):
     try:
@@ -9649,11 +9656,11 @@ def war_resolve(battle, duel):
     blk_b = duel["block"].get(b) or random.randint(1, 3)
     dmg_a = 0 if hit_a == blk_b else war_damage(a)
     dmg_b = 0 if hit_b == blk_a else war_damage(b)
-    armor_extra = int(GANG_ITEM_BY["armor"]["reduce"]) * WAR_DMG_SCALE
+    armor_cut = int(GANG_ITEM_BY["armor"].get("reduce", 25) or 25)
     if dmg_a and gang_gear(b)["armor"]:
-        dmg_a = max(1, dmg_a - armor_extra)
+        dmg_a = max(1, dmg_a - dmg_a * armor_cut // 100)
     if dmg_b and gang_gear(a)["armor"]:
-        dmg_b = max(1, dmg_b - armor_extra)
+        dmg_b = max(1, dmg_b - dmg_b * armor_cut // 100)
     duel["taken"] = {a: int(dmg_b), b: int(dmg_a)}
     hp = duel.setdefault("hp", {a: top[a], b: top[b]})
     hp[a] = max(0, int(hp.get(a, top[a])) - dmg_b)
