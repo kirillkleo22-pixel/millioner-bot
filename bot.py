@@ -1878,7 +1878,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war659"
+BUILD = "2026-11-29 war660"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13986,9 +13986,6 @@ MLK_GRAPH = "\U0001f4c8 \u0413\u0440\u0430\u0444\u0430 MLK"
 MLK_TICK_SECONDS = 60
 MLK_START_PRICE = 5000
 MLK_MOVES = [(15, 0.25), (10, 0.29), (-10, 0.25), (-15, 0.21)]
-# цена улетела вверх — тянем вниз, упала сильно — поднимаем
-MLK_MOVES_HOT = [(-15, 0.34), (-10, 0.30), (10, 0.20), (15, 0.16)]
-MLK_MOVES_CHEAP = [(15, 0.34), (10, 0.30), (-10, 0.20), (-15, 0.16)]
 
 
 def mlk_short(uid):
@@ -14513,19 +14510,13 @@ def mlk_roll_day():
 
 
 def mlk_pick_step():
-    if mlk_price >= MLK_START_PRICE * 8 // 5:
-        moves = MLK_MOVES_HOT
-    elif mlk_price <= MLK_START_PRICE * 3 // 5:
-        moves = MLK_MOVES_CHEAP
-    else:
-        moves = MLK_MOVES
     roll = random.random()
     total = 0.0
-    for step, chance in moves:
+    for step, chance in MLK_MOVES:
         total += chance
         if roll < total:
             return step
-    return moves[-1][0]
+    return MLK_MOVES[-1][0]
 
 
 def mlk_tick():
