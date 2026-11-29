@@ -654,6 +654,7 @@ nick_wait = set()
 skins_owned = {}
 skin_now = {}
 resale = []
+resale_kind = {}
 territories_sale_closed = 0
 lot_id = 0
 shop_active = {}
@@ -1771,7 +1772,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war607"
+BUILD = "2026-11-29 war608"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15674,6 +15675,13 @@ def on_shop_return(message):
     uid = message.from_user.id
     shop_step.pop(uid, None)
     shop_active[uid] = True
+    if shop_screen.get(uid) == "resale":
+        bot.send_message(message.chat.id,
+                         "\u267b\ufe0f \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
+                         "\u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
+                         reply_markup=shop_back_keyboard())
+        send_resale_menu(message.chat.id, uid)
+        return
     shop_screen[uid] = "clothes"
     bot.send_message(message.chat.id, "\U0001f3ea \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d.",
                      reply_markup=shop_back_keyboard())
@@ -15981,6 +15989,10 @@ def on_shop_callback(call):
 
     if action == "sell":
         bot.answer_callback_query(call.id)
+        if shop_screen.get(uid) == "pets":
+            resale_kind[uid] = "npet"
+        elif shop_screen.get(uid) != "resale":
+            resale_kind[uid] = "normal"
         shop_screen[uid] = "resale"
         start_resale(chat_id, uid)
         return
@@ -16314,7 +16326,11 @@ def start_resale(chat_id, uid):
     bot.send_message(chat_id, "\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
                      reply_markup=shop_return_keyboard())
 
-    lots = [lot for lot in resale if lot["seller"] == uid]
+    _kind = resale_kind.get(int(uid), "normal")
+    _lot_type = {"normal": "normal", "custom": "custom",
+                 "npet": "pet", "pets": "pet", "house": "house"}.get(_kind, "normal")
+    lots = [lot for lot in resale if lot["seller"] == uid
+            and (lot.get("kind") or lot_kind(lot["code"])) == _lot_type]
     if lots:
         markup = types.InlineKeyboardMarkup()
         lines = ["\u0422\u0432\u043e\u0438 \u043b\u043e\u0442\u044b:"]
@@ -16329,10 +16345,22 @@ def start_resale(chat_id, uid):
                 callback_data="rsl:take:{}".format(lot["code"])))
         bot.send_message(chat_id, "\n".join(lines), reply_markup=markup)
 
-    available = [code for code in owned_skins(uid) if not skin_lot(code)]
-    for pet_code in pet_list(uid):
-        if pet_by_code(pet_code) and not skin_lot(pet_code):
-            available.append(pet_code)
+    kind = resale_kind.get(int(uid), "normal")
+    if kind == "house":
+        send_resale_list(chat_id, 0, "house", uid)
+        return
+    if kind == "custom":
+        available = [code for code in owned_skins(uid)
+                     if is_custom_skin(code) and not skin_lot(code)]
+    elif kind == "normal":
+        available = [code for code in owned_skins(uid)
+                     if not is_custom_skin(code) and not skin_lot(code)]
+    else:
+        available = []
+    if kind in ("pets", "npet"):
+        for pet_code in pet_list(uid):
+            if pet_by_code(pet_code) and not skin_lot(pet_code):
+                available.append(pet_code)
     if not available:
         bot.send_message(chat_id, "\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
                          reply_markup=shop_back_keyboard())
@@ -16821,6 +16849,8 @@ def on_resale_shop(call):
 
     shop_active[uid] = True
     shop_screen[uid] = "resale"
+    if action in ("normal", "npet", "custom", "pets", "house"):
+        resale_kind[uid] = action
     bot.answer_callback_query(call.id)
 
     if action == "menu":
