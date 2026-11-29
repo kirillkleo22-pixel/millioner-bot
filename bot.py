@@ -1309,6 +1309,19 @@ def _guarded_send_message(chat_id, *args, **kwargs):
 
 bot.send_message = _guarded_send_message
 
+BAN_NOTICE_TEXT = ("\U0001f6ab \u0412\u0430\u0441 \u0437\u0430\u0431\u0430\u043d\u0438\u043b\u0438 \u0432 \u0431\u043e\u0442\u0435.\n"
+                   "\u0415\u0441\u043b\u0438 \u044d\u0442\u043e \u043e\u0448\u0438\u0431\u043a\u0430 \u2014 \u043d\u0430\u043f\u0438\u0448\u0438\u0442\u0435 \u0432 \u0442\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0443.")
+
+
+def send_to_banned(chat_id, markup=None):
+    """Единственное, что видит забаненный: сообщение о бане и техподдержка."""
+    try:
+        _TG_SEND_MESSAGE(chat_id, BAN_NOTICE_TEXT, reply_markup=markup,
+                         parse_mode="HTML")
+        return True
+    except Exception:
+        return False
+
 # фото забаненным тоже не отправляем (карточки банды, боя, рынка и т.п.)
 _TG_SEND_PHOTO = bot.send_photo
 
@@ -1865,7 +1878,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war655"
+BUILD = "2026-11-29 war656"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -14624,6 +14637,33 @@ ADM_VIP = "💎 VIP"
 ADM_EXIT = "Выйти"
 
 
+def adm_wipe_everything(target):
+    """Забирает все деньги игрока: карман, банк, миллкоины, бизнес."""
+    target = int(target)
+    taken = 0
+    floating = 0
+    for store in (balances, accounts):
+        try:
+            taken += int(store.get(target, 0) or 0)
+            store[target] = 0
+        except Exception:
+            continue
+    try:
+        floating = int(mlk.get(target, 0) or 0)
+        mlk[target] = 0
+    except Exception:
+        floating = 0
+    biz_lost = False
+    try:
+        if target in business_owned:
+            business_owned.pop(target, None)
+            biz_lost = True
+    except Exception:
+        pass
+    save_data()
+    return taken, floating, biz_lost
+
+
 def adm_password_2():
     return datetime.now(MSK).strftime("%d.%m.%Y")
 
@@ -15529,11 +15569,7 @@ def on_adm_ban_cb(call):
             bot.answer_callback_query(call.id, "\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0443\u0436\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d", show_alert=True)
             return
         try:
-            bot.send_message(
-                target,
-                "\U0001f6ab \u0412\u0430\u0441 \u0437\u0430\u0431\u0430\u043d\u0438\u043b\u0438 \u0432 \u0431\u043e\u0442\u0435.\n"
-                "\u0415\u0441\u043b\u0438 \u044d\u0442\u043e \u043e\u0448\u0438\u0431\u043a\u0430 \u2014 \u043d\u0430\u043f\u0438\u0448\u0438\u0442\u0435 \u0432 \u0442\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0443.",
-                reply_markup=support_button_markup())
+            send_to_banned(target, support_button_markup())
         except Exception:
             pass
         banned.add(target)
@@ -15677,12 +15713,17 @@ def on_adm_target(message):
     adm_step[uid] = "panel"
 
     if action == "wipe":
-        balances[target] = 0
-        save_data()
-        bot.send_message(message.chat.id,
-                         "\U0001f9f9 \u041e\u0431\u043d\u0443\u043b\u0438\u043b \u0431\u0430\u043b\u0430\u043d\u0441 \u0438\u0433\u0440\u043e\u043a\u0430 {}.".format(
-                             genitive(names[target])),
-                         reply_markup=adm_keyboard())
+        taken, floating, biz_lost = adm_wipe_everything(target)
+        summary = "\U0001f9f9 \u041e\u0431\u043d\u0443\u043b\u0438\u043b \u0438\u0433\u0440\u043e\u043a\u0430 {}: \u0437\u0430\u0431\u0440\u0430\u043b <b>${}</b>".format(
+            genitive(names[target]), dotted(taken))
+        if floating:
+            summary += " \u0438 <b>{}</b> \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432".format(
+                floating)
+        if biz_lost:
+            summary += ", \u0431\u0438\u0437\u043d\u0435\u0441 \u0441\u043d\u044f\u0442"
+        summary += "."
+        bot.send_message(message.chat.id, summary,
+                         reply_markup=adm_keyboard(), parse_mode="HTML")
         try:
             bot.send_message(target, "\U0001f9f9 \u0410\u0434\u043c\u0438\u043d \u043e\u0431\u043d\u0443\u043b\u0438\u043b \u0432\u0430\u0448 \u0430\u043a\u043a\u0430\u0443\u043d\u0442.")
         except Exception:
@@ -21971,8 +22012,7 @@ def banned_notice(update_body):
 
     if chat_id is not None:
         try:
-            bot.send_message(chat_id, "\U0001f6ab \u0412\u044b \u0431\u044b\u043b\u0438 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b \u0430\u0434\u043c\u0438\u043d\u043e\u043c",
-                             reply_markup=support_button_markup())
+            send_to_banned(chat_id, support_button_markup())
         except Exception:
             pass
 
