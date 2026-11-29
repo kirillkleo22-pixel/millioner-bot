@@ -1771,7 +1771,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war605"
+BUILD = "2026-11-29 war606"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11473,23 +11473,23 @@ ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005, "range": 0.35,
-                    "row": 0.35, "color": 0.48, "parity": 0.48, "half": 0.48}
+ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005, "range": 1 / 3,
+                    "row": 1 / 3, "color": 0.48, "parity": 0.48, "half": 0.48}
 # шанс отдельно по каждой дюжине
-ROULETTE_RANGE_CHANCES = {1: 0.35, 13: 0.35, 25: 0.35}
+ROULETTE_RANGE_CHANCES = {1: 1 / 3, 13: 1 / 3, 25: 1 / 3}
 # у богатых (5 мм и больше) шанс на равные ставки ниже
 ROULETTE_RICH_BALANCE = 5 * 10 ** 12
 ROULETTE_RICH_CHANCE = 0.45
 # у богатых дюжина и ряд тоже ниже
-ROULETTE_RICH_RANGE_CHANCE = 0.38
+ROULETTE_RICH_RANGE_CHANCE = 1 / 3
 # свыше 10 мм — шансы ещё ниже (считаем только деньги в кармане)
 ROULETTE_SUPER_BALANCE = 10 * 10 ** 12
 ROULETTE_SUPER_CHANCE = 0.35
-ROULETTE_SUPER_RANGE_CHANCE = 0.37
+ROULETTE_SUPER_RANGE_CHANCE = 1 / 3
 # если в банке и бизнесе вместе 15 мм и больше — самый низкий шанс
 ROULETTE_BANK_BALANCE = 15 * 10 ** 12
 ROULETTE_BANK_CHANCE = 0.30
-ROULETTE_BANK_RANGE_CHANCE = 0.36
+ROULETTE_BANK_RANGE_CHANCE = 1 / 3
 ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
 
 
