@@ -1835,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war639"
+BUILD = "2026-11-29 war640"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8961,6 +8961,20 @@ def war_notify_users(uids, text, markup=None):
             continue
 
 
+WAR_LOBBY_KEEP_CALLS = ("gng:", "war:", "gshop:", "ginv:")
+WAR_LOBBY_KEEP_BUTTONS = (GANG_BTN_TERR, GANG_BTN_JOIN, GANG_BTN_MEMBERS,
+                          GANG_BTN_BANK, GANG_BTN_MANAGE, GANG_BTN_BACK)
+
+
+def war_lobby_keep_texts():
+    keep = set(WAR_LOBBY_KEEP_BUTTONS)
+    for name in ("REFRESH_BUTTON", "CITY_REFRESH", "BIZ_REFRESH"):
+        value = globals().get(name)
+        if isinstance(value, str):
+            keep.add(value)
+    return keep
+
+
 def war_leave(uid):
     battle = war_in_lobby(uid)
     if not battle:
@@ -8983,26 +8997,58 @@ def war_leave(uid):
     return True
 
 
-def war_lobby_guard(update_body):
-    message = getattr(update_body, "message", None)
-    if message is None:
-        return
-    chat = getattr(message, "chat", None)
-    if getattr(chat, "type", "private") != "private":
-        return
-    text = (getattr(message, "text", None) or "").strip()
-    if not text or text in (REFRESH_BUTTON, CITY_REFRESH):
-        return
-    uid = getattr(getattr(update_body, "from_user", None), "id", None)
-    if not uid or not war_in_lobby(uid):
-        return
-    if war_leave(uid):
+def war_lobby_kick(uid, chat_id=None, note=True):
+    if not war_leave(uid):
+        return False
+    if note and chat_id:
         try:
-            bot.send_message(chat.id,
-                             "\U0001f6aa Ты вышел из меню боя — бой покинут.",
-                             reply_markup=main_keyboard(uid))
+            bot.send_message(chat_id,
+                             "\U0001f6aa Ты вышел из меню боя — лобби покинуто.",
+                             reply_markup=main_keyboard(uid),
+                             parse_mode="HTML")
         except Exception:
             pass
+    return True
+
+
+def war_lobby_guard(update_body):
+    """Пока игрок не в разделе банды — он не в лобби."""
+    body = update_body
+    if getattr(body, "text", None) is None and getattr(body, "data", None) is None:
+        inner = getattr(body, "callback_query", None)
+        if inner is None:
+            inner = getattr(body, "message", None)
+        if inner is None:
+            return
+        body = inner
+    data = getattr(body, "data", None)
+    if data is not None:
+        call = body
+        chat = getattr(getattr(call, "message", None), "chat", None)
+        uid = getattr(getattr(call, "from_user", None), "id", None)
+        if uid is None or getattr(chat, "type", "private") != "private":
+            return
+        if not war_in_lobby(uid):
+            return
+        if (data or "").strip().startswith(WAR_LOBBY_KEEP_CALLS):
+            return
+        if war_lobby_kick(uid, getattr(chat, "id", None), note=False):
+            try:
+                bot.answer_callback_query(call.id,
+                                          "Ты покинул лобби боя")
+            except Exception:
+                pass
+        return
+    text = (getattr(body, "text", None) or "").strip()
+    chat = getattr(body, "chat", None)
+    if not text or getattr(chat, "type", "private") != "private":
+        return
+    if text in war_lobby_keep_texts():
+        return
+    uid = getattr(getattr(body, "from_user", None), "id", None)
+    if uid is None or not war_in_lobby(uid):
+        return
+    war_lobby_kick(uid, getattr(chat, "id", None))
 
 
 def war_show_status(chat_id, uid, battle):
