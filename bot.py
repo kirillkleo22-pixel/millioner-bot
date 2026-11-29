@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war632"
+BUILD = "2026-11-29 war633"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21651,6 +21651,7 @@ def mod_duration(text):
                r"\u0434(?:\u0435\u043d\u044c|\u043d\u044f|\u043d\u0435\u0439|"
                r"\u043d[\u0430-\u044f\u0451]*)?|"
                r"\u043d\u0435\u0434[\u0430-\u044f\u0451]*|"
+               r"\u043c|"
                r"\u0441)(?![\u0430-\u044f\u0451])|"
                r"(\d+)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|"
                r"days?|d|weeks?|w)(?![a-z])")
