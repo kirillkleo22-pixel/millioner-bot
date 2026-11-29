@@ -1225,6 +1225,8 @@ def load_data():
                               in (raw.get("block") or {}).items()},
                     "taken": {int(k): int(v) for k, v
                               in (raw.get("taken") or {}).items()},
+                    "deadline": {int(k): int(v) for k, v
+                                 in (raw.get("deadline") or {}).items()},
                     "round": int(raw.get("round", 1)),
                     "quiet": int(raw.get("quiet", 0)),
                     "updated": int(raw.get("updated", 0)),
@@ -1502,6 +1504,8 @@ def save_data():
                                                    in (d.get("block") or {}).items()},
                                          "taken": {str(k): int(v) for k, v
                                                    in (d.get("taken") or {}).items()},
+                                         "deadline": {str(k): int(v) for k, v
+                                                      in (d.get("deadline") or {}).items()},
                                          "quiet": int(d.get("quiet", 0)),
                                          "updated": int(d.get("updated", 0)),
                                          "msg": {str(k): int(v) for k, v
@@ -1846,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war644"
+BUILD = "2026-11-29 war645"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8458,7 +8462,7 @@ def on_gang_callback(call):
 WAR_START_HOUR = 19
 WAR_END_HOUR = 20
 WAR_MOVE_SECONDS = 60
-WAR_LIMIT_MINUTES = 5
+WAR_LIMIT_MINUTES = 90
 WAR_TEAM_SIZE = 4
 WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
 WAR_RECRUIT_SECONDS = 10 * 60
@@ -9206,6 +9210,15 @@ def war_start(battle):
     war_start_duels(battle)
 
 
+def war_duel_deadline(duel):
+    """Каждому бойцу своя минута на удар и блок."""
+    now = war_ts()
+    duel["updated"] = now
+    duel["deadline"] = {p: now + WAR_MOVE_SECONDS
+                        for p in (duel.get("a"), duel.get("b"))
+                        if p is not None}
+
+
 def war_new_duel(battle, a, b):
     a = int(a) if a is not None else None
     b = int(b) if b is not None else None
@@ -9218,11 +9231,13 @@ def war_new_duel(battle, a, b):
                 "tid": battle["tid"], "done": True, "winner": solo,
                 "walkover": True}
     top_a, top_b = war_max_hp(a), war_max_hp(b)
-    return {"a": a, "b": b, "hp": {a: top_a, b: top_b},
+    duel = {"a": a, "b": b, "hp": {a: top_a, b: top_b},
             "max": {a: top_a, b: top_b}, "taken": {},
             "hit": {}, "block": {}, "round": 1, "quiet": 0,
             "updated": war_ts(), "started": war_ts(), "msg": {},
             "tid": battle["tid"], "done": False, "winner": None}
+    war_duel_deadline(duel)
+    return duel
 
 def war_start_duels(battle):
     territory = TERRITORY_BY_ID.get(battle.get("tid")) or {"name": "-"}
@@ -9606,7 +9621,7 @@ def war_resolve(battle, duel):
     duel["round"] = int(duel.get("round", 1)) + 1
     duel["hit"] = {}
     duel["block"] = {}
-    duel["updated"] = war_ts()
+    war_duel_deadline(duel)
     save_data()
     for player in (a, b):
         war_send_duel(battle, duel, player)
@@ -9764,14 +9779,18 @@ def war_tick(now=None):
                 if len(duel["hit"]) == 2 and len(duel["block"]) == 2:
                     war_resolve(battle, duel)
                     continue
-                if now_ts - int(duel.get("updated", now_ts)) > WAR_MOVE_SECONDS:
-                    ready = [p for p in (duel["a"], duel["b"])
-                             if duel["hit"].get(p) and duel["block"].get(p)]
-                    idle = [p for p in (duel["a"], duel["b"]) if p not in ready]
-                    if len(idle) == 2:
-                        war_end_duel(battle, duel, duel["a"], reason="timeout")
-                    else:
-                        war_end_duel(battle, duel, idle[0], reason="timeout")
+                deadline = duel.get("deadline") or {}
+                fallback = int(duel.get("updated", now_ts)) + WAR_MOVE_SECONDS
+                late = []
+                for player in (duel["a"], duel["b"]):
+                    if player is None:
+                        continue
+                    if duel["hit"].get(player) and duel["block"].get(player):
+                        continue
+                    if now_ts >= int(deadline.get(player) or fallback):
+                        late.append(player)
+                if late:
+                    war_end_duel(battle, duel, late[0], reason="timeout")
             continue
 
 
