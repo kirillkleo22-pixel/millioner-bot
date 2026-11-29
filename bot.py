@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war633"
+BUILD = "2026-11-29 war634"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9056,21 +9056,27 @@ def war_battle_block(battle, uid):
                 (gangs.get(winner) or {}).get("name", "-"))
         lines.append("\U0001f3c1 <b>{}</b>".format(tail))
         return "\n".join(lines)
+    entries = []
     for index, duel in enumerate(battle.get("duels") or [], 1):
         a, b = duel.get("a"), duel.get("b")
         pair = "{} \U0001f19a {}".format(name_soft_link(a), name_soft_link(b))
+        block = ["{}) {}".format(index, pair)]
         if duel.get("done"):
             winner = duel.get("winner")
             if winner is None:
-                lines.append("{}) {} \u2014 \u043d\u0438\u0447\u044c\u044f".format(index, pair))
+                block.append("   \u043d\u0438\u0447\u044c\u044f")
             else:
-                lines.append("{}) {} \u2014 <b>+1 \u0431\u0430\u043b\u043b {}</b>".format(
-                    index, pair, name_soft_link(winner)))
-            continue
-        hp = duel.get("hp") or {}
-        lines.append("{}) {}".format(index, pair))
-        lines.append("   {} {}".format(name_soft_link(a), war_hp_line(hp.get(a, WAR_HP))))
-        lines.append("   {} {}".format(name_soft_link(b), war_hp_line(hp.get(b, WAR_HP))))
+                block.append("   <b>+1 \u0431\u0430\u043b\u043b {}</b>".format(
+                    name_soft_link(winner)))
+        else:
+            hp = duel.get("hp") or {}
+            block.append("   {} {}".format(name_soft_link(a),
+                                           war_hp_line(hp.get(a, WAR_HP))))
+            block.append("   {} {}".format(name_soft_link(b),
+                                           war_hp_line(hp.get(b, WAR_HP))))
+        entries.append("\n".join(block))
+    if entries:
+        lines.append("\n\n".join(entries))
     return "\n".join(lines)
 
 
