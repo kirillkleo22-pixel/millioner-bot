@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war648"
+BUILD = "2026-11-29 war649"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6343,7 +6343,33 @@ def gang_map_photo():
                           font=font_small, fill=(150, 166, 196), anchor="lm")
 
                 lock = int(item.get("lock_until", 0) or 0)
-                if lock and lock > now:
+                fight = gang_battles.get(t["id"])
+                fight_state = (fight or {}).get("state")
+                if fight_state in ("recruit", "duel"):
+                    size_ = int((fight or {}).get("team_size", WAR_TEAM_SIZE))
+                    atk_n = len(((fight or {}).get("fighters") or {}).get(
+                        fight.get("attacker"), []))
+                    dfn_n = len(((fight or {}).get("fighters") or {}).get(
+                        fight.get("defender"), []))
+                    if fight_state == "recruit":
+                        chip_fill, chip_line = (46, 36, 22), (110, 86, 46)
+                        chip_text = "\u0438\u0434\u0451\u0442 \u0441\u0431\u043e\u0440 \u00b7 {}/{} : {}/{}".format(
+                            atk_n, size_, dfn_n, size_)
+                        chip_ink = (240, 204, 148)
+                    else:
+                        chip_fill, chip_line = (56, 26, 32), (124, 54, 66)
+                        sc = (fight or {}).get("scores") or {}
+                        chip_text = "\u0431\u043e\u0439 \u0438\u0434\u0451\u0442 \u00b7 {}:{}".format(
+                            int(sc.get(fight.get("attacker"), 0)),
+                            int(sc.get(fight.get("defender"), 0)))
+                        chip_ink = (246, 178, 178)
+                    draw.rounded_rectangle([x0 + 30, chip_y0, x1 - 26, chip_y1],
+                                           radius=20, fill=chip_fill,
+                                           outline=chip_line, width=1)
+                    draw.text((x0 + 52, (chip_y0 + chip_y1) // 2),
+                              cut(chip_text, font_small, cw - 110),
+                              font=font_small, fill=chip_ink, anchor="lm")
+                elif lock and lock > now:
                     when = datetime.fromtimestamp(lock, MSK).strftime("%d.%m %H:%M")
                     draw.rounded_rectangle([x0 + 30, chip_y0, x1 - 26, chip_y1],
                                            radius=20, fill=(24, 34, 62),
@@ -6634,16 +6660,6 @@ def gang_territories_text(gid=None, uid=None):
              "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:{:02d}.".format(
                  WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
              ""]
-    if uid is not None:
-        my_battle = war_battle_for(uid)
-        if my_battle and my_battle.get("state") != "done":
-            return "\n".join(["\U0001f5fa <b>\u0422\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0438</b>", "",
-                               war_battle_block(my_battle, uid)])
-        if my_battle:
-            lines.append(war_battle_block(my_battle, uid))
-            lines.append("")
-            lines.append("\u2500" * 12)
-            lines.append("")
     mine = set(gang_owned(gid)) if gid else set()
     for territory in TERRITORIES:
         owner = territories_owner.get(territory["id"]) or {}
@@ -9029,11 +9045,6 @@ def war_territory_lines(tid):
         return ["   \U0001f55a \u0441\u0431\u043e\u0440"]
     if state == "duel":
         return ["   \u2694\ufe0f \u0431\u043e\u0439"]
-    if state == "done":
-        atk_score = int(battle["scores"].get(battle.get("attacker"), 0))
-        dfn_score = int(battle["scores"].get(battle.get("defender"), 0))
-        return ["   \U0001f3c1 \u00ab{}\u00bb {}:{} \u00ab{}\u00bb".format(
-            atk_name, atk_score, dfn_score, dfn_name)]
     return []
 
 
