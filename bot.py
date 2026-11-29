@@ -1213,9 +1213,12 @@ def load_data():
         for raw in (value or {}).get("duels") or []:
             try:
                 battle["duels"].append({
-                    "a": int(raw["a"]), "b": int(raw["b"]),
+                    "a": None if raw.get("a") is None else int(raw["a"]),
+                    "b": None if raw.get("b") is None else int(raw["b"]),
                     "hp": {int(k): int(v) for k, v
                            in (raw.get("hp") or {}).items()},
+                    "max": {int(k): int(v) for k, v
+                            in (raw.get("max") or {}).items()},
                     "hit": {}, "block": {},
                     "round": int(raw.get("round", 1)),
                     "quiet": int(raw.get("quiet", 0)),
@@ -1224,6 +1227,7 @@ def load_data():
                             in (raw.get("msg") or {}).items()},
                     "tid": str(tid),
                     "done": bool(raw.get("done")),
+                    "walkover": bool(raw.get("walkover")),
                     "winner": None if raw.get("winner") is None
                     else int(raw["winner"])})
             except Exception:
@@ -1478,15 +1482,21 @@ def save_data():
                               "scores": {str(gid): int(v) for gid, v
                                          in b.get("scores", {}).items()},
                               "duel_index": int(b.get("duel_index", 0)),
-                              "duels": [{"a": int(d["a"]), "b": int(d["b"]),
+                              "duels": [{"a": None if d.get("a") is None
+                                         else int(d["a"]),
+                                         "b": None if d.get("b") is None
+                                         else int(d["b"]),
                                          "hp": {str(k): int(v) for k, v
                                                 in (d.get("hp") or {}).items()},
+                                         "max": {str(k): int(v) for k, v
+                                                 in (d.get("max") or {}).items()},
                                          "round": int(d.get("round", 1)),
                                          "quiet": int(d.get("quiet", 0)),
                                          "updated": int(d.get("updated", 0)),
                                          "msg": {str(k): int(v) for k, v
                                                  in (d.get("msg") or {}).items()},
                                          "done": bool(d.get("done")),
+                                         "walkover": bool(d.get("walkover")),
                                          "winner": None if d.get("winner") is None
                                          else int(d["winner"])}
                                         for d in (b.get("duels") or [])],
@@ -1825,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war635"
+BUILD = "2026-11-29 war636"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8538,6 +8548,8 @@ WAR_TEAM_SIZE = 4
 WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
 WAR_RECRUIT_SECONDS = 10 * 60
 WAR_HP = 100
+WAR_BASE_HP = 500
+WAR_DMG_SCALE = 5
 WAR_DMG_MIN = 10
 WAR_DMG_MAX = 35
 WAR_WIN_SCORE = 3
@@ -8753,15 +8765,27 @@ def war_damage(uid=None):
     if uid is not None:
         weapon = gang_gear(uid)["weapon"]
         lo, hi = int(weapon.get("lo", lo)), int(weapon.get("hi", hi))
-    return random.randint(lo, hi)
+    return random.randint(lo, hi) * WAR_DMG_SCALE
+
+def war_max_hp(uid):
+    try:
+        return WAR_BASE_HP + max(0, int(player_defence(int(uid))))
+    except Exception:
+        return WAR_BASE_HP
 
 
-def war_hp_line(value):
+def war_duel_hp(duel, uid):
+    uid = int(uid)
+    hp = (duel or {}).get("hp") or {}
+    top = (duel or {}).get("max") or {}
+    best = int(top.get(uid, WAR_BASE_HP))
+    return war_hp_line(hp.get(uid, best), best)
+
+
+def war_hp_line(value, maximum=None):
+    maximum = max(1, int(maximum or WAR_BASE_HP))
     value = max(0, int(value))
-    filled = int(round(value * 10.0 / WAR_HP))
-    filled = max(0, min(10, filled))
-    return "\u2764\ufe0f <b>{}/{}</b>".format(value, WAR_HP)
-
+    return "\u2764\ufe0f <b>{}/{}</b>".format(value, maximum)
 
 def war_lobby_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
@@ -9001,8 +9025,8 @@ def war_show_status(chat_id, uid, battle):
         hp = duel.get("hp") or {}
         text += "\n\n\U0001f525 Раунд {} · {} {} · {} {}".format(
             int(duel.get("round", 1)),
-            name_link(a), war_hp_line(hp.get(a, WAR_HP)),
-            name_link(b), war_hp_line(hp.get(b, WAR_HP)))
+            name_link(a), war_duel_hp(duel, a),
+            name_link(b), war_duel_hp(duel, b))
         if int(uid) in (a, b):
             text += "\n\nЖми кнопки боя в сообщении с дуэлью."
     bot.send_message(chat_id, text, parse_mode="HTML",
@@ -9010,22 +9034,24 @@ def war_show_status(chat_id, uid, battle):
 
 
 def war_duel_pair_line(battle, duel, index):
-    a, b = duel["a"], duel["b"]
+    a, b = duel.get("a"), duel.get("b")
+    if b is None or a is None:
+        solo = a if b is None else b
+        return "   {}. {} \u2014 ??? \u00b7 <b>+1</b>".format(
+            index, name_link(solo))
     if duel.get("done"):
         winner = duel.get("winner")
         if winner is None:
-            tail = "ничья"
+            tail = "\u043d\u0438\u0447\u044c\u044f"
         else:
             side = "1:0" if winner in battle["fighters"].get(
                 battle["attacker"], []) else "0:1"
             tail = side
-        return "   {}. {} — {} · <b>{}</b>".format(
+        return "   {}. {} \u2014 {} \u00b7 <b>{}</b>".format(
             index, name_link(a), name_link(b), tail)
-    hp = duel.get("hp") or {}
-    return "   {}. {} {} · {} {}".format(
-        index, name_link(a), war_hp_line(hp.get(a, WAR_HP)),
-        name_link(b), war_hp_line(hp.get(b, WAR_HP)))
-
+    return "   {}. {} {} \u00b7 {} {}".format(
+        index, name_link(a), war_duel_hp(duel, a),
+        name_link(b), war_duel_hp(duel, b))
 
 def war_territory_lines(tid):
     battle = gang_battles.get(tid)
@@ -9083,6 +9109,11 @@ def war_battle_block(battle, uid):
     entries = []
     for index, duel in enumerate(battle.get("duels") or [], 1):
         a, b = duel.get("a"), duel.get("b")
+        if b is None or a is None:
+            solo = a if b is None else b
+            entries.append("{}) {} \U0001f19a ???\n   <b>+1 \u0431\u0430\u043b\u043b {}</b>".format(
+                index, name_soft_link(solo), name_soft_link(solo)))
+            continue
         pair = "{} \U0001f19a {}".format(name_soft_link(a), name_soft_link(b))
         block = ["{}) {}".format(index, pair)]
         if duel.get("done"):
@@ -9095,9 +9126,9 @@ def war_battle_block(battle, uid):
         else:
             hp = duel.get("hp") or {}
             block.append("   {} {}".format(name_soft_link(a),
-                                           war_hp_line(hp.get(a, WAR_HP))))
+                                           war_duel_hp(duel, a)))
             block.append("   {} {}".format(name_soft_link(b),
-                                           war_hp_line(hp.get(b, WAR_HP))))
+                                           war_duel_hp(duel, b)))
         entries.append("\n".join(block))
     if entries:
         lines.append("\n\n".join(entries))
@@ -9134,8 +9165,8 @@ def war_show_status(chat_id, uid, battle):
         hp = duel.get("hp") or {}
         text += "\n\n\U0001f525 Раунд {} · {} {} · {} {}".format(
             int(duel.get("round", 1)),
-            name_link(a), war_hp_line(hp.get(a, WAR_HP)),
-            name_link(b), war_hp_line(hp.get(b, WAR_HP)))
+            name_link(a), war_duel_hp(duel, a),
+            name_link(b), war_duel_hp(duel, b))
         if int(uid) in (a, b):
             text += "\n\nЖми кнопки боя в сообщении с дуэлью."
     bot.send_message(chat_id, text, parse_mode="HTML",
@@ -9186,11 +9217,12 @@ def war_pairs(battle):
     atk, dfn = war_teams(battle)
     pairs = []
     for index in range(max(len(atk), len(dfn))):
-        if index >= len(atk) or index >= len(dfn):
+        a = atk[index] if index < len(atk) else None
+        b = dfn[index] if index < len(dfn) else None
+        if a is None and b is None:
             continue
-        pairs.append((atk[index], dfn[index]))
+        pairs.append((a, b))
     return pairs
-
 
 def war_start(battle):
     if battle.get("state") != "recruit":
@@ -9206,14 +9238,7 @@ def war_start(battle):
     battle["duel"] = None
     battle["started"] = war_ts()
     scores = battle["scores"]
-    log = []
-    for side, other, team in ((attacker, defender, atk), (defender, attacker, dfn)):
-        gap = size - len(team)
-        if gap > 0:
-            scores[other] = int(scores.get(other, 0)) + gap
-            log.append("\u0423 \u00ab{}\u00bb \u043d\u0435 \u0445\u0432\u0430\u0442\u0438\u043b\u043e {} \u0431\u043e\u0439\u0446\u0430(\u043e\u0432) \u2014 {} \u043e\u0447\u043a. \u0443\u0448\u043b\u0438 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
-                (gangs.get(side) or {}).get("name", "-"), gap, gap))
-    battle["log"] = log
+    battle["log"] = []
     war_notify_users(atk + dfn, "\U0001f680 <b>Запускаем бой.</b>",
                      war_lobby_keyboard())
     total_pairs = len(war_pairs(battle))
@@ -9224,21 +9249,54 @@ def war_start(battle):
 
 
 def war_new_duel(battle, a, b):
-    return {"a": int(a), "b": int(b),
-            "hp": {int(a): WAR_HP, int(b): WAR_HP},
+    a = int(a) if a is not None else None
+    b = int(b) if b is not None else None
+    if a is None or b is None:
+        solo = a if a is not None else b
+        top = war_max_hp(solo)
+        return {"a": a, "b": b, "hp": {solo: top}, "max": {solo: top},
+                "hit": {}, "block": {}, "round": 1, "quiet": 0,
+                "updated": war_ts(), "started": war_ts(), "msg": {},
+                "tid": battle["tid"], "done": True, "winner": solo,
+                "walkover": True}
+    top_a, top_b = war_max_hp(a), war_max_hp(b)
+    return {"a": a, "b": b, "hp": {a: top_a, b: top_b},
+            "max": {a: top_a, b: top_b},
             "hit": {}, "block": {}, "round": 1, "quiet": 0,
             "updated": war_ts(), "started": war_ts(), "msg": {},
             "tid": battle["tid"], "done": False, "winner": None}
 
-
 def war_start_duels(battle):
-    battle["duels"] = [war_new_duel(battle, a, b) for a, b in war_pairs(battle)]
+    territory = TERRITORY_BY_ID.get(battle.get("tid")) or {"name": "-"}
+    atk_team = battle["fighters"].get(battle["attacker"], [])
+    duels = []
+    for a, b in war_pairs(battle):
+        duel = war_new_duel(battle, a, b)
+        duels.append(duel)
+        if not duel.get("walkover"):
+            continue
+        winner = duel.get("winner")
+        gid = battle["attacker"] if winner in atk_team else battle["defender"]
+        battle["scores"][gid] = int(battle["scores"].get(gid, 0)) + 1
+        try:
+            bot.send_message(
+                int(winner),
+                "\u2694\ufe0f <b>\u0411\u043e\u0439 \u00ab{}\u00bb</b>\n\n"
+                "\u0422\u0435\u0431\u0435 \u043d\u0435 \u0434\u043e\u0441\u0442\u0430\u043b\u043e\u0441\u044c \u043f\u0430\u0440\u044b: "
+                "\u0438\u0433\u0440\u043e\u043a \u043d\u0435 \u0437\u0430\u0448\u0451\u043b.\n"
+                "<b>+1 \u0431\u0430\u043b\u043b</b> \u0442\u0432\u043e\u0435\u0439 \u0431\u0430\u043d\u0434\u0435.".format(
+                    territory["name"]),
+                reply_markup=main_keyboard(int(winner)), parse_mode="HTML")
+        except Exception:
+            pass
+    battle["duels"] = duels
     battle["duel"] = None
-    for duel in battle["duels"]:
+    for duel in duels:
+        if duel.get("done"):
+            continue
         for uid in (duel["a"], duel["b"]):
             war_send_duel(battle, duel, uid, new=True)
     save_data()
-
 
 def war_item_name(value):
     for name, damage in WAR_ITEMS:
@@ -9248,28 +9306,33 @@ def war_item_name(value):
 
 
 def war_duel_text(battle, duel, uid):
-    foe = duel["b"] if int(uid) == duel["a"] else duel["a"]
+    uid = int(uid)
+    foe = duel["b"] if uid == duel["a"] else duel["a"]
     territory = TERRITORY_BY_ID.get(battle["tid"]) or {"name": battle["tid"]}
     hp = duel.get("hp") or {}
-    lines = ["\u2694\ufe0f <b>Дуэль за «{}»</b>".format(territory["name"]),
-             "Раунд <b>{}</b> · HP <b>{}</b>".format(
-                 int(duel.get("round", 1)), WAR_HP),
+    top = duel.get("max") or {}
+    best_me = int(top.get(uid, WAR_BASE_HP))
+    best_foe = int(top.get(foe, WAR_BASE_HP))
+    lines = ["\u2694\ufe0f <b>\u0414\u0443\u044d\u043b\u044c \u0437\u0430 \u00ab{}\u00bb</b>".format(territory["name"]),
+             "\u0420\u0430\u0443\u043d\u0434 <b>{}</b>".format(int(duel.get("round", 1))),
              "",
-             "\u0422\u044b: {} {}".format(name_link(uid), war_hp_line(hp.get(int(uid), WAR_HP))),
+             "\u0422\u044b: {} {}".format(name_link(uid), war_hp_line(hp.get(uid, best_me), best_me)),
              "{}".format(gang_gear_line(uid)),
-             "\u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a: {} {}".format(name_link(foe), war_hp_line(hp.get(int(foe), WAR_HP))),
+             "\u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a: {} {}".format(
+                 name_link(foe), war_hp_line(hp.get(foe, best_foe), best_foe)),
              "{}".format(gang_gear_line(foe)),
              ""]
-    if duel["hit"].get(int(uid)) and duel["block"].get(int(uid)):
-        lines.append("Ход отправлен. Ждём соперника…")
-    elif duel["hit"].get(int(uid)):
-        lines.append("Бьёшь в: <b>{}</b>".format(
-            WAR_ZONES.get(duel["hit"][int(uid)], "?")))
-        lines.append("Теперь выбери, что блокируешь.")
+    if duel["hit"].get(uid) and duel["block"].get(uid):
+        lines.append("\u0425\u043e\u0434 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d. \u0416\u0434\u0451\u043c \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0430\u2026")
+    elif duel["hit"].get(uid):
+        lines.append("\u0411\u044c\u0451\u0448\u044c \u0432: <b>{}</b>".format(
+            WAR_ZONES.get(duel["hit"][uid], "?")))
+        lines.append("\u0422\u0435\u043f\u0435\u0440\u044c \u0432\u044b\u0431\u0435\u0440\u0438, \u0447\u0442\u043e \u0431\u043b\u043e\u043a\u0438\u0440\u0443\u0435\u0448\u044c.")
     else:
-        lines.append("Куда бьёшь?")
+        lines.append("\u041a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c? \u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u044f \u0441\u043d\u0438\u0437\u0443.")
+    lines.append("")
+    lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 1 \u043c\u0438\u043d\u0443\u0442\u0430.")
     return "\n".join(lines)
-
 
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
@@ -9290,23 +9353,75 @@ def war_duel_markup(duel, uid):
 
 def war_send_duel(battle, duel, uid, new=False):
     duel["tid"] = battle["tid"]
+    uid = int(uid)
     text = war_duel_text(battle, duel, uid)
-    markup = war_duel_markup(duel, uid)
-    message_id = duel["msg"].get(int(uid))
+    message_id = duel["msg"].get(uid)
     if message_id and not new:
         try:
-            bot.edit_message_text(text=text, chat_id=int(uid),
-                                  message_id=message_id, reply_markup=markup,
+            bot.edit_message_text(text=text, chat_id=uid,
+                                  message_id=message_id,
                                   parse_mode="HTML")
             return
         except Exception:
             pass
     try:
-        sent = bot.send_message(int(uid), text, reply_markup=markup,
+        sent = bot.send_message(uid, text, reply_markup=war_duel_keyboard(),
                                 parse_mode="HTML")
-        duel["msg"][int(uid)] = int(getattr(sent, "message_id", 0) or 0)
+        duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
     except Exception:
         pass
+
+WAR_MOVE_TEXTS = {
+    "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u0433\u043e\u043b\u043e\u0432\u0443": ("hit", 1),
+    "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043a\u043e\u0440\u043f\u0443\u0441": ("hit", 2),
+    "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043d\u043e\u0433\u0438": ("hit", 3),
+    "\U0001f6e1 \u0411\u043b\u043e\u043a \u0433\u043e\u043b\u043e\u0432\u044b": ("block", 1),
+    "\U0001f6e1 \u0411\u043b\u043e\u043a \u043a\u043e\u0440\u043f\u0443\u0441\u0430": ("block", 2),
+    "\U0001f6e1 \u0411\u043b\u043e\u043a \u043d\u043e\u0433": ("block", 3),
+}
+
+
+def war_duel_keyboard():
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.row(types.KeyboardButton("\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u0433\u043e\u043b\u043e\u0432\u0443"),
+                 types.KeyboardButton("\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043a\u043e\u0440\u043f\u0443\u0441"),
+                 types.KeyboardButton("\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043d\u043e\u0433\u0438"))
+    keyboard.row(types.KeyboardButton("\U0001f6e1 \u0411\u043b\u043e\u043a \u0433\u043e\u043b\u043e\u0432\u044b"),
+                 types.KeyboardButton("\U0001f6e1 \u0411\u043b\u043e\u043a \u043a\u043e\u0440\u043f\u0443\u0441\u0430"),
+                 types.KeyboardButton("\U0001f6e1 \u0411\u043b\u043e\u043a \u043d\u043e\u0433"))
+    return keyboard
+
+
+def war_handle_move(uid, text):
+    move = WAR_MOVE_TEXTS.get((text or "").strip())
+    if not move:
+        return False
+    uid = int(uid)
+    tid = None
+    for btid, battle in list(gang_battles.items()):
+        if battle.get("state") != "duel":
+            continue
+        for duel in battle.get("duels") or []:
+            if not duel.get("done") and uid in (duel.get("a"), duel.get("b")):
+                tid = btid
+                break
+        if tid is not None:
+            break
+    if tid is None:
+        try:
+            bot.send_message(uid, "\u2694\ufe0f \u0421\u0435\u0439\u0447\u0430\u0441 \u043d\u0435\u0442 \u0430\u043a\u0442\u0438\u0432\u043d\u043e\u0433\u043e \u0431\u043e\u044f.",
+                             reply_markup=main_keyboard(uid))
+        except Exception:
+            pass
+        return True
+    kind, zone = move
+    error = war_choose(uid, tid, zone, kind)
+    if error:
+        try:
+            bot.send_message(uid, error)
+        except Exception:
+            pass
+    return True
 
 
 def war_choose(uid, tid, zone, kind):
@@ -9350,31 +9465,35 @@ def war_resolve(battle, duel):
     if duel.get("done"):
         return
     a, b = duel["a"], duel["b"]
+    top = duel.setdefault("max", {})
+    top[a] = int(top.get(a, war_max_hp(a)))
+    top[b] = int(top.get(b, war_max_hp(b)))
     hit_a = duel["hit"].get(a) or random.randint(1, 3)
     blk_a = duel["block"].get(a) or random.randint(1, 3)
     hit_b = duel["hit"].get(b) or random.randint(1, 3)
     blk_b = duel["block"].get(b) or random.randint(1, 3)
     dmg_a = 0 if hit_a == blk_b else war_damage(a)
     dmg_b = 0 if hit_b == blk_a else war_damage(b)
+    armor_extra = int(GANG_ITEM_BY["armor"]["reduce"]) * WAR_DMG_SCALE
     if dmg_a and gang_gear(b)["armor"]:
-        dmg_a = max(1, dmg_a - GANG_ITEM_BY["armor"]["reduce"])
+        dmg_a = max(1, dmg_a - armor_extra)
     if dmg_b and gang_gear(a)["armor"]:
-        dmg_b = max(1, dmg_b - GANG_ITEM_BY["armor"]["reduce"])
-    hp = duel.setdefault("hp", {a: WAR_HP, b: WAR_HP})
-    hp[a] = max(0, int(hp.get(a, WAR_HP)) - dmg_b)
-    hp[b] = max(0, int(hp.get(b, WAR_HP)) - dmg_a)
+        dmg_b = max(1, dmg_b - armor_extra)
+    hp = duel.setdefault("hp", {a: top[a], b: top[b]})
+    hp[a] = max(0, int(hp.get(a, top[a])) - dmg_b)
+    hp[b] = max(0, int(hp.get(b, top[b])) - dmg_a)
     territory = TERRITORY_BY_ID.get(battle["tid"]) or {"name": battle["tid"]}
-    lines = ["⚔️ <b>Раунд {} — «{}»</b>".format(
+    lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {} \u2014 \u00ab{}\u00bb</b>".format(
         int(duel.get("round", 1)), territory["name"]), ""]
-    lines.append("{} бьёт в <b>{}</b> — {}".format(
+    lines.append("{} \u0431\u044c\u0451\u0442 \u0432 <b>{}</b> \u2014 {}".format(
         name_link(a), WAR_ZONES.get(hit_a, "?"),
-        "блок" if dmg_a == 0 else "−{}".format(dmg_a)))
-    lines.append("{} бьёт в <b>{}</b> — {}".format(
+        "\u0431\u043b\u043e\u043a" if dmg_a == 0 else "\u2212{}".format(dmg_a)))
+    lines.append("{} \u0431\u044c\u0451\u0442 \u0432 <b>{}</b> \u2014 {}".format(
         name_link(b), WAR_ZONES.get(hit_b, "?"),
-        "блок" if dmg_b == 0 else "−{}".format(dmg_b)))
+        "\u0431\u043b\u043e\u043a" if dmg_b == 0 else "\u2212{}".format(dmg_b)))
     lines.append("")
-    lines.append("{} {}".format(name_link(a), war_hp_line(hp[a])))
-    lines.append("{} {}".format(name_link(b), war_hp_line(hp[b])))
+    lines.append("{} {}".format(name_link(a), war_hp_line(hp[a], top[a])))
+    lines.append("{} {}".format(name_link(b), war_hp_line(hp[b], top[b])))
     for player in (a, b):
         try:
             bot.send_message(int(player), "\n".join(lines), parse_mode="HTML")
@@ -9397,9 +9516,10 @@ def war_resolve(battle, duel):
     for player in (a, b):
         war_send_duel(battle, duel, player)
 
-
 def war_end_duel(battle, duel, loser, reason=None):
     a, b = duel["a"], duel["b"]
+    if a is None or b is None:
+        return
     attacker_team = battle["fighters"].get(battle["attacker"], [])
     winner_gid = None
     winner_uid = None
@@ -9412,26 +9532,25 @@ def war_end_duel(battle, duel, loser, reason=None):
     dfn_name = (gangs.get(battle["defender"]) or {}).get("name", "-")
     text = []
     if loser == "draw":
-        text.append("\U0001f91d Оба на нуле — пара вничью, очко никому.")
+        text.append("\U0001f91d \u041e\u0431\u0430 \u043d\u0430 \u043d\u0443\u043b\u0435 \u2014 \u043f\u0430\u0440\u0430 \u0432\u043d\u0438\u0447\u044c\u044e, \u043e\u0447\u043a\u043e \u043d\u0438\u043a\u043e\u043c\u0443.")
     else:
         if reason == "timeout":
-            text.append("\u23f1 {} не ответил за {} секунд — пара уходит сопернику.".format(
+            text.append("\u23f1 {} \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u0437\u0430 {} \u0441\u0435\u043a\u0443\u043d\u0434 \u2014 \u043f\u0430\u0440\u0430 \u0443\u0445\u043e\u0434\u0438\u0442 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
                 name_link(loser), WAR_MOVE_SECONDS))
         else:
-            text.append("\U0001f480 {} выбит — 0 HP.".format(name_link(loser)))
-        text.append("\U0001f3c6 {} забирает пару и приносит очко.".format(
+            text.append("\U0001f480 {} \u0432\u044b\u0431\u0438\u0442 \u2014 0 HP.".format(name_link(loser)))
+        text.append("\U0001f3c6 {} \u0437\u0430\u0431\u0438\u0440\u0430\u0435\u0442 \u043f\u0430\u0440\u0443 \u0438 \u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442 \u043e\u0447\u043a\u043e.".format(
             name_link(winner_uid)))
     text.append("")
-    text.append("Счёт: <b>«{}» {} — {} «{}»</b>".format(
+    text.append("\u0421\u0447\u0451\u0442: <b>\u00ab{}\u00bb {} \u2014 {} \u00ab{}\u00bb</b>".format(
         atk_name, battle["scores"].get(battle["attacker"], 0),
         battle["scores"].get(battle["defender"], 0), dfn_name))
     for player in (a, b):
         try:
-            bot.send_message(int(player), "\n".join(text), parse_mode="HTML")
+            bot.send_message(int(player), "\n".join(text), parse_mode="HTML",
+                             reply_markup=main_keyboard(int(player)))
         except Exception:
             continue
-    for fighter in (a, b):
-        gang_break_gear(fighter)
     for fighter in (a, b):
         gang_break_gear(fighter)
     duel["done"] = True
@@ -9443,7 +9562,6 @@ def war_end_duel(battle, duel, loser, reason=None):
             save_data()
             return
     war_finish(battle)
-
 
 def war_finish(battle, walkover=None):
     tid = battle["tid"]
@@ -21545,6 +21663,9 @@ def on_text(message):
         return
     refresh_username(message.from_user)
     text = (message.text or "").strip()
+
+    if text in WAR_MOVE_TEXTS and war_handle_move(uid, text):
+        return
 
     if uid in names:
         bot.send_message(
