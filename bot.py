@@ -798,6 +798,21 @@ def load_data():
                 games_store.remove(item)
         except Exception:
             continue
+    if games_store:
+        globals()["number_seq"] = max(
+            [int(g.get("gid", 0) or 0) for g in games_store] + [0])
+        if "number_expire" in globals():
+            for game in games_store:
+                left = float(game.get("until", 0) or 0) - time.time()
+                if left > 0:
+                    try:
+                        timer = threading.Timer(
+                            left, number_expire,
+                            args=(int(game["chat"]), int(game.get("gid", 0))))
+                        timer.daemon = True
+                        timer.start()
+                    except Exception:
+                        pass
     for uid, inviter in data.get("referrals", {}).items():
         referrals[int(uid)] = int(inviter)
     for uid, inviter in data.get("ref_wait", {}).items():
@@ -1786,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war623"
+BUILD = "2026-11-29 war624"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
