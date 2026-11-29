@@ -681,6 +681,7 @@ wardrobe = {}
 wardrobe_slots = {}
 wardrobe_page = {}
 wardrobe_msg = {}
+wear_order = {}
 WARDROBE_PAGE_SIZE = 7
 WARDROBE_BASE_SLOTS = 5
 WARDROBE_MAX_SLOTS = 20
@@ -1894,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war668"
+BUILD = "2026-11-30 war669"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16550,6 +16551,7 @@ def on_pets_shop(call):
         free_side = pet_side_taken(uid, pet.get("side")) is None
         pet_take(uid, instance)
         if free_side:
+            wear_mark(uid, instance)
             note = ("\n\n\U0001f455 \u041f\u0435\u0442 \u0441\u0440\u0430\u0437\u0443 \u043d\u0430 \u0442\u0435\u0431\u0435.")
         else:
             wardrobe.setdefault(uid, []).append(instance)
@@ -18949,6 +18951,18 @@ def wardrobe_items(uid):
     for pet_code in pet_list(uid):
         if pet_code not in items:
             items.append(pet_code)
+    # Надетое сверху, свеженадетое — самым первым
+    recent = wear_order.get(int(uid), [])
+
+    def sort_key(item_code):
+        if not item_worn(uid, item_code):
+            return (1, 99)
+        try:
+            return (0, recent.index(str(item_code)))
+        except ValueError:
+            return (0, 98)
+
+    items.sort(key=sort_key)
     return items
 
 
@@ -19315,6 +19329,16 @@ def house_wardrobe_markup(uid, page):
         "{} (${})".format(WARDROBE_SLOT_BUTTON, dotted(wardrobe_slot_price(uid))),
         callback_data="hsk:slot"))
     return markup
+
+
+def wear_mark(uid, code):
+    """Запоминаем, что надели последним."""
+    lst = wear_order.setdefault(int(uid), [])
+    code = str(code)
+    if code in lst:
+        lst.remove(code)
+    lst.insert(0, code)
+    del lst[12:]
 
 
 def wardrobe_fix_dupes(uid):
@@ -19716,6 +19740,7 @@ def on_house_skin_callback(call):
         else:
             if stored:
                 wardrobe[uid].remove(code)
+                wear_mark(uid, code)
                 store_list = wardrobe.setdefault(uid, [])
                 told = False
                 for other in list(pet_list(uid)):
@@ -19818,6 +19843,7 @@ def on_house_skin_callback(call):
         if code not in owned_skins(uid):
             owned_skins(uid).append(code)
         skin_now[uid] = code
+        wear_mark(uid, code)
         save_data()
         bot.answer_callback_query(call.id, "Надето")
         house_skin_card(chat_id, uid, code, message_id)
@@ -20061,6 +20087,7 @@ def on_house_callback(call):
         if extra not in owned_skins(uid):
             owned_skins(uid).append(extra)
         skin_now[uid] = extra
+        wear_mark(uid, extra)
         save_data()
         bot.answer_callback_query(call.id, "\u0417\u0430\u0431\u0440\u0430\u043d\u043e")
         house_wardrobe_screen(chat_id, uid, message_id)
