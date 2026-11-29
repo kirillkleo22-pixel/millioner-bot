@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war649"
+BUILD = "2026-11-29 war650"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5990,9 +5990,6 @@ def gang_deliver_requests():
         if int(item.get("uid", 0) or 0) in gang.get("members", {}):
             gang_requests.pop(rid, None)
             continue
-        chief = int(gang.get("chief", 0) or 0)
-        if gang_player_busy(chief):
-            continue
         gang_send_request(rid, item)
 
 
@@ -7478,6 +7475,11 @@ def gang_join(uid, gid):
         gang["members"][int(uid)] = 5
         gang_of[int(uid)] = gid
         save_data()
+    war_notify_chief(gid,
+                     "\U0001f464 {} \u0432\u0441\u0442\u0443\u043f\u0438\u043b \u0432 \u0431\u0430\u043d\u0434\u0443 \u2014 <b>{}/{}</b>".format(
+                         name_link(uid), len(gang.get("members", {})),
+                         int(gang.get("cap", GANG_DEFAULT_CAP))),
+                     skip=int(uid))
     gang_name_wait.discard(int(uid))
     gang_code_wait.discard(int(uid))
     gang_amount_wait.pop(int(uid), None)
@@ -7503,6 +7505,11 @@ def gang_leave(uid):
         gang["members"].pop(int(uid), None)
         gang_of.pop(int(uid), None)
         save_data()
+    war_notify_chief(gid,
+                     "\U0001f6aa {} \u0432\u044b\u0448\u0435\u043b \u0438\u0437 \u0431\u0430\u043d\u0434\u044b \u2014 <b>{}/{}</b>".format(
+                         name_link(uid), len(gang.get("members", {})),
+                         int(gang.get("cap", GANG_DEFAULT_CAP))),
+                     skip=int(uid))
     return None
 
 
