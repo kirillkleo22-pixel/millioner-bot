@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war629"
+BUILD = "2026-11-29 war630"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6675,12 +6675,19 @@ def on_gang_button(message):
         return
 
 
-def gang_territories_text(gid=None):
+def gang_territories_text(gid=None, uid=None):
     now = war_now()
     lines = ["\U0001f5fa <b>Территории</b>", "",
              "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:00.".format(
                  WAR_START_HOUR, WAR_END_HOUR),
              ""]
+    if uid is not None:
+        my_battle = war_battle_for(uid)
+        if my_battle:
+            lines.append(war_battle_block(my_battle, uid))
+            lines.append("")
+            lines.append("\u2500" * 12)
+            lines.append("")
     mine = set(gang_owned(gid)) if gid else set()
     for territory in TERRITORIES:
         owner = territories_owner.get(territory["id"]) or {}
@@ -7318,9 +7325,6 @@ def gang_bank_markup(uid):
             "\U0001f4b8 \u0417\u0430\u0431\u0440\u0430\u0442\u044c", callback_data="gng:wth"))
     keyboard.row(*buttons)
     keyboard.row(types.InlineKeyboardButton(
-        "\U0001f6d2 \u041c\u0430\u0433\u0430\u0437\u0438\u043d \u0431\u0430\u043d\u0434\u044b",
-        callback_data="gshop:open"))
-    keyboard.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
     return keyboard
 
@@ -7436,7 +7440,7 @@ def gang_territories_screen(chat_id, uid, message_id=None):
     gang = gang_of_uid(uid)
     gid = gang_of.get(int(uid))
     photo = gang_map_photo() or gang_photo()
-    text = gang_territories_text(gid)
+    text = gang_territories_text(gid, uid)
     markup = gang_territories_markup(uid) if gang_can_manage(uid) else None
     if markup is None:
         markup = types.InlineKeyboardMarkup()
@@ -9000,37 +9004,81 @@ def war_territory_lines(tid):
     battle = gang_battles.get(tid)
     if not battle:
         return []
+    state = battle.get("state")
     atk_name = (gangs.get(battle.get("attacker")) or {}).get("name", "-")
     dfn_name = (gangs.get(battle.get("defender")) or {}).get("name", "-")
-    atk_score = int(battle["scores"].get(battle.get("attacker"), 0))
-    dfn_score = int(battle["scores"].get(battle.get("defender"), 0))
-    size = int(battle.get("team_size", WAR_TEAM_SIZE))
+    if state == "recruit":
+        return ["   \U0001f55a \u0441\u0431\u043e\u0440"]
+    if state == "duel":
+        return ["   \u2694\ufe0f \u0431\u043e\u0439"]
+    if state == "done":
+        atk_score = int(battle["scores"].get(battle.get("attacker"), 0))
+        dfn_score = int(battle["scores"].get(battle.get("defender"), 0))
+        return ["   \U0001f3c1 \u00ab{}\u00bb {}:{} \u00ab{}\u00bb".format(
+            atk_name, atk_score, dfn_score, dfn_name)]
+    return []
+
+
+def war_battle_block(battle, uid):
+    """\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0439 \u0431\u043b\u043e\u043a \u0431\u043e\u044f \u0434\u043b\u044f \u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u043e\u0432."""
+    attacker = battle.get("attacker")
+    defender = battle.get("defender")
+    gid = gang_of.get(int(uid))
+    my_gid = gid if gid in (attacker, defender) else attacker
+    other_gid = defender if my_gid == attacker else attacker
+    my_name = (gangs.get(my_gid) or {}).get("name", "-")
+    other_name = (gangs.get(other_gid) or {}).get("name", "-")
+    scores = battle.get("scores") or {}
+    territory = TERRITORY_BY_ID.get(battle.get("tid")) or {"name": "-"}
+    lines = ["\u2694\ufe0f <b>\u0411\u043e\u0439 \u00ab{}\u00bb</b>".format(territory["name"]),
+             "\u0421\u0447\u0451\u0442 \u0431\u0430\u043d\u0434\u044b: \u00ab{}\u00bb <b>{}:{}</b> \u00ab{}\u00bb".format(
+                 my_name, int(scores.get(my_gid, 0)),
+                 int(scores.get(other_gid, 0)), other_name),
+             ""]
     state = battle.get("state")
     if state == "recruit":
-        left = max(0, int(battle.get("recruit_until", 0) or 0) - war_ts())
-        atk_n = len(battle.get("fighters", {}).get(battle.get("attacker"), []))
-        dfn_n = len(battle.get("fighters", {}).get(battle.get("defender"), []))
-        return ["   ⚔️ <b>Набор в бой</b>",
-                "   «{}» <b>{}/{}</b> против «{}» <b>{}/{}</b>".format(
-                    atk_name, atk_n, size, dfn_name, dfn_n, size),
-                "   ⏱ До старта: <b>{}</b>".format(city_minutes_text(left))]
-    if state == "duel":
-        lines = ["   ⚔️ <b>бой «{}» против «{}»</b>".format(
-            atk_name, dfn_name)]
-        for index, duel in enumerate(battle.get("duels") or [], 1):
-            lines.append(war_duel_pair_line(battle, duel, index))
-        lines.append("   🏁 <b>РЕЗУЛЬТАТЫ: {}:{}</b>".format(
-            atk_score, dfn_score))
-        return lines
+        size = int(battle.get("team_size", WAR_TEAM_SIZE))
+        atk_n = len((battle.get("fighters") or {}).get(attacker, []))
+        dfn_n = len((battle.get("fighters") or {}).get(defender, []))
+        lines.append("\U0001f55a \u0441\u0431\u043e\u0440: \u00ab{}\u00bb {}/{} \u00b7 \u00ab{}\u00bb {}/{}".format(
+            (gangs.get(attacker) or {}).get("name", "-"), atk_n, size,
+            (gangs.get(defender) or {}).get("name", "-"), dfn_n, size))
+        return "\n".join(lines)
     if state == "done":
-        if battle.get("winner") is None:
-            tail = "ничья"
+        winner = battle.get("winner")
+        if winner is None:
+            tail = "\u043d\u0438\u0447\u044c\u044f"
         else:
-            tail = "победа «{}»".format(
-                (gangs.get(battle.get("winner")) or {}).get("name", "-"))
-        return ["   🏁 <b>«{}» {} — {} «{}»</b> · {}".format(
-            atk_name, atk_score, dfn_score, dfn_name, tail)]
-    return []
+            tail = "\u043f\u043e\u0431\u0435\u0434\u0430 \u00ab{}\u00bb".format(
+                (gangs.get(winner) or {}).get("name", "-"))
+        lines.append("\U0001f3c1 <b>{}</b>".format(tail))
+        return "\n".join(lines)
+    for index, duel in enumerate(battle.get("duels") or [], 1):
+        a, b = duel.get("a"), duel.get("b")
+        pair = "{} \U0001f19a {}".format(name_soft_link(a), name_soft_link(b))
+        if duel.get("done"):
+            winner = duel.get("winner")
+            if winner is None:
+                lines.append("{}) {} \u2014 \u043d\u0438\u0447\u044c\u044f".format(index, pair))
+            else:
+                lines.append("{}) {} \u2014 <b>+1 \u0431\u0430\u043b\u043b {}</b>".format(
+                    index, pair, name_soft_link(winner)))
+            continue
+        hp = duel.get("hp") or {}
+        lines.append("{}) {}".format(index, pair))
+        lines.append("   {} {}".format(name_soft_link(a), war_hp_line(hp.get(a, WAR_HP))))
+        lines.append("   {} {}".format(name_soft_link(b), war_hp_line(hp.get(b, WAR_HP))))
+    return "\n".join(lines)
+
+
+def war_battle_for(uid):
+    gid = gang_of.get(int(uid))
+    if not gid:
+        return None
+    for battle in gang_battles.values():
+        if battle.get("attacker") == gid or battle.get("defender") == gid:
+            return battle
+    return None
 
 
 def war_show_status(chat_id, uid, battle):
