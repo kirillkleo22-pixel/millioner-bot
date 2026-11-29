@@ -1219,7 +1219,12 @@ def load_data():
                            in (raw.get("hp") or {}).items()},
                     "max": {int(k): int(v) for k, v
                             in (raw.get("max") or {}).items()},
-                    "hit": {}, "block": {},
+                    "hit": {int(k): int(v) for k, v
+                            in (raw.get("hit") or {}).items()},
+                    "block": {int(k): int(v) for k, v
+                              in (raw.get("block") or {}).items()},
+                    "taken": {int(k): int(v) for k, v
+                              in (raw.get("taken") or {}).items()},
                     "round": int(raw.get("round", 1)),
                     "quiet": int(raw.get("quiet", 0)),
                     "updated": int(raw.get("updated", 0)),
@@ -1491,6 +1496,12 @@ def save_data():
                                          "max": {str(k): int(v) for k, v
                                                  in (d.get("max") or {}).items()},
                                          "round": int(d.get("round", 1)),
+                                         "hit": {str(k): int(v) for k, v
+                                                 in (d.get("hit") or {}).items()},
+                                         "block": {str(k): int(v) for k, v
+                                                   in (d.get("block") or {}).items()},
+                                         "taken": {str(k): int(v) for k, v
+                                                   in (d.get("taken") or {}).items()},
                                          "quiet": int(d.get("quiet", 0)),
                                          "updated": int(d.get("updated", 0)),
                                          "msg": {str(k): int(v) for k, v
@@ -1835,7 +1846,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war642"
+BUILD = "2026-11-29 war643"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
