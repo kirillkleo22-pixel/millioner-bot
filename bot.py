@@ -1878,7 +1878,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war662"
+BUILD = "2026-11-30 war663"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16012,8 +16012,17 @@ def pet_side_taken(uid, side):
 
 
 def pet_slots_used(uid):
-    """Занято мест — все петы игрока, надетые тоже считаются."""
-    return len(pet_list(uid))
+    """Занято мест в шкафу (скины + петы)."""
+    return len(wardrobe.get(int(uid), []))
+
+
+def pet_place_free(uid, pet):
+    """Куда встанет новый пет: "wear", "store" или None (некуда)."""
+    if pet_side_taken(uid, pet.get("side")) is None:
+        return "wear"
+    if pet_slots_free(uid) > 0:
+        return "store"
+    return None
 
 
 def pet_slots_free(uid):
@@ -16043,12 +16052,19 @@ def pet_take(uid, code):
 
 
 def player_pets(uid):
+    """На игроке — по одному пету на сторону."""
     stored = wardrobe.get(int(uid), []) if uid is not None else []
     worn = []
+    sides = set()
     for code in pet_list(uid):
         pet = pet_by_code(code)
-        if pet and pet["code"] not in stored:
-            worn.append(pet)
+        if not pet or pet["code"] in stored:
+            continue
+        side = pet.get("side")
+        if side in sides:
+            continue
+        sides.add(side)
+        worn.append(pet)
     return worn
 
 
@@ -16443,7 +16459,8 @@ def on_pets_shop(call):
 
     if action == "buy":
         pet = PET_SHOP[pet_page_of(uid)]
-        if pet_slots_free(uid) <= 0:
+        if (pet_side_taken(uid, pet.get("side")) is not None
+                and pet_slots_free(uid) <= 0):
             bot.answer_callback_query(call.id, "\u0428\u043a\u0430\u0444 \u043f\u043e\u043b\u043e\u043d")
             bot.send_message(chat_id, "\U0001f6ab \u0428\u043a\u0430\u0444 \u043f\u043e\u043b\u043e\u043d \u2014 "
                                       "\u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438 \u043c\u0435\u0441\u0442\u043e "
@@ -16496,7 +16513,8 @@ def on_pets_shop(call):
             bot.answer_callback_query(call.id, "\u0422\u0430\u043a\u043e\u0433\u043e "
                                                "\u043f\u0435\u0442\u0430 \u043d\u0435\u0442")
             return
-        if pet_slots_free(uid) <= 0:
+        if (pet_side_taken(uid, pet.get("side")) is not None
+                and pet_slots_free(uid) <= 0):
             bot.answer_callback_query(call.id, "\u0428\u043a\u0430\u0444 \u043f\u043e\u043b\u043e\u043d")
             bot.send_message(chat_id, "\U0001f6ab \u0428\u043a\u0430\u0444 \u043f\u043e\u043b\u043e\u043d \u2014 "
                                       "\u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438 \u043c\u0435\u0441\u0442\u043e "
@@ -16513,11 +16531,15 @@ def on_pets_shop(call):
             return
         balances[uid] = max(0, balances.get(uid, 0) - pet["price"])
         instance = pet_instance_code(uid, code)
+        free_side = pet_side_taken(uid, pet.get("side")) is None
         pet_take(uid, instance)
-        wardrobe.setdefault(uid, []).append(instance)
-        note = ("\n\n\U0001f455 \u041f\u0435\u0442 \u043b\u0435\u0436\u0438\u0442 "
-                "\u0432 \u0448\u043a\u0430\u0444\u0443 \u2014 \u043d\u0430\u0434\u0435\u043d\u044c "
-                "\u0435\u0433\u043e \u043e\u0442\u0442\u0443\u0434\u0430.")
+        if free_side:
+            note = ("\n\n\U0001f455 \u041f\u0435\u0442 \u0441\u0440\u0430\u0437\u0443 \u043d\u0430 \u0442\u0435\u0431\u0435.")
+        else:
+            wardrobe.setdefault(uid, []).append(instance)
+            note = ("\n\n\U0001f455 \u041f\u0435\u0442 \u043b\u0435\u0436\u0438\u0442 "
+                    "\u0432 \u0448\u043a\u0430\u0444\u0443 \u2014 \u043d\u0430\u0434\u0435\u043d\u044c "
+                    "\u0435\u0433\u043e \u043e\u0442\u0442\u0443\u0434\u0430.")
         save_data()
         bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
         try:
@@ -17146,10 +17168,10 @@ def take_lot(chat_id, uid, code, call=None):
                 bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
             return
         resale.remove(lot)
+        free_side = pet_side_taken(uid, pet.get("side")) is None
         pet_take(uid, code)
-        stored = wardrobe.setdefault(uid, [])
-        if len(stored) < wardrobe_capacity(uid):
-            stored.append(code)
+        if not free_side:
+            wardrobe.setdefault(uid, []).append(code)
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
@@ -17757,6 +17779,17 @@ def on_resale_buy(call):
 
         pet = pet_by_code(lot["code"])
         if pet is not None:
+            place = pet_place_free(uid, pet)
+            if place is None:
+                bot.answer_callback_query(call.id,
+                                          "\u041d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430", show_alert=True)
+                bot.send_message(chat_id,
+                                 "\U0001f6ab \u041a\u0443\u043f\u0438\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f: "
+                                 "\u043d\u0430 \u0442\u0435\u0431\u0435 \u0443\u0436\u0435 \u0441\u0442\u043e\u0438\u0442 "
+                                 "\u043f\u0435\u0442 \u0441 \u044d\u0442\u043e\u0439 \u0441\u0442\u043e\u0440\u043e\u043d\u044b, "
+                                 "\u0430 \u0432 \u0448\u043a\u0430\u0444\u0443 \u043c\u0435\u0441\u0442 \u043d\u0435\u0442.",
+                                 reply_markup=shop_back_keyboard())
+                return
             if balances.get(uid, 0) < price:
                 bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
                 bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
@@ -17766,6 +17799,8 @@ def on_resale_buy(call):
             if lot["seller"]:
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
             pet_take(uid, lot["code"])
+            if place != "wear":
+                wardrobe.setdefault(uid, []).append(lot["code"])
             resale.remove(lot)
             save_data()
             bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
@@ -18339,14 +18374,13 @@ def trade_apply(trade):
 
     for uid, pets in ((b, a_pets), (a, b_pets)):
         for pet in pets:
-            worn_before = [p for p in player_pets(uid) if p["code"] != str(pet)]
+            info = pet_by_code(pet)
+            free_side = (info is not None
+                         and pet_side_taken(uid, info.get("side")) is None)
             pet_take(uid, pet)
-            if not worn_before:
-                # на игроке нет петов — этот надевается
+            if free_side:
                 continue
-            stored = wardrobe.setdefault(uid, [])
-            if len(stored) < wardrobe_capacity(uid):
-                stored.append(pet)
+            wardrobe.setdefault(uid, []).append(pet)
 
     if b_house:
         house_owned[a] = b_house
@@ -18874,7 +18908,7 @@ def item_worn(uid, code):
     if skin_by_code(code):
         return skin_now.get(int(uid)) == code
     if pet_by_code(code):
-        return code in pet_list(uid) and code not in wardrobe.get(int(uid), [])
+        return any(str(pet["code"]) == code for pet in player_pets(uid))
     return False
 
 
@@ -19275,9 +19309,9 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     worn = skin_now.get(uid)
 
     lines = ["\U0001f455 \u0428\u043a\u0430\u0444", ""]
-    lines.append("Петы: <b>{}/{}</b> · скины: <b>{}</b> · страница {}/{}".format(
-        pet_slots_used(uid), wardrobe_capacity(uid),
-        len(owned_skins(uid)), page + 1, pages))
+    lines.append("Шкаф: <b>{}/{}</b> · на тебе: петов <b>{}</b>, скин <b>{}</b> · страница {}/{}".format(
+        pet_slots_used(uid), wardrobe_capacity(uid), len(player_pets(uid)),
+        "да" if skin_by_code(skin_now.get(uid)) else "нет", page + 1, pages))
     lines.append("")
     start = page * WARDROBE_PAGE_SIZE
     for code in items[start:start + WARDROBE_PAGE_SIZE]:
@@ -19721,6 +19755,21 @@ def on_house_skin_callback(call):
         return
 
     if action == "wear":
+        stored_now = wardrobe.setdefault(uid, [])
+        cur = skin_now.get(uid)
+        free_after = (len(stored_now) - (1 if code in stored_now else 0))
+        need = 1 if (cur and cur != code) else 0
+        if free_after + need > wardrobe_capacity(uid):
+            bot.answer_callback_query(call.id, "\u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430", show_alert=True)
+            bot.send_message(
+                chat_id,
+                "\U0001f6ab \u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 \u2014 "
+                "\u0441\u043d\u0438\u043c\u0438\u0442\u0435 \u0447\u0442\u043e-\u0442\u043e \u0438\u043b\u0438 "
+                "\u043a\u0443\u043f\u0438\u0442\u0435 \u0441\u043b\u043e\u0442.",
+                reply_markup=house_wardrobe_keyboard(uid))
+            return
+        if cur and cur != code and cur not in stored_now:
+            stored_now.append(cur)
         if code in wardrobe.get(uid, []):
             wardrobe[uid].remove(code)
         if code not in owned_skins(uid):
@@ -19949,6 +19998,22 @@ def on_house_callback(call):
         if extra not in wardrobe.get(uid, []):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043d\u0435\u0442 \u0432 \u0448\u043a\u0430\u0444\u0443")
             return
+        code = extra
+        stored_now = wardrobe.setdefault(uid, [])
+        cur = skin_now.get(uid)
+        free_after = (len(stored_now) - (1 if code in stored_now else 0))
+        need = 1 if (cur and cur != code) else 0
+        if free_after + need > wardrobe_capacity(uid):
+            bot.answer_callback_query(call.id, "\u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430", show_alert=True)
+            bot.send_message(
+                chat_id,
+                "\U0001f6ab \u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 \u2014 "
+                "\u0441\u043d\u0438\u043c\u0438\u0442\u0435 \u0447\u0442\u043e-\u0442\u043e \u0438\u043b\u0438 "
+                "\u043a\u0443\u043f\u0438\u0442\u0435 \u0441\u043b\u043e\u0442.",
+                reply_markup=house_wardrobe_keyboard(uid))
+            return
+        if cur and cur != code and cur not in stored_now:
+            stored_now.append(cur)
         wardrobe[uid].remove(extra)
         if extra not in owned_skins(uid):
             owned_skins(uid).append(extra)
