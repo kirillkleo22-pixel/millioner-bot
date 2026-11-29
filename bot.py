@@ -1894,7 +1894,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war666"
+BUILD = "2026-11-30 war667"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19296,11 +19296,10 @@ def house_catalog_screen(chat_id, uid, message_id=None):
 def house_wardrobe_markup(uid, page):
     items = wardrobe_items(uid)
     pages = wardrobe_pages(uid)
-    worn = skin_now.get(uid)
     start = page * WARDROBE_PAGE_SIZE
     markup = types.InlineKeyboardMarkup()
     for code in items[start:start + WARDROBE_PAGE_SIZE]:
-        label = house_item_button(code, code == worn)
+        label = house_item_button(code, item_worn(uid, code))
         if label:
             markup.row(types.InlineKeyboardButton(
                 label, callback_data="hsk:item:{}".format(code)))
@@ -19349,9 +19348,10 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     worn = skin_now.get(uid)
 
     lines = ["\U0001f455 \u0428\u043a\u0430\u0444", ""]
-    lines.append("Шкаф: <b>{}/{}</b> · на тебе: петов <b>{}</b>, скин <b>{}</b> · страница {}/{}".format(
+    lines.append("Мест занято: {}/{} · петов надето: {} · скин: {} · стр. {} из {}".format(
         pet_slots_used(uid), wardrobe_capacity(uid), len(player_pets(uid)),
-        "да" if skin_by_code(skin_now.get(uid)) else "нет", page + 1, pages))
+        "надет" if skin_by_code(skin_now.get(uid)) else "не надет",
+        page + 1, pages))
     lines.append("")
     start = page * WARDROBE_PAGE_SIZE
     if not items:
