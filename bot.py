@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war672"
+BUILD = "2026-11-30 war673"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16301,16 +16301,6 @@ def clothes_markup(uid=None):
         types.InlineKeyboardButton(SHOP_BUY, callback_data="shop:buy"),
         types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="shop:next"),
     )
-    if uid is not None:
-        skin = SKINS[shop_page_of(uid)]
-        lot = skin_lot_best(skin["code"])
-        if lot is not None:
-            mine = int(lot.get("seller", 0) or 0) == int(uid)
-            markup.row(types.InlineKeyboardButton(
-                "\U0001f6d2 \u0421\u043d\u044f\u0442\u044c \u0441 \u0440\u044b\u043d\u043a\u0430" if mine else
-                "\U0001f6d2 \u041a\u0443\u043f\u0438\u0442\u044c \u0441 \u0440\u044b\u043d\u043a\u0430 \u0437\u0430 ${}".format(
-                    dotted(int(lot["price"]))),
-                callback_data="shop:lotbuy"))
     markup.row(types.InlineKeyboardButton(SHOP_SELL, callback_data="shop:sell"))
     return markup
 
@@ -16664,22 +16654,47 @@ def on_shop_callback(call):
 
     if action == "buy":
         skin = SKINS[shop_page_of(uid)]
-        if skin_now.get(uid) == skin["code"]:
-            bot.answer_callback_query(call.id)
-            bot.send_message(
-                chat_id,
-                "Этот скин уже надет на тебя \u2014 \u00ab{}\u00bb.".format(skin["name"]),
-                reply_markup=shop_back_keyboard(),
-            )
-            return
         if skin_lot(skin["code"]):
             # скин стоит на рынке — просто покупаем его оттуда
             buy_lot(chat_id, uid, skin["code"], call)
             edit_clothes(chat_id, message_id, uid,
                          bool(getattr(call.message, "photo", None)))
             return
-        if skin["code"] in owned_skins(uid):
-            bot.answer_callback_query(call.id, "\u0423\u0436\u0435 \u0435\u0441\u0442\u044c")
+        copy_buy = (skin["code"] in owned_skins(uid)
+                    or skin["code"] in wardrobe.get(uid, []))
+        if copy_buy:
+            if len(wardrobe.get(uid, [])) >= wardrobe_capacity(uid):
+                bot.answer_callback_query(call.id, "\u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430",
+                                          show_alert=True)
+                bot.send_message(
+                    chat_id,
+                    "\U0001f6ab \u0414\u043b\u044f \u0432\u0442\u043e\u0440\u043e\u0439 \u043a\u043e\u043f\u0438\u0438 \u043d\u0443\u0436\u043d\u043e "
+                    "\u043c\u0435\u0441\u0442\u043e \u0432 \u0448\u043a\u0430\u0444\u0443.",
+                    reply_markup=shop_back_keyboard())
+                return
+            if balances.get(uid, 0) < skin["price"]:
+                bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
+                bot.send_message(
+                    chat_id,
+                    "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. "
+                    "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
+                        dotted(balances.get(uid, 0))),
+                    reply_markup=shop_back_keyboard())
+                return
+            balances[uid] = max(0, balances.get(uid, 0) - skin["price"])
+            owned_skins(uid).append(skin["code"])
+            if skin["code"] not in wardrobe.setdefault(uid, []):
+                wardrobe[uid].append(skin["code"])
+            save_data()
+            bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
+            bot.send_message(
+                chat_id,
+                "\u2705 \u041a\u0443\u043f\u0438\u043b \u0432\u0442\u043e\u0440\u0443\u044e \u043a\u043e\u043f\u0438\u044e {} "
+                "\u0437\u0430 ${}. \u041e\u043d\u0430 \u043b\u0435\u0436\u0438\u0442 \u0432 \u0448\u043a\u0430\u0444\u0443.".format(
+                    skin["name"], dotted(skin["price"])),
+                reply_markup=shop_back_keyboard())
+            edit_clothes(chat_id, message_id, uid,
+                         bool(getattr(call.message, "photo", None)))
             return
         if balances.get(uid, 0) < skin["price"]:
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
