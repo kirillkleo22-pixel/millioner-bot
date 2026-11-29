@@ -1786,7 +1786,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war619"
+BUILD = "2026-11-29 war620"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16367,7 +16367,8 @@ def start_resale(chat_id, uid):
 
     _kind = resale_kind.get(int(uid), "normal")
     _lot_type = {"normal": "normal", "custom": "custom",
-                 "npet": "pet", "pets": "pet", "house": "house"}.get(_kind, "normal")
+                 "npet": "pet", "pet": "pet", "pets": "pet",
+                 "house": "house"}.get(_kind, "normal")
     lots = [lot for lot in resale if lot["seller"] == uid
             and (lot.get("kind") or lot_kind(lot["code"])) == _lot_type]
     if lots:
@@ -16385,6 +16386,7 @@ def start_resale(chat_id, uid):
         bot.send_message(chat_id, "\n".join(lines), reply_markup=markup)
 
     kind = resale_kind.get(int(uid), "normal")
+    kind = {"houses": "house", "pets": "pet"}.get(kind, kind)
     if kind == "house":
         send_resale_list(chat_id, 0, "house", uid)
         return
@@ -16396,7 +16398,7 @@ def start_resale(chat_id, uid):
                      if not is_custom_skin(code) and not skin_lot(code)]
     else:
         available = []
-    if kind in ("pets", "npet"):
+    if kind in ("pet", "pets", "npet"):
         for pet_code in pet_list(uid):
             if pet_by_code(pet_code) and not skin_lot(pet_code):
                 available.append(pet_code)
@@ -16894,8 +16896,8 @@ def on_resale_shop(call):
 
     shop_active[uid] = True
     shop_screen[uid] = "resale"
-    if action in ("normal", "npet", "custom", "pets", "house"):
-        resale_kind[uid] = action
+    if action in ("normal", "npet", "custom", "pets", "houses", "house"):
+        resale_kind[uid] = {"houses": "house", "pets": "pet"}.get(action, action)
     bot.answer_callback_query(call.id)
 
     if action == "menu":
