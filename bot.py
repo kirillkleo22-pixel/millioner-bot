@@ -1835,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war638"
+BUILD = "2026-11-29 war639"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9372,22 +9372,20 @@ def war_duel_picture(battle, duel, uid):
         war_pic_text(draw, (cx, base_y + 66),
                      "HP {} / {}".format(int(hp.get(int(player), best)), best),
                      26, stroke=4)
-        war_pic_text(draw, (cx, base_y + 100),
-                     "ЗАЩИТА {}".format(int(player_defence(int(player)))),
-                     23, stroke=4)
-        dmg = "\u2212 {}".format(int(taken.get(int(player), 0)))
-        dmg_w = 0
-        font_dmg = gang_map_font(32)
-        if font_dmg is not None:
+        value = str(int(player_defence(int(player))))
+        value_w = 0
+        font_val = gang_map_font(32)
+        if font_val is not None:
             try:
-                dbox = draw.textbbox((0, 0), dmg, font=font_dmg, stroke_width=5)
-                dmg_w = dbox[2] - dbox[0]
+                vbox = draw.textbbox((0, 0), value, font=font_val, stroke_width=5)
+                value_w = vbox[2] - vbox[0]
             except Exception:
-                dmg_w = 0
-        group = 36 + 14 + dmg_w
+                value_w = 0
+        group = 36 + 14 + value_w
         group_x = cx - group // 2
-        war_pic_shield(draw, group_x + 18, y1 - 42)
-        war_pic_text(draw, (group_x + 50 + dmg_w // 2, y1 - 42), dmg, 32, stroke=5)
+        war_pic_shield(draw, group_x + 18, y1 - 50)
+        war_pic_text(draw, (group_x + 50 + value_w // 2, y1 - 50),
+                     value, 32, stroke=5)
     war_pic_text(draw, (width // 2, height // 2), "VS", 66, stroke=8)
     out = io.BytesIO()
     img.convert("RGB").save(out, "JPEG", quality=92)
