@@ -1786,7 +1786,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war622"
+BUILD = "2026-11-29 war623"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16412,8 +16412,12 @@ def start_resale(chat_id, uid):
     else:
         available = []
     if kind in ("pet", "pets", "npet"):
+        want_shop = (kind == "npet")
         for pet_code in pet_list(uid):
-            if pet_by_code(pet_code) and not skin_lot(pet_code):
+            pet = pet_by_code(pet_code)
+            if pet is None or skin_lot(pet_code):
+                continue
+            if bool(pet.get("shop")) == want_shop:
                 available.append(pet_code)
     if not available:
         bot.send_message(chat_id, "\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
@@ -16677,10 +16681,12 @@ def resale_sorted(kind="normal"):
             lots.append(lot)
             continue
         if lot_type == "pet":
-            # кастом петы продаёт бот, обычные — игроки
-            if kind == "npet" and lot.get("seller"):
+            # обычные петы — те, что продаются в магазине, кастомные — остальные
+            pet = pet_by_code(lot["code"])
+            is_shop = bool(pet and pet.get("shop"))
+            if kind == "npet" and is_shop:
                 lots.append(lot)
-            elif kind == "pet" and not lot.get("seller"):
+            elif kind == "pet" and not is_shop:
                 lots.append(lot)
             continue
         if lot_type == kind:
