@@ -1894,7 +1894,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war665"
+BUILD = "2026-11-30 war666"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19316,7 +19316,31 @@ def house_wardrobe_markup(uid, page):
     return markup
 
 
+def wardrobe_fix_dupes(uid):
+    """Один пет на сторону: лишние убираем в шкаф."""
+    uid = int(uid)
+    stored = wardrobe.setdefault(uid, [])
+    seen = set()
+    changed = False
+    for code in list(pet_list(uid)):
+        if code in stored:
+            continue
+        info = pet_by_code(code)
+        if not info:
+            continue
+        side = info.get("side")
+        if side in seen:
+            stored.append(code)
+            changed = True
+        else:
+            seen.add(side)
+    if changed:
+        save_data()
+    return changed
+
+
 def house_wardrobe_screen(chat_id, uid, message_id=None):
+    wardrobe_fix_dupes(uid)
     stored = wardrobe.get(uid, [])
     items = wardrobe_items(uid)
     pages = wardrobe_pages(uid)
@@ -19690,17 +19714,25 @@ def on_house_skin_callback(call):
         else:
             if stored:
                 wardrobe[uid].remove(code)
-                for worn in player_pets(uid):
-                    if worn["code"] != code and \
-                            worn.get("side") == pet.get("side"):
-                        wardrobe.setdefault(uid, []).append(worn["code"])
+                store_list = wardrobe.setdefault(uid, [])
+                told = False
+                for other in list(pet_list(uid)):
+                    info = pet_by_code(other)
+                    if not info or info["code"] == code:
+                        continue
+                    if info["code"] in store_list:
+                        continue
+                    if info.get("side") != pet.get("side"):
+                        continue
+                    store_list.append(info["code"])
+                    if not told:
+                        told = True
                         bot.send_message(
                             chat_id,
                             "\U0001f455 \u041d\u0430 \u044d\u0442\u043e\u0439 \u0441\u0442\u043e\u0440\u043e\u043d\u0435 "
                             "\u0443\u0436\u0435 \u0441\u0442\u043e\u044f\u043b {} {} \u2014 "
                             "\u043e\u043d \u0443\u0431\u0440\u0430\u043d \u0432 \u0448\u043a\u0430\u0444.".format(
-                                worn["emoji"], worn["name"]))
-                        break
+                                info["emoji"], info["name"]))
         save_data()
         house_skin_card(chat_id, uid, code, message_id)
         return
