@@ -782,12 +782,18 @@ def load_data():
     games_store = globals().setdefault("number_games", [])
     for game in data.get("number_games", []) or []:
         try:
-            games_store.append({"chat": int(game["chat"]),
-                                "creator": int(game["creator"]),
-                                "low": int(game.get("low", 0)),
-                                "high": int(game["high"]),
-                                "number": int(game["number"]),
-                                "prize": int(game["prize"])})
+            item = {"chat": int(game["chat"]),
+                    "creator": int(game["creator"]),
+                    "low": int(game.get("low", 0)),
+                    "high": int(game["high"]),
+                    "number": int(game["number"]),
+                    "prize": int(game["prize"]),
+                    "until": float(game.get("until", 0) or 0),
+                    "gid": int(game.get("gid", 0) or 0)}
+            games_store.append(item)
+            if item["until"] <= time.time():
+                # время вышло, пока бот лежал — игра сгорает
+                games_store.remove(item)
         except Exception:
             continue
     for uid, inviter in data.get("referrals", {}).items():
@@ -1318,7 +1324,9 @@ def save_data():
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
                               "number": int(g["number"]),
-                              "prize": int(g["prize"])}
+                              "prize": int(g["prize"]),
+                              "until": float(g.get("until", 0) or 0),
+                              "gid": int(g.get("gid", 0) or 0)}
                              for g in (globals().get("number_games") or [])],
             "resale": [{"seller": lot["seller"], "code": lot["code"],
                         "price": lot["price"], "id": lot["id"],
@@ -1773,7 +1781,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war611"
+BUILD = "2026-11-29 war612"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21102,7 +21110,7 @@ def number_games_text(chat_id):
         lines.append("{}. диапазон {}-{} · приз ${} · загадал {}".format(
             number, game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
             dotted(game.get("prize", 0)),
-            number_plain_name(game["creator"])))
+            name_soft_link(game["creator"])))
     if number == 0:
         return number_info_text()
     lines.append("")
@@ -21140,7 +21148,7 @@ def number_expire(chat_id, gid):
             "⏰ Игра «число» (диапазон {}-{}, приз ${}, загадал {})\n"
             "сгорела — никто не угадал число за час.".format(
                 game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
-                dotted(game.get("prize", 0)), number_plain_name(game["creator"])),
+                dotted(game.get("prize", 0)), name_soft_link(game["creator"])),
             parse_mode="HTML")
     except Exception as err:
         print("NUMBER EXPIRE FAIL: {}: {}".format(type(err).__name__, err),
@@ -21244,7 +21252,7 @@ def on_number_guess(message):
                 message,
                 "🎉 {} угадал число {}.\nОн забирает ${}!\n\n"
                 "Твой баланс ${}.".format(
-                    number_plain_name(uid), value, dotted(prize),
+                    name_soft_link(uid), value, dotted(prize),
                     dotted(balances.get(uid, 0))),
                 parse_mode="HTML")
             return
