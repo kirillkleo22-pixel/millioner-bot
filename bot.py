@@ -1878,7 +1878,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war658"
+BUILD = "2026-11-29 war659"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13985,7 +13985,7 @@ MLK_SELL = "\u041f\u0440\u043e\u0434\u0430\u0442\u044c \u043c\u0438\u043b\u043b\
 MLK_GRAPH = "\U0001f4c8 \u0413\u0440\u0430\u0444\u0430 MLK"
 MLK_TICK_SECONDS = 60
 MLK_START_PRICE = 5000
-MLK_MOVES = [(15, 0.25), (10, 0.25), (-10, 0.25), (-15, 0.25)]
+MLK_MOVES = [(15, 0.25), (10, 0.29), (-10, 0.25), (-15, 0.21)]
 # цена улетела вверх — тянем вниз, упала сильно — поднимаем
 MLK_MOVES_HOT = [(-15, 0.34), (-10, 0.30), (10, 0.20), (15, 0.16)]
 MLK_MOVES_CHEAP = [(15, 0.34), (10, 0.30), (-10, 0.20), (-15, 0.16)]
