@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war628"
+BUILD = "2026-11-29 war629"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21813,10 +21813,10 @@ def on_mod_command(message):
     # ---- назначение модераторов: только владелец ----
     if action in ("\u043c\u043e\u0434\u0435\u0440", "\u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440",
                   "\u0440\u0430\u0437\u043c\u043e\u0434\u0435\u0440"):
-        if not owner:
+        if rank < MOD_RANK_MAX:
             bot.reply_to(message, "\U0001f6ab \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u0430\u043c\u0438 "
                                   "\u0443\u043f\u0440\u0430\u0432\u043b\u044f\u0435\u0442 "
-                                  "\u0442\u043e\u043b\u044c\u043a\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430.")
+                                  "\u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0430\u043d\u0433 5.")
             return
         store = chat_mods.setdefault(chat_id, {})
         target, target_user = mod_target(message, chat_id)
@@ -21861,10 +21861,10 @@ def on_mod_command(message):
 
     # ---- повысить / понизить ----
     if action in ("\u043f\u043e\u0432\u044b\u0441\u0438\u0442\u044c", "\u043f\u043e\u043d\u0438\u0437\u0438\u0442\u044c"):
-        if not owner and rank < MOD_RANK_MAX:
+        if rank < MOD_RANK_MAX:
             bot.reply_to(message, "\U0001f6ab \u041c\u0435\u043d\u044f\u0442\u044c \u0440\u0430\u043d\u0433\u0438 "
-                                  "\u043c\u043e\u0436\u0435\u0442 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 "
-                                  "\u0447\u0430\u0442\u0430 \u0438\u043b\u0438 \u0440\u0430\u043d\u0433 5.")
+                                  "\u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e "
+                                  "\u0440\u0430\u043d\u0433 5.")
             return
         target, target_user = mod_target(message, chat_id)
         if target is None:
