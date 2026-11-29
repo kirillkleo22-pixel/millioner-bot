@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war653"
+BUILD = "2026-11-29 war654"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13292,6 +13292,10 @@ def on_pay(message):
         back("\u041e\u0448\u0438\u0431\u043a\u0430, \u0443 \u0438\u0433\u0440\u043e\u043a\u0430 \u0435\u0449\u0435 \u043d\u0435\u0442\u0443 \u0430\u043a\u043a\u0430\u0443\u043d\u0442\u0430!")
         return
 
+    if int(target_uid) in banned:
+        back("\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d \u2014 \u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d.")
+        return
+
     if amount > balances.get(uid, 0):
         back("\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(dotted(balances.get(uid, 0))))
         return
@@ -13333,6 +13337,19 @@ def on_pay_confirm(call):
 
     if sender not in names or target not in names:
         bot.answer_callback_query(call.id, "\u0418\u0433\u0440\u043e\u043a \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d")
+        return
+
+    if int(target) in banned:
+        bot.answer_callback_query(call.id,
+                                  "\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d",
+                                  show_alert=True)
+        try:
+            bot.edit_message_text("\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d \u2014 "
+                                  "\u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d.",
+                                  chat_id=call.message.chat.id,
+                                  message_id=call.message.message_id)
+        except Exception:
+            pass
         return
 
     if amount < 1:
