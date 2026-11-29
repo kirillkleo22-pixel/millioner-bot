@@ -1309,6 +1309,21 @@ def _guarded_send_message(chat_id, *args, **kwargs):
 
 bot.send_message = _guarded_send_message
 
+# фото забаненным тоже не отправляем (карточки банды, боя, рынка и т.п.)
+_TG_SEND_PHOTO = bot.send_photo
+
+
+def _guarded_send_photo(chat_id, *args, **kwargs):
+    try:
+        if isinstance(chat_id, int) and chat_id in banned:
+            return None
+    except Exception:
+        pass
+    return _TG_SEND_PHOTO(chat_id, *args, **kwargs)
+
+
+bot.send_photo = _guarded_send_photo
+
 
 def save_data():
     if not MODULE_READY:
@@ -1850,7 +1865,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war654"
+BUILD = "2026-11-29 war655"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
