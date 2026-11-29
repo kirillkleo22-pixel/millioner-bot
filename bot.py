@@ -1846,7 +1846,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war643"
+BUILD = "2026-11-29 war644"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8457,7 +8457,7 @@ def on_gang_callback(call):
 
 WAR_START_HOUR = 19
 WAR_END_HOUR = 20
-WAR_MOVE_SECONDS = 20
+WAR_MOVE_SECONDS = 60
 WAR_LIMIT_MINUTES = 5
 WAR_TEAM_SIZE = 4
 WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
@@ -9351,6 +9351,16 @@ def war_duel_picture(battle, duel, uid):
     return out
 
 
+def war_move_words():
+    secs = int(WAR_MOVE_SECONDS)
+    if secs % 60 == 0:
+        mins = secs // 60
+        if mins == 1:
+            return "1 \u043c\u0438\u043d\u0443\u0442\u0443"
+        return "{} \u043c\u0438\u043d\u0443\u0442".format(mins)
+    return "{} \u0441\u0435\u043a\u0443\u043d\u0434".format(secs)
+
+
 def war_duel_text(battle, duel, uid):
     uid = int(uid)
     foe = duel["b"] if uid == duel["a"] else duel["a"]
@@ -9375,7 +9385,11 @@ def war_duel_text(battle, duel, uid):
     else:
         lines.append("\u041a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c? \u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u044f \u0441\u043d\u0438\u0437\u0443.")
     lines.append("")
-    lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {} \u0441\u0435\u043a.".format(WAR_MOVE_SECONDS))
+    _mins = WAR_MOVE_SECONDS // 60
+    _secs = WAR_MOVE_SECONDS % 60
+    _limit = ("{} \u043c\u0438\u043d".format(_mins) if not _secs
+              else "{} \u043c\u0438\u043d {} \u0441\u0435\u043a".format(_mins, _secs))
+    lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {}. \u041d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u2014 \u0431\u0430\u043b\u043b \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(_limit))
     return "\n".join(lines)
 
 def war_duel_markup(duel, uid):
@@ -9616,8 +9630,8 @@ def war_end_duel(battle, duel, loser, reason=None):
         text.append("\U0001f91d \u041e\u0431\u0430 \u043d\u0430 \u043d\u0443\u043b\u0435 \u2014 \u043f\u0430\u0440\u0430 \u0432\u043d\u0438\u0447\u044c\u044e, \u043e\u0447\u043a\u043e \u043d\u0438\u043a\u043e\u043c\u0443.")
     else:
         if reason == "timeout":
-            text.append("\u23f1 {} \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u0437\u0430 {} \u0441\u0435\u043a\u0443\u043d\u0434 \u2014 \u043f\u0430\u0440\u0430 \u0443\u0445\u043e\u0434\u0438\u0442 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
-                name_link(loser), WAR_MOVE_SECONDS))
+            text.append("\u23f1 {} \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u0437\u0430 {} \u2014 \u043f\u0430\u0440\u0430 \u0443\u0445\u043e\u0434\u0438\u0442 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
+                name_link(loser), war_move_words()))
         else:
             text.append("\U0001f480 {} \u0432\u044b\u0431\u0438\u0442 \u2014 0 HP.".format(name_link(loser)))
         text.append("\U0001f3c6 {} \u0437\u0430\u0431\u0438\u0440\u0430\u0435\u0442 \u043f\u0430\u0440\u0443 \u0438 \u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442 \u043e\u0447\u043a\u043e.".format(
