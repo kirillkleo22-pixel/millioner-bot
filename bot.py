@@ -1786,8 +1786,24 @@ def parse_pay(text):
     return amount, target
 
 
+def link_username(raw):
+    """Из @ника или ссылки t.me/… делаем чистый ник."""
+    text = str(raw or "").strip()
+    low = text.lower()
+    for prefix in ("https://t.me/", "http://t.me/", "t.me/",
+                   "https://telegram.me/", "http://telegram.me/",
+                   "telegram.me/", "tg://resolve?domain="):
+        if low.startswith(prefix):
+            text = text[len(prefix):]
+            break
+    for cut in ("?start=", "?", "/"):
+        if cut in text and cut != "/":
+            text = text.split(cut)[0]
+    return text.strip("/ ").lstrip("@").lower()
+
+
 def uid_by_username(uname):
-    wanted = str(uname or "").strip().lstrip("@").lower()
+    wanted = link_username(uname)
     if not wanted:
         return None
     for uid, stored in usernames.items():
@@ -1878,7 +1894,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war663"
+BUILD = "2026-11-30 war664"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13757,7 +13773,7 @@ def rob_target_id(message):
         return replied.from_user.id
 
     for part in (message.text or "").split()[1:]:
-        raw = part.lstrip("@").lower()
+        raw = link_username(part)
         if raw.isdigit():
             return int(raw)
         found = uid_by_username(raw)
