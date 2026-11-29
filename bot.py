@@ -1894,7 +1894,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war667"
+BUILD = "2026-11-30 war668"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18924,7 +18924,7 @@ def item_worn(uid, code):
     if skin_by_code(code):
         return skin_now.get(int(uid)) == code
     if pet_by_code(code):
-        return any(str(pet["code"]) == code for pet in player_pets(uid))
+        return str(code) not in [str(c) for c in wardrobe.get(int(uid), [])]
     return False
 
 
@@ -18958,6 +18958,7 @@ def wardrobe_pages(uid):
 
 
 def house_wardrobe_keyboard(uid, page=None):
+    wardrobe_fix_dupes(uid)
     if page is None:
         page = wardrobe_page.get(uid, 0)
     items = wardrobe_items(uid)
@@ -19294,6 +19295,7 @@ def house_catalog_screen(chat_id, uid, message_id=None):
 
 
 def house_wardrobe_markup(uid, page):
+    wardrobe_fix_dupes(uid)
     items = wardrobe_items(uid)
     pages = wardrobe_pages(uid)
     start = page * WARDROBE_PAGE_SIZE
