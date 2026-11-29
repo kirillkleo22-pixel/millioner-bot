@@ -655,6 +655,7 @@ skins_owned = {}
 skin_now = {}
 resale = []
 resale_kind = {}
+resale_origin = {}
 territories_sale_closed = 0
 lot_id = 0
 shop_active = {}
@@ -1772,7 +1773,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war610"
+BUILD = "2026-11-29 war611"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15675,12 +15676,23 @@ def on_shop_return(message):
     uid = message.from_user.id
     shop_step.pop(uid, None)
     shop_active[uid] = True
-    if shop_screen.get(uid) == "resale":
+    origin = resale_origin.get(uid)
+    if origin is None and shop_screen.get(uid) == "resale":
+        origin = "resale"
+    if origin == "resale":
         bot.send_message(message.chat.id,
                          "\u267b\ufe0f \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
                          "\u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
                          reply_markup=shop_back_keyboard())
         send_resale_menu(message.chat.id, uid)
+        return
+    if origin == "pets":
+        shop_screen[uid] = "pets"
+        bot.send_message(message.chat.id,
+                         "\U0001f43e \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
+                         "\u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u043f\u0435\u0442\u043e\u0432.",
+                         reply_markup=shop_back_keyboard())
+        send_pets(message.chat.id, uid)
         return
     shop_screen[uid] = "clothes"
     bot.send_message(message.chat.id, "\U0001f3ea \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d.",
@@ -15989,10 +16001,15 @@ def on_shop_callback(call):
 
     if action == "sell":
         bot.answer_callback_query(call.id)
-        if shop_screen.get(uid) == "pets":
+        origin = shop_screen.get(uid)
+        if origin == "pets":
             resale_kind[uid] = "npet"
-        elif shop_screen.get(uid) != "resale":
+            resale_origin[uid] = "pets"
+        elif origin == "resale":
+            resale_origin[uid] = "resale"
+        else:
             resale_kind[uid] = "normal"
+            resale_origin[uid] = "clothes"
         shop_screen[uid] = "resale"
         start_resale(chat_id, uid)
         return
