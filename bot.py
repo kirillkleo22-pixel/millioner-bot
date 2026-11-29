@@ -1772,7 +1772,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war609"
+BUILD = "2026-11-29 war610"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18348,9 +18348,9 @@ def house_compose(code, variant, uid=None):
             for pet, im_pet in pets:
                 sides["left" if pet.get("side") == "left" else "right"].append(
                     (pet, im_pet))
-            gap = 18
-            bands = {"left": (gap, max(gap + 40, char_left - gap // 2)),
-                     "right": (min(photo.size[0] - gap - 40, char_right + gap // 2),
+            gap = 40
+            bands = {"left": (gap, max(gap + 40, char_left - gap)),
+                     "right": (min(photo.size[0] - gap - 40, char_right + gap),
                                photo.size[0] - gap)}
             for side, group in sides.items():
                 if not group:
@@ -18373,7 +18373,7 @@ def house_compose(code, variant, uid=None):
                     if pet.get("behind"):
                         # машина заходит за человечка, но целиком влезает в кадр
                         if side == "left":
-                            limit = char_x + int(cut.size[0] * 0.72)
+                            limit = char_x + int(cut.size[0] * 0.58)
                             # оставляем отступ от края кадра, чтобы не резало борт
                             room = limit - 12
                             if pet_im.size[0] > room:
@@ -18383,11 +18383,11 @@ def house_compose(code, variant, uid=None):
                                 pet_im = pet_im.resize((w2, h2), Image.LANCZOS)
                             px_pos = max(12, limit - pet_im.size[0])
                         else:
-                            limit = char_x + int(cut.size[0] * 0.68)
+                            limit = char_x + int(cut.size[0] * 0.56)
                             px_pos = limit
                     else:
                         # широкие петы (машины) не должны вылезать за кадр
-                        max_w = int(slot * 0.94)
+                        max_w = int(slot * 0.86)
                         if max_w > 0 and pet_im.size[0] > max_w:
                             w2 = max(1, max_w)
                             h2 = max(1, int(pet_im.size[1] * w2 /
