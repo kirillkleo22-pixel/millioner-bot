@@ -1878,7 +1878,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war657"
+BUILD = "2026-11-29 war658"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6259,7 +6259,7 @@ def gang_map_photo():
     GAP = 20
     MARGIN = 44
     col_w = (W - MARGIN * 2 - GAP) // 2
-    HEADER = 150
+    HEADER = 200
     rows = 3
     H = HEADER + rows * CARD_H + (rows - 1) * GAP + 96
     try:
@@ -6310,6 +6310,27 @@ def gang_map_photo():
         draw.text((W // 2, 122), "город {} · {} районов".format(
             city_name, len(TERRITORIES)), font=font_small,
             fill=(132, 148, 180), anchor="mm")
+
+        attacks_open = war_declare_open()
+        if attacks_open:
+            banner = "\u0430\u0442\u0430\u043a\u0438 \u043e\u0442\u043a\u0440\u044b\u0442\u044b \u00b7 \u0434\u043e {}:{:02d}".format(
+                WAR_START_HOUR, WAR_DECLARE_END_MINUTE)
+            b_fill, b_line, b_ink = (24, 46, 38), (56, 104, 74), (168, 216, 180)
+        else:
+            hour_now = war_now().hour
+            if hour_now < WAR_START_HOUR:
+                banner = "\u0430\u0442\u0430\u043a\u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u044b \u00b7 \u043e\u0442\u043a\u0440\u043e\u044e\u0442\u0441\u044f \u0432 {}:00".format(
+                    WAR_START_HOUR)
+            else:
+                banner = "\u0430\u0442\u0430\u043a\u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u044b \u00b7 \u0437\u0430\u0432\u0442\u0440\u0430 \u0432 {}:00".format(
+                    WAR_START_HOUR)
+            b_fill, b_line, b_ink = (46, 30, 34), (110, 62, 70), (234, 172, 172)
+        b_w = draw.textlength(banner, font=font_small) + 58
+        b_x0 = W / 2 - b_w / 2
+        draw.rounded_rectangle([b_x0, 148, b_x0 + b_w, 190], radius=21,
+                               fill=b_fill, outline=b_line, width=1)
+        draw.text((W // 2, 169), banner, font=font_small, fill=b_ink,
+                  anchor="mm")
 
         now = war_ts(war_now())
         terr = list(TERRITORIES)
@@ -6406,12 +6427,20 @@ def gang_map_photo():
                     draw.text((ix + 18, iy), "перемирие до {}".format(when),
                               font=font_small, fill=(176, 192, 222), anchor="lm")
                 else:
+                    if attacks_open:
+                        chip_txt = "\u043c\u043e\u0436\u043d\u043e \u0430\u0442\u0430\u043a\u043e\u0432\u0430\u0442\u044c"
+                        c_fill, c_line = (26, 44, 38), (52, 92, 70)
+                        c_ink = (168, 214, 178)
+                    else:
+                        chip_txt = "\u0430\u0442\u0430\u043a\u0438 \u0437\u0430\u043a\u0440\u044b\u0442\u044b"
+                        c_fill, c_line = (44, 30, 34), (104, 60, 68)
+                        c_ink = (228, 168, 168)
                     draw.rounded_rectangle([x0 + 30, chip_y0, x1 - 26, chip_y1],
-                                           radius=20, fill=(26, 44, 38),
-                                           outline=(52, 92, 70), width=1)
+                                           radius=20, fill=c_fill,
+                                           outline=c_line, width=1)
                     draw.text((x0 + 52, (chip_y0 + chip_y1) // 2),
-                              "можно атаковать", font=font_small,
-                              fill=(168, 214, 178), anchor="lm")
+                              chip_txt, font=font_small,
+                              fill=c_ink, anchor="lm")
             else:
                 draw.rounded_rectangle([x0 + 40, y0 + 112, x0 + 158, y0 + 150],
                                        radius=19, fill=(28, 38, 66))
@@ -6426,7 +6455,8 @@ def gang_map_photo():
                           font=font_small, fill=(168, 214, 178), anchor="lm")
 
         draw.text((W // 2, H - 54),
-                  "Пустую забирают сразу · занятую отвоёвывают",
+                  "Пустую забирают сразу · занятую отвоёвывают · капт {}:00–19:{:02d}".format(
+                      WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
                   font=font_note, fill=(128, 144, 176), anchor="mm")
 
         buffer = io.BytesIO()
