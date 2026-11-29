@@ -635,6 +635,7 @@ mlk = {}
 bank_step = {}
 admins = set()
 banned = set()
+bot_warns = {}
 chat_mutes = {}
 chat_bans = {}
 chat_mods = {}
@@ -835,6 +836,12 @@ def load_data():
         mlk[int(uid)] = int(value)
     for uid in data.get("banned", []):
         banned.add(int(uid))
+    bot_warns.clear()
+    for wuid, wvalue in (data.get("bot_warns") or {}).items():
+        try:
+            bot_warns[int(wuid)] = int(wvalue)
+        except Exception:
+            pass
     for uid in data.get("admins", []):
         try:
             admins.add(int(uid))
@@ -1277,6 +1284,21 @@ def load_data():
     save_data()
 
 
+_TG_SEND_MESSAGE = bot.send_message
+
+
+def _guarded_send_message(chat_id, *args, **kwargs):
+    try:
+        if isinstance(chat_id, int) and chat_id in banned:
+            return None
+    except Exception:
+        pass
+    return _TG_SEND_MESSAGE(chat_id, *args, **kwargs)
+
+
+bot.send_message = _guarded_send_message
+
+
 def save_data():
     if not MODULE_READY:
         return
@@ -1309,6 +1331,8 @@ def save_data():
             "mlk": {str(k): v for k, v in mlk.items()},
             "maintenance": bool(MAINTENANCE.get("on")),
             "banned": [str(uid) for uid in banned],
+            "bot_warns": {str(k): int(v) for k, v in
+                          (globals().get("bot_warns") or {}).items()},
             "chat_mutes": {"{}:{}".format(c, u): int(t)
                            for (c, u), t in chat_mutes.items()},
             "chat_bans": {str(c): [str(u) for u in users]
@@ -1801,7 +1825,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war634"
+BUILD = "2026-11-29 war635"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12802,6 +12826,20 @@ def cmd_view(message):
         bot.reply_to(message, "Ошибка, у игрока еще нету аккаунта!")
         return
 
+    if int(target) in banned:
+        caption = ("\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\n\n"
+                   "{} \u043d\u0430\u0445\u043e\u0434\u0438\u0442\u0441\u044f \u0432 \u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u043a\u0435 \u0432 \u0431\u043e\u0442\u0435.").format(
+            name_link(target))
+        photo = (house_profile_photo(target) or menu_scene_photo(target)
+                 or skin_photo())
+        try:
+            bot.send_photo(message.chat.id, photo, caption=caption,
+                           reply_to_message_id=message.message_id,
+                           parse_mode="HTML")
+        except Exception:
+            bot.reply_to(message, caption, parse_mode="HTML")
+        return
+
     caption = "\U0001f440 {} выглядит так:\n\nУ него: ${}\n\nиграет уже: {}".format(
         name_link(target), dotted(balances.get(target, 0)),
         played_text(target))
@@ -14249,7 +14287,7 @@ def on_bank_public(call):
 ADM_PASSWORD_1 = "25.06.12"
 ADM_GIVE = "\U0001f4b0 \u0412\u044b\u0434\u0430\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438"
 ADM_WIPE = "\U0001f9f9 \u041e\u0431\u043d\u0443\u043b\u0438\u0442\u044c \u0431\u0430\u043b\u0430\u043d\u0441"
-ADM_BAN = "\U0001f6ab \u0417\u0430\u0431\u0430\u043d\u0438\u0442\u044c"
+ADM_BAN = "\U0001f6ab \u0411\u0430\u043d / \u0440\u0430\u0437\u0431\u0430\u043d"
 ADM_UNBAN = "\u2705 \u0420\u0430\u0437\u0431\u0430\u043d\u0438\u0442\u044c"
 ADM_BROADCAST = "\U0001f4e2 \u0420\u0430\u0441\u0441\u044b\u043b\u043a\u0430"
 ADM_DM = "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u0438\u0433\u0440\u043e\u043a\u0443"
@@ -14269,9 +14307,8 @@ def adm_password_2():
 def adm_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(ADM_GIVE),
-                 types.KeyboardButton(ADM_WIPE),
-                 types.KeyboardButton(ADM_BAN))
-    keyboard.row(types.KeyboardButton(ADM_UNBAN),
+                 types.KeyboardButton(ADM_WIPE))
+    keyboard.row(types.KeyboardButton(ADM_BAN),
                  types.KeyboardButton(ADM_BROADCAST),
                  types.KeyboardButton(ADM_DM))
     keyboard.row(types.KeyboardButton(ADM_PLAYERS),
@@ -15113,6 +15150,121 @@ def on_adm_skin_del(call):
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
                     and adm_step.get(m.from_user.id) == "target")
+def adm_ban_text(target):
+    target = int(target)
+    warns = int((globals().get("bot_warns") or {}).get(target, 0))
+    if target in banned:
+        status = "\u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d"
+    else:
+        status = "\u043d\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d"
+    text = ("\U0001f6ab \u0411\u0430\u043d / \u0440\u0430\u0437\u0431\u0430\u043d\n\n"
+            "\u0418\u0433\u0440\u043e\u043a: {}\n"
+            "\u0421\u0442\u0430\u0442\u0443\u0441: <b>{}</b>\n"
+            "\u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u044f: "
+            "<b>{}/3</b>\n\n\u0427\u0442\u043e \u0434\u0435\u043b\u0430\u0435\u043c?").format(
+        name_soft_link(target), status, warns)
+    return text, warns
+
+
+def adm_ban_markup(uid, target):
+    text, warns = adm_ban_text(target)
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "\U0001f6ab \u0417\u0430\u0431\u0430\u043d\u0438\u0442\u044c",
+        callback_data="admb:ban:{}:{}".format(int(uid), int(target))),
+        types.InlineKeyboardButton(
+            "\u2705 \u0420\u0430\u0437\u0431\u0430\u043d\u0438\u0442\u044c",
+            callback_data="admb:unban:{}:{}".format(int(uid), int(target))))
+    kb.row(types.InlineKeyboardButton(
+        "\u26a0\ufe0f \u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 ({}/3)".format(warns),
+        callback_data="admb:warn:{}:{}".format(int(uid), int(target))))
+    return text, kb
+
+
+def adm_ban_panel(chat_id, uid, target):
+    text, kb = adm_ban_markup(uid, target)
+    bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admb:"))
+def on_adm_ban_cb(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    try:
+        owner = int(parts[2])
+        target = int(parts[3])
+    except Exception:
+        owner = 0
+        target = 0
+    if owner != call.from_user.id or not (owner in admins or is_owner(owner)):
+        bot.answer_callback_query(call.id, "\u042d\u0442\u0430 \u043a\u043d\u043e\u043f\u043a\u0430 \u043d\u0435 \u0434\u043b\u044f \u0442\u0435\u0431\u044f")
+        return
+    if not target or target not in names:
+        bot.answer_callback_query(call.id, "\u0418\u0433\u0440\u043e\u043a \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d", show_alert=True)
+        return
+    if action == "ban":
+        if target in banned:
+            bot.answer_callback_query(call.id, "\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0443\u0436\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d", show_alert=True)
+            return
+        try:
+            bot.send_message(
+                target,
+                "\U0001f6ab \u0412\u0430\u0441 \u0437\u0430\u0431\u0430\u043d\u0438\u043b\u0438 \u0432 \u0431\u043e\u0442\u0435.\n"
+                "\u0415\u0441\u043b\u0438 \u044d\u0442\u043e \u043e\u0448\u0438\u0431\u043a\u0430 \u2014 \u043d\u0430\u043f\u0438\u0448\u0438\u0442\u0435 \u0432 \u0442\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0443.",
+                reply_markup=support_button_markup())
+        except Exception:
+            pass
+        banned.add(target)
+        bot.answer_callback_query(call.id, "\U0001f6ab \u0417\u0430\u0431\u0430\u043d\u0435\u043d", show_alert=True)
+    elif action == "unban":
+        if target not in banned:
+            bot.answer_callback_query(call.id, "\u2705 \u0418\u0433\u0440\u043e\u043a \u0438 \u0442\u0430\u043a \u043d\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d", show_alert=True)
+            return
+        banned.discard(target)
+        bot_warns.pop(target, None)
+        try:
+            bot.send_message(target, "\u2705 \u0410\u0434\u043c\u0438\u043d \u0440\u0430\u0437\u0431\u0430\u043d\u0438\u043b \u0432\u0430\u0448 \u0430\u043a\u043a\u0430\u0443\u043d\u0442.")
+        except Exception:
+            pass
+        bot.answer_callback_query(call.id, "\u2705 \u0420\u0430\u0437\u0431\u0430\u043d\u0435\u043d", show_alert=True)
+    elif action == "warn":
+        if target in banned:
+            bot.answer_callback_query(call.id, "\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0443\u0436\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d", show_alert=True)
+            return
+        count = int(bot_warns.get(target, 0)) + 1
+        bot_warns[target] = count
+        if count >= 3:
+            try:
+                bot.send_message(
+                    target,
+                    "\u26a0\ufe0f \u0412\u0430\u043c \u0432\u044b\u0434\u0430\u043b\u0438 \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 3/3\n"
+                    "\u0412\u044b \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b \u0432 \u0431\u043e\u0442\u0435.")
+            except Exception:
+                pass
+            banned.add(target)
+            bot.answer_callback_query(call.id, "\u26a0\ufe0f 3/3 \u2014 \u0437\u0430\u0431\u0430\u043d\u0435\u043d", show_alert=True)
+        else:
+            try:
+                bot.send_message(
+                    target,
+                    "\u26a0\ufe0f \u0412\u0430\u043c \u0432\u044b\u0434\u0430\u043b\u0438 \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 {}/3\n"
+                    "\u041d\u0430 \u0442\u0440\u0435\u0442\u044c\u0435 \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 \u0432\u0430\u0441 \u0437\u0430\u0431\u0430\u043d\u044f\u0442 \u0432 \u0431\u043e\u0442\u0435.".format(count))
+            except Exception:
+                pass
+            bot.answer_callback_query(call.id, "\u26a0\ufe0f \u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 {}/3".format(count), show_alert=True)
+    else:
+        bot.answer_callback_query(call.id, "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435")
+        return
+    save_data()
+    text, kb = adm_ban_markup(owner, target)
+    try:
+        bot.edit_message_text(text, chat_id=call.message.chat.id,
+                              message_id=call.message.message_id,
+                              reply_markup=kb, parse_mode="HTML")
+    except Exception:
+        adm_ban_panel(call.message.chat.id, owner, target)
+
+
 def on_adm_target(message):
     uid = message.from_user.id
     action = adm_action.get(uid)
@@ -15132,6 +15284,15 @@ def on_adm_target(message):
     adm_target[uid] = target
 
     if action == "give":
+        if int(target) in banned:
+            adm_step[uid] = "panel"
+            bot.send_message(
+                message.chat.id,
+                "\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d.\n"
+                "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0440\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u0443\u0439\u0442\u0435 \u0435\u0433\u043e \u0432 \u00ab\u0411\u0430\u043d / \u0440\u0430\u0437\u0431\u0430\u043d\u00bb.",
+                reply_markup=adm_keyboard(),
+                parse_mode="HTML")
+            return
         adm_step[uid] = "amt"
         bot.send_message(
             message.chat.id,
@@ -15205,17 +15366,8 @@ def on_adm_target(message):
         return
 
     if action == "ban":
-        banned.add(target)
-        save_data()
-        bot.send_message(message.chat.id,
-                         "\U0001f6ab \u0417\u0430\u0431\u0430\u043d\u0438\u043b \u0438\u0433\u0440\u043e\u043a\u0430 {}.".format(
-                             genitive(names[target])),
-                         reply_markup=adm_keyboard())
-        try:
-            bot.send_message(target, "\U0001f6ab \u0412\u044b \u0431\u044b\u043b\u0438 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b \u0430\u0434\u043c\u0438\u043d\u043e\u043c",
-                             reply_markup=support_button_markup())
-        except Exception:
-            pass
+        adm_step[uid] = "panel"
+        adm_ban_panel(message.chat.id, uid, target)
         return
 
     if action == "unban":
