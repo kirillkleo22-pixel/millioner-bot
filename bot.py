@@ -1786,7 +1786,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war620"
+BUILD = "2026-11-29 war621"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16388,7 +16388,20 @@ def start_resale(chat_id, uid):
     kind = resale_kind.get(int(uid), "normal")
     kind = {"houses": "house", "pets": "pet"}.get(kind, kind)
     if kind == "house":
-        send_resale_list(chat_id, 0, "house", uid)
+        own = house_owned.get(int(uid))
+        house = next((h for h in CUSTOM_HOUSES if h["code"] == own), None)
+        if house is None or chouse_lot(own):
+            bot.send_message(chat_id,
+                             "\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
+                             reply_markup=shop_back_keyboard())
+            return
+        shop_step[uid] = "choose"
+        markup = types.InlineKeyboardMarkup()
+        markup.row(types.InlineKeyboardButton(
+            "\U0001f3e0 {}".format(house["name"]),
+            callback_data="rsl:{}".format(own)))
+        bot.send_message(chat_id, "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c",
+                         reply_markup=markup)
         return
     if kind == "custom":
         available = [code for code in owned_skins(uid)
