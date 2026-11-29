@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war624"
+BUILD = "2026-11-29 war625"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21705,9 +21705,9 @@ MOD_RANK_TITLES = {
 
 
 def mod_rank(chat_id, uid):
-    """0 — нет прав, 1-5 — ранг. Владелец чата и админы бота = 5."""
+    """0 — нет прав, 1-5 — ранг. Владелец бота, владелец чата и админы = 5."""
     uid = int(uid)
-    if uid in admins:
+    if uid in admins or uid in (globals().get("OWNER_IDS") or ()):
         return MOD_RANK_MAX
     if chat_member_status(chat_id, uid) == "creator":
         return MOD_RANK_MAX
