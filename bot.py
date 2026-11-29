@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war650"
+BUILD = "2026-11-29 war651"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9523,26 +9523,35 @@ def war_send_duel(battle, duel, uid, new=False):
 
 
 WAR_MOVE_TEXTS = {
-    "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u0433\u043e\u043b\u043e\u0432\u0443": ("hit", 1),
-    "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043a\u043e\u0440\u043f\u0443\u0441": ("hit", 2),
-    "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043d\u043e\u0433\u0438": ("hit", 3),
-    "\U0001f6e1 \u0411\u043b\u043e\u043a \u0433\u043e\u043b\u043e\u0432\u044b": ("block", 1),
-    "\U0001f6e1 \u0411\u043b\u043e\u043a \u043a\u043e\u0440\u043f\u0443\u0441\u0430": ("block", 2),
-    "\U0001f6e1 \u0411\u043b\u043e\u043a \u043d\u043e\u0433": ("block", 3),
+    "\U0001f5e1 \u0413\u043e\u043b\u043e\u0432\u0430": ("hit", 1),
+    "\U0001f5e1 \u041a\u043e\u0440\u043f\u0443\u0441": ("hit", 2),
+    "\U0001f5e1 \u041d\u043e\u0433\u0438": ("hit", 3),
+    "\U0001f6e1 \u0413\u043e\u043b\u043e\u0432\u0430": ("block", 1),
+    "\U0001f6e1 \u041a\u043e\u0440\u043f\u0443\u0441": ("block", 2),
+    "\U0001f6e1 \u041d\u043e\u0433\u0438": ("block", 3),
 }
+
+# старые длинные кнопки тоже понимаем
+for _old, _move in {
+        "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u0433\u043e\u043b\u043e\u0432\u0443": ("hit", 1),
+        "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043a\u043e\u0440\u043f\u0443\u0441": ("hit", 2),
+        "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043d\u043e\u0433\u0438": ("hit", 3),
+        "\U0001f6e1 \u0411\u043b\u043e\u043a \u0433\u043e\u043b\u043e\u0432\u044b": ("block", 1),
+        "\U0001f6e1 \u0411\u043b\u043e\u043a \u043a\u043e\u0440\u043f\u0443\u0441\u0430": ("block", 2),
+        "\U0001f6e1 \u0411\u043b\u043e\u043a \u043d\u043e\u0433": ("block", 3)}.items():
+    WAR_MOVE_TEXTS[_old] = _move
+
 
 
 def war_duel_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    keyboard.row(types.KeyboardButton("\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u0433\u043e\u043b\u043e\u0432\u0443"),
-                 types.KeyboardButton("\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043a\u043e\u0440\u043f\u0443\u0441"),
-                 types.KeyboardButton("\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u043d\u043e\u0433\u0438"))
-    keyboard.row(types.KeyboardButton("\U0001f6e1 \u0411\u043b\u043e\u043a \u0433\u043e\u043b\u043e\u0432\u044b"),
-                 types.KeyboardButton("\U0001f6e1 \u0411\u043b\u043e\u043a \u043a\u043e\u0440\u043f\u0443\u0441\u0430"),
-                 types.KeyboardButton("\U0001f6e1 \u0411\u043b\u043e\u043a \u043d\u043e\u0433"))
+    keyboard.row(types.KeyboardButton("\U0001f5e1 \u0413\u043e\u043b\u043e\u0432\u0430"),
+                 types.KeyboardButton("\U0001f5e1 \u041a\u043e\u0440\u043f\u0443\u0441"),
+                 types.KeyboardButton("\U0001f5e1 \u041d\u043e\u0433\u0438"))
+    keyboard.row(types.KeyboardButton("\U0001f6e1 \u0413\u043e\u043b\u043e\u0432\u0430"),
+                 types.KeyboardButton("\U0001f6e1 \u041a\u043e\u0440\u043f\u0443\u0441"),
+                 types.KeyboardButton("\U0001f6e1 \u041d\u043e\u0433\u0438"))
     return keyboard
-
-
 def war_handle_move(uid, text):
     move = WAR_MOVE_TEXTS.get((text or "").strip())
     if not move:
