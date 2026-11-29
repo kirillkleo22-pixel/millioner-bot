@@ -1835,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war637"
+BUILD = "2026-11-29 war638"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9261,7 +9261,7 @@ def war_new_duel(battle, a, b):
                 "walkover": True}
     top_a, top_b = war_max_hp(a), war_max_hp(b)
     return {"a": a, "b": b, "hp": {a: top_a, b: top_b},
-            "max": {a: top_a, b: top_b},
+            "max": {a: top_a, b: top_b}, "taken": {},
             "hit": {}, "block": {}, "round": 1, "quiet": 0,
             "updated": war_ts(), "started": war_ts(), "msg": {},
             "tid": battle["tid"], "done": False, "winner": None}
@@ -9303,6 +9303,96 @@ def war_item_name(value):
         if int(damage) == int(value):
             return name
     return WAR_ITEMS[0][0]
+
+
+def war_pic_text(draw, center, text, size, stroke=5, fill=(255, 255, 255)):
+    font = gang_map_font(size)
+    if font is None:
+        return
+    try:
+        bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
+    except Exception:
+        return
+    x = center[0] - (bbox[2] - bbox[0]) // 2 - bbox[0]
+    y = center[1] - (bbox[3] - bbox[1]) // 2 - bbox[1]
+    draw.text((x, y), text, font=font, fill=fill,
+              stroke_width=stroke, stroke_fill=(0, 0, 0))
+
+
+def war_pic_shield(draw, cx, cy, w=36, h=40):
+    pts = [(cx - w // 2, cy - h // 2), (cx + w // 2, cy - h // 2),
+           (cx + w // 2, cy + h // 8), (cx, cy + h // 2),
+           (cx - w // 2, cy + h // 8)]
+    draw.polygon(pts, fill=(168, 219, 243), outline=(255, 255, 255))
+
+
+def war_duel_picture(battle, duel, uid):
+    """Картинка дуэли: два бойца в своих скинах, статы, VS и урон."""
+    if not GANG_PIL or Image is None or ImageDraw is None:
+        return None
+    a, b = duel.get("a"), duel.get("b")
+    if a is None or b is None:
+        return None
+    uid = int(uid)
+    foe = b if uid == a else a
+    width, height = 1080, 560
+    img = Image.new("RGBA", (width, height), (255, 255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    grey = (156, 156, 156, 255)
+    boxes = ((18, 14, 522, height - 14), (558, 14, width - 18, height - 14))
+    for box in boxes:
+        draw.rounded_rectangle(box, radius=24, fill=grey)
+    hp = duel.get("hp") or {}
+    top = duel.get("max") or {}
+    taken = duel.get("taken") or {}
+    for box, player in zip(boxes, (uid, foe)):
+        x0, y0, x1, y1 = box
+        cx = (x0 + x1) // 2
+        war_pic_text(draw, (cx, y0 + 44), "СТАТА", 40, stroke=6)
+        best = int(top.get(player, WAR_BASE_HP))
+        fig_top = y0 + 82
+        fig_h = int((y1 - y0) * 0.50)
+        cut_data = SKIN_CUT_B64.get(str(house_costume(int(player))))
+        if cut_data:
+            try:
+                fig = Image.open(io.BytesIO(base64.b64decode(cut_data))).convert("RGBA")
+                scale = min(fig_h / float(fig.size[1]),
+                            ((x1 - x0) * 0.54) / float(fig.size[0]))
+                fig = fig.resize((max(1, int(fig.size[0] * scale)),
+                                  max(1, int(fig.size[1] * scale))),
+                                 Image.LANCZOS)
+                px = max(0, cx - fig.size[0] // 2)
+                py = max(0, fig_top + fig_h - fig.size[1])
+                img.alpha_composite(fig, (px, py))
+            except Exception as err:
+                print("WAR FIG FAIL: {}".format(err), flush=True)
+        base_y = fig_top + fig_h
+        war_pic_text(draw, (cx, base_y + 30),
+                     str(names.get(int(player), "игрок")), 30, stroke=4)
+        war_pic_text(draw, (cx, base_y + 66),
+                     "HP {} / {}".format(int(hp.get(int(player), best)), best),
+                     26, stroke=4)
+        war_pic_text(draw, (cx, base_y + 100),
+                     "ЗАЩИТА {}".format(int(player_defence(int(player)))),
+                     23, stroke=4)
+        dmg = "\u2212 {}".format(int(taken.get(int(player), 0)))
+        dmg_w = 0
+        font_dmg = gang_map_font(32)
+        if font_dmg is not None:
+            try:
+                dbox = draw.textbbox((0, 0), dmg, font=font_dmg, stroke_width=5)
+                dmg_w = dbox[2] - dbox[0]
+            except Exception:
+                dmg_w = 0
+        group = 36 + 14 + dmg_w
+        group_x = cx - group // 2
+        war_pic_shield(draw, group_x + 18, y1 - 42)
+        war_pic_text(draw, (group_x + 50 + dmg_w // 2, y1 - 42), dmg, 32, stroke=5)
+    war_pic_text(draw, (width // 2, height // 2), "VS", 66, stroke=8)
+    out = io.BytesIO()
+    img.convert("RGB").save(out, "JPEG", quality=92)
+    out.seek(0)
+    return out
 
 
 def war_duel_text(battle, duel, uid):
@@ -9356,7 +9446,37 @@ def war_send_duel(battle, duel, uid, new=False):
     uid = int(uid)
     text = war_duel_text(battle, duel, uid)
     message_id = duel["msg"].get(uid)
+    round_now = int(duel.get("round", 1))
+    pic_round = duel.setdefault("pic_round", {})
+    if message_id and not new and pic_round.get(uid) == round_now:
+        try:
+            bot.edit_message_caption(caption=text, chat_id=uid,
+                                     message_id=message_id,
+                                     parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    picture = None
+    try:
+        picture = war_duel_picture(battle, duel, uid)
+    except Exception as err:
+        print("WAR PIC FAIL: {}".format(err), flush=True)
+        picture = None
     if message_id and not new:
+        if picture is not None:
+            try:
+                bot.edit_message_media(
+                    media=types.InputMediaPhoto(picture, caption=text,
+                                                parse_mode="HTML"),
+                    chat_id=uid, message_id=message_id)
+                pic_round[uid] = round_now
+                return
+            except Exception as err:
+                print("WAR PIC EDIT FAIL: {}".format(err), flush=True)
+                try:
+                    picture = war_duel_picture(battle, duel, uid)
+                except Exception:
+                    picture = None
         try:
             bot.edit_message_text(text=text, chat_id=uid,
                                   message_id=message_id,
@@ -9364,12 +9484,23 @@ def war_send_duel(battle, duel, uid, new=False):
             return
         except Exception:
             pass
+    if picture is not None:
+        try:
+            sent = bot.send_photo(uid, picture, caption=text,
+                                  reply_markup=war_duel_keyboard(),
+                                  parse_mode="HTML")
+            duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+            pic_round[uid] = round_now
+            return
+        except Exception as err:
+            print("WAR PIC SEND FAIL: {}".format(err), flush=True)
     try:
         sent = bot.send_message(uid, text, reply_markup=war_duel_keyboard(),
                                 parse_mode="HTML")
         duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
     except Exception:
         pass
+
 
 WAR_MOVE_TEXTS = {
     "\U0001f5e1 \u0423\u0434\u0430\u0440 \u0432 \u0433\u043e\u043b\u043e\u0432\u0443": ("hit", 1),
@@ -9479,6 +9610,7 @@ def war_resolve(battle, duel):
         dmg_a = max(1, dmg_a - armor_extra)
     if dmg_b and gang_gear(a)["armor"]:
         dmg_b = max(1, dmg_b - armor_extra)
+    duel["taken"] = {a: int(dmg_b), b: int(dmg_a)}
     hp = duel.setdefault("hp", {a: top[a], b: top[b]})
     hp[a] = max(0, int(hp.get(a, top[a])) - dmg_b)
     hp[b] = max(0, int(hp.get(b, top[b])) - dmg_a)
