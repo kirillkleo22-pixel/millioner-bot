@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war675"
+BUILD = "2026-11-30 war676"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12273,66 +12273,17 @@ def roulette_pick(pool, uid=None, keep=3):
 
 
 def roulette_spin(bet, uid=None):
-    winners = [n for n in range(37) if roulette_multiplier(bet, n)]
-    # зеро в проигрышные спины не подмешиваем — оно падает только своей ставкой
-    losers = [n for n in range(1, 37) if not roulette_multiplier(bet, n)]
-    if not winners:
-        return random.randint(0, 36)
-    if not losers:
-        return roulette_pick(winners, uid)
-    kind = "zero" if bet == ("straight", 0) else bet[0]
-    chance = ROULETTE_CHANCES.get(kind, ROULETTE_WIN_CHANCE)
-    if kind == "range":
-        try:
-            span = bet[1]
-            start = int(span[0]) if isinstance(span, (list, tuple)) else int(span)
-            chance = ROULETTE_RANGE_CHANCES.get(start, chance)
-        except Exception:
-            pass
+    """Честное колесо 0–36: число не зависит от ставки.
+
+    Шансы: цвет/чёт ≈ 50/50, дюжина/ряд ≈ 32/68,
+    зеро и отдельное число ≈ 2,7% (1 из 37).
+    """
+    number = random.randint(0, 36)
     if uid is not None:
-        # считаем все деньги: карман + банк + милликоины, иначе их прячут в банк
-        # для самого низкого уровня считаем всё: карман + банк + бизнесы
-        gang_share = 0
-        try:
-            _gid = gang_of.get(int(uid))
-            _gang = gangs.get(_gid) or {}
-            _members = _gang.get("members") or {}
-            if _members:
-                gang_share = int(_gang.get("bank", 0)) // max(1, len(_members))
-        except Exception:
-            gang_share = 0
-        bank_capital = (int(balances.get(int(uid), 0))
-                        + int(accounts.get(int(uid), 0))
-                        + int(mlk_value(uid))
-                        + int(biz_capital(uid))
-                        + gang_share)
-        wallet = (int(balances.get(int(uid), 0))
-                  + int(accounts.get(int(uid), 0))
-                  + int(mlk_value(uid))
-                  + int(biz_capital(uid))
-                  + gang_share)
-        if bank_capital >= ROULETTE_BANK_BALANCE:
-            even_chance = ROULETTE_BANK_CHANCE
-            slot_chance = ROULETTE_BANK_RANGE_CHANCE
-        elif wallet > ROULETTE_SUPER_BALANCE:
-            even_chance = ROULETTE_SUPER_CHANCE
-            slot_chance = ROULETTE_SUPER_RANGE_CHANCE
-        elif wallet >= ROULETTE_RICH_BALANCE:
-            even_chance = ROULETTE_RICH_CHANCE
-            slot_chance = ROULETTE_RICH_RANGE_CHANCE
-        else:
-            even_chance = None
-            slot_chance = None
-        if even_chance is not None:
-            if kind in ("color", "parity", "half"):
-                chance = even_chance
-            elif kind in ("range", "row"):
-                chance = slot_chance
-    if random.random() < chance:
-        return roulette_pick(winners, uid)
-    return roulette_pick(losers, uid)
-
-
+        recent = ROULETTE_LAST.setdefault(int(uid), [])
+        recent.append(number)
+        del recent[:-3]
+    return number
 def roulette_say(message, text=None):
     if text is None:
         return
