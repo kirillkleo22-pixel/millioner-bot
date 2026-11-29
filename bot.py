@@ -1878,7 +1878,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war661"
+BUILD = "2026-11-29 war662"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16012,8 +16012,8 @@ def pet_side_taken(uid, side):
 
 
 def pet_slots_used(uid):
-    """Занято мест — что реально лежит в шкафу. Надетые петы места не занимают."""
-    return len(wardrobe.get(int(uid), []))
+    """Занято мест — все петы игрока, надетые тоже считаются."""
+    return len(pet_list(uid))
 
 
 def pet_slots_free(uid):
@@ -19275,8 +19275,9 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     worn = skin_now.get(uid)
 
     lines = ["\U0001f455 \u0428\u043a\u0430\u0444", ""]
-    lines.append("\u041c\u0435\u0441\u0442\u0430: {}/{} \u00b7 \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {}/{}".format(
-        pet_slots_used(uid), wardrobe_capacity(uid), page + 1, pages))
+    lines.append("Петы: <b>{}/{}</b> · скины: <b>{}</b> · страница {}/{}".format(
+        pet_slots_used(uid), wardrobe_capacity(uid),
+        len(owned_skins(uid)), page + 1, pages))
     lines.append("")
     start = page * WARDROBE_PAGE_SIZE
     for code in items[start:start + WARDROBE_PAGE_SIZE]:
