@@ -1835,7 +1835,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war636"
+BUILD = "2026-11-29 war637"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15266,8 +15266,6 @@ def on_adm_skin_del(call):
                 name_soft_link(target)))
 
 
-@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
-                    and adm_step.get(m.from_user.id) == "target")
 def adm_ban_text(target):
     target = int(target)
     warns = int((globals().get("bot_warns") or {}).get(target, 0))
@@ -15383,6 +15381,8 @@ def on_adm_ban_cb(call):
         adm_ban_panel(call.message.chat.id, owner, target)
 
 
+@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
+                    and adm_step.get(m.from_user.id) == "target")
 def on_adm_target(message):
     uid = message.from_user.id
     action = adm_action.get(uid)
