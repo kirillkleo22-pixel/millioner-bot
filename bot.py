@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war669"
+BUILD = "2026-11-30 war670"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18967,7 +18967,8 @@ def wardrobe_items(uid):
 
 
 def wardrobe_pages(uid):
-    total = len(wardrobe_items(uid))
+    """Страницы по 7 слотов: 7 + 7 + 6."""
+    total = max(WARDROBE_MAX_SLOTS, len(wardrobe_items(uid)))
     return max(1, (total + WARDROBE_PAGE_SIZE - 1) // WARDROBE_PAGE_SIZE)
 
 
@@ -19325,9 +19326,11 @@ def house_wardrobe_markup(uid, page):
             types.InlineKeyboardButton("{}/{}".format(page + 1, pages),
                                        callback_data="hsk:page:show"),
             types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="hsk:page:next"))
-    markup.row(types.InlineKeyboardButton(
-        "{} (${})".format(WARDROBE_SLOT_BUTTON, dotted(wardrobe_slot_price(uid))),
-        callback_data="hsk:slot"))
+    if wardrobe_has_free_slot(uid):
+        markup.row(types.InlineKeyboardButton(
+            "{} (${})".format(WARDROBE_SLOT_BUTTON,
+                              dotted(wardrobe_slot_price(uid))),
+            callback_data="hsk:slot"))
     return markup
 
 
@@ -19381,7 +19384,9 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     lines.append("")
     start = page * WARDROBE_PAGE_SIZE
     if not items:
-        lines.append("\u041f\u0443\u0441\u0442\u043e. \u041a\u0443\u043f\u0438 \u043e\u0434\u0435\u0436\u0434\u0443 \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0435.")
+        lines.append("\u041f\u0443\u0441\u0442\u043e. \u041a\u0443\u043f\u0438 \u043e\u0434\u0435жду \u0432 \u043cагазине.")
+    elif not items[start:start + WARDROBE_PAGE_SIZE]:
+        lines.append("\u0417\u0434\u0435сь \u043f\u043e\u043a\u0430 \u043f\u0443\u0441\u0442\u043e \u2014 \u043b\u0438\u0441тай \u0441трелками.")
 
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
