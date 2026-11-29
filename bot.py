@@ -1786,7 +1786,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war618"
+BUILD = "2026-11-29 war619"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4635,7 +4635,16 @@ def on_job_back(message):
     uid = message.from_user.id
 
     if shop_active.get(uid):
-        shop_step.pop(uid, None)
+        step = shop_step.pop(uid, None)
+        if step in ("price", "choose") and shop_screen.get(uid) == "resale":
+            shop_skin.pop(uid, None)
+            kind, page = resale_view_ctx.get(uid, ("normal", 0))
+            bot.send_message(message.chat.id,
+                             "\u267b\ufe0f \u0412\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u0438\u0435 "
+                             "\u043e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.",
+                             reply_markup=shop_back_keyboard())
+            send_resale_list(message.chat.id, page, kind, uid)
+            return
         if shop_screen.get(uid) in ("clothes", "resale", "view", "barber"):
             shop_screen[uid] = "menu"
             send_shop_menu(message.chat.id, uid)
