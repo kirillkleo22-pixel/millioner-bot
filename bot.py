@@ -1781,7 +1781,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war613"
+BUILD = "2026-11-29 war614"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16713,12 +16713,6 @@ def resale_list_markup(page, kind="normal", uid=None):
         markup.row(*nav)
     markup.row(types.InlineKeyboardButton("\U0001f50d \u041f\u043e\u0438\u0441\u043a", callback_data="rsb:search"),
                types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
-    owned_custom = house_owned.get(int(uid)) if uid is not None else None
-    if kind == "house" and owned_custom and any(
-            house["code"] == owned_custom for house in CUSTOM_HOUSES):
-        markup.row(types.InlineKeyboardButton(
-            "\U0001f3e0 \u041c\u043e\u0439 \u0434\u043e\u043c",
-            callback_data="chs:open:{}".format(owned_custom)))
     markup.row(types.InlineKeyboardButton("\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", callback_data="rsb:mylots"))
     markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="rss:menu"))
     return markup
