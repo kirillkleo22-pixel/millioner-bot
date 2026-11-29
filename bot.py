@@ -1801,7 +1801,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war625"
+BUILD = "2026-11-29 war628"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21635,6 +21635,13 @@ def mod_user_by_name(chat_id, raw):
     found = uid_by_username(raw)
     if found:
         return int(found), None
+    low = raw.lower()
+    for who_uid, uname in list(usernames.items()):
+        if (uname or "").strip().lstrip("@").lower() == low:
+            return int(who_uid), None
+    for who_uid, nick in list(names.items()):
+        if str(nick).strip().lower() == low:
+            return int(who_uid), None
     try:
         member = bot.get_chat_member(chat_id, "@" + raw)
         user = getattr(member, "user", None)
@@ -21664,6 +21671,14 @@ def mod_target(message, chat_id):
             found, found_user = mod_user_by_name(chat_id, word)
             if found is not None:
                 return found, found_user
+    # имя без @: «повысить Петя 3», «бан Петя»
+    for word in text.split()[1:]:
+        clean = word.strip(".,!@")
+        if not clean or clean.isdigit():
+            continue
+        found, found_user = mod_user_by_name(chat_id, clean)
+        if found is not None:
+            return found, found_user
     return None, None
 
 
@@ -21677,6 +21692,9 @@ def chat_member_status(chat_id, uid):
 def is_chat_creator(chat_id, uid):
     if int(uid) in admins:
         return True
+    if int(chat_id) > 0:
+        # в личке у каждого статус «создатель» — владельцем чата это не делает
+        return False
     return chat_member_status(chat_id, uid) == "creator"
 
 
@@ -21709,6 +21727,8 @@ def mod_rank(chat_id, uid):
     uid = int(uid)
     if uid in admins or uid in (globals().get("OWNER_IDS") or ()):
         return MOD_RANK_MAX
+    if int(chat_id) > 0:
+        return 0
     if chat_member_status(chat_id, uid) == "creator":
         return MOD_RANK_MAX
     return int((chat_mods.get(chat_id) or {}).get(uid, 0))
@@ -21962,6 +21982,15 @@ def on_mod_command(message):
         return
     who = mod_name(target, target_user)
     mod = name_link(uid)
+
+    if action in ("\u043c\u0443\u0442", "\u0431\u0430\u043d") and \
+            chat_member_status(chat_id, target) in ("creator", "administrator"):
+        bot.reply_to(message, "\u274c {} \u2014 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 "
+                              "\u0447\u0430\u0442\u0430, \u0435\u0433\u043e \u043d\u0435\u043b\u044c\u0437\u044f "
+                              "\u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c \u0438\u043b\u0438 "
+                              "\u0437\u0430\u0431\u0430\u043d\u0438\u0442\u044c.".format(who),
+                         parse_mode="HTML")
+        return
 
     if action == "\u043c\u0443\u0442":
         left = chat_mutes.get((chat_id, target), 0) - int(time.time())
