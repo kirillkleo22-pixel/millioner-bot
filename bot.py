@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war673"
+BUILD = "2026-11-30 war674"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16654,12 +16654,6 @@ def on_shop_callback(call):
 
     if action == "buy":
         skin = SKINS[shop_page_of(uid)]
-        if skin_lot(skin["code"]):
-            # скин стоит на рынке — просто покупаем его оттуда
-            buy_lot(chat_id, uid, skin["code"], call)
-            edit_clothes(chat_id, message_id, uid,
-                         bool(getattr(call.message, "photo", None)))
-            return
         copy_buy = (skin["code"] in owned_skins(uid)
                     or skin["code"] in wardrobe.get(uid, []))
         if copy_buy:
