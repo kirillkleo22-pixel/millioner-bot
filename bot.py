@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war652"
+BUILD = "2026-11-29 war653"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8486,6 +8486,7 @@ WAR_START_HOUR = 19
 WAR_END_HOUR = 20
 WAR_DECLARE_END_MINUTE = 55
 WAR_MOVE_SECONDS = 60
+WAR_LAUNCH_DELAY = 5
 WAR_LIMIT_MINUTES = 90
 WAR_TEAM_SIZE = 4
 WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
@@ -9244,7 +9245,19 @@ def war_start(battle):
     if int(scores.get(attacker, 0)) >= total_pairs or int(scores.get(defender, 0)) >= total_pairs:
         war_finish(battle)
         return
-    war_start_duels(battle)
+    battle["launch_at"] = war_ts() + WAR_LAUNCH_DELAY
+    save_data()
+
+    def _launch_later(target, wait):
+        time.sleep(wait)
+        try:
+            war_start_duels(target)
+        except Exception as err:
+            print("WAR LAUNCH FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+
+    threading.Thread(target=_launch_later,
+                     args=(battle, WAR_LAUNCH_DELAY), daemon=True).start()
 
 
 def war_duel_deadline(duel):
@@ -9808,6 +9821,9 @@ def war_tick(now=None):
         if state == "duel":
             duels = battle.get("duels") or []
             if not duels:
+                launch_at = int(battle.get("launch_at", 0) or 0)
+                if launch_at and now_ts < launch_at + 60:
+                    continue
                 war_finish(battle)
                 continue
             if now_ts - int(battle.get("started", now_ts)) > WAR_LIMIT_MINUTES * 60:
