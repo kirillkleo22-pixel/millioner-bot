@@ -1850,7 +1850,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war647"
+BUILD = "2026-11-29 war648"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8788,15 +8788,12 @@ def war_leave(uid):
         return False
     team.remove(int(uid))
     save_data()
-    for member in list((gangs.get(gid) or {}).get("members", {})):
-        if int(member) == int(uid):
-            continue
-        try:
-            bot.send_message(int(member),
-                             "\U0001f6aa {} вышел из лобби боя.".format(name_link(uid)),
-                             parse_mode="HTML")
-        except Exception:
-            continue
+    territory = TERRITORY_BY_ID.get(battle.get("tid")) or {"name": battle.get("tid", "")}
+    war_notify_chief(gid,
+                     "\U0001f6aa {} \u0432\u044b\u0448\u0435\u043b \u0438\u0437 \u0431\u043e\u044f \u0437\u0430 \u00ab{}\u00bb \u2014 <b>{}/{}</b>".format(
+                         name_link(uid), territory["name"], len(team),
+                         int(battle.get("team_size", WAR_TEAM_SIZE))),
+                     skip=int(uid))
     return True
 
 
@@ -8910,15 +8907,12 @@ def war_leave(uid):
         return False
     team.remove(int(uid))
     save_data()
-    for member in list((gangs.get(gid) or {}).get("members", {})):
-        if int(member) == int(uid):
-            continue
-        try:
-            bot.send_message(int(member),
-                             "\U0001f6aa {} вышел из лобби боя.".format(name_link(uid)),
-                             parse_mode="HTML")
-        except Exception:
-            continue
+    territory = TERRITORY_BY_ID.get(battle.get("tid")) or {"name": battle.get("tid", "")}
+    war_notify_chief(gid,
+                     "\U0001f6aa {} \u0432\u044b\u0448\u0435\u043b \u0438\u0437 \u0431\u043e\u044f \u0437\u0430 \u00ab{}\u00bb \u2014 <b>{}/{}</b>".format(
+                         name_link(uid), territory["name"], len(team),
+                         int(battle.get("team_size", WAR_TEAM_SIZE))),
+                     skip=int(uid))
     return True
 
 
@@ -9144,6 +9138,17 @@ def war_show_status(chat_id, uid, battle):
                      reply_markup=war_lobby_keyboard())
 
 
+def war_notify_chief(gid, text, skip=None):
+    """Сообщение только главе банды (о входе/выходе бойца в капт)."""
+    chief = int((gangs.get(gid) or {}).get("chief", 0) or 0)
+    if not chief or (skip is not None and chief == int(skip)):
+        return
+    try:
+        bot.send_message(chief, text, parse_mode="HTML")
+    except Exception:
+        pass
+
+
 def war_join(uid, tid, now=None):
     now = now or war_now()
     battle = gang_battles.get(tid)
@@ -9170,6 +9175,11 @@ def war_join(uid, tid, now=None):
                 "Если кто-то выйдет — место освободится.").format(len(team), size)
     team.append(int(uid))
     save_data()
+    territory = TERRITORY_BY_ID.get(tid) or {"name": tid}
+    war_notify_chief(gid,
+                     "\u2694\ufe0f {} \u0437\u0430\u0448\u0451\u043b \u0432 \u0431\u043e\u0439 \u0437\u0430 \u00ab{}\u00bb \u2014 <b>{}/{}</b>".format(
+                         name_link(uid), territory["name"], len(team), size),
+                     skip=int(uid))
     return None
 
 
