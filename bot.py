@@ -656,6 +656,7 @@ skin_now = {}
 resale = []
 resale_kind = {}
 resale_origin = {}
+resale_view_ctx = {}
 territories_sale_closed = 0
 lot_id = 0
 shop_active = {}
@@ -1785,7 +1786,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war616"
+BUILD = "2026-11-29 war617"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16847,12 +16848,13 @@ def resale_view_text(lot):
     ])
 
 
-def resale_view_markup(lot):
+def resale_view_markup(lot, uid=None):
     markup = types.InlineKeyboardMarkup()
     markup.row(types.InlineKeyboardButton(
         "\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="rsb:buy:{}".format(lot["id"])))
+    back = "rsb:back" if uid is not None and int(uid) in resale_view_ctx else "rsb:page:0:normal"
     markup.row(types.InlineKeyboardButton(
-        "\u041d\u0430\u0437\u0430\u0434", callback_data="rsb:page:0"))
+        "\u041d\u0430\u0437\u0430\u0434", callback_data=back))
     return markup
 
 
@@ -16892,6 +16894,7 @@ def on_resale_shop(call):
         kind = "house"
     else:
         kind = "normal"
+    resale_view_ctx[uid] = (kind, 0)
     try:
         bot.edit_message_text(resale_list_text(0, kind, uid), chat_id, message_id,
                               reply_markup=resale_list_markup(0, kind, uid))
@@ -16976,6 +16979,13 @@ def on_resale_buy(call):
             pass
         return
 
+    if action == "back":
+        kind, page = resale_view_ctx.get(uid, ("normal", 0))
+        bot.answer_callback_query(call.id)
+        shop_screen[uid] = "resale"
+        send_resale_list(chat_id, page, kind, uid)
+        return
+
     if action == "page":
         if len(parts) >= 4:
             kind = parts[2]
@@ -16990,6 +17000,7 @@ def on_resale_buy(call):
         except Exception:
             page = 0
         shop_screen[uid] = "resale"
+        resale_view_ctx[uid] = (kind, page)
         bot.answer_callback_query(call.id)
         try:
             bot.edit_message_text(resale_list_text(page, kind, uid), chat_id, message_id,
@@ -17015,13 +17026,13 @@ def on_resale_buy(call):
         if photo is not None:
             try:
                 bot.send_photo(chat_id, photo, caption=resale_view_text(lot),
-                               reply_markup=resale_view_markup(lot),
+                               reply_markup=resale_view_markup(lot, uid),
                                parse_mode="HTML")
                 return
             except Exception:
                 pass
         bot.send_message(chat_id, resale_view_text(lot),
-                         reply_markup=resale_view_markup(lot),
+                         reply_markup=resale_view_markup(lot, uid),
                          parse_mode="HTML")
         return
 
