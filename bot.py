@@ -1786,7 +1786,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-29 war617"
+BUILD = "2026-11-29 war618"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16420,8 +16420,22 @@ def on_resale_choose(call):
 
     code = (call.data or "").split(":", 1)[1]
     skin = skin_by_code(code)
+    pet = pet_by_code(code)
+    chouse = next((h for h in CUSTOM_HOUSES if h["code"] == code), None)
 
-    if skin is None or code not in owned_skins(uid):
+    if pet is not None:
+        if not has_pet(uid, code):
+            bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043f\u0435\u0442\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
+            return
+        name = "{} {}".format(pet.get("emoji", ""), pet["name"])
+    elif chouse is not None:
+        if house_owned.get(int(uid)) != code:
+            bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f")
+            return
+        name = "\U0001f3e0 {}".format(chouse["name"])
+    elif skin is not None and code in owned_skins(uid):
+        name = skin["name"]
+    else:
         bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u0441\u043a\u0438\u043d\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
         return
 
@@ -16435,7 +16449,7 @@ def on_resale_choose(call):
     bot.send_message(
         chat_id,
         "\u0417\u0430 \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1.000.000.000.".format(
-            skin["name"]),
+            name),
         reply_markup=shop_back_keyboard(),
     )
 
