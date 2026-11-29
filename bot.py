@@ -1894,7 +1894,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war664"
+BUILD = "2026-11-30 war665"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19330,13 +19330,6 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
         "да" if skin_by_code(skin_now.get(uid)) else "нет", page + 1, pages))
     lines.append("")
     start = page * WARDROBE_PAGE_SIZE
-    for code in items[start:start + WARDROBE_PAGE_SIZE]:
-        skin = skin_by_code(code)
-        if not skin:
-            continue
-        where = ("\u041d\u0430 \u0442\u0435\u0431\u0435" if code == worn
-                 else "\u0412 \u0448\u043a\u0430\u0444\u0443")
-        lines.append("{}: {} {}".format(where, skin["emoji"], skin["name"]))
     if not items:
         lines.append("\u041f\u0443\u0441\u0442\u043e. \u041a\u0443\u043f\u0438 \u043e\u0434\u0435\u0436\u0434\u0443 \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0435.")
 
