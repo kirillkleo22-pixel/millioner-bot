@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war671"
+BUILD = "2026-11-30 war672"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16128,6 +16128,14 @@ def skin_lot(code):
     return None
 
 
+def skin_lot_best(code):
+    """Самый дешёвый лот на эту вещь."""
+    lots = [lot for lot in resale if lot["code"] == code]
+    if not lots:
+        return None
+    return min(lots, key=lambda lot: int(lot["price"]))
+
+
 def my_lot(uid):
     for lot in resale:
         if lot["seller"] == uid:
@@ -16276,7 +16284,7 @@ def clothes_text(uid):
         "",
         "Страница {} из {}".format(shop_page_of(uid) + 1, len(SKINS)),
     ]
-    lot = skin_lot(skin["code"])
+    lot = skin_lot_best(skin["code"])
     if lot:
         lines.append("Этот скин сейчас на рынке за ${}.".format(dotted(lot["price"])))
     elif skin["code"] in owned_skins(uid):
@@ -16295,7 +16303,7 @@ def clothes_markup(uid=None):
     )
     if uid is not None:
         skin = SKINS[shop_page_of(uid)]
-        lot = skin_lot(skin["code"])
+        lot = skin_lot_best(skin["code"])
         if lot is not None:
             mine = int(lot.get("seller", 0) or 0) == int(uid)
             markup.row(types.InlineKeyboardButton(
@@ -16665,9 +16673,10 @@ def on_shop_callback(call):
             )
             return
         if skin_lot(skin["code"]):
-            bot.answer_callback_query(call.id)
-            bot.send_message(chat_id, "\u042d\u0442\u043e\u0442 \u0441\u043a\u0438\u043d \u0441\u0435\u0439\u0447\u0430\u0441 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435.",
-                             reply_markup=shop_back_keyboard())
+            # скин стоит на рынке — просто покупаем его оттуда
+            buy_lot(chat_id, uid, skin["code"], call)
+            edit_clothes(chat_id, message_id, uid,
+                         bool(getattr(call.message, "photo", None)))
             return
         if skin["code"] in owned_skins(uid):
             bot.answer_callback_query(call.id, "\u0423\u0436\u0435 \u0435\u0441\u0442\u044c")
@@ -17169,7 +17178,7 @@ def on_resale_choose(call):
 def buy_lot(chat_id, uid, code, call=None):
     """Купить вещь с рынка прямо из магазина."""
     uid = int(uid)
-    lot = skin_lot(code)
+    lot = skin_lot_best(code)
     skin = skin_by_code(code)
     pet = pet_by_code(code)
 
