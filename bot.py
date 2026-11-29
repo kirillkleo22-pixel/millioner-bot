@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war674"
+BUILD = "2026-11-30 war675"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8570,7 +8570,7 @@ WAR_HP = 100
 WAR_BASE_HP = 500
 WAR_DMG_SCALE = 1
 WAR_DMG_MIN = 50
-WAR_DMG_MAX = 180
+WAR_DMG_MAX = 150
 WAR_WIN_SCORE = 3
 WAR_CITY = "sochi"
 WAR_ITEMS = (("\u041a\u0443\u043b\u0430\u043a", 20), ("\u0411\u0438\u0442\u0430", 30),
