@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import gzip
 import hashlib
 import html
@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war677"
+BUILD = "2026-11-30 war678"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16027,21 +16027,29 @@ def pet_take(uid, code):
         lst.append(str(code))
 
 
+PETS_ON_LIMIT = 2
+
+
 def player_pets(uid):
-    """На игроке — по одному пету на сторону."""
-    stored = wardrobe.get(int(uid), []) if uid is not None else []
+    """На игроке не больше двух петов: один слева, один справа."""
+    if uid is None:
+        return []
+    stored = set(str(code) for code in wardrobe.get(int(uid), []))
     worn = []
-    sides = set()
-    for code in pet_list(uid):
-        pet = pet_by_code(code)
-        if not pet or pet["code"] in stored:
-            continue
-        side = pet.get("side")
-        if side in sides:
-            continue
-        sides.add(side)
-        worn.append(pet)
-    return worn
+    for side in ("left", "right"):
+        for code in pet_list(uid):
+            pet = pet_by_code(code)
+            if not pet or pet.get("side") != side:
+                continue
+            if str(code) in stored or pet["code"] in stored:
+                continue
+            worn.append(pet)
+            break
+    return worn[:PETS_ON_LIMIT]
+
+
+def pet_worn_count(uid):
+    return len(player_pets(uid))
 
 
 def player_pet(uid):
