@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-11-30 war678"
+BUILD = "2026-11-30 war679"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19123,6 +19123,7 @@ def house_by_code(code):
 
 
 HOUSE_SLOT_REL = (0.360, 0.046, 0.641, 0.960)
+PET_WIDTH_FACTOR = 1.16
 house_photo_cache = {}
 
 
@@ -19218,11 +19219,14 @@ def house_compose(code, variant, uid=None):
                         # транспорт стоит за игроком: ростом до плеч
                         height = max(40, int(cut.size[1] * float(pet.get("scale", 1))))
                     else:
-                        height = min(cut.size[1],
-                                     int(cut.size[1] * float(pet.get("scale", 1))),
-                                     int(slot * 0.94 * im_pet.size[1] /
-                                         float(im_pet.size[0])))
-                        height = max(40, height)
+                        # рост как у человечка; ширина ограничена полосой
+                        height = int(cut.size[1] * float(pet.get("scale", 1)))
+                        width_cap = max(40, int(slot * PET_WIDTH_FACTOR))
+                        wide = height * im_pet.size[0] / float(im_pet.size[1])
+                        if wide > width_cap:
+                            height = int(width_cap * im_pet.size[1] /
+                                         float(im_pet.size[0]))
+                        height = max(40, min(height, cut.size[1]))
                     w = max(1, int(im_pet.size[0] * height /
                                     float(im_pet.size[1])))
                     pet_im = im_pet.resize((w, height), Image.LANCZOS)
@@ -19243,7 +19247,7 @@ def house_compose(code, variant, uid=None):
                             px_pos = limit
                     else:
                         # широкие петы (машины) не должны вылезать за кадр
-                        max_w = int(slot * 0.86)
+                        max_w = max(40, int(slot * PET_WIDTH_FACTOR))
                         if max_w > 0 and pet_im.size[0] > max_w:
                             w2 = max(1, max_w)
                             h2 = max(1, int(pet_im.size[1] * w2 /
