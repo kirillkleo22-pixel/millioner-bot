@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war705"
+BUILD = "2026-12-01 war706"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20307,6 +20307,7 @@ def wardrobe_fix_dupes(uid):
 
 
 def house_wardrobe_screen(chat_id, uid, message_id=None):
+    house_step.add(uid)
     wardrobe_fix_dupes(uid)
     stored = wardrobe.get(uid, [])
     items = wardrobe_items(uid)
@@ -20416,13 +20417,14 @@ def on_house(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
-                    and (m.text or "").strip().lower() in ("\U0001f455 \u0448\u043a\u0430\u0444", "\u0448\u043a\u0430\u0444"))
+                    and (m.text or "").strip().lower() in ("\U0001f455 \u0448\u043a\u0430\u0444",
+                                                             "\u0448\u043a\u0430\u0444"))
 def on_house_wardrobe_button(message):
     uid = message.from_user.id
     if not house_owned.get(uid):
         house_catalog_screen(message.chat.id, uid)
         return
+    house_step.add(uid)
     house_wardrobe_screen(message.chat.id, uid)
 
 
