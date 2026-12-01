@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war703"
+BUILD = "2026-12-01 war704"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20275,7 +20275,7 @@ def house_wardrobe_markup(uid, page):
             types.InlineKeyboardButton("{}/{}".format(page + 1, pages),
                                        callback_data="hsk:page:show"),
             types.InlineKeyboardButton("➡️", callback_data="hsk:page:next"))
-    if wardrobe_has_free_slot(uid) and page >= pages - 1:
+    if wardrobe_has_free_slot(uid):
         markup.row(types.InlineKeyboardButton(
             "{} (${})".format(WARDROBE_SLOT_BUTTON,
                               dotted(wardrobe_slot_price(uid))),
