@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war709"
+BUILD = "2026-12-02 war710"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16096,6 +16096,7 @@ def on_adm_skin_give(call):
     if target not in names:
         bot.answer_callback_query(call.id, "Игрок не найден")
         return
+    chat_id = call.message.chat.id
     skin = skin_by_code(code)
     if skin is None:
         bot.answer_callback_query(call.id, "Нет такого скина")
@@ -16126,7 +16127,6 @@ def on_adm_skin_give(call):
     note = adm_give_skin(target, code)
     bot.answer_callback_query(call.id, "Выдан")
     name = "{} {}".format(skin.get("emoji", ""), skin["name"])
-    chat_id = call.message.chat.id
     bot.send_message(
         chat_id,
         "🎁 Выдал {} игроку {}.{}{}".format(
