@@ -1941,7 +1941,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war699"
+BUILD = "2026-12-01 war700"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3328,7 +3328,18 @@ def on_bonus_word(message):
     grant_bonus(message)
 
 
-@bot.message_handler(func=lambda m: (m.text or "").strip().startswith("\U0001f381"))
+def _is_bonus_text(text):
+    raw = (text or "").strip()
+    low = raw.lower()
+    if not raw.startswith("\U0001f381"):
+        return False
+    # не путаем с кнопками админки «🎁 Выдать скин»
+    if "скин" in low:
+        return False
+    return True
+
+
+@bot.message_handler(func=lambda m: _is_bonus_text(m.text))
 def on_bonus_button(message):
     grant_bonus(message)
 
