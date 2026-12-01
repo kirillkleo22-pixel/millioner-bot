@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war687"
+BUILD = "2026-12-01 war688"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3323,12 +3323,19 @@ def donate_shop_caption(page=0):
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
-                "• «выдать» до 50мк в день\n\n").format(
-                    XMAS_PRICE_RUB, VIP_DAYS, VIP_PRICE_RUB)
-    else:
-        body = ("🛒 Пополнение мк\n"
-                "• напиши сумму, покажу сколько это в рублях\n"
+                "• «выдать» до 50мк в день\n\n"
+                "🛒 Пополнение мк\n"
+                "• напиши сумму — покажу, сколько это в рублях\n"
                 "• курс: {}₽ = {}мк\n\n").format(
+                    XMAS_PRICE_RUB, VIP_DAYS, VIP_PRICE_RUB,
+                    donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
+    else:
+        body = ("⭐ Оплата звёздами Telegram\n"
+                "• новогодний набор — {} ⭐\n"
+                "• VIP на {} дней — {} ⭐\n\n"
+                "🛒 Пополнение мк\n"
+                "• курс: {}₽ = {}мк\n\n").format(
+                    XMAS_SET_STARS, VIP_DAYS, VIP_STARS,
                     donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
     return (head + body +
             "Все покупки игровые и не имеют реальной ценности, "
@@ -3342,16 +3349,18 @@ def donate_shop_markup(page=0):
             "🎄 Новогодний набор — {}₽".format(XMAS_PRICE_RUB),
             callback_data="don:xmas"))
         keyboard.row(types.InlineKeyboardButton(
-            "⭐ Набор за {} ⭐".format(XMAS_SET_STARS),
-            callback_data="don:xmasstar"))
-        keyboard.row(types.InlineKeyboardButton(
             "💎 VIP на {} дней — {}₽".format(VIP_DAYS, VIP_PRICE_RUB),
             callback_data="don:vip"))
         keyboard.row(types.InlineKeyboardButton(
-            "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
+            "🛒 Пополнить мк", callback_data="don:buy"))
     else:
         keyboard.row(types.InlineKeyboardButton(
-            "Приобрести", callback_data="don:buy"))
+            "⭐ Набор за {} ⭐".format(XMAS_SET_STARS),
+            callback_data="don:xmasstar"))
+        keyboard.row(types.InlineKeyboardButton(
+            "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
+        keyboard.row(types.InlineKeyboardButton(
+            "🛒 Пополнить мк", callback_data="don:buy"))
     nav = []
     if page > 0:
         nav.append(types.InlineKeyboardButton(
