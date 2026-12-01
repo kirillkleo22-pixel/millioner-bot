@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war704"
+BUILD = "2026-12-01 war705"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19842,24 +19842,14 @@ def house_item_button(code, worn=False):
 
 
 def wardrobe_items(uid):
-    """Все вещи игрока в постоянном порядке: скины, шкаф, петы, фоны."""
+    """Что лежит в шкафу. Надетое сюда не попадает."""
     items = []
-    for code in owned_skins(uid):
-        code = str(code)
-        if skin_by_code(code) and code not in items:
-            items.append(code)
     for code in wardrobe.get(uid, []):
         code = str(code)
         if code in items:
             continue
         if skin_by_code(code) or pet_by_code(code) or bg_by_code(code):
             items.append(code)
-    for pet_code in pet_list(uid):
-        if str(pet_code) not in items:
-            items.append(str(pet_code))
-    for bg_code in bg_owned_list(uid):
-        if bg_code not in items:
-            items.append(bg_code)
     return items
 
 
