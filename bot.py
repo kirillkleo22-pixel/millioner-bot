@@ -1941,7 +1941,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war694"
+BUILD = "2026-12-01 war695"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2375,7 +2375,6 @@ def main_keyboard(uid=None):
                      types.KeyboardButton(AUTO_BUTTON),
                      types.KeyboardButton(donat),
                      types.KeyboardButton(GANG_BUTTON))
-        keyboard.row(types.KeyboardButton(BOSS_BUTTON))
         keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
                      types.KeyboardButton(HELP_BUTTON),
                      types.KeyboardButton("\U0001f3c6"),
@@ -2391,7 +2390,6 @@ def main_keyboard(uid=None):
         types.KeyboardButton(donat),
         types.KeyboardButton("\u041a\u0430\u0437\u0438\u043d\u043e"),
     )
-    keyboard.row(types.KeyboardButton(BOSS_BUTTON))
     keyboard.row(
         types.KeyboardButton(REFRESH_BUTTON),
         types.KeyboardButton(HELP_BUTTON),
@@ -4543,8 +4541,10 @@ def boss_board_markup():
     return keyboard
 
 
-def boss_board_update(chat_id):
+def boss_board_update(chat_id, seed_id=None):
     """Одно сообщение боя на чат: не шлём новое, а правим старое."""
+    if seed_id and int(chat_id) not in boss_board:
+        boss_board[int(chat_id)] = int(seed_id)
     text = boss_board_text()
     mid = boss_board.get(int(chat_id))
     if mid:
@@ -4657,14 +4657,13 @@ def boss_top_text():
     return "\n".join(lines)
 
 
-@bot.message_handler(func=lambda m: (m.text or "").strip() == BOSS_BUTTON)
-def on_boss_button(message):
-    uid = message.from_user.id
-    if uid not in names:
-        bot.send_message(message.chat.id,
-                         "Сначала напиши имя в личку боту, чтобы играть.")
-        return
-    send_boss_screen(message.chat.id, uid)
+@bot.message_handler(func=lambda m: in_group(m)
+                    and (m.text or "").strip().lower().split("@")[0]
+                    in ("босс", "/босс", "снеговик", "/снеговик"))
+def on_boss_chat(message):
+    """Босс живёт только в чатах: пишем «босс» — появляется бой."""
+    boss_check_time()
+    boss_board_update(message.chat.id)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("boss:"))
@@ -4685,7 +4684,6 @@ def on_boss_callback(call):
             return
         dmg, snow, killed, bonus = res
         bot.answer_callback_query(call.id, "Урон {}. +{} ❄️".format(dmg, snow))
-        boss_board_update(chat_id)
         if killed:
             killed_text = ("☃️ <b>Снеговик повержен!</b>\n\n"
                            "Новый придёт через {}.".format(
@@ -4696,7 +4694,7 @@ def on_boss_callback(call):
                     killed_text += "\n{} — +{} ❄️".format(
                         name_link(buid), amount)
             bot.send_message(chat_id, killed_text, parse_mode="HTML")
-        send_boss_screen(chat_id, uid, message_id)
+        boss_board_update(chat_id, message_id)
         return
 
     if action == "case":
@@ -4710,7 +4708,7 @@ def on_boss_callback(call):
             "🎁 <b>Снежный кейс открыт</b>\n\n{}\n\n"
             "Снежинок осталось: <b>{}</b> ❄️".format(result, snow_get(uid)),
             parse_mode="HTML")
-        send_boss_screen(chat_id, uid, message_id)
+        boss_board_update(chat_id, message_id)
         return
 
     if action == "top":
