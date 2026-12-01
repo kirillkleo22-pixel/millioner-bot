@@ -672,6 +672,7 @@ boss_state = {"hp": BOSS_HP_MAX, "max": BOSS_HP_MAX,
               "respawn": 0, "top": {}}
 boss_hits = {}
 snowflakes = {}
+boss_board = {}
 territories_sale_closed = 0
 lot_id = 0
 shop_active = {}
@@ -1940,7 +1941,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war693"
+BUILD = "2026-12-01 war694"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4508,6 +4509,61 @@ def send_boss_screen(chat_id, uid, message_id=None):
                      parse_mode="HTML")
 
 
+def boss_board_text():
+    hp, mx = boss_fill()
+    lines = ["⚔️ Бой со Снеговиком", ""]
+    if hp <= 0:
+        lines.append("☃️ Босс повержен! Новый придёт через {}.".format(
+            boss_wait_text()))
+    else:
+        lines.append("HP: <b>${}</b> из <b>${}</b>".format(dotted(hp), dotted(mx)))
+        lines.append("<code>{}</code>".format(boss_bar()))
+    top = boss_state.get("top") or {}
+    rows = []
+    for k, v in top.items():
+        try:
+            rows.append((int(k), int(v)))
+        except Exception:
+            continue
+    rows.sort(key=lambda kv: -kv[1])
+    if rows:
+        lines.append("")
+        lines.append("🏆 Кто бьёт:")
+        for i, (uid, dmg) in enumerate(rows[:3], 1):
+            lines.append("{}. {} — <b>${}</b>".format(i, name_link(uid), dotted(dmg)))
+    lines.append("")
+    lines.append("Удар раз в минуту. За 1000 урона — 1 ❄️.")
+    return "\n".join(lines)
+
+
+def boss_board_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "⚔️ Ударить", callback_data="boss:hit"))
+    return keyboard
+
+
+def boss_board_update(chat_id):
+    """Одно сообщение боя на чат: не шлём новое, а правим старое."""
+    text = boss_board_text()
+    mid = boss_board.get(int(chat_id))
+    if mid:
+        try:
+            bot.edit_message_text(text, chat_id, mid,
+                                  reply_markup=boss_board_markup(),
+                                  parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    try:
+        sent = bot.send_message(chat_id, text,
+                                reply_markup=boss_board_markup(),
+                                parse_mode="HTML")
+        boss_board[int(chat_id)] = int(getattr(sent, "message_id", 0) or 0)
+    except Exception:
+        pass
+
+
 def boss_hit_player(uid):
     boss_check_time()
     if not boss_alive():
@@ -4629,13 +4685,7 @@ def on_boss_callback(call):
             return
         dmg, snow, killed, bonus = res
         bot.answer_callback_query(call.id, "Урон {}. +{} ❄️".format(dmg, snow))
-        text = ("❄️ {} бьёт снеговика!\n\n"
-                "Урон: <b>{}</b>\n"
-                "Снежинки: <b>+{}</b> ❄️\n"
-                "Осталось HP: <b>${}</b>").format(
-                    name_link(uid), dotted(dmg), snow,
-                    dotted(int(boss_state.get("hp", 0))))
-        bot.send_message(chat_id, text, parse_mode="HTML")
+        boss_board_update(chat_id)
         if killed:
             killed_text = ("☃️ <b>Снеговик повержен!</b>\n\n"
                            "Новый придёт через {}.".format(
