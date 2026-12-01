@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war686"
+BUILD = "2026-12-01 war687"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3611,6 +3611,9 @@ def donate_screen(message):
     donate_step[uid] = "screen"
     now = datetime.now(MSK)
 
+    bot.send_message(chat_id, "\u041d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb, \u0447\u0442\u043e\u0431\u044b \u0432\u044b\u0439\u0442\u0438 \u0432 \u043c\u0435\u043d\u044e.",
+                     reply_markup=donate_back_keyboard())
+
     if bonus_ready(uid, now):
         photo = donate_bonus_photo()
         caption = ("\U0001f381 \u0421\u043e\u0431\u0438\u0440\u0430\u0439 \u0431\u043e\u043d\u0443\u0441 \u043a\u0430\u0436\u0434\u044b\u0439 \u0434\u0435\u043d\u044c\n\n"
@@ -3654,8 +3657,6 @@ def donate_screen(message):
                                      reply_markup=donate_shop_markup())
     donate_track(uid, chat_id, sent_shop)
 
-    bot.send_message(chat_id, "\u041d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb, \u0447\u0442\u043e\u0431\u044b \u0432\u044b\u0439\u0442\u0438 \u0432 \u043c\u0435\u043d\u044e.",
-                     reply_markup=donate_back_keyboard())
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and is_donate_button(m.text))
