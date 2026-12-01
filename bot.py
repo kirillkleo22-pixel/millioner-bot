@@ -1895,7 +1895,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war689"
+BUILD = "2026-12-01 war690"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3310,7 +3310,7 @@ def donate_bonus_markup():
     return keyboard
 
 
-DONATE_PAGES = 2
+DONATE_PAGES = 3
 
 
 def donate_shop_caption(page=0):
@@ -3320,29 +3320,33 @@ def donate_shop_caption(page=0):
                 "• скин «дед мороз», защита 600\n"
                 "• два пингвина в подарок\n"
                 "• новогодний фон в меню\n\n"
-                "💎 VIP на {} дней — {}₽\n"
+                "Оплата картой или звёздами Telegram.\n\n").format(
+                    XMAS_PRICE_RUB)
+    elif page == 1:
+        body = ("💎 VIP на {} дней — {}₽\n"
                 "• бейдж 💎 рядом с ником\n"
                 "• бонус дня ×1,5\n"
                 "• бизнес приносит ×3\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
-                "• «выдать» до 50мк в день\n\n"
-                "🛒 Пополнение мк\n"
+                "• «выдать» до 50мк в день\n\n").format(
+                    VIP_DAYS, VIP_PRICE_RUB)
+    else:
+        body = ("🛒 Пополнение мк\n"
                 "• напиши сумму — покажу, сколько это в рублях\n"
                 "• курс: {}₽ = {}мк\n\n").format(
-                    XMAS_PRICE_RUB, VIP_DAYS, VIP_PRICE_RUB,
-                    donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
-    else:
-        body = ("⭐ Оплата звёздами Telegram\n"
-                "• новогодний набор — {} ⭐\n"
-                "• VIP на {} дней — {} ⭐\n\n"
-                "🛒 Пополнение мк\n"
-                "• курс: {}₽ = {}мк\n\n").format(
-                    XMAS_SET_STARS, VIP_DAYS, VIP_STARS,
                     donate_rubles(DONATE_RATE_DM), DONATE_RATE_DM)
     return (head + body +
             "Все покупки игровые и не имеют реальной ценности, "
             "обмену и возврату не подлежат.")
+
+
+def donate_page_photo(page=0):
+    if page == 0:
+        return io.BytesIO(base64.b64decode(DONATE_XMAS_IMAGE_B64))
+    if page == 1:
+        return io.BytesIO(base64.b64decode(DONATE_SHOP_IMAGE_B64))
+    return io.BytesIO(base64.b64decode(DONATE_MK_IMAGE_B64))
 
 
 def donate_shop_markup(page=0):
@@ -3352,16 +3356,16 @@ def donate_shop_markup(page=0):
             "🎄 Новогодний набор — {}₽".format(XMAS_PRICE_RUB),
             callback_data="don:xmas"))
         keyboard.row(types.InlineKeyboardButton(
+            "⭐ Набор за {} ⭐".format(XMAS_SET_STARS),
+            callback_data="don:xmasstar"))
+    elif page == 1:
+        keyboard.row(types.InlineKeyboardButton(
             "💎 VIP на {} дней — {}₽".format(VIP_DAYS, VIP_PRICE_RUB),
             callback_data="don:vip"))
         keyboard.row(types.InlineKeyboardButton(
-            "🛒 Пополнить мк", callback_data="don:buy"))
+            "⭐ VIP за {} ⭐".format(VIP_STARS),
+            callback_data="don:vipstar"))
     else:
-        keyboard.row(types.InlineKeyboardButton(
-            "⭐ Набор за {} ⭐".format(XMAS_SET_STARS),
-            callback_data="don:xmasstar"))
-        keyboard.row(types.InlineKeyboardButton(
-            "⭐ VIP за {} ⭐".format(VIP_STARS), callback_data="don:vipstar"))
         keyboard.row(types.InlineKeyboardButton(
             "🛒 Пополнить мк", callback_data="don:buy"))
     nav = []
@@ -3659,7 +3663,7 @@ def donate_screen(message):
     shop_caption = donate_shop_caption(0)
     sent_shop = None
     try:
-        sent_shop = bot.send_photo(chat_id, donate_shop_photo(),
+        sent_shop = bot.send_photo(chat_id, donate_page_photo(0),
                                    caption=shop_caption,
                                    reply_markup=donate_shop_markup(0))
     except Exception as err:
@@ -3846,7 +3850,7 @@ def on_donate_action(call):
             page = 0
         page = max(0, min(DONATE_PAGES - 1, page))
         bot.answer_callback_query(call.id)
-        picture = donate_mk_photo() if page == 1 else donate_shop_photo()
+        picture = donate_page_photo(page)
         try:
             bot.edit_message_media(
                 types.InputMediaPhoto(
@@ -3864,8 +3868,7 @@ def on_donate_action(call):
                     parse_mode="HTML")
             except Exception:
                 sent = bot.send_photo(
-                    chat_id, donate_mk_photo() if page == 1
-                    else donate_shop_photo(),
+                    chat_id, donate_page_photo(page),
                     caption=donate_shop_caption(page),
                     reply_markup=donate_shop_markup(page))
                 donate_track(uid, chat_id, sent)
