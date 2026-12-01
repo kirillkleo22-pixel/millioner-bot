@@ -658,6 +658,20 @@ resale = []
 resale_kind = {}
 resale_origin = {}
 resale_view_ctx = {}
+
+# ---------- новогодний ивент: босс, снежинки, кейс ----------
+
+BOSS_BUTTON = "❄️ Босс"
+BOSS_HP_MAX = 1_000_000
+BOSS_COOLDOWN = 60
+BOSS_RESPAWN_SEC = 3 * 3600
+CASE_SNOW_PRICE = 25
+SNOW_PER_DAMAGE = 1000
+
+boss_state = {"hp": BOSS_HP_MAX, "max": BOSS_HP_MAX,
+              "respawn": 0, "top": {}}
+boss_hits = {}
+snowflakes = {}
 territories_sale_closed = 0
 lot_id = 0
 shop_active = {}
@@ -1286,6 +1300,28 @@ def load_data():
             entry["id"] = lot_id
         seen_ids.add(entry["id"])
 
+    global snowflakes, boss_state, boss_hits
+    for k, v in (data.get("snowflakes") or {}).items():
+        try:
+            snowflakes[int(k)] = int(v)
+        except Exception:
+            continue
+    for k, v in (data.get("boss_hits") or {}).items():
+        try:
+            boss_hits[int(k)] = int(v)
+        except Exception:
+            continue
+    _boss = data.get("boss") or {}
+    if _boss:
+        boss_state["max"] = int(_boss.get("max", BOSS_HP_MAX)) or BOSS_HP_MAX
+        boss_state["hp"] = int(_boss.get("hp", BOSS_HP_MAX))
+        boss_state["respawn"] = int(_boss.get("respawn", 0))
+        boss_state["top"] = {str(k): int(v) for k, v in
+                             (_boss.get("top") or {}).items()}
+    if boss_state["hp"] <= 0 and int(boss_state.get("respawn", 0)) <= int(time.time()):
+        boss_state["hp"] = boss_state["max"]
+        boss_state["top"] = {}
+
     global mlk_price, mlk_dir, mlk_day, mlk_history
     mlk_price = int(data.get("mlk_price", 0))
     if mlk_price < 1:
@@ -1447,6 +1483,15 @@ def save_data():
                            "unpin_day": str(item.get("unpin_day", "") or "")}
                 for cid, item in wheel_day.items()},
             "mlk_price": mlk_price,
+            "snowflakes": {str(k): int(v) for k, v in
+                           (globals().get("snowflakes") or {}).items()},
+            "boss": {"hp": int((globals().get("boss_state") or {}).get("hp", 0)),
+                     "max": int((globals().get("boss_state") or {}).get("max", 0)),
+                     "respawn": int((globals().get("boss_state") or {}).get("respawn", 0)),
+                     "top": {str(k): int(v) for k, v in
+                             ((globals().get("boss_state") or {}).get("top") or {}).items()}},
+            "boss_hits": {str(k): int(v) for k, v in
+                          (globals().get("boss_hits") or {}).items()},
             "mlk_dir": mlk_dir,
             "mlk_day": mlk_day,
             "mlk_history": mlk_history,
@@ -1895,7 +1940,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war692"
+BUILD = "2026-12-01 war693"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2329,6 +2374,7 @@ def main_keyboard(uid=None):
                      types.KeyboardButton(AUTO_BUTTON),
                      types.KeyboardButton(donat),
                      types.KeyboardButton(GANG_BUTTON))
+        keyboard.row(types.KeyboardButton(BOSS_BUTTON))
         keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
                      types.KeyboardButton(HELP_BUTTON),
                      types.KeyboardButton("\U0001f3c6"),
@@ -2344,6 +2390,7 @@ def main_keyboard(uid=None):
         types.KeyboardButton(donat),
         types.KeyboardButton("\u041a\u0430\u0437\u0438\u043d\u043e"),
     )
+    keyboard.row(types.KeyboardButton(BOSS_BUTTON))
     keyboard.row(
         types.KeyboardButton(REFRESH_BUTTON),
         types.KeyboardButton(HELP_BUTTON),
@@ -4357,6 +4404,271 @@ def cmd_xmas(message):
             reply_markup=main_keyboard(target))
     except Exception:
         pass
+
+
+def snow_get(uid):
+    if uid is None:
+        return 0
+    return int((globals().get("snowflakes") or {}).get(int(uid), 0))
+
+
+def snow_add(uid, amount):
+    uid = int(uid)
+    snowflakes[uid] = snow_get(uid) + int(amount)
+    return snowflakes[uid]
+
+
+def boss_fill():
+    hp = max(0, int((globals().get("boss_state") or {}).get("hp", 0)))
+    mx = max(1, int((globals().get("boss_state") or {}).get("max", BOSS_HP_MAX)))
+    return hp, mx
+
+
+def boss_alive():
+    return int((globals().get("boss_state") or {}).get("hp", 0)) > 0
+
+
+def boss_check_time():
+    """Поднимает босса, если время респавна прошло."""
+    if boss_alive():
+        return False
+    if int(time.time()) >= int(boss_state.get("respawn", 0)):
+        boss_state["hp"] = boss_state.get("max", BOSS_HP_MAX)
+        boss_state["respawn"] = 0
+        boss_state["top"] = {}
+        save_data()
+        return True
+    return False
+
+
+def boss_bar():
+    hp, mx = boss_fill()
+    n = 12
+    filled = int(round(hp / float(mx) * n))
+    return "█" * filled + "░" * (n - filled)
+
+
+def boss_wait_text():
+    left = int(boss_state.get("respawn", 0)) - int(time.time())
+    if left <= 0:
+        return "меньше минуты"
+    minutes = left // 60
+    hours = minutes // 60
+    if hours:
+        return "{} ч {} мин".format(hours, minutes % 60)
+    return "{} мин".format(max(1, minutes))
+
+
+def boss_text(uid):
+    boss_check_time()
+    lines = ["❄️ Новогодний босс — Снеговик", ""]
+    if boss_alive():
+        hp, mx = boss_fill()
+        lines.append("HP: <b>${}</b> из <b>${}</b>".format(dotted(hp), dotted(mx)))
+        lines.append("<code>{}</code>".format(boss_bar()))
+        lines.append("")
+        lines.append("Твоя атака: <b>{}</b>".format(int(player_attack(uid) or 0)))
+        lines.append("Снежинок у тебя: <b>{}</b> ❄️".format(snow_get(uid)))
+        lines.append("")
+        lines.append("Бей босса — за каждые 1000 урона падает 1 снежинка. "
+                     "Удар раз в минуту.")
+    else:
+        lines.append("Босс повержен! Новый придёт через {}.".format(boss_wait_text()))
+        lines.append("")
+        lines.append("Снежинок у тебя: <b>{}</b> ❄️".format(snow_get(uid)))
+    lines.append("")
+    lines.append("🎁 Снежный кейс стоит <b>{}</b> ❄️.".format(CASE_SNOW_PRICE))
+    return "\n".join(lines)
+
+
+def boss_markup(uid=None):
+    keyboard = types.InlineKeyboardMarkup()
+    if boss_alive():
+        keyboard.row(types.InlineKeyboardButton(
+            "⚔️ Ударить босса", callback_data="boss:hit"))
+    keyboard.row(types.InlineKeyboardButton(
+        "🎁 Снежный кейс — {} ❄️".format(CASE_SNOW_PRICE),
+        callback_data="boss:case"))
+    keyboard.row(types.InlineKeyboardButton(
+        "🏆 Топ урона", callback_data="boss:top"))
+    return keyboard
+
+
+def send_boss_screen(chat_id, uid, message_id=None):
+    text = boss_text(uid)
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id,
+                                  reply_markup=boss_markup(uid),
+                                  parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, reply_markup=boss_markup(uid),
+                     parse_mode="HTML")
+
+
+def boss_hit_player(uid):
+    boss_check_time()
+    if not boss_alive():
+        return None, "Босс повержен. Новый придёт через {}.".format(boss_wait_text())
+    now = int(time.time())
+    last = int(boss_hits.get(int(uid), 0))
+    if now - last < BOSS_COOLDOWN:
+        return None, "Рано! Следующий удар через {} сек.".format(
+            BOSS_COOLDOWN - (now - last))
+    dmg = max(150, int(player_attack(uid) or 0))
+    boss_hits[int(uid)] = now
+    hp = int(boss_state["hp"])
+    killed = dmg >= hp
+    boss_state["hp"] = max(0, hp - dmg)
+    snow = max(1, dmg // SNOW_PER_DAMAGE)
+    snow_add(uid, snow)
+    top = boss_state.setdefault("top", {})
+    key = str(int(uid))
+    top[key] = int(top.get(key, 0)) + dmg
+
+    bonus = []
+    if boss_state["hp"] <= 0:
+        ranked = sorted(top.items(), key=lambda kv: -int(kv[1]))[:3]
+        rewards = (500, 300, 150)
+        for i, (k, _v) in enumerate(ranked):
+            try:
+                tuid = int(k)
+            except Exception:
+                continue
+            snow_add(tuid, rewards[i])
+            bonus.append((tuid, rewards[i]))
+        boss_state["respawn"] = now + BOSS_RESPAWN_SEC
+    save_data()
+    return (dmg, snow, killed, bonus), None
+
+
+def snow_case_open(uid):
+    uid = int(uid)
+    if snow_get(uid) < CASE_SNOW_PRICE:
+        return None, "Нужно {} ❄️, а у тебя {}.".format(CASE_SNOW_PRICE,
+                                                       snow_get(uid))
+    snowflakes[uid] = snow_get(uid) - CASE_SNOW_PRICE
+    roll = random.random()
+    if roll < 0.10:
+        codes = [c for c in ("sngl", "sngv") if pet_count(uid, c) == 0]
+        if not codes:
+            value = random.randint(200 * 10 ** 6, 2 * 10 ** 9)
+            balances[uid] = int(balances.get(uid, 0)) + value
+            result = "💰 ${} (снеговики у тебя уже есть)".format(dotted(value))
+        else:
+            code = random.choice(codes)
+            pet = pet_by_code(code)
+            side_free = pet_side_taken(uid, pet.get("side")) is None
+            inst = pet_instance_code(uid, code)
+            pet_take(uid, inst)
+            if side_free:
+                wear_mark(uid, inst)
+            elif pet_slots_free(uid) > 0:
+                wardrobe.setdefault(uid, []).append(inst)
+            result = "⛄ Снеговик (450 атаки)"
+    elif roll < 0.45:
+        value = random.randint(50 * 10 ** 6, 2 * 10 ** 9)
+        balances[uid] = int(balances.get(uid, 0)) + value
+        result = "💰 ${}".format(dotted(value))
+    elif roll < 0.85:
+        amount = random.randint(8, 20)
+        snow_add(uid, amount)
+        result = "❄️ {} снежинок обратно".format(amount)
+    else:
+        value = random.randint(5 * 10 ** 6, 40 * 10 ** 6)
+        balances[uid] = int(balances.get(uid, 0)) + value
+        result = "💰 ${}".format(dotted(value))
+    save_data()
+    return result, None
+
+
+def boss_top_text():
+    top = boss_state.get("top") or {}
+    rows = []
+    for k, v in top.items():
+        try:
+            rows.append((int(k), int(v)))
+        except Exception:
+            continue
+    rows.sort(key=lambda kv: -kv[1])
+    lines = ["🏆 Топ урона по боссу", ""]
+    if not rows:
+        lines.append("Пока никто не бил.")
+    for i, (uid, dmg) in enumerate(rows[:10], 1):
+        lines.append("{}. {} — <b>${}</b>".format(i, name_link(uid), dotted(dmg)))
+    return "\n".join(lines)
+
+
+@bot.message_handler(func=lambda m: (m.text or "").strip() == BOSS_BUTTON)
+def on_boss_button(message):
+    uid = message.from_user.id
+    if uid not in names:
+        bot.send_message(message.chat.id,
+                         "Сначала напиши имя в личку боту, чтобы играть.")
+        return
+    send_boss_screen(message.chat.id, uid)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("boss:"))
+def on_boss_callback(call):
+    uid = call.from_user.id
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+    action = (call.data or "").split(":", 1)[1]
+
+    if uid not in names:
+        bot.answer_callback_query(call.id, "Сначала напиши имя в личку боту")
+        return
+
+    if action == "hit":
+        res, err = boss_hit_player(uid)
+        if err:
+            bot.answer_callback_query(call.id, err, show_alert=True)
+            return
+        dmg, snow, killed, bonus = res
+        bot.answer_callback_query(call.id, "Урон {}. +{} ❄️".format(dmg, snow))
+        text = ("❄️ {} бьёт снеговика!\n\n"
+                "Урон: <b>{}</b>\n"
+                "Снежинки: <b>+{}</b> ❄️\n"
+                "Осталось HP: <b>${}</b>").format(
+                    name_link(uid), dotted(dmg), snow,
+                    dotted(int(boss_state.get("hp", 0))))
+        bot.send_message(chat_id, text, parse_mode="HTML")
+        if killed:
+            killed_text = ("☃️ <b>Снеговик повержен!</b>\n\n"
+                           "Новый придёт через {}.".format(
+                               "3 часа"))
+            if bonus:
+                killed_text += "\n\n🏆 Бонусы за урон:"
+                for buid, amount in bonus:
+                    killed_text += "\n{} — +{} ❄️".format(
+                        name_link(buid), amount)
+            bot.send_message(chat_id, killed_text, parse_mode="HTML")
+        send_boss_screen(chat_id, uid, message_id)
+        return
+
+    if action == "case":
+        result, err = snow_case_open(uid)
+        if err:
+            bot.answer_callback_query(call.id, err, show_alert=True)
+            return
+        bot.answer_callback_query(call.id, "Кейс открыт!")
+        bot.send_message(
+            chat_id,
+            "🎁 <b>Снежный кейс открыт</b>\n\n{}\n\n"
+            "Снежинок осталось: <b>{}</b> ❄️".format(result, snow_get(uid)),
+            parse_mode="HTML")
+        send_boss_screen(chat_id, uid, message_id)
+        return
+
+    if action == "top":
+        bot.answer_callback_query(call.id)
+        bot.send_message(chat_id, boss_top_text(), parse_mode="HTML")
+        return
+
+    bot.answer_callback_query(call.id)
 
 
 @bot.message_handler(commands=['top'])
