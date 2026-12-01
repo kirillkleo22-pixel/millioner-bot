@@ -697,6 +697,8 @@ wardrobe_slots = {}
 wardrobe_page = {}
 wardrobe_msg = {}
 wear_order = {}
+bg_owned = {}
+bg_now = {}
 WARDROBE_PAGE_SIZE = 7
 WARDROBE_BASE_SLOTS = 5
 WARDROBE_MAX_SLOTS = 20
@@ -958,6 +960,15 @@ def load_data():
             wardrobe_slots[int(uid)] = int(extra)
         except Exception:
             continue
+    for uid, codes in data.get("bg_owned", {}).items():
+        bg_owned[int(uid)] = [str(code) for code in codes]
+    for uid, code in data.get("bg_now", {}).items():
+        bg_now[int(uid)] = str(code)
+    for uid, codes in list(skins_owned.items()):
+        if str(XMAS_CODE) in [str(c) for c in codes]:
+            if "bgxmas" not in bg_owned.get(int(uid), []):
+                bg_owned.setdefault(int(uid), []).append("bgxmas")
+                bg_now.setdefault(int(uid), "bgxmas")
 
     # один надетый сет: остальное убираем в шкаф
     for uid, codes in list(skins_owned.items()):
@@ -1425,6 +1436,8 @@ def save_data():
             "one_shot": sorted(one_shot),
             "wardrobe": {str(k): list(v) for k, v in wardrobe.items()},
             "wardrobe_slots": {str(k): int(v) for k, v in wardrobe_slots.items()},
+            "bg_owned": {str(k): list(v) for k, v in bg_owned.items()},
+            "bg_now": {str(k): v for k, v in bg_now.items()},
             "business_owned": {
                 str(k): {code: {"stock": item["stock"],
                                 "ts": item["ts"],
@@ -1941,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war701"
+BUILD = "2026-12-01 war702"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3943,8 +3956,7 @@ def on_donate_action(call):
             sent = bot.send_message(
                 chat_id,
                 "🎄 У тебя уже есть новогодний набор\n\n"
-                "Скин «дед мороз» надет, пингвины у тебя, "
-                "а в меню снежная ночь.")
+                "Скин «дед мороз», два пингвина и фон — всё в шкафу.")
             donate_track(uid, chat_id, sent)
             return
         text = ("🎄 Новогодний набор — {}₽\n\n"
@@ -4294,7 +4306,9 @@ def on_donate_stars_paid(message):
                 "🎄 Новогодний набор твой!\n\n"
                 "• скин «дед мороз», защита 600\n"
                 "• два пингвина\n"
-                "• новогодний фон в меню",
+                "• новогодний фон\n\n"
+                "Скин и петы лежат в шкафу — надевай по отдельности.\n"
+                "Фон уже включён.",
                 reply_markup=main_keyboard(uid))
         except Exception as err:
             print("XMAS USER MSG FAIL: {}: {}".format(type(err).__name__, err),
@@ -16086,6 +16100,25 @@ def on_adm_skin_give(call):
     if skin is None:
         bot.answer_callback_query(call.id, "Нет такого скина")
         return
+    if str(code) == XMAS_CODE:
+        xmas_grant(target, with_money=False)
+        bot.answer_callback_query(call.id, "Выдан набор")
+        bot.send_message(
+            chat_id,
+            "🎄 Выдал новогодний набор игроку {}.\n"
+            "Отдельно: скин «дед мороз», фон и два пета — всё лежит "
+            "у него в шкафу.".format(name_soft_link(target)),
+            reply_markup=adm_keyboard(), parse_mode="HTML")
+        try:
+            bot.send_message(
+                target,
+                "🎄 Вам выдали новогодний набор: скин «дед мороз», фон и два пета. "
+                "Всё разложено в шкафу — надевай по отдельности.")
+        except Exception:
+            pass
+        send_adm_giveskins(chat_id, owner, target)
+        return
+
     if str(code) in adm_owned_skin_codes(target):
         bot.answer_callback_query(call.id, "Уже есть")
         return
@@ -16560,10 +16593,10 @@ PETS = [
 PETS += [
     {"code": "sngl", "name": "\u0421\u043d\u0435\u0433\u043e\u0432\u0438\u043a",
      "price": 750 * 10 ** 9, "attack": 450, "emoji": "\u26c4",
-     "side": "left", "shop": True, "scale": 0.85, "custom_resale": True},
+     "side": "left", "shop": True, "scale": 0.95, "custom_resale": True},
     {"code": "sngv", "name": "\u0421\u043d\u0435\u0433\u043e\u0432\u0438\u043a",
      "price": 750 * 10 ** 9, "attack": 450, "emoji": "\u26c4",
-     "side": "right", "shop": True, "scale": 0.85, "custom_resale": True},
+     "side": "right", "shop": True, "scale": 0.95, "custom_resale": True},
 ]
 
 PET_CUT_B64 = {
@@ -16773,29 +16806,76 @@ def xmas_owned(uid):
         return False
 
 
-def xmas_grant(uid):
-    """Новогодний набор: скин дед мороз, два пингвина, фон и деньги."""
+BACKGROUNDS = [
+    {"code": "bgxmas", "name": "новогодний фон", "emoji": "\U0001f384",
+     "image": "menu|xmas"},
+]
+
+
+def bg_by_code(code):
+    code = str(code or "")
+    for item in BACKGROUNDS:
+        if item["code"] == code:
+            return item
+    return None
+
+
+def bg_owned_list(uid):
+    return bg_owned.setdefault(int(uid), [])
+
+
+def bg_now_code(uid):
+    if uid is None:
+        return None
+    code = bg_now.get(int(uid))
+    return code if bg_by_code(code) else None
+
+
+def bg_wear(uid, code):
+    if not bg_by_code(code):
+        return False
+    bg_now[int(uid)] = str(code)
+    return True
+
+
+def wardrobe_ensure_capacity(uid):
+    """Даёт столько слотов, сколько нужно, чтобы всё влезло в шкаф."""
     uid = int(uid)
+    while pet_slots_used(uid) > wardrobe_capacity(uid):
+        wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
+    save_data()
+
+
+def xmas_grant(uid, with_money=True):
+    """Новогодний набор: скин, два пета и фон — каждый предмет отдельно."""
+    uid = int(uid)
+    stored = wardrobe.setdefault(uid, [])
+    gained = []
     if not xmas_owned(uid):
         owned_skins(uid).append(XMAS_CODE)
-    balances[uid] = int(balances.get(uid, 0)) + XMAS_MONEY
-    try:
-        _, note = skin_purchase_note(uid, XMAS_CODE)
-    except Exception:
-        note = None
+        gained.append(XMAS_CODE)
     for code in ("pgnl", "pgnr"):
-        pet = pet_by_code(code)
-        if pet is None:
+        if pet_by_code(code) is None or pet_count(uid, code) > 0:
             continue
-        side_free = pet_side_taken(uid, pet.get("side")) is None
         inst = pet_instance_code(uid, code)
         pet_take(uid, inst)
-        if side_free:
-            wear_mark(uid, inst)
-        elif pet_slots_free(uid) > 0:
-            wardrobe.setdefault(uid, []).append(inst)
+        gained.append(inst)
+    old_bg = bg_now_code(uid)
+    if "bgxmas" not in bg_owned_list(uid):
+        bg_owned_list(uid).append("bgxmas")
+    if old_bg and old_bg != "bgxmas" and old_bg not in stored:
+        stored.append(old_bg)
+    if "bgxmas" in stored:
+        stored.remove("bgxmas")
+    bg_wear(uid, "bgxmas")
+    for code in gained:
+        if code not in stored:
+            stored.append(code)
+    wardrobe_ensure_capacity(uid)
+    if with_money:
+        balances[uid] = int(balances.get(uid, 0)) + XMAS_MONEY
     save_data()
-    return note
+    return gained
 
 
 def skin_lot(code):
@@ -19718,8 +19798,7 @@ WARDROBE_SLOT_BUTTON = "+ 1 \u0441\u043b\u043e\u0442"
 
 
 def wardrobe_capacity(uid):
-    return min(WARDROBE_MAX_SLOTS,
-               WARDROBE_BASE_SLOTS + int(wardrobe_slots.get(int(uid), 0)))
+    return WARDROBE_BASE_SLOTS + int(wardrobe_slots.get(int(uid), 0))
 
 
 def wardrobe_has_free_slot(uid):
@@ -19735,8 +19814,10 @@ def wardrobe_slot_label(uid):
 
 
 def item_worn(uid, code):
-    """Надето ли на игрока: скин в skin_now или пет не лежит в шкафу."""
+    """Надето ли на игрока: скин в skin_now, пет не в шкафу, фон включён."""
     code = str(code)
+    if bg_by_code(code):
+        return bg_now_code(uid) == code
     if skin_by_code(code):
         return skin_now.get(int(uid)) == code
     if pet_by_code(code):
@@ -19745,6 +19826,10 @@ def item_worn(uid, code):
 
 
 def house_item_button(code, worn=False):
+    bg = bg_by_code(code)
+    if bg is not None:
+        return "{} {} {}".format(ITEM_ICON_WORN if worn else ITEM_ICON_STORED,
+                                 bg["emoji"], bg["name"])
     pet = pet_by_code(code)
     if pet is not None:
         return "{} {} {}".format(ITEM_ICON_WORN if worn else ITEM_ICON_STORED,
@@ -19765,6 +19850,9 @@ def wardrobe_items(uid):
     for pet_code in pet_list(uid):
         if pet_code not in items:
             items.append(pet_code)
+    for bg_code in bg_owned_list(uid):
+        if bg_code not in items:
+            items.append(bg_code)
     # Надетое сверху, свеженадетое — самым первым
     recent = wear_order.get(int(uid), [])
 
@@ -19777,7 +19865,11 @@ def wardrobe_items(uid):
             return (0, 98)
 
     items.sort(key=sort_key)
-    return items
+    seen = []
+    for item_code in items:
+        if item_code not in seen:
+            seen.append(item_code)
+    return seen
 
 
 def wardrobe_pages(uid):
@@ -19884,14 +19976,17 @@ def menu_scene_photo(uid):
 
 def house_compose(code, variant, uid=None):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
-    key = "{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)))
+    key = "{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
+                               bg_now_code(uid) or "")
     if key in house_photo_cache:
         return io.BytesIO(house_photo_cache[key])
     if not GANG_PIL:
         return None
     bg_key = "{}|empty".format(code)
-    if str(code) == "menu" and uid is not None and xmas_owned(uid):
-        bg_key = "menu|xmas"
+    if str(code) == "menu" and uid is not None:
+        bg_item = bg_by_code(bg_now_code(uid))
+        if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
+            bg_key = bg_item["image"]
     background = HOUSE_IMAGES.get(bg_key)
     cut_data = SKIN_CUT_B64.get(str(variant))
     if not background or not cut_data:
@@ -19924,37 +20019,33 @@ def house_compose(code, variant, uid=None):
 
         prepared = []
         if pets:
-            margin = 14
             char_left = char_x
             char_right = char_x + cut.size[0]
-            room = min(char_left, photo.size[0] - char_right) - margin * 2
-            if room < 40:
-                room = 40
-            # по каждой стороне питомцы делят полосу между стенкой и человечком
             sides = {"left": [], "right": []}
             for pet, im_pet in pets:
                 sides["left" if pet.get("side") == "left" else "right"].append(
                     (pet, im_pet))
-            gap = 40
-            bands = {"left": (gap, max(gap + 40, char_left - gap)),
-                     "right": (min(photo.size[0] - gap - 40, char_right + gap),
-                               photo.size[0] - gap)}
+            frame = 10
             for side, group in sides.items():
                 if not group:
                     continue
-                x0, x1 = bands[side]
-                slot = (x1 - x0) / float(len(group))
+                if side == "left":
+                    space0 = frame
+                    space1 = max(space0 + 20, char_left)
+                else:
+                    space0 = char_right
+                    space1 = max(space0 + 20, photo.size[0] - frame)
+                part = (space1 - space0) / float(len(group))
                 for idx, (pet, im_pet) in enumerate(group):
                     if pet.get("behind"):
                         # транспорт стоит за игроком: ростом до плеч
                         height = max(40, int(cut.size[1] * float(pet.get("scale", 1))))
                     else:
-                        # рост как у человечка; ширина ограничена полосой
+                        # рост как у человечка; ширина ограничена своей половиной
                         height = int(cut.size[1] * float(pet.get("scale", 1)))
-                        width_cap = max(40, int(slot * PET_WIDTH_FACTOR))
                         wide = height * im_pet.size[0] / float(im_pet.size[1])
-                        if wide > width_cap:
-                            height = int(width_cap * im_pet.size[1] /
+                        if wide > part:
+                            height = int(part * im_pet.size[1] /
                                          float(im_pet.size[0]))
                         height = max(40, min(height, cut.size[1]))
                     w = max(1, int(im_pet.size[0] * height /
@@ -19964,7 +20055,6 @@ def house_compose(code, variant, uid=None):
                         # машина заходит за человечка, но целиком влезает в кадр
                         if side == "left":
                             limit = char_x + int(cut.size[0] * 0.58)
-                            # оставляем отступ от края кадра, чтобы не резало борт
                             room = limit - 12
                             if pet_im.size[0] > room:
                                 w2 = max(1, room)
@@ -19976,21 +20066,9 @@ def house_compose(code, variant, uid=None):
                             limit = char_x + int(cut.size[0] * 0.56)
                             px_pos = limit
                     else:
-                        # широкие петы (машины) не должны вылезать за кадр
-                        max_w = max(40, int(slot * PET_WIDTH_FACTOR))
-                        if max_w > 0 and pet_im.size[0] > max_w:
-                            w2 = max(1, max_w)
-                            h2 = max(1, int(pet_im.size[1] * w2 /
-                                            float(pet_im.size[0])))
-                            pet_im = pet_im.resize((w2, h2), Image.LANCZOS)
-                        cx = int(x0 + slot * (idx + 0.5))
-                        if side == "left":
-                            cx += 40
-                        if pet_im.size[0] >= slot * 0.6:
-                            # крупный пет (машина) стоит вплотную к человечку
-                            px_pos = (x1 - pet_im.size[0]) if side == "left" else x0
-                        else:
-                            px_pos = cx - pet_im.size[0] // 2
+                        # ровно по центру между человечком и краем картинки
+                        center = int(space0 + part * (idx + 0.5))
+                        px_pos = center - pet_im.size[0] // 2
                     px_pos = max(0, min(px_pos, photo.size[0] - pet_im.size[0]))
                     py_pos = bottom - pet_im.size[1]
                     py_pos = max(0, min(py_pos, photo.size[1] - pet_im.size[1]))
@@ -20136,8 +20214,11 @@ def wardrobe_free_slots(uid):
 
 
 def wardrobe_worn_list(uid):
-    """Что сейчас на игроке: скин и петы."""
+    """Что сейчас на игроке: фон, скин и петы."""
     out = []
+    bg = bg_now_code(uid)
+    if bg:
+        out.append(bg)
     skin = skin_now.get(int(uid))
     if skin_by_code(skin):
         out.append(str(skin))
@@ -20159,12 +20240,12 @@ def house_free_slot_menu(chat_id, uid, message_id=None):
     lines = ["🆓 Свободный слот", "",
              "Что снять с себя и положить в шкаф?", ""]
     for code in worn:
-        info = skin_by_code(code) or pet_by_code(code)
+        info = bg_by_code(code) or skin_by_code(code) or pet_by_code(code)
         if info:
             lines.append("{} {}".format(info.get("emoji", ""), info["name"]))
     markup = types.InlineKeyboardMarkup()
     for code in worn:
-        info = skin_by_code(code) or pet_by_code(code)
+        info = bg_by_code(code) or skin_by_code(code) or pet_by_code(code)
         if not info:
             continue
         markup.row(types.InlineKeyboardButton(
@@ -20527,6 +20608,33 @@ def skin_undress(uid):
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("hsk:"))
+def house_bg_card(chat_id, uid, code, message_id=None):
+    item = bg_by_code(code)
+    if item is None:
+        return
+    stored = code in wardrobe.get(uid, [])
+    worn = bg_now_code(uid) == code
+    if worn:
+        state = "Надет — стоит в меню и на прогулке."
+    elif stored:
+        state = "Лежит в шкафу."
+    else:
+        state = "Твой фон."
+    markup = types.InlineKeyboardMarkup()
+    if worn:
+        markup.row(types.InlineKeyboardButton(
+            "\u2b07\ufe0f \u0421\u043d\u044f\u0442\u044c",
+            callback_data="hsk:store:{}".format(code)))
+    else:
+        markup.row(types.InlineKeyboardButton(
+            "\u2b06\ufe0f \u041d\u0430\u0434\u0435\u0442\u044c",
+            callback_data="hsk:wear:{}".format(code)))
+    markup.row(types.InlineKeyboardButton(
+        "\u2b05\ufe0f \u0412 \u0448\u043a\u0430\u0444", callback_data="hsk:back"))
+    house_card_show(chat_id, "{} {}\n\n{}".format(
+        item.get("emoji", ""), item["name"], state), markup, None, message_id)
+
+
 def on_house_skin_callback(call):
     uid = call.from_user.id
     chat_id = call.message.chat.id
@@ -20538,7 +20646,9 @@ def on_house_skin_callback(call):
 
     if action == "item":
         bot.answer_callback_query(call.id)
-        if skin_by_code(code) or pet_by_code(code):
+        if bg_by_code(code):
+            house_bg_card(chat_id, uid, code, message_id)
+        elif skin_by_code(code) or pet_by_code(code):
             house_skin_card(chat_id, uid, code, message_id)
         return
 
@@ -20652,7 +20762,7 @@ def on_house_skin_callback(call):
         if wardrobe_free_slots(uid) <= 0 and code not in wardrobe.get(uid, []):
             bot.send_message(chat_id, "🆓 В шкафу нет свободных слотов.")
             return
-        info = skin_by_code(code) or pet_by_code(code)
+        info = bg_by_code(code) or skin_by_code(code) or pet_by_code(code)
         if info is None:
             bot.send_message(chat_id, "Не нашёл этот предмет.")
             return
@@ -20661,7 +20771,13 @@ def on_house_skin_callback(call):
             bot.send_message(chat_id, "Он и так в шкафу.")
             house_free_slot_menu(chat_id, uid, message_id)
             return
-        if skin_by_code(code):
+        if bg_by_code(code):
+            if bg_now_code(uid) != code:
+                bot.send_message(chat_id, "Этот фон и так не включён.")
+                return
+            bg_now.pop(uid, None)
+            stored.append(code)
+        elif skin_by_code(code):
             if skin_now.get(uid) != code:
                 bot.send_message(chat_id, "Этот скин и так не надет.")
                 return
@@ -20728,6 +20844,32 @@ def on_house_skin_callback(call):
         bot.answer_callback_query(call.id)
         house_delete(chat_id, message_id)
         house_wardrobe_screen(chat_id, uid)
+        return
+
+    if bg_by_code(code) and action in ("wear", "store"):
+        stored_now = wardrobe.setdefault(uid, [])
+        if action == "wear":
+            cur = bg_now_code(uid)
+            if cur and cur != code and cur not in stored_now:
+                stored_now.append(cur)
+            if code in stored_now:
+                stored_now.remove(code)
+            bg_wear(uid, code)
+            wear_mark(uid, code)
+            bot.answer_callback_query(call.id, "\u041d\u0430\u0434\u0435\u0442")
+        else:
+            if code in stored_now:
+                bot.answer_callback_query(call.id, "\u0418 \u0442\u0430\u043a \u0432 \u0448\u043a\u0430\u0444\u0443")
+                return
+            if pet_slots_free(uid) <= 0:
+                bot.answer_callback_query(call.id, "\u0412 \u0448\u043a\u0430\u0444\u0443 \u043d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430")
+                return
+            if bg_now_code(uid) == code:
+                bg_now.pop(uid, None)
+            stored_now.append(code)
+            bot.answer_callback_query(call.id, "\u0423\u0431\u0440\u0430\u043d\u043e")
+        save_data()
+        house_bg_card(chat_id, uid, code, message_id)
         return
 
     if skin is None or code not in owned_skins(uid) and code not in wardrobe.get(uid, []):
