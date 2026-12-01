@@ -1941,7 +1941,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war696"
+BUILD = "2026-12-01 war697"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15632,23 +15632,32 @@ def on_adm_reset_cb(call):
     print("ADMIN STAT RESET: players={}".format(len(players)), flush=True)
 
 
+def _adm_action_of(text):
+    """Понимает кнопки админки даже если Telegram поменял эмодзи."""
+    raw = (text or "").strip()
+    for name, action in ((ADM_GIVE, "give"), (ADM_WIPE, "wipe"),
+                         (ADM_BAN, "ban"), (ADM_UNBAN, "unban"),
+                         (ADM_MONEY, "money"), (ADM_DELSKIN, "delskin"),
+                         (ADM_GIVESKIN, "giveskin")):
+        if raw == name:
+            return action
+    low = raw.lower()
+    if "выдать скин" in low:
+        return "giveskin"
+    if "удалить скин" in low:
+        return "delskin"
+    if "выдать деньг" in low:
+        return "give"
+    return ""
+
+
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
-                    and (m.text or "").strip() in (ADM_GIVE, ADM_WIPE, ADM_BAN,
-                                    ADM_UNBAN, ADM_MONEY, ADM_DELSKIN,
-                                    ADM_GIVESKIN))
+                    and bool(_adm_action_of(m.text)))
 def on_adm_action(message):
     uid = message.from_user.id
     text = (message.text or "").strip()
 
-    action = {
-        ADM_GIVE: "give",
-        ADM_WIPE: "wipe",
-        ADM_BAN: "ban",
-        ADM_UNBAN: "unban",
-        ADM_MONEY: "money",
-        ADM_DELSKIN: "delskin",
-        ADM_GIVESKIN: "giveskin",
-    }[text]
+    action = _adm_action_of(text)
 
     adm_ask_target(message.chat.id, uid, action)
 
@@ -16826,6 +16835,21 @@ def market_photo(code):
         W, H = 800, 600
         img = Image.new("RGB", (W, H), (255, 255, 255))
         cut_data = PET_CUT_B64.get(pet_cut_code(code)) or SKIN_CUT_B64.get(code)
+        if code == "dmor" and cut_data:
+            def _paste(data, height, cx, bottom):
+                im = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA")
+                w2 = max(1, int(im.width * height / float(im.height)))
+                im = im.resize((w2, height), Image.LANCZOS)
+                img.paste(im, (int(cx - w2 / 2), int(bottom - height)), im)
+            snow_data = PET_CUT_B64.get("sngv")
+            if snow_data:
+                _paste(snow_data, int(H * 0.42), W * 0.24, H - 40)
+                _paste(snow_data, int(H * 0.42), W * 0.76, H - 40)
+            _paste(cut_data, int(H * 0.78), W * 0.5, H - 30)
+            out = io.BytesIO()
+            img.save(out, "JPEG", quality=90)
+            market_cache[code] = out.getvalue()
+            return io.BytesIO(market_cache[code])
         if cut_data:
             cut = Image.open(io.BytesIO(base64.b64decode(cut_data))).convert("RGBA")
             h = int(H * 0.82)
