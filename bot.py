@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war708"
+BUILD = "2026-12-02 war709"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19841,14 +19841,24 @@ def house_item_button(code, worn=False):
 
 
 def wardrobe_items(uid):
-    """Что лежит в шкафу. Надетое сюда не попадает."""
+    """Все вещи игрока: надетые тоже в списке и помечены галочкой."""
     items = []
+    for code in owned_skins(uid):
+        code = str(code)
+        if skin_by_code(code) and code not in items:
+            items.append(code)
     for code in wardrobe.get(uid, []):
         code = str(code)
         if not code or code in items:
             continue
         if skin_by_code(code) or pet_by_code(code) or bg_by_code(code):
             items.append(code)
+    for pet_code in pet_list(uid):
+        if str(pet_code) not in items:
+            items.append(str(pet_code))
+    for bg_code in bg_owned_list(uid):
+        if bg_code not in items:
+            items.append(bg_code)
     return items
 
 
@@ -19892,8 +19902,8 @@ def wardrobe_put_cell(uid, code):
 
 
 def wardrobe_pages(uid):
-    """Страницы по 7 ячеек: вещи и свободные места вперемешку."""
-    total = max(len(wardrobe_cells(uid)), 1)
+    """Страницы по 7 вещей."""
+    total = max(len(wardrobe_items(uid)), 1)
     return max(1, (total + WARDROBE_PAGE_SIZE - 1) // WARDROBE_PAGE_SIZE)
 
 
@@ -20277,16 +20287,11 @@ def house_free_slot_menu(chat_id, uid, message_id=None):
 
 def house_wardrobe_markup(uid, page):
     wardrobe_fix_dupes(uid)
-    cells = wardrobe_cells(uid)
+    items = wardrobe_items(uid)
     pages = wardrobe_pages(uid)
     start = page * WARDROBE_PAGE_SIZE
     markup = types.InlineKeyboardMarkup()
-    for code in cells[start:start + WARDROBE_PAGE_SIZE]:
-        if not code:
-            markup.row(types.InlineKeyboardButton(
-                "🆓 Свободный слот",
-                callback_data="hsk:free"))
-            continue
+    for code in items[start:start + WARDROBE_PAGE_SIZE]:
         label = house_item_button(code, item_worn(uid, code))
         if label:
             markup.row(types.InlineKeyboardButton(
