@@ -1941,7 +1941,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war700"
+BUILD = "2026-12-01 war701"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19760,8 +19760,8 @@ def wardrobe_items(uid):
     stored = wardrobe.get(uid, [])
     loose = [code for code in owned_skins(uid) if code not in stored]
     worn = skin_now.get(uid)
-    order = ([worn] if worn in loose else []) + [c for c in loose if c != worn]
-    items = order + list(stored)
+    order = [c for c in loose if c != worn]
+    items = ([str(worn)] if worn and skin_by_code(worn) else []) + order + list(stored)
     for pet_code in pet_list(uid):
         if pet_code not in items:
             items.append(pet_code)
@@ -20131,6 +20131,50 @@ def house_catalog_screen(chat_id, uid, message_id=None):
                "\n".join(lines), markup)
 
 
+def wardrobe_free_slots(uid):
+    return max(0, wardrobe_capacity(uid) - pet_slots_used(uid))
+
+
+def wardrobe_worn_list(uid):
+    """Что сейчас на игроке: скин и петы."""
+    out = []
+    skin = skin_now.get(int(uid))
+    if skin_by_code(skin):
+        out.append(str(skin))
+    for pet in player_pets(uid):
+        out.append(str(pet["code"]))
+    return out
+
+
+def house_free_slot_menu(chat_id, uid, message_id=None):
+    worn = wardrobe_worn_list(uid)
+    if not worn:
+        text = ("🆓 Свободный слот\n\n"
+                "На тебе ничего не надето — снимать нечего.")
+        markup = types.InlineKeyboardMarkup()
+        markup.row(types.InlineKeyboardButton(
+            "⬅️ В шкаф", callback_data="hsk:back"))
+        house_card_show(chat_id, text, markup, None, message_id)
+        return
+    lines = ["🆓 Свободный слот", "",
+             "Что снять с себя и положить в шкаф?", ""]
+    for code in worn:
+        info = skin_by_code(code) or pet_by_code(code)
+        if info:
+            lines.append("{} {}".format(info.get("emoji", ""), info["name"]))
+    markup = types.InlineKeyboardMarkup()
+    for code in worn:
+        info = skin_by_code(code) or pet_by_code(code)
+        if not info:
+            continue
+        markup.row(types.InlineKeyboardButton(
+            "⬇️ Снять {}".format(info["name"]),
+            callback_data="hsk:freeoff:{}".format(code)))
+    markup.row(types.InlineKeyboardButton(
+        "⬅️ В шкаф", callback_data="hsk:back"))
+    house_card_show(chat_id, "\n".join(lines), markup, None, message_id)
+
+
 def house_wardrobe_markup(uid, page):
     wardrobe_fix_dupes(uid)
     items = wardrobe_items(uid)
@@ -20148,6 +20192,12 @@ def house_wardrobe_markup(uid, page):
             types.InlineKeyboardButton("{}/{}".format(page + 1, pages),
                                        callback_data="hsk:page:show"),
             types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="hsk:page:next"))
+    free_now = wardrobe_free_slots(uid)
+    free_on_page = min(free_now,
+                       max(0, WARDROBE_PAGE_SIZE - len(items[start:start + WARDROBE_PAGE_SIZE])))
+    for _ in range(free_on_page):
+        markup.row(types.InlineKeyboardButton(
+            "🆓 Свободный слот", callback_data="hsk:free"))
     if wardrobe_has_free_slot(uid):
         markup.row(types.InlineKeyboardButton(
             "{} (${})".format(WARDROBE_SLOT_BUTTON,
@@ -20589,6 +20639,42 @@ def on_house_skin_callback(call):
                                 info["emoji"], info["name"]))
         save_data()
         house_skin_card(chat_id, uid, code, message_id)
+        return
+
+    if action == "free":
+        bot.answer_callback_query(call.id)
+        house_free_slot_menu(chat_id, uid, message_id)
+        return
+
+    if action == "freeoff":
+        code = ":".join(parts[2:]) if len(parts) > 2 else (code or "")
+        bot.answer_callback_query(call.id)
+        if wardrobe_free_slots(uid) <= 0 and code not in wardrobe.get(uid, []):
+            bot.send_message(chat_id, "🆓 В шкафу нет свободных слотов.")
+            return
+        info = skin_by_code(code) or pet_by_code(code)
+        if info is None:
+            bot.send_message(chat_id, "Не нашёл этот предмет.")
+            return
+        stored = wardrobe.setdefault(uid, [])
+        if code in stored:
+            bot.send_message(chat_id, "Он и так в шкафу.")
+            house_free_slot_menu(chat_id, uid, message_id)
+            return
+        if skin_by_code(code):
+            if skin_now.get(uid) != code:
+                bot.send_message(chat_id, "Этот скин и так не надет.")
+                return
+            skin_now.pop(uid, None)
+            stored.append(code)
+        else:
+            if code not in [str(p["code"]) for p in player_pets(uid)]:
+                bot.send_message(chat_id, "Этот пет и так не надет.")
+                return
+            stored.append(code)
+        save_data()
+        bot.send_message(chat_id, "⬇️ {} снят и лежит в шкафу.".format(info["name"]))
+        house_free_slot_menu(chat_id, uid, message_id)
         return
 
     if action == "slot":
