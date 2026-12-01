@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-01 war702"
+BUILD = "2026-12-01 war703"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19842,39 +19842,31 @@ def house_item_button(code, worn=False):
 
 
 def wardrobe_items(uid):
-    stored = wardrobe.get(uid, [])
-    loose = [code for code in owned_skins(uid) if code not in stored]
-    worn = skin_now.get(uid)
-    order = [c for c in loose if c != worn]
-    items = ([str(worn)] if worn and skin_by_code(worn) else []) + order + list(stored)
+    """Все вещи игрока в постоянном порядке: скины, шкаф, петы, фоны."""
+    items = []
+    for code in owned_skins(uid):
+        code = str(code)
+        if skin_by_code(code) and code not in items:
+            items.append(code)
+    for code in wardrobe.get(uid, []):
+        code = str(code)
+        if code in items:
+            continue
+        if skin_by_code(code) or pet_by_code(code) or bg_by_code(code):
+            items.append(code)
     for pet_code in pet_list(uid):
-        if pet_code not in items:
-            items.append(pet_code)
+        if str(pet_code) not in items:
+            items.append(str(pet_code))
     for bg_code in bg_owned_list(uid):
         if bg_code not in items:
             items.append(bg_code)
-    # Надетое сверху, свеженадетое — самым первым
-    recent = wear_order.get(int(uid), [])
-
-    def sort_key(item_code):
-        if not item_worn(uid, item_code):
-            return (1, 99)
-        try:
-            return (0, recent.index(str(item_code)))
-        except ValueError:
-            return (0, 98)
-
-    items.sort(key=sort_key)
-    seen = []
-    for item_code in items:
-        if item_code not in seen:
-            seen.append(item_code)
-    return seen
+    return items
 
 
 def wardrobe_pages(uid):
-    """Страницы по 7 слотов: 7 + 7 + 6."""
-    total = max(WARDROBE_MAX_SLOTS, len(wardrobe_items(uid)))
+    """Страницы по 7 ячеек: вещи, потом свободные места."""
+    total = len(wardrobe_items(uid)) + wardrobe_free_slots(uid)
+    total = max(total, 1)
     return max(1, (total + WARDROBE_PAGE_SIZE - 1) // WARDROBE_PAGE_SIZE)
 
 
@@ -20262,24 +20254,28 @@ def house_wardrobe_markup(uid, page):
     pages = wardrobe_pages(uid)
     start = page * WARDROBE_PAGE_SIZE
     markup = types.InlineKeyboardMarkup()
-    for code in items[start:start + WARDROBE_PAGE_SIZE]:
+    cells = items[start:start + WARDROBE_PAGE_SIZE]
+    for code in cells:
         label = house_item_button(code, item_worn(uid, code))
         if label:
             markup.row(types.InlineKeyboardButton(
                 label, callback_data="hsk:item:{}".format(code)))
-    if pages > 1:
-        markup.row(
-            types.InlineKeyboardButton("\u2b05\ufe0f", callback_data="hsk:page:prev"),
-            types.InlineKeyboardButton("{}/{}".format(page + 1, pages),
-                                       callback_data="hsk:page:show"),
-            types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="hsk:page:next"))
-    free_now = wardrobe_free_slots(uid)
-    free_on_page = min(free_now,
-                       max(0, WARDROBE_PAGE_SIZE - len(items[start:start + WARDROBE_PAGE_SIZE])))
-    for _ in range(free_on_page):
+    # свободные места идут после вещей и переносятся на следующую страницу
+    free_total = wardrobe_free_slots(uid)
+    prev_items = min(len(items), start)
+    shown_before = max(0, page * WARDROBE_PAGE_SIZE - prev_items)
+    free_here = max(0, WARDROBE_PAGE_SIZE - len(cells))
+    free_left = max(0, free_total - shown_before)
+    for _ in range(min(free_here, free_left)):
         markup.row(types.InlineKeyboardButton(
             "🆓 Свободный слот", callback_data="hsk:free"))
-    if wardrobe_has_free_slot(uid):
+    if pages > 1:
+        markup.row(
+            types.InlineKeyboardButton("⬅️", callback_data="hsk:page:prev"),
+            types.InlineKeyboardButton("{}/{}".format(page + 1, pages),
+                                       callback_data="hsk:page:show"),
+            types.InlineKeyboardButton("➡️", callback_data="hsk:page:next"))
+    if wardrobe_has_free_slot(uid) and page >= pages - 1:
         markup.row(types.InlineKeyboardButton(
             "{} (${})".format(WARDROBE_SLOT_BUTTON,
                               dotted(wardrobe_slot_price(uid))),
