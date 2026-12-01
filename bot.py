@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war710"
+BUILD = "2026-12-02 war711"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19851,14 +19851,11 @@ def wardrobe_items(uid):
         code = str(code)
         if not code or code in items:
             continue
-        if skin_by_code(code) or pet_by_code(code) or bg_by_code(code):
+        if skin_by_code(code) or pet_by_code(code):
             items.append(code)
     for pet_code in pet_list(uid):
         if str(pet_code) not in items:
             items.append(str(pet_code))
-    for bg_code in bg_owned_list(uid):
-        if bg_code not in items:
-            items.append(bg_code)
     return items
 
 
@@ -20012,7 +20009,7 @@ def house_compose(code, variant, uid=None):
     if not GANG_PIL:
         return None
     bg_key = "{}|empty".format(code)
-    if str(code) == "menu" and uid is not None:
+    if uid is not None:
         bg_item = bg_by_code(bg_now_code(uid))
         if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
             bg_key = bg_item["image"]
@@ -20245,9 +20242,6 @@ def wardrobe_free_slots(uid):
 def wardrobe_worn_list(uid):
     """Что сейчас на игроке: фон, скин и петы."""
     out = []
-    bg = bg_now_code(uid)
-    if bg:
-        out.append(bg)
     skin = skin_now.get(int(uid))
     if skin_by_code(skin):
         out.append(str(skin))
@@ -20540,7 +20534,7 @@ def house_card_show(chat_id, text, markup, photo, message_id):
                                       reply_markup=markup)
             return
         except Exception:
-            house_delete(chat_id, message_id)
+            pass
     if photo is not None:
         house_send(chat_id, photo, text, markup)
     else:
