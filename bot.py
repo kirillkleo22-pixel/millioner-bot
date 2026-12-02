@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war727"
+BUILD = "2026-12-02 war728"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16858,6 +16858,8 @@ def bg_owned_list(uid):
 def bg_view_code(uid):
     """Фон, который видит игрок: у жильца — фон хозяина дома."""
     if uid is None:
+        return None
+    if int(uid) in house_hide:
         return None
     code = bg_now_code(uid)
     if code:
