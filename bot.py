@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war738"
+BUILD = "2026-12-02 war739"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20236,12 +20236,13 @@ def house_compose(code, variant, uid=None, show_guests=False):
         pets = []
         used_sides = set()
         if guests_now:
-            for idx, pid in enumerate(guests_now[:2]):
+            many = len(guests_now) > 2
+            for idx, pid in enumerate(guests_now[:4]):
                 cut_f = SKIN_CUT_B64.get(house_costume(int(pid)))
                 if not cut_f:
                     continue
-                pets.append(({"side": "left" if idx == 0 else "right",
-                              "scale": 1.0},
+                pets.append(({"side": "left" if idx % 2 == 0 else "right",
+                              "scale": 0.88 if many else 1.0},
                              Image.open(io.BytesIO(
                                  base64.b64decode(cut_f))).convert("RGBA")))
         for pet in ([] if guests_now else
