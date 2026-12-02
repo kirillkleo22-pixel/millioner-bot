@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war728"
+BUILD = "2026-12-02 war729"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16870,6 +16870,21 @@ def bg_view_code(uid):
     return None
 
 
+def bg_scene_code(uid, code):
+    """Фон для картинки: в меню скрытый фон не показываем, в доме — показываем."""
+    if uid is None:
+        return None
+    if str(code) == "menu":
+        return bg_view_code(uid)
+    code_bg = bg_now_code(uid)
+    if code_bg:
+        return code_bg
+    owner = house_live.get(int(uid))
+    if owner:
+        return bg_now_code(owner)
+    return None
+
+
 def bg_now_code(uid):
     if uid is None:
         return None
@@ -20176,14 +20191,14 @@ def menu_scene_photo(uid):
 def house_compose(code, variant, uid=None):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     key = "{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
-                               bg_view_code(uid) or "")
+                               bg_scene_code(uid, code) or "")
     if key in house_photo_cache:
         return io.BytesIO(house_photo_cache[key])
     if not GANG_PIL:
         return None
     bg_key = "{}|empty".format(code)
     if uid is not None:
-        bg_item = bg_by_code(bg_view_code(uid))
+        bg_item = bg_by_code(bg_scene_code(uid, code))
         if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
             bg_key = bg_item["image"]
     background = HOUSE_IMAGES.get(bg_key)
@@ -20568,7 +20583,7 @@ def house_plain_photo(uid):
     if not code:
         return None
     key = "{}|empty".format(code)
-    bg_item = bg_by_code(bg_view_code(uid))
+    bg_item = bg_by_code(bg_scene_code(uid, code))
     if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
         key = bg_item["image"]
     data = HOUSE_IMAGES.get(key)
