@@ -2001,7 +2001,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war768"
+BUILD = "2026-12-02 war769"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21554,7 +21554,7 @@ def house_skin_card(chat_id, uid, code, message_id=None):
         markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
                                               callback_data="hsk:back"))
         house_card_show(chat_id, "\n".join(lines), markup,
-                        market_photo(code), message_id)
+                        None, message_id)
         return
 
     skin = skin_by_code(code)
@@ -21588,8 +21588,7 @@ def house_skin_card(chat_id, uid, code, message_id=None):
     markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
                                           callback_data="hsk:back"))
 
-    photo = set_photo(code) or market_photo(code)
-    house_card_show(chat_id, "\n".join(lines), markup, photo, message_id)
+    house_card_show(chat_id, "\n".join(lines), markup, None, message_id)
 
 
 def house_skin_drop(uid, code):
