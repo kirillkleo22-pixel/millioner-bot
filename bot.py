@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war770"
+BUILD = "2026-12-02 war771"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3446,6 +3446,9 @@ def on_bonus_button(message):
 # ---------- \u0434\u043e\u043d\u0430\u0442 ----------
 
 _BONUS_CARD_CACHE = {}
+
+
+wardrobe_photo_msgs = set()
 
 
 def wardrobe_photo():
@@ -20961,11 +20964,20 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
     if mid:
+        if mid in wardrobe_photo_msgs:
+            try:
+                bot.edit_message_caption(caption=text, chat_id=chat_id,
+                                         message_id=mid, reply_markup=markup)
+                wardrobe_msg[uid] = mid
+                return
+            except Exception:
+                pass
         try:
             bot.edit_message_media(
                 media=types.InputMediaPhoto(wardrobe_photo(), caption=text),
                 chat_id=chat_id, message_id=mid, reply_markup=markup)
             wardrobe_msg[uid] = mid
+            wardrobe_photo_msgs.add(mid)
             return
         except Exception:
             pass
@@ -20973,6 +20985,8 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
         sent = bot.send_photo(chat_id, wardrobe_photo(), caption=text,
                               reply_markup=markup)
         wardrobe_msg[uid] = getattr(sent, "message_id", None)
+        if wardrobe_msg.get(uid):
+            wardrobe_photo_msgs.add(wardrobe_msg[uid])
     except Exception as err:
         print("WARDROBE SEND FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
@@ -21701,6 +21715,7 @@ def on_house_skin_callback(call):
 
     if action == "item":
         bot.answer_callback_query(call.id)
+        wardrobe_photo_msgs.discard(message_id)
         if bg_by_code(code):
             house_bg_card(chat_id, uid, code, message_id)
         elif skin_by_code(code) or pet_by_code(code):
