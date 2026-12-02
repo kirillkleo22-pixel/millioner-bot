@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war779"
+BUILD = "2026-12-03 war780"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21071,44 +21071,26 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     page = min(max(0, wardrobe_page.get(uid, 0)), pages - 1)
     wardrobe_page[uid] = page
     used = len([c for c in wardrobe.get(uid, []) if str(c)])
-    lines = ["👕 Шкаф", ""]
-    lines.append("Занято: {}/{} · стр. {} из {}".format(
+    lines = ["\U0001f455 Шкаф", ""]
+    lines.append("Занято: {}/{} \u00b7 стр. {} из {}".format(
         used, wardrobe_capacity(uid), page + 1, pages))
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
     if mid:
-        if mid in wardrobe_photo_msgs:
-            try:
-                bot.edit_message_caption(caption=text, chat_id=chat_id,
-                                         message_id=mid, reply_markup=markup)
-                wardrobe_msg[uid] = mid
-                return
-            except Exception:
-                pass
         try:
-            bot.edit_message_media(
-                media=types.InputMediaPhoto(wardrobe_photo(), caption=text),
-                chat_id=chat_id, message_id=mid, reply_markup=markup)
+            bot.edit_message_text(text, chat_id, mid, reply_markup=markup)
             wardrobe_msg[uid] = mid
-            wardrobe_photo_msgs.add(mid)
+            wardrobe_photo_msgs.discard(mid)
             return
         except Exception:
             pass
     try:
-        sent = bot.send_photo(chat_id, wardrobe_photo(), caption=text,
-                              reply_markup=markup)
+        sent = bot.send_message(chat_id, text, reply_markup=markup)
         wardrobe_msg[uid] = getattr(sent, "message_id", None)
-        if wardrobe_msg.get(uid):
-            wardrobe_photo_msgs.add(wardrobe_msg[uid])
     except Exception as err:
         print("WARDROBE SEND FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        try:
-            sent = bot.send_message(chat_id, text, reply_markup=markup)
-            wardrobe_msg[uid] = getattr(sent, "message_id", None)
-        except Exception:
-            pass
 
 
 def house_plain_photo(uid):
