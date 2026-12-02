@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war746"
+BUILD = "2026-12-02 war747"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21183,7 +21183,15 @@ def house_card_show(chat_id, text, markup, photo, message_id,
                                       parse_mode=parse_mode)
             return
         except Exception:
-            pass
+            # сообщение с фото — меняем подпись, картинка остаётся
+            try:
+                bot.edit_message_caption(caption=text, chat_id=chat_id,
+                                         message_id=message_id,
+                                         reply_markup=markup,
+                                         parse_mode=parse_mode)
+                return
+            except Exception:
+                pass
     if photo is not None:
         house_send(chat_id, photo, text, markup, parse_mode)
     else:
