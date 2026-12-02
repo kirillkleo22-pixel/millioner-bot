@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war773"
+BUILD = "2026-12-02 war774"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24206,7 +24206,8 @@ def number_games_of(chat_id):
 def number_info_text():
     return ("🔢 В этом чате сейчас нет активных игр «число».\n\n"
             "❓ Чтобы загадать число, используй:\n"
-            "число сумма верхняя граница\n\n"
+            "число сумма верхняя граница\n"
+            "(можно писать «числа»)\n\n"
             "💡 Примеры:\n"
             "число 1мк 10 — число будет от 3 до 10\n"
             "число 25мк 1000 — число будет от 3 до 1000 (по умолчанию)\n\n"
@@ -24214,6 +24215,13 @@ def number_info_text():
             "кто напишет загаданное число прямо в чат, заберёт приз этой "
             "конкретной игры. Если за 1ч игру никто не угадает, она сгорает — "
             "деньги никому не возвращаются.")
+
+
+def number_limit_required():
+    return ("🔢 Не хватает верхней границы.\n\n"
+            "Пиши: число сумма граница\n"
+            "💡 Пример: число 500мк 110 — число будет от 3 до 110\n"
+            "Граница — от 3 до 1000.")
 
 
 def number_limit_error():
@@ -24280,8 +24288,14 @@ def number_expire(chat_id, gid):
               flush=True)
 
 
-@bot.message_handler(func=lambda m: in_group(m)
-                    and (m.text or "").strip().lower().startswith("число"))
+def is_number_command(text):
+    parts = (text or "").strip().lower().split()
+    if not parts:
+        return False
+    return parts[0].split("@")[0] in ("число", "числа", "/число", "/числа")
+
+
+@bot.message_handler(func=lambda m: in_group(m) and is_number_command(m.text))
 def on_number_command(message):
     global number_seq
     uid = message.from_user.id
@@ -24317,15 +24331,16 @@ def on_number_command(message):
         return
     prize = int(prize)
 
-    limit = NUMBER_MAX
-    if len(parts) > 2:
-        if not parts[2].isdigit():
-            bot.reply_to(message, number_limit_error())
-            return
-        limit = int(parts[2])
-        if limit < NUMBER_MIN_LIMIT or limit > NUMBER_MAX:
-            bot.reply_to(message, number_limit_error())
-            return
+    if len(parts) < 3:
+        bot.reply_to(message, number_limit_required())
+        return
+    if not parts[2].isdigit():
+        bot.reply_to(message, number_limit_error())
+        return
+    limit = int(parts[2])
+    if limit < NUMBER_MIN_LIMIT or limit > NUMBER_MAX:
+        bot.reply_to(message, number_limit_error())
+        return
 
     if prize > int(balances.get(uid, 0)):
         bot.reply_to(message, "Недостаточно средств. Твой баланс ${}.".format(
