@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war775"
+BUILD = "2026-12-02 war776"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17837,7 +17837,12 @@ def chouse_get(code=None):
 
 
 def chouse_lot(code=None):
-    house = chouse_get(code)
+    code = str(code or "")
+    if code:
+        for lot in resale:
+            if str(lot["code"]) == code:
+                return lot
+    house = chouse_get(code or None)
     for lot in resale:
         if lot["code"] == house["code"]:
             return lot
@@ -18177,19 +18182,29 @@ def start_resale(chat_id, uid):
     kind = resale_kind.get(int(uid), "normal")
     kind = {"houses": "house", "pets": "pet"}.get(kind, kind)
     if kind == "house":
+        opts = []
         own = house_owned.get(int(uid))
         house = resale_house(own)
-        if house is None or chouse_lot(own):
+        if house is not None and not chouse_lot(own):
+            opts.append(own)
+        if ("bgxmas" in [str(c) for c in bg_owned_list(uid)]
+                and not chouse_lot("xmas")):
+            opts.append("xmas")
+        if not opts:
             bot.send_message(chat_id,
-                             "\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
+                             "Тебе нечего выставлять.",
                              reply_markup=shop_back_keyboard())
             return
         shop_step[uid] = "choose"
         markup = types.InlineKeyboardMarkup()
-        markup.row(types.InlineKeyboardButton(
-            "\U0001f3e0 {}".format(house["name"]),
-            callback_data="rsl:{}".format(own)))
-        bot.send_message(chat_id, "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c",
+        for code in opts:
+            item = resale_house(code)
+            if item is None:
+                continue
+            markup.row(types.InlineKeyboardButton(
+                "\U0001f3e0 {}".format(item["name"]),
+                callback_data="rsl:{}".format(code)))
+        bot.send_message(chat_id, "Выбери что хочешь продать:",
                          reply_markup=markup)
         return
     if kind == "custom":
@@ -18247,7 +18262,11 @@ def on_resale_choose(call):
             return
         name = "{} {}".format(pet.get("emoji", ""), pet["name"])
     elif chouse is not None:
-        if house_owned.get(int(uid)) != code:
+        if str(code) == "xmas":
+            _own_ch = "bgxmas" in [str(c) for c in bg_owned_list(uid)]
+        else:
+            _own_ch = house_owned.get(int(uid)) == code
+        if not _own_ch:
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f")
             return
         name = "\U0001f3e0 {}".format(chouse["name"])
@@ -18369,6 +18388,18 @@ def take_lot(chat_id, uid, code, call=None):
             if call is not None:
                 bot.answer_callback_query(call.id, "Это не твой лот")
             return
+        if str(code) == "xmas":
+            resale.remove(lot)
+            if "bgxmas" not in [str(c) for c in bg_owned_list(uid)]:
+                bg_owned_list(uid).append("bgxmas")
+            save_data()
+            if call is not None:
+                bot.answer_callback_query(call.id, "Снято")
+            bot.send_message(chat_id,
+                             "\u2705 Лот снят с рынка, {} снова у тебя.".format(
+                                 chouse["name"]),
+                             reply_markup=shop_back_keyboard())
+            return
         if house_owned.get(int(uid)):
             if call is not None:
                 bot.answer_callback_query(call.id, "У тебя уже есть дом")
@@ -18447,7 +18478,11 @@ def on_resale_price(message):
     chouse = resale_house(code)
 
     if chouse is not None:
-        if house_owned.get(int(uid)) != code:
+        if str(code) == "xmas":
+            _own_ch = "bgxmas" in [str(c) for c in bg_owned_list(uid)]
+        else:
+            _own_ch = house_owned.get(int(uid)) == code
+        if not _own_ch:
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
             bot.send_message(message.chat.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f.",
@@ -18459,7 +18494,15 @@ def on_resale_price(message):
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 500\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
-        house_owned.pop(int(uid), None)
+        if str(code) == "xmas":
+            store = bg_owned_list(uid)
+            store[:] = [c for c in store if str(c) != "bgxmas"]
+            if bg_now.get(int(uid)) == "bgxmas":
+                bg_now.pop(int(uid), None)
+            wlst = wardrobe.get(int(uid), [])
+            wlst[:] = [c for c in wlst if str(c) != "bgxmas"]
+        else:
+            house_owned.pop(int(uid), None)
         resale.append({"seller": uid, "code": code, "price": int(amount),
                        "id": next_lot_id(), "kind": "house"})
         shop_step.pop(uid, None)
@@ -18979,6 +19022,28 @@ def on_resale_buy(call):
                 bot.send_message(chat_id, error, reply_markup=shop_back_keyboard())
                 return
         if chouse is not None:
+            if str(lot["code"]) == "xmas":
+                if "bgxmas" in [str(c) for c in bg_owned_list(uid)]:
+                    bot.answer_callback_query(call.id, "У тебя уже есть этот фон")
+                    return
+                if balances.get(uid, 0) < price:
+                    bot.answer_callback_query(call.id, "Мало денег")
+                    bot.send_message(chat_id, "Недостаточно средств. Твой баланс ${}.".format(
+                        dotted(balances.get(uid, 0))), reply_markup=shop_back_keyboard())
+                    return
+                balances[uid] = max(0, balances.get(uid, 0) - price)
+                if lot["seller"]:
+                    balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
+                bg_owned_list(uid).append("bgxmas")
+                if not bg_now_code(uid):
+                    bg_wear(uid, "bgxmas")
+                resale.remove(lot)
+                save_data()
+                bot.answer_callback_query(call.id, "Куплено")
+                bot.send_message(chat_id, "\u2705 Ты купил {} за ${}.".format(
+                    "\U0001f3e0 {}".format(chouse["name"]), dotted(price)),
+                    reply_markup=house_keyboard())
+                return
             if house_owned.get(uid):
                 bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c")
                 bot.send_message(chat_id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c \u2014 \u0441\u043d\u0430\u0447\u0430\u043b\u0430 \u043f\u0440\u043e\u0434\u0430\u0439 \u0435\u0433\u043e.",
@@ -21114,8 +21179,10 @@ def house_sell_allowed(uid, code):
     """Продать можно свой дом; чужой, в котором живёшь, — нельзя."""
     uid = int(uid)
     code = str(code or "")
-    if not code or code == "xmas":
+    if not code:
         return False
+    if code == "xmas":
+        return "bgxmas" in [str(c) for c in bg_owned_list(uid)]
     if code in [str(c) for c in house_many.get(uid, [])]:
         return True
     owner = house_live.get(uid)
@@ -22202,6 +22269,13 @@ def on_house_callback(call):
             return
         refund = house_refund(house)
         balances[uid] = balances.get(uid, 0) + refund
+        if str(house.get("code")) == "xmas":
+            store = bg_owned_list(uid)
+            store[:] = [c for c in store if str(c) != "bgxmas"]
+            if bg_now.get(int(uid)) == "bgxmas":
+                bg_now.pop(int(uid), None)
+            wlst = wardrobe.get(int(uid), [])
+            wlst[:] = [c for c in wlst if str(c) != "bgxmas"]
         lst = house_list(uid)
         if house["code"] in lst:
             lst.remove(house["code"])
