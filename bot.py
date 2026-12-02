@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war781"
+BUILD = "2026-12-03 war782"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21102,9 +21102,11 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
               flush=True)
 
 
-def house_plain_photo(uid):
+def house_plain_photo(uid, code=None):
     """Фон дома без человечка и петов."""
-    code = house_effective_code(uid)
+    if code is None:
+        code = house_effective_code(uid)
+    code = str(code)
     if not code:
         return None
     key = "{}|empty".format(code)
@@ -21187,7 +21189,7 @@ def house_settings_screen(chat_id, uid, message_id=None):
             lines.append("\u2022 {}".format(name_soft_link(pid)))
     text = "\n".join(lines)
     markup = None if message_id else house_settings_keyboard(uid)
-    photo = house_plain_photo(uid)
+    photo = house_plain_photo(uid, houses[idx])
     house_card_show(chat_id, text, markup, photo, message_id, parse_mode="HTML")
 
 
