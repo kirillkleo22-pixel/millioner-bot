@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war723"
+BUILD = "2026-12-02 war724"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20152,7 +20152,7 @@ def menu_scene_photo(uid):
 def house_compose(code, variant, uid=None):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     key = "{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
-                               bg_now_code(uid) or "")
+                               bg_view_code(uid) or "")
     if key in house_photo_cache:
         return io.BytesIO(house_photo_cache[key])
     if not GANG_PIL:
