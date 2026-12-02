@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war783"
+BUILD = "2026-12-03 war784"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17263,6 +17263,8 @@ def market_photo(code):
             img.paste(cut, ((W - w) // 2, H - h - 40), cut)
         else:
             house = HOUSE_IMAGES.get("{}|empty".format(code))
+            if not house and code == "xmas":
+                house = HOUSE_IMAGES.get("menu|xmas")
             if not house:
                 return None
             src = Image.open(io.BytesIO(base64.b64decode(house))).convert("RGB")
