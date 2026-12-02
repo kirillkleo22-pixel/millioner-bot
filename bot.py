@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war745"
+BUILD = "2026-12-02 war746"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20937,9 +20937,47 @@ def on_house_tenant_add(message):
 def on_house_tenant_text(message):
     uid = message.from_user.id
     raw = (message.text or "").strip()
-    if raw.lower() in ("назад", "⬅️ назад", "/m", "меню"):
+    low = raw.lower()
+    if low in ("назад", "⬅️ назад", "/m", "меню"):
         house_tenant_wait.discard(uid)
-        house_settings_screen(message.chat.id, uid)
+        send_menu(message)
+        return
+    # нажали другую кнопку — подселение тихо отменяем, кнопка работает
+    if low in ("👕 шкаф", "шкаф"):
+        house_tenant_wait.discard(uid)
+        on_house_wardrobe_button(message)
+        return
+    if low in ("⚙️ опции", "опции", "⚙️ настройки", "настройки"):
+        house_tenant_wait.discard(uid)
+        on_house_settings_button(message)
+        return
+    if low == "🙋 жильцы":
+        house_tenant_wait.discard(uid)
+        house_tenants_screen(message.chat.id, uid)
+        return
+    if low == "👥 подселить":
+        house_tenant_wait.discard(uid)
+        on_house_tenant_ask(message)
+        return
+    if low == "➕ подселить":
+        house_tenant_wait.discard(uid)
+        on_house_tenant_add(message)
+        return
+    if low in ("⬅️", "➡️"):
+        house_tenant_wait.discard(uid)
+        on_house_arrows(message)
+        return
+    if low in ("🙈 скрыть фон", "👁 показать фон"):
+        house_tenant_wait.discard(uid)
+        on_house_hide_button(message)
+        return
+    if low == "🚪 покинуть дом":
+        house_tenant_wait.discard(uid)
+        on_house_leave(message)
+        return
+    if raw.startswith((ITEM_ICON_STORED + " ", ITEM_ICON_WORN + " ")):
+        house_tenant_wait.discard(uid)
+        on_house_item_button(message)
         return
     target = None
     if raw.lstrip("@").isdigit():
