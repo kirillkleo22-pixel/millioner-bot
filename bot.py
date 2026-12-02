@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war780"
+BUILD = "2026-12-03 war781"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20419,6 +20419,17 @@ def house_real_list(uid):
     return [code for code in house_list(uid) if code != "xmas"]
 
 
+def house_effective_code(uid):
+    """Дом, который игрок видит сейчас: у жильца — дом хозяина."""
+    uid = int(uid)
+    owner = house_live.get(uid)
+    if owner is not None and int(owner) != uid:
+        code = house_owned.get(int(owner))
+        if code:
+            return code
+    return house_owned.get(uid)
+
+
 def house_view_index(uid):
     lst = house_list(uid)
     if not lst:
@@ -20438,21 +20449,19 @@ def house_tenant_list(uid):
 
 
 def house_borrow(uid, owner):
-    """Жилец заезжает: живёт в доме хозяина, фон у него тоже хозяйский."""
+    """Жилец заезжает: живёт в доме хозяина, дом берём у хозяина."""
     uid = int(uid)
     house_live[uid] = int(owner)
-    if not house_owned.get(uid):
-        code = house_owned.get(int(owner))
-        if code:
-            house_owned[uid] = code
 
 
 def house_release(uid):
     """Жилец выезжает: чужой дом снимаем."""
     uid = int(uid)
     owner = house_live.pop(uid, None)
-    if owner and not house_real_list(uid):
-        house_owned.pop(uid, None)
+    if owner:
+        code = house_owned.get(uid)
+        if code and code not in house_many.get(uid, []):
+            house_owned.pop(uid, None)
     return owner
 
 
@@ -20519,7 +20528,7 @@ def house_tenants_screen(chat_id, uid, message_id=None):
     markup.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="hten:back"))
 
-    house = house_by_code(house_owned.get(uid))
+    house = house_by_code(house_effective_code(uid))
     photo = None
     if house is not None:
         photo = house_photo(house["code"], house_costume(uid), uid,
@@ -20792,7 +20801,7 @@ def house_costume(uid):
 
 
 def house_profile_photo(uid):
-    code = house_owned.get(uid)
+    code = house_effective_code(uid)
     if not code or uid in house_hide:
         return None
     return house_photo(code, house_costume(uid), uid)
@@ -20838,17 +20847,17 @@ def house_send(chat_id, photo, caption, markup, parse_mode=None):
 
 def house_screen(chat_id, uid, message_id=None):
     if not house_owned.get(uid):
-        lst = house_list(uid)
+        lst = house_real_list(uid)
         if lst:
             house_owned[uid] = lst[0]
-    if house_owned.get(uid):
+    if house_effective_code(uid):
         house_main_screen(chat_id, uid, message_id)
     else:
         house_catalog_screen(chat_id, uid, message_id)
 
 
 def house_main_screen(chat_id, uid, message_id=None):
-    house = house_by_code(house_owned.get(uid))
+    house = house_by_code(house_effective_code(uid))
     if house is None:
         house_catalog_screen(chat_id, uid, message_id)
         return
@@ -21095,7 +21104,7 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
 
 def house_plain_photo(uid):
     """Фон дома без человечка и петов."""
-    code = house_owned.get(int(uid))
+    code = house_effective_code(uid)
     if not code:
         return None
     key = "{}|empty".format(code)
@@ -21103,6 +21112,8 @@ def house_plain_photo(uid):
         bg_item = bg_by_code(bg_scene_code(uid, code))
         if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
             key = bg_item["image"]
+        elif not HOUSE_IMAGES.get(key):
+            key = "menu|xmas"
     data = HOUSE_IMAGES.get(key)
     if not data:
         return None
