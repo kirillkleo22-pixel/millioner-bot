@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war774"
+BUILD = "2026-12-02 war775"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21111,14 +21111,20 @@ def house_settings_screen(chat_id, uid, message_id=None):
 
 
 def house_sell_allowed(uid, code):
-    """Продать можно только свой дом: не тот, что дал хозяин-жилец."""
+    """Продать можно свой дом; чужой, в котором живёшь, — нельзя."""
     uid = int(uid)
     code = str(code or "")
     if not code or code == "xmas":
         return False
     if code in [str(c) for c in house_many.get(uid, [])]:
         return True
-    return house_owned.get(uid) == code and uid not in house_live
+    owner = house_live.get(uid)
+    if owner is not None and int(owner) != uid:
+        owner = int(owner)
+        if (code in [str(c) for c in house_many.get(owner, [])]
+                or house_owned.get(owner) == code):
+            return False
+    return house_owned.get(uid) == code
 
 
 def house_sell_confirm(chat_id, uid, message_id=None):
@@ -21128,9 +21134,15 @@ def house_sell_confirm(chat_id, uid, message_id=None):
         house_catalog_screen(chat_id, uid)
         return
     if not house_sell_allowed(uid, house.get("code")):
-        bot.send_message(chat_id,
-                         "🏠 Это дом хозяина, ты здесь жилец — продать его нельзя.",
-                         reply_markup=house_settings_keyboard(uid))
+        if str(house.get("code")) == "xmas":
+            bot.send_message(chat_id,
+                             "🎄 Новогодний фон продать нельзя.",
+                             reply_markup=house_settings_keyboard(uid))
+        else:
+            bot.send_message(chat_id,
+                             "🏠 Это дом, в котором ты живёшь, "
+                             "он принадлежит хозяину — продать его нельзя.",
+                             reply_markup=house_settings_keyboard(uid))
         return
     text = ("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0434\u043e\u043c?\n\n{}\n\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c ${} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.\n"
             "\u0412\u0435\u0449\u0438 \u0438\u0437 \u0448\u043a\u0430\u0444\u0430 \u043e\u0441\u0442\u0430\u043d\u0443\u0442\u0441\u044f \u0432 \u0448\u043a\u0430\u0444\u0443.").format(
@@ -22186,7 +22198,7 @@ def on_house_callback(call):
             bot.answer_callback_query(call.id, "\u0414\u043e\u043c\u0430 \u043d\u0435\u0442")
             return
         if not house_sell_allowed(uid, house.get("code")):
-            bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u0447\u0443\u0436\u043e\u0439 \u0434\u043e\u043c")
+            bot.answer_callback_query(call.id, "Это чужой дом", show_alert=True)
             return
         refund = house_refund(house)
         balances[uid] = balances.get(uid, 0) + refund
