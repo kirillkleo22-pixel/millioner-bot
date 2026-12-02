@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war784"
+BUILD = "2026-12-03 war785"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20529,20 +20529,16 @@ def house_tenants_screen(chat_id, uid, message_id=None):
         markup.row(types.InlineKeyboardButton(
             names.get(pid, str(pid)), callback_data="hten:open:{}".format(pid)))
     markup.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="hten:back"))
+        "\u2795 Подселить", callback_data="hten:add"),
+        types.InlineKeyboardButton(
+            "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="hten:back"))
 
     house = house_by_code(house_effective_code(uid))
     photo = None
     if house is not None:
         photo = house_photo(house["code"], house_costume(uid), uid,
                             show_guests=True)
-    if message_id:
-        house_card_show(chat_id, "\n".join(lines), markup, None, message_id,
-                        parse_mode="HTML")
-        return
-    bot.send_message(chat_id, "\U0001f64b \u0416\u0438\u043b\u044c\u0446\u044b:",
-                     reply_markup=house_tenant_reply())
-    house_card_show(chat_id, "\n".join(lines), markup, photo, None,
+    house_card_show(chat_id, "\n".join(lines), markup, photo, message_id,
                     parse_mode="HTML")
 
 
@@ -21620,6 +21616,20 @@ def on_house_tenants_cb(call):
     uid = call.from_user.id
     chat_id = call.message.chat.id
     mid = call.message.message_id
+    if action == "add":
+        bot.answer_callback_query(call.id)
+        guests = [pid for pid in house_tenant_list(uid) if pid in names]
+        if len(guests) >= HOUSE_TENANTS_MAX:
+            bot.send_message(
+                chat_id, "\U0001f465 Больше {} жильцов нельзя.".format(
+                    HOUSE_TENANTS_MAX))
+            return
+        house_tenant_wait.add(uid)
+        bot.send_message(
+            chat_id, "\U0001f465 Кого подселить?\nНапиши @ник или ID игрока.",
+            reply_markup=types.ReplyKeyboardRemove())
+        return
+
     if action == "back":
         bot.answer_callback_query(call.id)
         house_settings_screen(chat_id, uid, mid)
@@ -21720,6 +21730,10 @@ def house_card_show(chat_id, text, markup, photo, message_id,
             except Exception:
                 pass
     if photo is not None:
+        try:
+            photo.seek(0)
+        except Exception:
+            pass
         house_send(chat_id, photo, text, markup, parse_mode)
     else:
         bot.send_message(chat_id, text, reply_markup=markup,
