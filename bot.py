@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war744"
+BUILD = "2026-12-02 war745"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20909,7 +20909,7 @@ def on_house_tenant_ask(message):
     bot.send_message(
         message.chat.id,
         "👥 Кого подселить?\nНапиши @ник или ID игрока.",
-        reply_markup=house_settings_keyboard(uid))
+        reply_markup=types.ReplyKeyboardRemove())
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -20929,7 +20929,7 @@ def on_house_tenant_add(message):
     bot.send_message(
         message.chat.id,
         "👥 Кого подселить?\nНапиши @ник или ID игрока.",
-        reply_markup=house_settings_keyboard(uid))
+        reply_markup=types.ReplyKeyboardRemove())
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
