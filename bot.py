@@ -692,7 +692,7 @@ house_view = {}
 house_tenant_wait = set()
 house_invites = {}
 house_live = {}
-HOUSE_TENANTS_MAX = 4
+HOUSE_TENANTS_MAX = 2
 house_tenants = {}
 house_hide = set()
 one_shot = set()
@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war741"
+BUILD = "2026-12-02 war742"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20094,8 +20094,8 @@ def house_tenants_screen(chat_id, uid, message_id=None):
         for pid in guests:
             lines.append("• {}".format(name_soft_link(pid)))
             markup.row(types.InlineKeyboardButton(
-                "🚪 Выгнать {}".format(names.get(pid, pid)),
-                callback_data="hten:kick:{}".format(pid)))
+                names.get(pid, str(pid)),
+                callback_data="hten:open:{}".format(pid)))
     else:
         lines.append("Пока никто не живёт.")
     markup.row(types.InlineKeyboardButton(
@@ -20108,8 +20108,13 @@ def house_settings_keyboard(uid):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     hide = "\U0001f441 \u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0444\u043e\u043d" if uid in house_hide \
         else "\U0001f648 \u0421\u043a\u0440\u044b\u0442\u044c \u0444\u043e\u043d"
+    guests = [pid for pid in house_tenant_list(uid) if pid in names]
+    if len(guests) >= HOUSE_TENANTS_MAX:
+        second = "\U0001f64b \u0416\u0438\u043b\u044c\u0446\u044b"
+    else:
+        second = "\U0001f465 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c"
     keyboard.row(types.KeyboardButton(hide),
-                 types.KeyboardButton("\U0001f465 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c"))
+                 types.KeyboardButton(second))
     house = house_viewed(uid)
     if house:
         middle = "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
@@ -21044,6 +21049,27 @@ def on_house_tenants_cb(call):
     if action == "back":
         bot.answer_callback_query(call.id)
         house_settings_screen(chat_id, uid, mid)
+        return
+    if action == "open" and len(parts) > 2:
+        try:
+            pid = int(parts[2])
+        except Exception:
+            pid = None
+        bot.answer_callback_query(call.id)
+        if pid not in house_tenant_list(uid):
+            house_tenants_screen(chat_id, uid, mid)
+            return
+        card = types.InlineKeyboardMarkup()
+        card.row(types.InlineKeyboardButton(
+            "🚪 Выгнать", callback_data="hten:kick:{}".format(pid)))
+        card.row(types.InlineKeyboardButton(
+            "⬅️ Назад", callback_data="hten:list"))
+        house_card_show(chat_id, "🙋 {}\n\nЖивёт в твоём доме.".format(
+            name_soft_link(pid)), card, None, mid, parse_mode="HTML")
+        return
+    if action == "list":
+        bot.answer_callback_query(call.id)
+        house_tenants_screen(chat_id, uid, mid)
         return
     if action == "kick" and len(parts) > 2:
         try:
