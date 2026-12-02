@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war732"
+BUILD = "2026-12-02 war733"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20099,7 +20099,8 @@ def house_tenants_screen(chat_id, uid, message_id=None):
         lines.append("Пока никто не живёт.")
     markup.row(types.InlineKeyboardButton(
         "⬅️ Назад", callback_data="hten:back"))
-    house_card_show(chat_id, "\n".join(lines), markup, None, message_id)
+    house_card_show(chat_id, "\n".join(lines), markup, None, message_id,
+                    parse_mode="HTML")
 
 
 def house_settings_keyboard(uid):
@@ -20349,15 +20350,17 @@ def house_menu(chat_id, uid):
         from_user=pytypes.SimpleNamespace(id=uid)))
 
 
-def house_send(chat_id, photo, caption, markup):
+def house_send(chat_id, photo, caption, markup, parse_mode=None):
     if photo is not None:
         try:
-            bot.send_photo(chat_id, photo, caption=caption, reply_markup=markup)
+            bot.send_photo(chat_id, photo, caption=caption,
+                           reply_markup=markup, parse_mode=parse_mode)
             return
         except Exception as err:
             print("HOUSE PHOTO FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
-    bot.send_message(chat_id, caption, reply_markup=markup)
+    bot.send_message(chat_id, caption, reply_markup=markup,
+                     parse_mode=parse_mode)
 
 
 def house_screen(chat_id, uid, message_id=None):
@@ -20391,7 +20394,7 @@ def house_main_screen(chat_id, uid, message_id=None):
     if stored:
         lines.append("\u0412 \u0448\u043a\u0430\u0444\u0443 \u0432\u0435\u0449\u0435\u0439: {}".format(stored))
     house_send(chat_id, house_photo(house["code"], house_costume(uid), uid),
-               "\n".join(lines), house_keyboard(uid))
+               "\n".join(lines), house_keyboard(uid), parse_mode="HTML")
 
 
 
@@ -21023,23 +21026,27 @@ def on_house_item_button(message):
     house_skin_card(message.chat.id, uid, code)
 
 
-def house_card_show(chat_id, text, markup, photo, message_id):
+def house_card_show(chat_id, text, markup, photo, message_id,
+                    parse_mode=None):
     if message_id:
         try:
             if photo is not None:
                 bot.edit_message_caption(caption=text, chat_id=chat_id,
                                          message_id=message_id,
-                                         reply_markup=markup)
+                                         reply_markup=markup,
+                                         parse_mode=parse_mode)
             else:
                 bot.edit_message_text(text, chat_id, message_id,
-                                      reply_markup=markup)
+                                      reply_markup=markup,
+                                      parse_mode=parse_mode)
             return
         except Exception:
             pass
     if photo is not None:
-        house_send(chat_id, photo, text, markup)
+        house_send(chat_id, photo, text, markup, parse_mode)
     else:
-        bot.send_message(chat_id, text, reply_markup=markup)
+        bot.send_message(chat_id, text, reply_markup=markup,
+                         parse_mode=parse_mode)
 
 
 def house_skin_card(chat_id, uid, code, message_id=None):
