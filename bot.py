@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war722"
+BUILD = "2026-12-02 war723"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19829,8 +19829,15 @@ HOUSE_IMAGES = {
 }
 
 
-def house_keyboard():
+def house_keyboard(uid=None):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    if uid is not None and int(uid) in house_live:
+        hide = "\U0001f441 \u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0444\u043e\u043d" if int(uid) in house_hide \
+            else "\U0001f648 \u0421\u043a\u0440\u044b\u0442\u044c \u0444\u043e\u043d"
+        keyboard.row(types.KeyboardButton(hide),
+                     types.KeyboardButton("\U0001f6aa \u041f\u043e\u043a\u0438\u043d\u0443\u0442\u044c \u0434\u043e\u043c"))
+        keyboard.row(types.KeyboardButton(HOUSE_BACK))
+        return keyboard
     keyboard.row(types.KeyboardButton(HOUSE_WARDROBE),
                  types.KeyboardButton(HOUSE_SETTINGS))
     keyboard.row(types.KeyboardButton(HOUSE_BACK))
@@ -20322,14 +20329,22 @@ def house_main_screen(chat_id, uid, message_id=None):
         house_catalog_screen(chat_id, uid, message_id)
         return
     house_delete(chat_id, message_id)
-    lines = ["\U0001f3e0 {}".format(house["name"]), "", "\u0422\u0432\u043e\u0439 \u0434\u043e\u043c \u043a\u0443\u043f\u043b\u0435\u043d."]
+    owner = house_live.get(int(uid))
+    if owner:
+        lines = ["\U0001f3e0 {}".format(house["name"]), "",
+                 "\u0422\u044b \u0436\u0438\u0432\u0451\u0448\u044c \u0437\u0434\u0435\u0441\u044c \u0443 {}.".format(
+                     name_soft_link(owner))]
+    else:
+        lines = ["\U0001f3e0 {}".format(house["name"]), "",
+                 "\u0422\u0432\u043e\u0439 \u0434\u043e\u043c."]
     lines.append("\u0412 \u043f\u0440\u043e\u0444\u0438\u043b\u0435: {}".format(
         "\u0441\u043a\u0440\u044b\u0442" if uid in house_hide else "\u043f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f"))
     stored = wardrobe_used(uid)
     if stored:
         lines.append("\u0412 \u0448\u043a\u0430\u0444\u0443 \u0432\u0435\u0449\u0435\u0439: {}".format(stored))
     house_send(chat_id, house_photo(house["code"], house_costume(uid), uid),
-               "\n".join(lines), house_keyboard())
+               "\n".join(lines), house_keyboard(uid))
+
 
 
 def house_buy_confirm(chat_id, uid, message_id=None):
@@ -20689,7 +20704,34 @@ def on_house_hide_button(message):
     else:
         house_hide.add(uid)
     save_data()
-    house_settings_screen(message.chat.id, uid)
+    if int(uid) in house_live:
+        house_main_screen(message.chat.id, uid)
+    else:
+        house_settings_screen(message.chat.id, uid)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id in house_step
+                    and (m.text or "").strip().lower() == "\U0001f6aa \u043f\u043e\u043a\u0438\u043d\u0443\u0442\u044c \u0434\u043e\u043c")
+def on_house_leave(message):
+    uid = message.from_user.id
+    owner = house_live.get(int(uid))
+    if not owner:
+        house_screen(message.chat.id, uid)
+        return
+    house_release(uid)
+    guests = house_tenant_list(owner)
+    if int(uid) in guests:
+        guests.remove(int(uid))
+    save_data()
+    try:
+        bot.send_message(owner, "\U0001f3e0 {} \u0432\u044b\u0435\u0445\u0430\u043b \u0438\u0437 \u0442\u0432\u043e\u0435\u0433\u043e \u0434\u043e\u043c\u0430.".format(
+            name_soft_link(uid)), parse_mode="HTML")
+    except Exception:
+        pass
+    house_step.discard(uid)
+    bot.send_message(message.chat.id, "\U0001f6aa \u0422\u044b \u0432\u044b\u0435\u0445\u0430\u043b \u0438\u0437 \u0434\u043e\u043c\u0430.")
+    send_menu(message)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
