@@ -2001,7 +2001,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war767"
+BUILD = "2026-12-02 war768"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20105,7 +20105,7 @@ def house_item_button(code, worn=False):
     info = bg_by_code(code) or skin_by_code(code) or pet_by_code(code)
     if not info:
         return None
-    return str(info["name"])
+    return "· {}".format(info["name"])
 
 
 def wardrobe_cell_list(uid):
@@ -20273,7 +20273,7 @@ def house_wardrobe_keyboard(uid, page=None):
     for code in cells[start:start + WARDROBE_PAGE_SIZE]:
         if not code:
             continue
-        name = wardrobe_cell_name(code)
+        name = house_item_button(code)
         if name:
             keyboard.row(types.KeyboardButton(name))
     if wardrobe_has_free_slot(uid):
@@ -20850,7 +20850,7 @@ def house_wardrobe_markup(uid, page):
         idx = start + offset
         if code:
             markup.row(types.InlineKeyboardButton(
-                wardrobe_cell_name(code),
+                house_item_button(code),
                 callback_data="hsk:item:{}".format(code)))
         else:
             markup.row(types.InlineKeyboardButton(
