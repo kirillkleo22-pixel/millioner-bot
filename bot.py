@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war716"
+BUILD = "2026-12-02 war717"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19698,7 +19698,7 @@ HOUSE_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
 HOUSE_WARDROBE = "\U0001f455 \u0428\u043a\u0430\u0444"
 ITEM_ICON_STORED = "👕"
 ITEM_ICON_WORN = "✅"
-HOUSE_SETTINGS = "\u2699\ufe0f \u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438"
+HOUSE_SETTINGS = "\u2699\ufe0f \u041e\u043f\u0446\u0438\u0438"
 HOUSE_SELL_PERCENT = 50
 
 HOUSES = [
@@ -20383,7 +20383,7 @@ def house_settings_screen(chat_id, uid, message_id=None):
     if house is None:
         house_catalog_screen(chat_id, uid)
         return
-    lines = ["\u2699\ufe0f \u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0434\u043e\u043c\u0430", "", "\u0414\u043e\u043c: {}".format(house["name"])]
+    lines = ["\u2699\ufe0f \u041e\u043f\u0446\u0438\u0438 \u0434\u043e\u043c\u0430", "", "\u0414\u043e\u043c: {}".format(house["name"])]
     lines.append("\u0412 \u043f\u0440\u043e\u0444\u0438\u043b\u0435: {}".format(
         "\u0441\u043a\u0440\u044b\u0442" if uid in house_hide else "\u043f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f"))
     lines.append("\u041f\u0440\u043e\u0434\u0430\u0436\u0430: ${} ({}%)".format(
@@ -20462,7 +20462,7 @@ def on_house_wardrobe_button(message):
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in house_step
                     and (m.text or "").strip().lower() in (
-                        "\u2699\ufe0f \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438", "\u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438"))
+                        "\u2699\ufe0f \u043e\u043f\u0446\u0438\u0438", "\u043e\u043f\u0446\u0438\u0438"))
 def on_house_settings_button(message):
     uid = message.from_user.id
     if not house_owned.get(uid):
