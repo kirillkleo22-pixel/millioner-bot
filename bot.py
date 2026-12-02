@@ -1720,7 +1720,7 @@ def greeting(uid, with_city=True):
         pass
     shown_name = str(names[uid])
     if vip_active(uid):
-        shown_name = "\U0001f48e " + shown_name + " \U0001f48e"
+        shown_name = "\U0001f48e " + shown_name
     safe_name = html.escape(shown_name, quote=False)
     safe_city = html.escape(str(city), quote=False)
     hello = greeting_word()
@@ -2001,7 +2001,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war764"
+BUILD = "2026-12-02 war765"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
