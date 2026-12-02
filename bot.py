@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war739"
+BUILD = "2026-12-02 war741"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20237,14 +20237,35 @@ def house_compose(code, variant, uid=None, show_guests=False):
         used_sides = set()
         if guests_now:
             many = len(guests_now) > 2
+            base_scale = 0.88 if many else 1.0
+            frame = 10
+            left_room = max(60, char_x - frame)
+            right_room = max(60, photo.size[0] - frame -
+                             (char_x + cut.size[0]))
+            guests_imgs = []
+            heights = []
             for idx, pid in enumerate(guests_now[:4]):
                 cut_f = SKIN_CUT_B64.get(house_costume(int(pid)))
                 if not cut_f:
                     continue
+                im_f = Image.open(io.BytesIO(
+                    base64.b64decode(cut_f))).convert("RGBA")
+                bbox = im_f.getbbox()
+                if bbox:
+                    im_f = im_f.crop(bbox)
+                room = left_room if idx % 2 == 0 else right_room
+                max_w = room / (2.0 if many else 1.0)
+                h_f = int(cut.size[1] * base_scale)
+                w_f = h_f * im_f.size[0] / float(im_f.size[1])
+                if w_f > max_w:
+                    h_f = int(max_w * im_f.size[1] / float(im_f.size[0]))
+                guests_imgs.append((idx, im_f))
+                heights.append(h_f)
+            h_common = min(heights) if heights else 0
+            for idx, im_f in guests_imgs:
                 pets.append(({"side": "left" if idx % 2 == 0 else "right",
-                              "scale": 0.88 if many else 1.0},
-                             Image.open(io.BytesIO(
-                                 base64.b64decode(cut_f))).convert("RGBA")))
+                              "scale": h_common / float(cut.size[1])},
+                             im_f))
         for pet in ([] if guests_now else
                     (player_pets(uid) if uid is not None else [])):
             # с одной стороны стоит только один пет
