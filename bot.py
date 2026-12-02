@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war737"
+BUILD = "2026-12-02 war738"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20164,9 +20164,9 @@ PET_WIDTH_FACTOR = 1.16
 house_photo_cache = {}
 
 
-def house_photo(code, variant="none", uid=None):
+def house_photo(code, variant="none", uid=None, show_guests=False):
     # всегда собираем сами: так рост фигуры одинаковый во всех сетах
-    composed = house_compose(code, variant, uid)
+    composed = house_compose(code, variant, uid, show_guests)
     if composed is not None:
         return composed
     if str(variant) != "none":
@@ -20193,10 +20193,10 @@ def menu_scene_photo(uid):
     return house_compose("menu", house_costume(uid), uid)
 
 
-def house_compose(code, variant, uid=None):
+def house_compose(code, variant, uid=None, show_guests=False):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     guests_now = []
-    if uid is not None and str(code) != "menu":
+    if show_guests and uid is not None and str(code) != "menu":
         owner_id = house_live.get(int(uid)) or int(uid)
         for pid in house_tenant_list(owner_id):
             if pid == int(uid) or pid not in names:
@@ -20204,7 +20204,7 @@ def house_compose(code, variant, uid=None):
             guests_now.append(str(pid))
     key = "{}|{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
                                   bg_scene_code(uid, code) or "",
-                                  ",".join(guests_now))
+                                  ",".join(guests_now) if show_guests else "")
     if key in house_photo_cache:
         return io.BytesIO(house_photo_cache[key])
     if not GANG_PIL:
@@ -20412,7 +20412,9 @@ def house_main_screen(chat_id, uid, message_id=None):
     stored = wardrobe_used(uid)
     if stored:
         lines.append("\u0412 \u0448\u043a\u0430\u0444\u0443 \u0432\u0435\u0449\u0435\u0439: {}".format(stored))
-    house_send(chat_id, house_photo(house["code"], house_costume(uid), uid),
+    house_send(chat_id,
+               house_photo(house["code"], house_costume(uid), uid,
+                           show_guests=True),
                "\n".join(lines), house_keyboard(uid), parse_mode="HTML")
 
 
