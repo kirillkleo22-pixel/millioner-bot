@@ -1675,27 +1675,40 @@ def username():
 
 
 GREETING_PHRASES = (
-    (0, 5, ("\u0421\u043f\u0438", "\u0414\u043e\u0431\u0440\u043e\u0439 \u043d\u043e\u0447\u0438",
-            "\u041d\u043e\u0447\u043d\u0430\u044f \u043f\u0442\u0438\u0446\u0430")),
-    (5, 7, ("\u0420\u0430\u043d\u043e \u0432\u0441\u0442\u0430\u0451\u0448\u044c",
-            "\u0422\u044b \u0447\u0435\u0433\u043e \u043d\u0435 \u0441\u043f\u0438\u0448\u044c")),
-    (7, 12, ("\u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e",
-             "\u0421 \u0434\u043e\u0431\u0440\u044b\u043c \u0443\u0442\u0440\u043e\u043c")),
-    (12, 17, ("\u0414\u043e\u0431\u0440\u044b\u0439 \u0434\u0435\u043d\u044c",
-              "\u0414\u0435\u043d\u044c \u0434\u043e\u0431\u0440\u044b\u0439")),
-    (17, 22, ("\u0414\u043e\u0431\u0440\u044b\u0439 \u0432\u0435\u0447\u0435\u0440",
-              "\u0412\u0435\u0447\u0435\u0440 \u0434\u043e\u0431\u0440\u044b\u0439")),
-    (22, 24, ("\u0414\u043e\u0431\u0440\u043e\u0439 \u043d\u043e\u0447\u0438",
-              "\u041f\u043e\u0437\u0434\u043d\u043e \u043b\u043e\u0436\u0438\u0448\u044c\u0441\u044f")),
+    (0, 5, ("Спи", "Доброй ночи", "Ночная птица", "Тихая ночь",
+            "Ты чего не спишь")),
+    (5, 7, ("Рано встаёшь", "Ты чего не спишь", "С добрым утром",
+            "Солнце ещё спит")),
+    (7, 12, ("Доброе утро", "С добрым утром", "Утро доброе", "Проснулся",
+             "Кофе и дела")),
+    (12, 17, ("Добрый день", "День добрый", "Привет", "Хорошего дня",
+              "Рабочий полдень")),
+    (17, 22, ("Добрый вечер", "Вечер добрый", "Хорошего вечера",
+              "Вечер в кайф")),
+    (22, 24, ("Доброй ночи", "Поздно ложишься", "Ночь на дворе",
+              "Спокойной ночи")),
 )
+
+NEUTRAL_GREETINGS = ("Привет", "Здравствуй", "Салют", "Приветствую",
+                     "Хай", "Здарова")
+
+NY_GREETINGS = ("С наступающим", "Новогодний привет", "С Новым годом")
 
 
 def greeting_word(now=None):
-    hour = (now or datetime.now(MSK)).hour
+    now = now or datetime.now(MSK)
+    hour = now.hour
+    pool = []
     for start, end, words in GREETING_PHRASES:
         if start <= hour < end:
-            return random.SystemRandom().choice(words)
-    return "\u041f\u0440\u0438\u0432\u0435\u0442"
+            pool = list(words)
+            break
+    rnd = random.SystemRandom()
+    if now.month == 12:
+        pool.extend(NY_GREETINGS)
+    if rnd.random() < 0.25:
+        pool.extend(NEUTRAL_GREETINGS)
+    return rnd.choice(pool) if pool else "Привет"
 
 
 def greeting(uid, with_city=True):
@@ -1988,7 +2001,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war763"
+BUILD = "2026-12-02 war764"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
