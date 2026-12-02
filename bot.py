@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war733"
+BUILD = "2026-12-02 war734"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20722,7 +20722,6 @@ def on_house_wardrobe_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().lower() in (
                         "\u2699\ufe0f \u043e\u043f\u0446\u0438\u0438", "\u043e\u043f\u0446\u0438\u0438"))
 def on_house_settings_button(message):
@@ -20734,7 +20733,6 @@ def on_house_settings_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip() == HOUSE_BACK)
 def on_house_back_button(message):
     uid = message.from_user.id
@@ -20743,7 +20741,6 @@ def on_house_back_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip() in ("\U0001f648 \u0421\u043a\u0440\u044b\u0442\u044c \u0444\u043e\u043d",
                                                     "\U0001f441 \u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0444\u043e\u043d"))
 def on_house_hide_button(message):
@@ -20762,7 +20759,6 @@ def on_house_hide_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().lower() == "\U0001f6aa \u043f\u043e\u043a\u0438\u043d\u0443\u0442\u044c \u0434\u043e\u043c")
 def on_house_leave(message):
     uid = message.from_user.id
@@ -20786,14 +20782,12 @@ def on_house_leave(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().startswith("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 "))
 def on_house_sell_button(message):
     house_sell_confirm(message.chat.id, message.from_user.id)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().lower() == "\U0001f384 \u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d")
 def on_house_xmas_button(message):
     bot.send_message(message.chat.id,
@@ -20802,14 +20796,12 @@ def on_house_xmas_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip() == "\U0001f501 \u041e\u0431\u043c\u0435\u043d\u044f\u0442\u044c (\u0442\u0440\u0435\u0439\u0434)")
 def on_house_trade_button(message):
     house_trade_hint(message.chat.id, message.from_user.id)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip() in ("\u2b05\ufe0f", "\u27a1\ufe0f"))
 def on_house_arrows(message):
     uid = message.from_user.id
@@ -20826,7 +20818,6 @@ def on_house_arrows(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().lower() in ("👥 подселить", "➕ подселить"))
 def on_house_tenant_ask(message):
     uid = message.from_user.id
@@ -20917,7 +20908,6 @@ def on_house_tenant_text(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().lower() == "🙋 жильцы")
 def on_house_tenants_button(message):
     house_tenants_screen(message.chat.id, message.from_user.id)
@@ -21015,7 +21005,6 @@ def on_house_tenants_cb(call):
     bot.answer_callback_query(call.id)
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().startswith((ITEM_ICON_STORED + " ",
                                                            ITEM_ICON_WORN + " ")))
 def on_house_item_button(message):
@@ -22198,7 +22187,6 @@ def on_biz(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().startswith(WARDROBE_SLOT_BUTTON))
 def house_slot_offer(chat_id, uid, message_id=None):
     price = wardrobe_slot_price(uid)
@@ -22225,7 +22213,6 @@ def house_slot_offer(chat_id, uid, message_id=None):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id in house_step
                     and (m.text or "").strip().startswith(WARDROBE_SLOT_BUTTON))
 def on_wardrobe_slot_button(message):
     house_slot_offer(message.chat.id, message.from_user.id)
