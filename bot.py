@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war731"
+BUILD = "2026-12-02 war732"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17574,6 +17574,17 @@ def on_shop_callback(call):
 CHouse_SELL_PERCENT = 50
 
 
+def resale_house(code):
+    """Дом для рынка: кастомные и новогодний фон."""
+    code = str(code)
+    for house in CUSTOM_HOUSES:
+        if house["code"] == code:
+            return house
+    if code == "xmas":
+        return XMAS_HOUSE
+    return None
+
+
 def chouse_get(code=None):
     for house in CUSTOM_HOUSES:
         if code and house["code"] == str(code):
@@ -17923,7 +17934,7 @@ def start_resale(chat_id, uid):
     kind = {"houses": "house", "pets": "pet"}.get(kind, kind)
     if kind == "house":
         own = house_owned.get(int(uid))
-        house = next((h for h in CUSTOM_HOUSES if h["code"] == own), None)
+        house = resale_house(own)
         if house is None or chouse_lot(own):
             bot.send_message(chat_id,
                              "\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
@@ -17984,7 +17995,7 @@ def on_resale_choose(call):
     code = (call.data or "").split(":", 1)[1]
     skin = skin_by_code(code)
     pet = pet_by_code(code)
-    chouse = next((h for h in CUSTOM_HOUSES if h["code"] == code), None)
+    chouse = resale_house(code)
 
     if pet is not None:
         if not has_pet(uid, code):
@@ -18107,7 +18118,7 @@ def take_lot(chat_id, uid, code, call=None):
     lot = skin_lot(code)
     skin = skin_by_code(code)
     pet = pet_by_code(code)
-    chouse = next((h for h in CUSTOM_HOUSES if h["code"] == code), None)
+    chouse = resale_house(code)
 
     if chouse is not None:
         if lot is None or lot["seller"] != uid:
@@ -18189,7 +18200,7 @@ def on_resale_price(message):
     code = shop_skin.get(uid)
     skin = skin_by_code(code)
     pet = pet_by_code(code)
-    chouse = next((h for h in CUSTOM_HOUSES if h["code"] == code), None)
+    chouse = resale_house(code)
 
     if chouse is not None:
         if house_owned.get(int(uid)) != code:
@@ -18328,7 +18339,7 @@ def lot_by_id(ident):
 
 
 def lot_name(lot):
-    chouse = next((h for h in CUSTOM_HOUSES if h["code"] == lot["code"]), None)
+    chouse = resale_house(lot["code"])
     if chouse is not None:
         return "\U0001f3e0 {}".format(chouse["name"])
     pet = pet_by_code(lot["code"])
@@ -18716,7 +18727,7 @@ def on_resale_buy(call):
             return
 
         price = lot["price"]
-        chouse = next((h for h in CUSTOM_HOUSES if h["code"] == lot["code"]), None)
+        chouse = resale_house(lot["code"])
         if chouse is None and pet_by_code(lot["code"]) is None:
             error = skin_purchase_error(uid, lot["code"])
             if error:
@@ -20135,8 +20146,6 @@ CUSTOM_HOUSES = [
 XMAS_HOUSE = {"code": "xmas", "name": "\u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d",
               "emoji": "\U0001f384", "price": 300_000_000_000,
               "lot_price": 150_000_000_000}
-if not any(h["code"] == "xmas" for h in CUSTOM_HOUSES):
-    CUSTOM_HOUSES.insert(0, XMAS_HOUSE)
 
 
 def house_by_code(code):
