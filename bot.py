@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war714"
+BUILD = "2026-12-02 war715"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21182,23 +21182,23 @@ biz_deposit = {}
 
 BUSINESSES = [
     {"code": "coffee", "name": "\u041a\u043e\u0444\u0435\u0439\u043d\u044f", "emoji": "\u2615",
-     "price": 4000000000, "income": 1_200_000_000, "per_hour": 100,
-     "unit": 10_000_000, "cap": 2000},
+     "price": 4000000000, "income": 1_200_000_000, "per_hour": 1000,
+     "unit": 1_000_000, "cap": 20000},
     {"code": "shaurma", "name": "\u0428\u0430\u0443\u0440\u043c\u0438\u0447\u043d\u0430\u044f", "emoji": "\U0001f32f",
-     "price": 8000000000, "income": 1_200_000_000, "per_hour": 150,
-     "unit": 6_000_000, "cap": 3000},
+     "price": 8000000000, "income": 1_200_000_000, "per_hour": 600,
+     "unit": 1_500_000, "cap": 12000},
     {"code": "wash", "name": "\u0410\u0432\u0442\u043e\u043c\u043e\u0439\u043a\u0430", "emoji": "\U0001f697",
-     "price": 20000000000, "income": 1_200_000_000, "per_hour": 200,
-     "unit": 4_000_000, "cap": 4000},
-    {"code": "shop", "name": "\u041c\u0430\u0433\u0430\u0437\u0438\u043d", "emoji": "\U0001f3ea",
-     "price": 25000000000, "income": 1_200_000_000, "per_hour": 400,
+     "price": 20000000000, "income": 1_200_000_000, "per_hour": 400,
      "unit": 2_000_000, "cap": 8000},
+    {"code": "shop", "name": "\u041c\u0430\u0433\u0430\u0437\u0438\u043d", "emoji": "\U0001f3ea",
+     "price": 25000000000, "income": 1_200_000_000, "per_hour": 300,
+     "unit": 2_500_000, "cap": 6000},
     {"code": "factory", "name": "\u0417\u0430\u0432\u043e\u0434", "emoji": "\U0001f3ed",
-     "price": 40000000000, "income": 1_200_000_000, "per_hour": 600,
-     "unit": 1_000_000, "cap": 12000},
+     "price": 40000000000, "income": 1_200_000_000, "per_hour": 200,
+     "unit": 3_000_000, "cap": 4000},
     {"code": "oil", "name": "\u041d\u0435\u0444\u0442\u0435\u0432\u044b\u0448\u043a\u0430", "emoji": "\U0001f6e2",
-     "price": 50_000_000_000, "income": 1_200_000_000, "per_hour": 750,
-     "unit": 500_000, "cap": 15000},
+     "price": 50_000_000_000, "income": 1_200_000_000, "per_hour": 100,
+     "unit": 4_000_000, "cap": 2000},
 ]
 
 BIZ_IMAGES = {
