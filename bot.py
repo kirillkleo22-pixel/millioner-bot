@@ -1988,7 +1988,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war758"
+BUILD = "2026-12-02 war759"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21656,8 +21656,7 @@ def on_house_skin_callback(call):
             page += 1
         wardrobe_page[uid] = min(max(0, page), pages - 1)
         bot.answer_callback_query(call.id)
-        house_delete(chat_id, message_id)
-        house_wardrobe_screen(chat_id, uid)
+        house_wardrobe_screen(chat_id, uid, message_id)
         return
 
     if action == "slotno":
@@ -21684,8 +21683,7 @@ def on_house_skin_callback(call):
 
     if action == "back":
         bot.answer_callback_query(call.id)
-        house_delete(chat_id, message_id)
-        house_wardrobe_screen(chat_id, uid)
+        house_wardrobe_screen(chat_id, uid, message_id)
         return
 
     if bg_by_code(code) and action in ("wear", "store"):
