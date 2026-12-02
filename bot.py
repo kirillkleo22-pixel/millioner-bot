@@ -1988,7 +1988,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war762"
+BUILD = "2026-12-02 war763"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3181,10 +3181,13 @@ def apply_bonus(uid, now=None):
                 "✅ Сегодняшний уже забран · день {}/{}\n"
                 "{}\n\n").format(
                     done, BONUS_LEN, bonus_days_line(done))
-        if nxt is None:
+        if nxt is None and done >= BONUS_LEN:
             text += ("🏁 Все пять дней пройдены!\n"
                      "Завтра серия начнётся заново: +${}.").format(
                          dotted(BONUS_DAYS[0]))
+        elif nxt is None:
+            text += ("🎁 Завтра — новогодний кейс на 10–60 млрд.\n"
+                     "Это последний день серии.")
         else:
             text += "⏳ Следующий — завтра в 12:00 по МСК.\n🎁 Завтра: +${}.".format(
                 dotted(nxt))
