@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war743"
+BUILD = "2026-12-02 war744"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20094,20 +20094,24 @@ def house_tenant_reply():
 
 
 def house_tenants_screen(chat_id, uid, message_id=None):
-    house_delete(chat_id, message_id)
     guests = [pid for pid in house_tenant_list(uid) if pid in names]
     lines = ["\U0001f64b \u0416\u0438\u043b\u044c\u0446\u044b \u0434\u043e\u043c\u0430", ""]
     if guests:
         lines.append("\u0416\u0438\u0432\u0443\u0442 \u0441 \u0442\u043e\u0431\u043e\u0439: {}\n".format(len(guests)))
         for pid in guests:
             skin = skin_by_code(house_costume(pid))
-            skin_name = "{} {}".format(skin.get("emoji", ""), skin["name"]) if skin else "\u0431\u0435\u0437 \u0441\u043a\u0438\u043d\u0430"
-            lines.append("\u2022 {} \u2014 {}".format(name_soft_link(pid), skin_name))
+            skin_name = "{} {}".format(skin.get("emoji", ""), skin["name"]) \
+                if skin else "\u0431\u0435\u0437 \u0441\u043a\u0438\u043d\u0430"
+            lines.append("\u2022 {} \u2014 {}".format(name_soft_link(pid),
+                                                     skin_name))
     else:
-        lines.append("\u041f\u043e\u043a\u0430 \u043d\u0438\u043a\u0442\u043e \u043d\u0435 \u0436\u0438\u0432\u0451\u0442. \u041d\u0430\u0436\u043c\u0438 \u00ab\u2795 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c\u00bb.")
+        lines.append("\u041f\u043e\u043a\u0430 \u043d\u0438\u043a\u0442\u043e "
+                     "\u043d\u0435 \u0436\u0438\u0432\u0451\u0442. \u041d\u0430\u0436\u043c\u0438 "
+                     "\u00ab\u2795 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c\u00bb.")
     if len(guests) >= HOUSE_TENANTS_MAX:
         lines.append("")
-        lines.append("\U0001f465 \u041c\u0435\u0441\u0442 \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435\u0442: \u0432 \u0434\u043e\u043c\u0435 \u0432\u0441\u0435\u0433\u043e \u0442\u0440\u043e\u0435.")
+        lines.append("\U0001f465 \u041c\u0435\u0441\u0442 \u0431\u043e\u043b\u044c\u0448\u0435 "
+                     "\u043d\u0435\u0442: \u0432 \u0434\u043e\u043c\u0435 \u0432\u0441\u0435\u0433\u043e \u0442\u0440\u043e\u0435.")
 
     markup = types.InlineKeyboardMarkup()
     for pid in guests:
@@ -20121,10 +20125,14 @@ def house_tenants_screen(chat_id, uid, message_id=None):
     if house is not None:
         photo = house_photo(house["code"], house_costume(uid), uid,
                             show_guests=True)
-    house_card_show(chat_id, "\n".join(lines), markup, photo, None,
-                    parse_mode="HTML")
+    if message_id:
+        house_card_show(chat_id, "\n".join(lines), markup, None, message_id,
+                        parse_mode="HTML")
+        return
     bot.send_message(chat_id, "\U0001f64b \u0416\u0438\u043b\u044c\u0446\u044b:",
                      reply_markup=house_tenant_reply())
+    house_card_show(chat_id, "\n".join(lines), markup, photo, None,
+                    parse_mode="HTML")
 
 
 def house_settings_keyboard(uid):
