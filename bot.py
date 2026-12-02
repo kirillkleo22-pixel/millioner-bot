@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war729"
+BUILD = "2026-12-02 war730"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19300,8 +19300,6 @@ def trade_apply(trade):
     a_skins = list(trade_side_skins(trade, "a"))
     b_skins = list(trade_side_skins(trade, "b"))
     a_house, b_house = trade["a_house"], trade["b_house"]
-    if str(a_house) == "xmas" or str(b_house) == "xmas":
-        a_house = b_house = None
     a_pets = list(trade_side_pets(trade, "a"))
     b_pets = list(trade_side_pets(trade, "b"))
     a_money, b_money = trade["a_money"], trade["b_money"]
@@ -19663,10 +19661,6 @@ def on_trade_callback(call):
             bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f "
                                                 "\u043d\u0435\u0442 "
                                                 "\u0434\u043e\u043c\u0430")
-            return
-        if str(my_house) == "xmas":
-            bot.answer_callback_query(call.id, "\u0424\u043e\u043d \u043d\u0435 \u043e\u0431\u043c\u0435\u043d\u0438\u0432\u0430\u0435\u0442\u0441\u044f",
-                                      show_alert=True)
             return
         key = "a" if uid == trade["a"] else "b"
         if trade.get(key + "_house") == my_house:
@@ -20105,11 +20099,8 @@ def house_settings_keyboard(uid):
                  types.KeyboardButton("\U0001f465 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c"))
     house = house_viewed(uid)
     if house:
-        if house["code"] == "xmas":
-            middle = "\U0001f384 \u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d"
-        else:
-            middle = "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
-                dotted(house_refund(house)))
+        middle = "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
+            dotted(house_refund(house)))
         keyboard.row(types.KeyboardButton("\u2b05\ufe0f"),
                      types.KeyboardButton(middle),
                      types.KeyboardButton("\u27a1\ufe0f"))
@@ -20142,7 +20133,10 @@ CUSTOM_HOUSES = [
 
 
 XMAS_HOUSE = {"code": "xmas", "name": "\u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d",
-              "emoji": "\U0001f384", "price": 0}
+              "emoji": "\U0001f384", "price": 300_000_000_000,
+              "lot_price": 150_000_000_000}
+if not any(h["code"] == "xmas" for h in CUSTOM_HOUSES):
+    CUSTOM_HOUSES.append(XMAS_HOUSE)
 
 
 def house_by_code(code):
@@ -20197,6 +20191,8 @@ def house_compose(code, variant, uid=None):
     if not GANG_PIL:
         return None
     bg_key = "{}|empty".format(code)
+    if str(code) == "xmas" and not HOUSE_IMAGES.get(bg_key):
+        bg_key = "menu|xmas"
     if uid is not None:
         bg_item = bg_by_code(bg_scene_code(uid, code))
         if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
@@ -20653,10 +20649,6 @@ def house_settings_screen(chat_id, uid, message_id=None):
 def house_sell_confirm(chat_id, uid, message_id=None):
     house_delete(chat_id, message_id)
     house = house_viewed(uid)
-    if house is not None and house["code"] == "xmas":
-        bot.send_message(chat_id,
-                         "\U0001f384 \u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d \u043f\u0440\u043e\u0434\u0430\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f \u2014 \u043e\u043d \u0447\u0430\u0441\u0442\u044c \u043d\u0430\u0431\u043e\u0440\u0430.")
-        return
     if house is None:
         house_catalog_screen(chat_id, uid)
         return
@@ -21591,9 +21583,6 @@ def on_house_callback(call):
         house = house_viewed(uid)
         if house is None:
             bot.answer_callback_query(call.id, "\u0414\u043e\u043c\u0430 \u043d\u0435\u0442")
-            return
-        if house["code"] == "xmas":
-            bot.answer_callback_query(call.id, "\u0424\u043e\u043d \u043f\u0440\u043e\u0434\u0430\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f", show_alert=True)
             return
         refund = house_refund(house)
         balances[uid] = balances.get(uid, 0) + refund
