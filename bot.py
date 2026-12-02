@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war717"
+BUILD = "2026-12-02 war718"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20377,6 +20377,24 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
               flush=True)
 
 
+def house_plain_photo(uid):
+    """Фон дома без человечка и петов."""
+    code = house_owned.get(int(uid))
+    if not code:
+        return None
+    key = "{}|empty".format(code)
+    bg_item = bg_by_code(bg_now_code(uid))
+    if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
+        key = bg_item["image"]
+    data = HOUSE_IMAGES.get(key)
+    if not data:
+        return None
+    try:
+        return io.BytesIO(base64.b64decode(data))
+    except Exception:
+        return None
+
+
 def house_settings_screen(chat_id, uid, message_id=None):
     house_delete(chat_id, message_id)
     house = house_by_code(house_owned.get(uid))
@@ -20392,7 +20410,17 @@ def house_settings_screen(chat_id, uid, message_id=None):
     if stored:
         lines.append("\u0412 \u0448\u043a\u0430\u0444\u0443 \u0432\u0435\u0449\u0435\u0439: {}".format(stored))
 
-    bot.send_message(chat_id, "\n".join(lines),
+    text = "\n".join(lines)
+    photo = house_plain_photo(uid)
+    if photo is not None:
+        try:
+            bot.send_photo(chat_id, photo, caption=text,
+                           reply_markup=house_settings_keyboard(uid))
+            return
+        except Exception as err:
+            print("HOUSE PLAIN PHOTO FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    bot.send_message(chat_id, text,
                      reply_markup=house_settings_keyboard(uid))
 
 
