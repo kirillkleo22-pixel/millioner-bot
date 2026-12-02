@@ -1988,7 +1988,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war759"
+BUILD = "2026-12-02 war760"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19987,6 +19987,38 @@ def wardrobe_cell_name(code):
     return str(info["name"]) if info else str(code)
 
 
+def wardrobe_cell_index(uid, code):
+    """В какой ячейке лежит вещь (или None)."""
+    code = str(code)
+    for i, item in enumerate(wardrobe.get(int(uid), [])):
+        if str(item) == code:
+            return i
+    return None
+
+
+def wardrobe_place_at(uid, index, code):
+    """Кладёт вещь в конкретную ячейку, если она свободна."""
+    uid = int(uid)
+    code = str(code)
+    lst = wardrobe.setdefault(uid, [])
+    for i, item in enumerate(lst):
+        if str(item) == code:
+            lst[i] = ""
+    if index is None:
+        index = 0
+    while len(lst) <= index:
+        lst.append("")
+    if not str(lst[index]):
+        lst[index] = code
+        return True
+    for i, item in enumerate(lst):
+        if not str(item):
+            lst[i] = code
+            return True
+    lst.append(code)
+    return True
+
+
 def wardrobe_move_cell(uid, index, code):
     """Кладёт вещь в ячейку index и снимает её с игрока."""
     uid = int(uid)
@@ -21568,6 +21600,7 @@ def on_house_skin_callback(call):
                 wardrobe_put_cell(uid, code)
         else:
             if stored:
+                idx = wardrobe_cell_index(uid, code)
                 wardrobe_take_cell(uid, code)
                 wear_mark(uid, code)
                 store_list = wardrobe.setdefault(uid, [])
@@ -21580,7 +21613,7 @@ def on_house_skin_callback(call):
                         continue
                     if info.get("side") != pet.get("side"):
                         continue
-                    store_list.append(info["code"])
+                    wardrobe_place_at(uid, idx, info["code"])
                     if not told:
                         told = True
                         bot.send_message(
@@ -21690,9 +21723,10 @@ def on_house_skin_callback(call):
         stored_now = wardrobe.setdefault(uid, [])
         if action == "wear":
             cur = bg_now_code(uid)
-            if cur and cur != code and cur not in stored_now:
-                wardrobe_put_cell(uid, cur)
+            idx = wardrobe_cell_index(uid, code)
             wardrobe_take_cell(uid, code)
+            if cur and cur != code and cur not in stored_now:
+                wardrobe_place_at(uid, idx, cur)
             bg_wear(uid, code)
             wear_mark(uid, code)
             bot.answer_callback_query(call.id, "\u041d\u0430\u0434\u0435\u0442")
@@ -21730,9 +21764,10 @@ def on_house_skin_callback(call):
                 "\u043a\u0443\u043f\u0438\u0442\u0435 \u0441\u043b\u043e\u0442.",
                 reply_markup=house_wardrobe_keyboard(uid))
             return
-        if cur and cur != code and cur not in stored_now:
-            wardrobe_put_cell(uid, cur)
+        idx = wardrobe_cell_index(uid, code)
         wardrobe_take_cell(uid, code)
+        if cur and cur != code and cur not in stored_now:
+            wardrobe_place_at(uid, idx, cur)
         if code not in owned_skins(uid):
             owned_skins(uid).append(code)
         skin_now[uid] = code
