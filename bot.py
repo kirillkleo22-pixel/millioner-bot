@@ -709,7 +709,7 @@ wardrobe_msg = {}
 wear_order = {}
 bg_owned = {}
 bg_now = {}
-WARDROBE_PAGE_SIZE = 7
+WARDROBE_PAGE_SIZE = 5
 WARDROBE_BASE_SLOTS = 5
 WARDROBE_MAX_SLOTS = 20
 WARDROBE_SLOT_STEP = 100 * 10 ** 6
@@ -2001,7 +2001,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war765"
+BUILD = "2026-12-02 war766"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
