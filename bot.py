@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war724"
+BUILD = "2026-12-02 war726"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19975,13 +19975,20 @@ def house_wardrobe_keyboard(uid, page=None):
 
 
 def house_list(uid):
-    """Все дома игрока."""
+    """Все дома игрока: купленные и новогодний фон."""
     uid = int(uid)
     lst = house_many.setdefault(uid, [])
     cur = house_owned.get(uid)
     if cur and cur not in lst:
         lst.append(cur)
+    if "bgxmas" in bg_owned_list(uid) and "xmas" not in lst:
+        lst.append("xmas")
     return [code for code in lst if house_by_code(code)]
+
+
+def house_real_list(uid):
+    """Только настоящие дома, без фона."""
+    return [code for code in house_list(uid) if code != "xmas"]
 
 
 def house_view_index(uid):
@@ -20016,7 +20023,7 @@ def house_release(uid):
     """Жилец выезжает: чужой дом снимаем."""
     uid = int(uid)
     owner = house_live.pop(uid, None)
-    if owner and not house_many.get(uid):
+    if owner and not house_real_list(uid):
         house_owned.pop(uid, None)
     return owner
 
@@ -20075,10 +20082,13 @@ def house_settings_keyboard(uid):
                  types.KeyboardButton("\U0001f465 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c"))
     house = house_viewed(uid)
     if house:
+        if house["code"] == "xmas":
+            middle = "\U0001f384 \u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d"
+        else:
+            middle = "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
+                dotted(house_refund(house)))
         keyboard.row(types.KeyboardButton("\u2b05\ufe0f"),
-                     types.KeyboardButton(
-                         "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
-                             dotted(house_refund(house)))),
+                     types.KeyboardButton(middle),
                      types.KeyboardButton("\u27a1\ufe0f"))
     keyboard.row(types.KeyboardButton(HOUSE_BACK))
     return keyboard
@@ -20108,7 +20118,13 @@ CUSTOM_HOUSES = [
 ]
 
 
+XMAS_HOUSE = {"code": "xmas", "name": "\u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d",
+              "emoji": "\U0001f384", "price": 0}
+
+
 def house_by_code(code):
+    if str(code) == "xmas":
+        return XMAS_HOUSE
     for house in HOUSES + CUSTOM_HOUSES:
         if house["code"] == code:
             return house
@@ -20317,6 +20333,10 @@ def house_send(chat_id, photo, caption, markup):
 
 
 def house_screen(chat_id, uid, message_id=None):
+    if not house_owned.get(uid):
+        lst = house_list(uid)
+        if lst:
+            house_owned[uid] = lst[0]
     if house_owned.get(uid):
         house_main_screen(chat_id, uid, message_id)
     else:
@@ -20743,6 +20763,15 @@ def on_house_sell_button(message):
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in house_step
+                    and (m.text or "").strip().lower() == "\U0001f384 \u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d")
+def on_house_xmas_button(message):
+    bot.send_message(message.chat.id,
+                     "\U0001f384 \u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d \u043d\u0435 \u043f\u0440\u043e\u0434\u0430\u0451\u0442\u0441\u044f \u2014 \u043e\u043d \u0447\u0430\u0441\u0442\u044c \u043d\u0430\u0431\u043e\u0440\u0430.",
+                     reply_markup=house_settings_keyboard(message.from_user.id))
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id in house_step
                     and (m.text or "").strip() == "\U0001f501 \u041e\u0431\u043c\u0435\u043d\u044f\u0442\u044c (\u0442\u0440\u0435\u0439\u0434)")
 def on_house_trade_button(message):
     house_trade_hint(message.chat.id, message.from_user.id)
@@ -20813,7 +20842,7 @@ def on_house_tenant_text(message):
                          "Не нашёл такого игрока. Напиши @ник ещё раз или нажми «Назад».",
                          reply_markup=house_settings_keyboard(uid))
         return
-    if house_owned.get(target):
+    if house_real_list(target):
         bot.send_message(message.chat.id,
                          "У игрока уже есть свой дом — подселить нельзя.",
                          reply_markup=house_settings_keyboard(uid))
@@ -21535,6 +21564,9 @@ def on_house_callback(call):
         house = house_viewed(uid)
         if house is None:
             bot.answer_callback_query(call.id, "\u0414\u043e\u043c\u0430 \u043d\u0435\u0442")
+            return
+        if house["code"] == "xmas":
+            bot.answer_callback_query(call.id, "\u0424\u043e\u043d \u043f\u0440\u043e\u0434\u0430\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f", show_alert=True)
             return
         refund = house_refund(house)
         balances[uid] = balances.get(uid, 0) + refund
