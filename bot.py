@@ -1988,7 +1988,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war760"
+BUILD = "2026-12-02 war761"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3120,6 +3120,19 @@ def bonus_time_left(now):
 BONUS_LEN = len(BONUS_DAYS)
 
 
+def bonus_days_line(done):
+    """Дни серии: 1 ✅, 2 ✅, 3 ⬜ ..."""
+    try:
+        done = int(done or 0)
+    except Exception:
+        done = 0
+    done = max(0, min(BONUS_LEN, done))
+    parts = []
+    for i in range(1, BONUS_LEN + 1):
+        parts.append("{} {}".format(i, "✅" if i <= done else "⬜"))
+    return "   ".join(parts)
+
+
 def bonus_bar(done):
     """Полоска прогресса серии: 5 клеток."""
     done = max(0, min(BONUS_LEN, int(done or 0)))
@@ -3165,9 +3178,9 @@ def apply_bonus(uid, now=None):
         done = bonus_day.get(uid, 0) or 1
         nxt = bonus_day_reward(done + 1) if done < BONUS_LEN else None
         text = ("🎄 Новогодний бонус\n\n"
-                "✅ Сегодняшний уже забран\n"
-                "{}  день {}/{}\n\n").format(
-                    bonus_bar(done), done, BONUS_LEN)
+                "✅ Сегодняшний уже забран · день {}/{}\n"
+                "{}\n\n").format(
+                    done, BONUS_LEN, bonus_days_line(done))
         if nxt is None:
             text += ("🏁 Все пять дней пройдены!\n"
                      "Завтра серия начнётся заново: +${}.").format(
@@ -3778,10 +3791,10 @@ def donate_screen(message):
         else:
             next_line = "🎁 Завтра: +${}".format(dotted(nxt_r))
         caption = ("🎄 Новогодний бонус\n\n"
-                   "✅ Сегодняшний уже забран\n"
-                   "{}  день {}/{}\n\n"
+                   "✅ Сегодняшний уже забран · день {}/{}\n"
+                   "{}\n\n"
                    "⏳ Следующий через {}\n"
-                   "{}").format(bonus_bar(done), done, BONUS_LEN,
+                   "{}").format(done, BONUS_LEN, bonus_days_line(done),
                                 bonus_time_left(now), next_line)
         markup = None
 
@@ -16969,8 +16982,9 @@ def xmas_grant(uid, with_money=True):
     if "bgxmas" in stored:
         stored.remove("bgxmas")
     bg_wear(uid, "bgxmas")
-    for code in gained:
-        wardrobe_put_cell(uid, code)
+    for code in list(stored):
+        if str(code) in [str(c) for c in gained]:
+            stored.remove(code)
     wardrobe_ensure_capacity(uid)
     if with_money:
         balances[uid] = int(balances.get(uid, 0)) + XMAS_MONEY
