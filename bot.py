@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war778"
+BUILD = "2026-12-03 war779"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20547,6 +20547,8 @@ def house_settings_keyboard(uid):
         keyboard.row(types.KeyboardButton("\u2b05\ufe0f"),
                      types.KeyboardButton(middle),
                      types.KeyboardButton("\u27a1\ufe0f"))
+        if house["code"] != house_owned.get(int(uid)):
+            keyboard.row(types.KeyboardButton("\u2705 Надеть"))
     keyboard.row(types.KeyboardButton(HOUSE_BACK))
     return keyboard
 
@@ -21191,7 +21193,7 @@ def house_settings_screen(chat_id, uid, message_id=None):
         for pid in guests:
             lines.append("\u2022 {}".format(name_soft_link(pid)))
     text = "\n".join(lines)
-    markup = house_settings_inline(uid)
+    markup = None if message_id else house_settings_keyboard(uid)
     photo = house_plain_photo(uid)
     house_card_show(chat_id, text, markup, photo, message_id, parse_mode="HTML")
 
@@ -21383,6 +21385,20 @@ def on_house_arrows(message):
     step = -1 if (message.text or "").strip() == "\u2b05\ufe0f" else 1
     idx = (house_view_index(uid) + step) % len(lst)
     house_view[uid] = idx
+    save_data()
+    house_settings_screen(message.chat.id, uid)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.text or "").strip() == "\u2705 Надеть")
+def on_house_wear_button(message):
+    uid = message.from_user.id
+    house = house_viewed(uid)
+    if house is None:
+        return
+    house_owned[int(uid)] = house["code"]
+    house_hide.discard(int(uid))
+    house_step.add(int(uid))
     save_data()
     house_settings_screen(message.chat.id, uid)
 
