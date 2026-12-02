@@ -1988,7 +1988,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war757"
+BUILD = "2026-12-02 war758"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20693,15 +20693,16 @@ def house_wardrobe_empty(chat_id, uid, index, message_id=None):
         house_wardrobe_screen(chat_id, uid, message_id)
         return
     codes = []
-    for code in (list(owned_skins(uid)) + list(wardrobe.get(uid, []))
-                 + list(pet_list(uid)) + list(bg_owned_list(uid))):
+    for code in wardrobe_worn_list(uid):
         code = str(code)
         if not code or code in codes:
             continue
-        if skin_by_code(code) or pet_by_code(code) or bg_by_code(code):
+        if bg_by_code(code):
+            continue
+        if skin_by_code(code) or pet_by_code(code):
             codes.append(code)
     if codes:
-        lines = ["🗄 Пустой слот", "", "Что положить в этот слот?"]
+        lines = ["🗄 Пустой слот", "", "Что снять с себя и положить в слот?"]
         markup = types.InlineKeyboardMarkup()
         for code in codes[:20]:
             markup.row(types.InlineKeyboardButton(
@@ -20712,7 +20713,7 @@ def house_wardrobe_empty(chat_id, uid, index, message_id=None):
         text = "\n".join(lines)
     else:
         text = ("🗄 Пустой слот\n\n"
-                "Класть нечего — вещей нет.")
+                "На тебе ничего не надето — класть нечего.")
         markup = types.InlineKeyboardMarkup()
         markup.row(types.InlineKeyboardButton(
             "⬅️ В шкаф", callback_data="hsk:back"))
