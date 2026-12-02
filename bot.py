@@ -1978,7 +1978,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war720"
+BUILD = "2026-12-02 war721"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19975,6 +19975,26 @@ def house_tenant_list(uid):
     return house_tenants.setdefault(int(uid), [])
 
 
+def house_kick_all(uid, reason="\u0434\u043e\u043c \u043f\u0440\u043e\u0434\u0430\u043d"):
+    """Выселяет всех жильцов и пишет им причину."""
+    guests = house_tenant_list(uid)
+    if not guests:
+        return []
+    moved = list(guests)
+    guests.clear()
+    save_data()
+    for pid in moved:
+        try:
+            bot.send_message(
+                pid,
+                "\U0001f3e0 {}: {} \u2014 \u0442\u0435\u0431\u0435 \u043f\u0440\u0438\u0434\u0451\u0442\u0441\u044f \u0432\u044b\u0435\u0445\u0430\u0442\u044c.".format(
+                    name_soft_link(uid), reason),
+                parse_mode="HTML")
+        except Exception:
+            pass
+    return moved
+
+
 def house_tenant_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton("➕ Подселить"),
@@ -21434,12 +21454,18 @@ def on_house_callback(call):
             else:
                 house_clear(uid)
         house_view[uid] = 0
+        kicked = []
+        if not house_list(uid):
+            kicked = house_kick_all(uid)
         save_data()
         bot.answer_callback_query(call.id, "\u041f\u0440\u043e\u0434\u0430\u043d")
         house_step.discard(uid)
         house_delete(chat_id, message_id)
-        bot.send_message(chat_id, "\U0001f4b8 \u0414\u043e\u043c \u043f\u0440\u043e\u0434\u0430\u043d \u0437\u0430 ${}.".format(
-            dotted(refund)), reply_markup=main_keyboard(uid))
+        extra = ""
+        if kicked:
+            extra = "\n\U0001f465 \u0416\u0438\u043b\u044c\u0446\u043e\u0432 \u0432\u044b\u0441\u0435\u043b\u0438\u043b\u0438: {}".format(len(kicked))
+        bot.send_message(chat_id, "\U0001f4b8 \u0414\u043e\u043c \u043f\u0440\u043e\u0434\u0430\u043d \u0437\u0430 ${}.{}".format(
+            dotted(refund), extra), reply_markup=main_keyboard(uid))
         return
 
     if action == "wear":
