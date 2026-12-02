@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war777"
+BUILD = "2026-12-03 war778"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20642,7 +20642,7 @@ def house_compose(code, variant, uid=None, show_guests=False):
     bg_key = "{}|empty".format(code)
     if str(code) == "xmas" and not HOUSE_IMAGES.get(bg_key):
         bg_key = "menu|xmas"
-    if uid is not None:
+    if uid is not None and str(code) in ("menu", "xmas"):
         bg_item = bg_by_code(bg_scene_code(uid, code))
         if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
             bg_key = bg_item["image"]
@@ -21115,9 +21115,10 @@ def house_plain_photo(uid):
     if not code:
         return None
     key = "{}|empty".format(code)
-    bg_item = bg_by_code(bg_scene_code(uid, code))
-    if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
-        key = bg_item["image"]
+    if str(code) == "xmas":
+        bg_item = bg_by_code(bg_scene_code(uid, code))
+        if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
+            key = bg_item["image"]
     data = HOUSE_IMAGES.get(key)
     if not data:
         return None
@@ -21125,6 +21126,37 @@ def house_plain_photo(uid):
         return io.BytesIO(base64.b64decode(data))
     except Exception:
         return None
+
+
+def house_settings_inline(uid):
+    """Кнопки под карточкой дома: стрелки, продажа, жильцы, фон, надеть."""
+    markup = types.InlineKeyboardMarkup()
+    houses = house_list(uid)
+    idx = house_view_index(uid)
+    house = house_by_code(houses[idx]) if houses else None
+    if house is not None:
+        sell = types.InlineKeyboardButton(
+            "\U0001f4b8 Продать за ${}".format(dotted(house_refund(house))),
+            callback_data="hse:sell")
+        if len(houses) > 1:
+            markup.row(types.InlineKeyboardButton("\u2b05\ufe0f",
+                                                  callback_data="hse:prev"),
+                       sell,
+                       types.InlineKeyboardButton("\u27a1\ufe0f",
+                                                  callback_data="hse:next"))
+        else:
+            markup.row(sell)
+    markup.row(types.InlineKeyboardButton("\U0001f64b Жильцы",
+                                          callback_data="hse:tenants"))
+    hide = "\U0001f441 Показать фон" if uid in house_hide else "\U0001f648 Скрыть фон"
+    markup.row(types.InlineKeyboardButton(hide, callback_data="hse:hide"))
+    active = house_owned.get(uid)
+    if house is not None and house["code"] != active:
+        markup.row(types.InlineKeyboardButton("\u2705 Надеть",
+                                              callback_data="hse:wear"))
+    markup.row(types.InlineKeyboardButton("\u2b05\ufe0f Назад",
+                                          callback_data="hse:back"))
+    return markup
 
 
 def house_settings_screen(chat_id, uid, message_id=None):
@@ -21136,50 +21168,32 @@ def house_settings_screen(chat_id, uid, message_id=None):
     idx = house_view_index(uid)
     house = house_by_code(houses[idx])
     active = house_owned.get(uid)
-    lines = ["\u2699\ufe0f \u041e\u043f\u0446\u0438\u0438 \u0434\u043e\u043c\u0430", ""]
-    lines.append("\u0414\u043e\u043c: {}".format(house["name"]))
+    lines = ["\u2699\ufe0f Опции дома", ""]
+    lines.append("Дом: {}".format(house["name"]))
     if len(houses) > 1:
-        lines.append("\u0414\u043e\u043c {} \u0438\u0437 {}".format(idx + 1, len(houses)))
+        lines.append("Дом {} из {}".format(idx + 1, len(houses)))
     if house["code"] != active:
-        lines.append("\u041d\u0435 \u043d\u0430\u0434\u0435\u0442 \u2014 \u043d\u0430 \u0442\u0435\u0431\u0435 {}.\n\u041d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0434\u0435\u0442\u044c\u00bb, \u0447\u0442\u043e\u0431\u044b \u0436\u0438\u0442\u044c \u0437\u0434\u0435\u0441\u044c.".format(
-            house_by_code(active)["name"] if house_by_code(active) else "\u043d\u0435\u0442 \u0434\u043e\u043c\u0430"))
-    lines.append("\u0412 \u043f\u0440\u043e\u0444\u0438\u043b\u0435: {}".format(
-        "\u0441\u043a\u0440\u044b\u0442" if uid in house_hide else "\u043f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442\u0441\u044f"))
-    lines.append("\u041f\u0440\u043e\u0434\u0430\u0436\u0430: ${} ({}%)".format(
+        lines.append("Не надет — на тебе {}.\nНажми «Надеть», чтобы жить "
+                     "здесь.".format(
+                         house_by_code(active)["name"]
+                         if house_by_code(active) else "нет дома"))
+    lines.append("В профиле: {}".format(
+        "скрыт" if uid in house_hide else "показывается"))
+    lines.append("Продажа: ${} ({}%)".format(
         dotted(house_refund(house)), HOUSE_SELL_PERCENT))
     stored = wardrobe_used(uid)
     if stored:
-        lines.append("\u0412 \u0448\u043a\u0430\u0444\u0443 \u0432\u0435\u0449\u0435\u0439: {}".format(stored))
+        lines.append("В шкафу вещей: {}".format(stored))
     guests = [pid for pid in house_tenant_list(uid) if pid in names]
     if guests:
         lines.append("")
-        lines.append("\U0001f465 \u0416\u0438\u0432\u0443\u0442 \u0441 \u0442\u043e\u0431\u043e\u0439:")
+        lines.append("\U0001f465 Живут с тобой:")
         for pid in guests:
             lines.append("\u2022 {}".format(name_soft_link(pid)))
-
     text = "\n".join(lines)
-    markup = types.InlineKeyboardMarkup()
-    if house["code"] != active:
-        markup.row(types.InlineKeyboardButton(
-            "\u2705 \u041d\u0430\u0434\u0435\u0442\u044c", callback_data="hse:wear"))
+    markup = house_settings_inline(uid)
     photo = house_plain_photo(uid)
-    if photo is not None:
-        try:
-            bot.send_photo(chat_id, photo, caption=text,
-                           reply_markup=house_settings_keyboard(uid),
-                           parse_mode="HTML")
-            if markup.keyboard:
-                bot.send_message(chat_id, "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0441 \u0434\u043e\u043c\u043e\u043c:",
-                                 reply_markup=markup, parse_mode="HTML")
-            return
-        except Exception as err:
-            print("HOUSE PLAIN PHOTO FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
-    bot.send_message(chat_id, text, reply_markup=house_settings_keyboard(uid),
-                     parse_mode="HTML")
-    if markup.keyboard:
-        bot.send_message(chat_id, "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0441 \u0434\u043e\u043c\u043e\u043c:",
-                         reply_markup=markup, parse_mode="HTML")
+    house_card_show(chat_id, text, markup, photo, message_id, parse_mode="HTML")
 
 
 def house_sell_allowed(uid, code):
@@ -22259,6 +22273,23 @@ def on_house_callback(call):
             bot.answer_callback_query(call.id, "\u0424\u043e\u043d \u0441\u043a\u0440\u044b\u0442")
         save_data()
         house_settings_screen(chat_id, uid, message_id)
+        return
+
+    if action in ("prev", "next"):
+        houses = house_list(uid)
+        if len(houses) < 2:
+            bot.answer_callback_query(call.id, "У тебя один дом")
+            return
+        step = -1 if action == "prev" else 1
+        house_view[uid] = (house_view_index(uid) + step) % len(houses)
+        save_data()
+        bot.answer_callback_query(call.id)
+        house_settings_screen(chat_id, uid, message_id)
+        return
+
+    if action == "tenants":
+        bot.answer_callback_query(call.id)
+        house_tenants_screen(chat_id, uid, message_id)
         return
 
     if action == "sell":
