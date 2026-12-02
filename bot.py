@@ -690,7 +690,8 @@ house_owned = {}
 house_many = {}
 house_view = {}
 house_tenant_wait = set()
-HOUSE_TENANTS_MAX = 3
+house_invites = {}
+HOUSE_TENANTS_MAX = 4
 house_tenants = {}
 house_hide = set()
 one_shot = set()
@@ -953,6 +954,11 @@ def load_data():
             continue
     for uid, people in data.get("house_tenants", {}).items():
         house_tenants[int(uid)] = [int(pid) for pid in people]
+    for target, owner in data.get("house_invites", {}).items():
+        try:
+            house_invites[int(target)] = int(owner)
+        except Exception:
+            continue
     for uid, code in data.get("house_owned", {}).items():
         house_owned[int(uid)] = str(code)
     for uid, code in data.get("pet_of", {}).items():
@@ -1448,6 +1454,7 @@ def save_data():
             "house_many": {str(k): list(v) for k, v in house_many.items()},
             "house_view": {str(k): int(v) for k, v in house_view.items()},
             "house_tenants": {str(k): list(v) for k, v in house_tenants.items()},
+            "house_invites": {str(k): int(v) for k, v in house_invites.items()},
             "pet_of": {str(k): list(v) for k, v in pet_of.items()},
             "house_hide": [str(uid) for uid in house_hide],
             "one_shot": sorted(one_shot),
@@ -1971,7 +1978,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war719"
+BUILD = "2026-12-02 war720"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19968,6 +19975,31 @@ def house_tenant_list(uid):
     return house_tenants.setdefault(int(uid), [])
 
 
+def house_tenant_keyboard():
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.row(types.KeyboardButton("➕ Подселить"),
+                 types.KeyboardButton("🙋 Жильцы"))
+    keyboard.row(types.KeyboardButton(HOUSE_BACK))
+    return keyboard
+
+
+def house_tenants_screen(chat_id, uid, message_id=None):
+    guests = [pid for pid in house_tenant_list(uid) if pid in names]
+    lines = ["🙋 Жильцы", ""]
+    markup = types.InlineKeyboardMarkup()
+    if guests:
+        for pid in guests:
+            lines.append("• {}".format(name_soft_link(pid)))
+            markup.row(types.InlineKeyboardButton(
+                "🚪 Выгнать {}".format(names.get(pid, pid)),
+                callback_data="hten:kick:{}".format(pid)))
+    else:
+        lines.append("Пока никто не живёт.")
+    markup.row(types.InlineKeyboardButton(
+        "⬅️ Назад", callback_data="hten:back"))
+    house_card_show(chat_id, "\n".join(lines), markup, None, message_id)
+
+
 def house_settings_keyboard(uid):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     hide = "\U0001f441 \u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0444\u043e\u043d" if uid in house_hide \
@@ -20633,17 +20665,23 @@ def on_house_arrows(message):
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in house_step
-                    and (m.text or "").strip().lower() == "\U0001f465 \u043f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c")
+                    and (m.text or "").strip().lower() in ("👥 подселить", "➕ подселить"))
 def on_house_tenant_ask(message):
     uid = message.from_user.id
     if not house_owned.get(uid):
         house_catalog_screen(message.chat.id, uid)
         return
+    guests = [pid for pid in house_tenant_list(uid) if pid in names]
+    if guests:
+        bot.send_message(
+            message.chat.id,
+            "👥 Дом\n\nСейчас живут: {}.\n\nЧто делаем?".format(len(guests)),
+            reply_markup=house_tenant_keyboard())
+        return
     house_tenant_wait.add(uid)
     bot.send_message(
         message.chat.id,
-        "\U0001f465 \u041a\u043e\u0433\u043e \u043f\u043e\u0434\u0441\u0435\u043b\u0438\u0442\u044c?\n"
-        "\u041d\u0430\u043f\u0438\u0448\u0438 @\u043d\u0438\u043a \u0438\u043b\u0438 ID \u0438\u0433\u0440\u043e\u043a\u0430.",
+        "👥 Кого подселить?\nНапиши @ник или ID игрока.",
         reply_markup=house_settings_keyboard(uid))
 
 
@@ -20652,7 +20690,7 @@ def on_house_tenant_ask(message):
 def on_house_tenant_text(message):
     uid = message.from_user.id
     raw = (message.text or "").strip()
-    if raw.lower() in ("\u043d\u0430\u0437\u0430\u0434", "\u2b05\ufe0f \u043d\u0430\u0437\u0430\u0434", "/m", "\u043c\u0435\u043d\u044e"):
+    if raw.lower() in ("назад", "⬅️ назад", "/m", "меню"):
         house_tenant_wait.discard(uid)
         house_settings_screen(message.chat.id, uid)
         return
@@ -20665,33 +20703,142 @@ def on_house_tenant_text(message):
         target = uid_by_username(raw)
     if target is None or target == uid:
         bot.send_message(message.chat.id,
-                         "\u041d\u0435 \u043d\u0430\u0448\u0451\u043b \u0442\u0430\u043a\u043e\u0433\u043e \u0438\u0433\u0440\u043e\u043a\u0430. \u041d\u0430\u043f\u0438\u0448\u0438 @\u043d\u0438\u043a \u0435\u0449\u0451 \u0440\u0430\u0437 \u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb.",
+                         "Не нашёл такого игрока. Напиши @ник ещё раз или нажми «Назад».",
                          reply_markup=house_settings_keyboard(uid))
         return
     guests = house_tenant_list(uid)
     if target in guests:
-        bot.send_message(message.chat.id, "\u041e\u043d \u0443\u0436\u0435 \u0436\u0438\u0432\u0451\u0442 \u0443 \u0442\u0435\u0431\u044f.",
+        bot.send_message(message.chat.id, "Он уже живёт у тебя.",
                          reply_markup=house_settings_keyboard(uid))
         return
     if len(guests) >= HOUSE_TENANTS_MAX:
         bot.send_message(message.chat.id,
-                         "\U0001f465 \u0411\u043e\u043b\u044c\u0448\u0435 {} \u0436\u0438\u043b\u044c\u0446\u043e\u0432 \u043d\u0435\u043b\u044c\u0437\u044f.".format(HOUSE_TENANTS_MAX),
+                         "👥 Больше {} жильцов нельзя.".format(HOUSE_TENANTS_MAX),
                          reply_markup=house_settings_keyboard(uid))
         return
-    guests.append(target)
+    if house_invites.get(target) == uid:
+        bot.send_message(message.chat.id, "Ты уже приглашал его — ждём ответа.",
+                         reply_markup=house_settings_keyboard(uid))
+        return
     house_tenant_wait.discard(uid)
+    house_invites[target] = uid
     save_data()
-    bot.send_message(message.chat.id,
-                     "\U0001f465 \u041f\u043e\u0434\u0441\u0435\u043b\u0438\u043b {}." .format(name_soft_link(target)),
-                     reply_markup=house_settings_keyboard(uid), parse_mode="HTML")
+    markup = types.InlineKeyboardMarkup()
+    markup.row(
+        types.InlineKeyboardButton("✅ Принять", callback_data="hinv:yes:{}".format(uid)),
+        types.InlineKeyboardButton("❌ Отказаться", callback_data="hinv:no:{}".format(uid)))
     try:
-        bot.send_message(target,
-                         "\U0001f3e0 \u0412\u0430\u0441 \u043f\u043e\u0434\u0441\u0435\u043b\u0438\u043b\u0438 \u0432 \u0434\u043e\u043c \u043a {}.".format(name_soft_link(uid)),
-                         parse_mode="HTML")
+        bot.send_message(
+            target,
+            "🏠 {} хочет пригласить тебя жить в свой дом.\n\nПринять?".format(
+                name_soft_link(uid)),
+            reply_markup=markup, parse_mode="HTML")
+        bot.send_message(
+            message.chat.id,
+            "📨 Приглашение отправлено {}.".format(name_soft_link(target)),
+            reply_markup=house_settings_keyboard(uid), parse_mode="HTML")
+    except Exception:
+        bot.send_message(
+            message.chat.id,
+            "Не смог написать игроку — возможно, он не запускал бота.",
+            reply_markup=house_settings_keyboard(uid))
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id in house_step
+                    and (m.text or "").strip().lower() == "🙋 жильцы")
+def on_house_tenants_button(message):
+    house_tenants_screen(message.chat.id, message.from_user.id)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("hinv:"))
+def on_house_invite_cb(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    try:
+        owner = int(parts[2])
+    except Exception:
+        owner = None
+    target = call.from_user.id
+    if owner is None or house_invites.get(target) != owner:
+        bot.answer_callback_query(call.id, "Приглашение уже не действует")
+        return
+    chat_id = call.message.chat.id
+    mid = call.message.message_id
+    if action == "no":
+        house_invites.pop(target, None)
+        save_data()
+        bot.answer_callback_query(call.id, "Отказался")
+        try:
+            bot.edit_message_text("❌ Ты отказался жить у {}.".format(
+                name_soft_link(owner)), chat_id, mid, parse_mode="HTML")
+        except Exception:
+            pass
+        try:
+            bot.send_message(owner, "🏠 {} не захотел жить у тебя.".format(
+                name_soft_link(target)), parse_mode="HTML")
+        except Exception:
+            pass
+        return
+
+    guests = house_tenant_list(owner)
+    if target in guests:
+        house_invites.pop(target, None)
+        save_data()
+        bot.answer_callback_query(call.id, "Ты уже живёшь там")
+        return
+    if len(guests) >= HOUSE_TENANTS_MAX:
+        house_invites.pop(target, None)
+        save_data()
+        bot.answer_callback_query(call.id, "У него уже 4 жильца", show_alert=True)
+        return
+    guests.append(target)
+    house_invites.pop(target, None)
+    save_data()
+    bot.answer_callback_query(call.id, "Принял")
+    try:
+        bot.edit_message_text("✅ Ты теперь живёшь у {}.".format(
+            name_soft_link(owner)), chat_id, mid, parse_mode="HTML")
     except Exception:
         pass
-    house_settings_screen(message.chat.id, uid)
+    try:
+        bot.send_message(owner, "🏠 {} согласился жить у тебя!".format(
+            name_soft_link(target)), parse_mode="HTML")
+    except Exception:
+        pass
 
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("hten:"))
+def on_house_tenants_cb(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    uid = call.from_user.id
+    chat_id = call.message.chat.id
+    mid = call.message.message_id
+    if action == "back":
+        bot.answer_callback_query(call.id)
+        house_settings_screen(chat_id, uid, mid)
+        return
+    if action == "kick" and len(parts) > 2:
+        try:
+            pid = int(parts[2])
+        except Exception:
+            pid = None
+        guests = house_tenant_list(uid)
+        if pid in guests:
+            guests.remove(pid)
+            save_data()
+            bot.answer_callback_query(call.id, "Выгнал")
+            try:
+                bot.send_message(pid, "🏠 {} попросил тебя выехать.".format(
+                    name_soft_link(uid)), parse_mode="HTML")
+            except Exception:
+                pass
+        else:
+            bot.answer_callback_query(call.id, "Его уже нет")
+        house_tenants_screen(chat_id, uid, mid)
+        return
+    bot.answer_callback_query(call.id)
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in house_step
