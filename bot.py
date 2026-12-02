@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war772"
+BUILD = "2026-12-02 war773"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2644,10 +2644,23 @@ def support_markup():
     return keyboard
 
 
+def reset_pages(uid):
+    """Выход в меню — разделы открываются с первой страницы."""
+    if uid is None:
+        return
+    uid = int(uid)
+    for name in ("shop_page", "house_page", "wardrobe_page", "biz_page",
+                 "pet_page"):
+        store = globals().get(name)
+        if isinstance(store, dict) and uid in store:
+            store[uid] = 0
+
+
 def send_menu(message, text=None):
     chat_id = message.chat.id
     uid = getattr(message.from_user, "id", None)
     if uid is not None:
+        reset_pages(uid)
         if war_in_lobby(uid):
             war_leave(uid)
         settings_step.pop(uid, None)
