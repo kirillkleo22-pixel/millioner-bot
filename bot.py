@@ -1954,7 +1954,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war711"
+BUILD = "2026-12-02 war712"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21366,7 +21366,7 @@ def biz_accrue(uid, code, now=None):
         item["ts"] = now
         return 0
 
-    hours = min(elapsed / 3600.0, BIZ_MAX_HOURS)
+    hours = elapsed / 3600.0
     stock = float(item.get("stock", 0))
     if stock <= 0:
         hours = 0
