@@ -1988,7 +1988,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war756"
+BUILD = "2026-12-02 war757"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19914,6 +19914,7 @@ def house_keyboard(uid=None):
 
 
 WARDROBE_SLOT_BUTTON = "+ 1 \u0441\u043b\u043e\u0442"
+WARDROBE_EMPTY_BUTTON = "\u043f\u0443\u0441\u0442\u043e\u0439 \u0441\u043b\u043e\u0442"
 
 
 def wardrobe_capacity(uid):
@@ -19945,19 +19946,69 @@ def item_worn(uid, code):
 
 
 def house_item_button(code, worn=False):
-    bg = bg_by_code(code)
-    if bg is not None:
-        return "{} {} {}".format(ITEM_ICON_WORN if worn else ITEM_ICON_STORED,
-                                 bg["emoji"], bg["name"])
-    pet = pet_by_code(code)
-    if pet is not None:
-        return "{} {} {}".format(ITEM_ICON_WORN if worn else ITEM_ICON_STORED,
-                                 pet["emoji"], pet["name"])
-    skin = skin_by_code(code)
-    if not skin:
+    info = bg_by_code(code) or skin_by_code(code) or pet_by_code(code)
+    if not info:
         return None
-    return "{} {} {}".format(ITEM_ICON_WORN if worn else ITEM_ICON_STORED,
-                             skin["emoji"], skin["name"])
+    return str(info["name"])
+
+
+def wardrobe_cell_list(uid):
+    """Ячейки шкафа: код вещи или '' для пустого слота."""
+    uid = int(uid)
+    lst = wardrobe.setdefault(uid, [])
+    cap = wardrobe_capacity(uid)
+    have = set(str(c) for c in lst if str(c))
+    for code in (list(owned_skins(uid)) + list(pet_list(uid))
+                 + list(bg_owned_list(uid))):
+        code = str(code)
+        if not code or code in have:
+            continue
+        if not (skin_by_code(code) or pet_by_code(code) or bg_by_code(code)):
+            continue
+        if item_worn(uid, code):
+            continue
+        if len([c for c in lst if str(c)]) >= cap:
+            break
+        for i, item in enumerate(lst):
+            if not str(item):
+                lst[i] = code
+                break
+        else:
+            lst.append(code)
+        have.add(code)
+    cells = [str(c) for c in lst]
+    while len(cells) < cap:
+        cells.append("")
+    return cells
+
+
+def wardrobe_cell_name(code):
+    info = bg_by_code(code) or skin_by_code(code) or pet_by_code(code)
+    return str(info["name"]) if info else str(code)
+
+
+def wardrobe_move_cell(uid, index, code):
+    """Кладёт вещь в ячейку index и снимает её с игрока."""
+    uid = int(uid)
+    code = str(code)
+    lst = wardrobe.setdefault(uid, [])
+    for i, item in enumerate(lst):
+        if str(item) == code:
+            lst[i] = ""
+    if skin_now.get(uid) == code:
+        skin_now.pop(uid, None)
+        if code in owned_skins(uid):
+            owned_skins(uid).remove(code)
+    if bg_now_code(uid) == code:
+        bg_now.pop(uid, None)
+    try:
+        index = int(index)
+    except Exception:
+        index = 0
+    while len(lst) <= index:
+        lst.append("")
+    lst[index] = code
+    save_data()
 
 
 def wardrobe_items(uid):
@@ -19980,8 +20031,8 @@ def wardrobe_items(uid):
 
 
 def wardrobe_used(uid):
-    """Сколько ячеек шкафа занято вещами."""
-    return len(wardrobe_items(uid))
+    """Сколько ячеек шкафа занято вещами (надетое не считается)."""
+    return len([c for c in wardrobe.get(int(uid), []) if str(c)])
 
 
 def wardrobe_cells(uid):
@@ -20019,8 +20070,8 @@ def wardrobe_put_cell(uid, code):
 
 
 def wardrobe_pages(uid):
-    """Страницы по 7 вещей."""
-    total = max(len(wardrobe_items(uid)), 1)
+    """Страницы по 7 ячеек (вещи и пустые слоты)."""
+    total = max(len(wardrobe_cell_list(uid)), 1)
     return max(1, (total + WARDROBE_PAGE_SIZE - 1) // WARDROBE_PAGE_SIZE)
 
 
@@ -20028,15 +20079,15 @@ def house_wardrobe_keyboard(uid, page=None):
     wardrobe_fix_dupes(uid)
     if page is None:
         page = wardrobe_page.get(uid, 0)
-    items = wardrobe_items(uid)
+    cells = wardrobe_cell_list(uid)
     start = page * WARDROBE_PAGE_SIZE
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    for code in items[start:start + WARDROBE_PAGE_SIZE]:
-        label = house_item_button(code, item_worn(uid, code))
-        if label:
-            keyboard.row(types.KeyboardButton(label))
-    if not items:
-        pass
+    for code in cells[start:start + WARDROBE_PAGE_SIZE]:
+        if not code:
+            continue
+        name = wardrobe_cell_name(code)
+        if name:
+            keyboard.row(types.KeyboardButton(name))
     if wardrobe_has_free_slot(uid):
         keyboard.row(types.KeyboardButton(wardrobe_slot_label(uid)))
     keyboard.row(types.KeyboardButton(HOUSE_BACK))
@@ -20603,15 +20654,20 @@ def house_free_slot_menu(chat_id, uid, message_id=None):
 
 def house_wardrobe_markup(uid, page):
     wardrobe_fix_dupes(uid)
-    items = wardrobe_items(uid)
+    cells = wardrobe_cell_list(uid)
     pages = wardrobe_pages(uid)
     start = page * WARDROBE_PAGE_SIZE
     markup = types.InlineKeyboardMarkup()
-    for code in items[start:start + WARDROBE_PAGE_SIZE]:
-        label = house_item_button(code, item_worn(uid, code))
-        if label:
+    for offset, code in enumerate(cells[start:start + WARDROBE_PAGE_SIZE]):
+        idx = start + offset
+        if code:
             markup.row(types.InlineKeyboardButton(
-                label, callback_data="hsk:item:{}".format(code)))
+                wardrobe_cell_name(code),
+                callback_data="hsk:item:{}".format(code)))
+        else:
+            markup.row(types.InlineKeyboardButton(
+                WARDROBE_EMPTY_BUTTON,
+                callback_data="hsk:empty:{}".format(idx)))
     if pages > 1:
         markup.row(
             types.InlineKeyboardButton("⬅️", callback_data="hsk:page:prev"),
@@ -20624,6 +20680,43 @@ def house_wardrobe_markup(uid, page):
                               dotted(wardrobe_slot_price(uid))),
             callback_data="hsk:slot"))
     return markup
+
+
+def house_wardrobe_empty(chat_id, uid, index, message_id=None):
+    """Пустой слот: что положить в него из своих вещей."""
+    cells = wardrobe_cell_list(uid)
+    try:
+        index = int(index)
+    except Exception:
+        index = 0
+    if index < 0 or index >= len(cells) or cells[index]:
+        house_wardrobe_screen(chat_id, uid, message_id)
+        return
+    codes = []
+    for code in (list(owned_skins(uid)) + list(wardrobe.get(uid, []))
+                 + list(pet_list(uid)) + list(bg_owned_list(uid))):
+        code = str(code)
+        if not code or code in codes:
+            continue
+        if skin_by_code(code) or pet_by_code(code) or bg_by_code(code):
+            codes.append(code)
+    if codes:
+        lines = ["🗄 Пустой слот", "", "Что положить в этот слот?"]
+        markup = types.InlineKeyboardMarkup()
+        for code in codes[:20]:
+            markup.row(types.InlineKeyboardButton(
+                "Положить {}".format(wardrobe_cell_name(code)),
+                callback_data="hsk:fill:{}:{}".format(index, code)))
+        markup.row(types.InlineKeyboardButton(
+            "⬅️ В шкаф", callback_data="hsk:back"))
+        text = "\n".join(lines)
+    else:
+        text = ("🗄 Пустой слот\n\n"
+                "Класть нечего — вещей нет.")
+        markup = types.InlineKeyboardMarkup()
+        markup.row(types.InlineKeyboardButton(
+            "⬅️ В шкаф", callback_data="hsk:back"))
+    house_card_show(chat_id, text, markup, None, message_id)
 
 
 def wear_mark(uid, code):
@@ -20662,25 +20755,21 @@ def wardrobe_fix_dupes(uid):
 def house_wardrobe_screen(chat_id, uid, message_id=None):
     house_step.add(uid)
     wardrobe_fix_dupes(uid)
-    stored = wardrobe.get(uid, [])
-    items = wardrobe_items(uid)
+    cells = wardrobe_cell_list(uid)
     pages = wardrobe_pages(uid)
     page = min(max(0, wardrobe_page.get(uid, 0)), pages - 1)
     wardrobe_page[uid] = page
-    worn = skin_now.get(uid)
-
-    lines = ["\U0001f455 \u0428\u043a\u0430\u0444", ""]
-    lines.append("Мест занято: {}/{} · петов надето: {} · скин: {} · стр. {} из {}".format(
-        pet_slots_used(uid), wardrobe_capacity(uid), len(player_pets(uid)),
-        "надет" if skin_by_code(skin_now.get(uid)) else "не надет",
-        page + 1, pages))
+    used = len([c for c in wardrobe.get(uid, []) if str(c)])
+    lines = ["👕 Шкаф", ""]
+    lines.append("Занято: {}/{} · стр. {} из {}".format(
+        used, wardrobe_capacity(uid), page + 1, pages))
     lines.append("")
     start = page * WARDROBE_PAGE_SIZE
-    if not items:
-        lines.append("\u041f\u0443\u0441\u0442\u043e. \u041a\u0443\u043f\u0438 \u043e\u0434\u0435жду \u0432 \u043cагазине.")
-    elif not items[start:start + WARDROBE_PAGE_SIZE]:
-        lines.append("\u0417\u0434\u0435сь \u043f\u043e\u043a\u0430 \u043f\u0443\u0441\u0442\u043e \u2014 \u043b\u0438\u0441тай \u0441трелками.")
-
+    for code in cells[start:start + WARDROBE_PAGE_SIZE]:
+        if code:
+            lines.append("• {}".format(wardrobe_cell_name(code)))
+        else:
+            lines.append("• пустой слот")
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
@@ -21033,7 +21122,7 @@ def on_house_tenant_text(message):
         house_tenant_wait.discard(uid)
         on_house_leave(message)
         return
-    if raw.startswith((ITEM_ICON_STORED + " ", ITEM_ICON_WORN + " ")):
+    if house_item_by_label(uid, raw):
         house_tenant_wait.discard(uid)
         on_house_item_button(message)
         return
@@ -21216,8 +21305,8 @@ def on_house_tenants_cb(call):
     bot.answer_callback_query(call.id)
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and (m.text or "").strip().startswith((ITEM_ICON_STORED + " ",
-                                                           ITEM_ICON_WORN + " ")))
+                    and house_item_by_label(m.from_user.id,
+                                            (m.text or "").strip()) is not None)
 def on_house_item_button(message):
     uid = message.from_user.id
     code = house_item_by_label(uid, (message.text or "").strip())
@@ -21377,6 +21466,25 @@ def on_house_skin_callback(call):
     action = parts[1] if len(parts) > 1 else ""
     code = parts[2] if len(parts) > 2 else ""
     skin = skin_by_code(code)
+
+    if action == "empty":
+        bot.answer_callback_query(call.id)
+        try:
+            idx = int(code)
+        except Exception:
+            idx = 0
+        house_wardrobe_empty(chat_id, uid, idx, message_id)
+        return
+
+    if action == "fill" and len(parts) > 3:
+        bot.answer_callback_query(call.id, "В шкафу")
+        try:
+            idx = int(parts[2])
+        except Exception:
+            idx = 0
+        wardrobe_move_cell(uid, idx, parts[3])
+        house_wardrobe_screen(chat_id, uid, message_id)
+        return
 
     if action == "item":
         bot.answer_callback_query(call.id)
