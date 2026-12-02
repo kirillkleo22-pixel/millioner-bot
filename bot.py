@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war771"
+BUILD = "2026-12-02 war772"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12740,7 +12740,8 @@ ROULETTE_EMOJI = "\U0001f3a1"
 ROULETTE_COMMANDS = ("\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430", "/\u0440\u0443\u043b", "/\u0440\u0443\u043b\u0435\u0442\u043a\u0430", "/roulette")
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
-ROULETTE_STRAIGHT_CHANCE = 0.015
+ROULETTE_STRAIGHT_CHANCE = 0.01
+ROULETTE_EVEN_CHANCE = 0.47
 ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
@@ -13055,10 +13056,27 @@ def roulette_pick(pool, uid=None, keep=3):
     return pick
 
 
-def roulette_spin(bet, uid=None):
-    """Колесо 0–36: цвет/чёт ≈ 50/50, дюжина/ряд ≈ 32/68.
+def roulette_even_numbers(bet):
+    """Какие числа выигрывают у ставок на цвет/чётность/половину."""
+    kind, value = bet
+    if kind == "color":
+        if value == "red":
+            return set(ROULETTE_RED)
+        return set(range(1, 37)) - ROULETTE_RED
+    if kind == "parity":
+        if value == "even":
+            return set(n for n in range(1, 37) if n % 2 == 0)
+        return set(n for n in range(1, 37) if n % 2 == 1)
+    if kind == "half":
+        return set(range(1, 19)) if value == "low" else set(range(19, 37))
+    return set()
 
-    Отдельное число и зеро по договору дают 1,5%.
+
+def roulette_spin(bet, uid=None):
+    """Колесо 0–36, но шансы задаются заранее.
+
+    Цвет/чёт/больше-меньше — 47%, число и зеро — 1%,
+    дюжина и ряд — как на честном колесе (1/3).
     """
     kind = bet[0] if bet else ""
     if kind == "straight":
@@ -13067,6 +13085,13 @@ def roulette_spin(bet, uid=None):
             number = value
         else:
             number = random.choice([n for n in range(37) if n != value])
+    elif kind in ("color", "parity", "half"):
+        winners = roulette_even_numbers(bet)
+        if random.random() < ROULETTE_EVEN_CHANCE:
+            pool = sorted(winners)
+        else:
+            pool = [n for n in range(37) if n not in winners]
+        number = random.choice(pool)
     else:
         number = random.randint(0, 36)
     if uid is not None:
@@ -13074,6 +13099,8 @@ def roulette_spin(bet, uid=None):
         recent.append(number)
         del recent[:-3]
     return number
+
+
 def roulette_say(message, text=None):
     if text is None:
         return
