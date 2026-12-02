@@ -691,6 +691,7 @@ house_many = {}
 house_view = {}
 house_tenant_wait = set()
 house_invites = {}
+house_live = {}
 HOUSE_TENANTS_MAX = 4
 house_tenants = {}
 house_hide = set()
@@ -954,6 +955,11 @@ def load_data():
             continue
     for uid, people in data.get("house_tenants", {}).items():
         house_tenants[int(uid)] = [int(pid) for pid in people]
+    for tenant, owner in data.get("house_live", {}).items():
+        try:
+            house_live[int(tenant)] = int(owner)
+        except Exception:
+            continue
     for target, owner in data.get("house_invites", {}).items():
         try:
             house_invites[int(target)] = int(owner)
@@ -1455,6 +1461,7 @@ def save_data():
             "house_view": {str(k): int(v) for k, v in house_view.items()},
             "house_tenants": {str(k): list(v) for k, v in house_tenants.items()},
             "house_invites": {str(k): int(v) for k, v in house_invites.items()},
+            "house_live": {str(k): int(v) for k, v in house_live.items()},
             "pet_of": {str(k): list(v) for k, v in pet_of.items()},
             "house_hide": [str(uid) for uid in house_hide],
             "one_shot": sorted(one_shot),
@@ -1978,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war721"
+BUILD = "2026-12-02 war722"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16848,6 +16855,19 @@ def bg_owned_list(uid):
     return bg_owned.setdefault(int(uid), [])
 
 
+def bg_view_code(uid):
+    """Фон, который видит игрок: у жильца — фон хозяина дома."""
+    if uid is None:
+        return None
+    code = bg_now_code(uid)
+    if code:
+        return code
+    owner = house_live.get(int(uid))
+    if owner:
+        return bg_now_code(owner)
+    return None
+
+
 def bg_now_code(uid):
     if uid is None:
         return None
@@ -19975,6 +19995,25 @@ def house_tenant_list(uid):
     return house_tenants.setdefault(int(uid), [])
 
 
+def house_borrow(uid, owner):
+    """Жилец заезжает: живёт в доме хозяина, фон у него тоже хозяйский."""
+    uid = int(uid)
+    house_live[uid] = int(owner)
+    if not house_owned.get(uid):
+        code = house_owned.get(int(owner))
+        if code:
+            house_owned[uid] = code
+
+
+def house_release(uid):
+    """Жилец выезжает: чужой дом снимаем."""
+    uid = int(uid)
+    owner = house_live.pop(uid, None)
+    if owner and not house_many.get(uid):
+        house_owned.pop(uid, None)
+    return owner
+
+
 def house_kick_all(uid, reason="\u0434\u043e\u043c \u043f\u0440\u043e\u0434\u0430\u043d"):
     """Выселяет всех жильцов и пишет им причину."""
     guests = house_tenant_list(uid)
@@ -19984,6 +20023,7 @@ def house_kick_all(uid, reason="\u0434\u043e\u043c \u043f\u0440\u043e\u0434\u043
     guests.clear()
     save_data()
     for pid in moved:
+        house_release(pid)
         try:
             bot.send_message(
                 pid,
@@ -20112,7 +20152,7 @@ def house_compose(code, variant, uid=None):
         return None
     bg_key = "{}|empty".format(code)
     if uid is not None:
-        bg_item = bg_by_code(bg_now_code(uid))
+        bg_item = bg_by_code(bg_view_code(uid))
         if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
             bg_key = bg_item["image"]
     background = HOUSE_IMAGES.get(bg_key)
@@ -20485,7 +20525,7 @@ def house_plain_photo(uid):
     if not code:
         return None
     key = "{}|empty".format(code)
-    bg_item = bg_by_code(bg_now_code(uid))
+    bg_item = bg_by_code(bg_view_code(uid))
     if bg_item and HOUSE_IMAGES.get(bg_item["image"]):
         key = bg_item["image"]
     data = HOUSE_IMAGES.get(key)
@@ -20721,9 +20761,19 @@ def on_house_tenant_text(message):
             target = cand
     if target is None:
         target = uid_by_username(raw)
-    if target is None or target == uid:
+    if target == uid:
+        bot.send_message(message.chat.id,
+                         "Себя пригласить нельзя.",
+                         reply_markup=house_settings_keyboard(uid))
+        return
+    if target is None:
         bot.send_message(message.chat.id,
                          "Не нашёл такого игрока. Напиши @ник ещё раз или нажми «Назад».",
+                         reply_markup=house_settings_keyboard(uid))
+        return
+    if house_owned.get(target):
+        bot.send_message(message.chat.id,
+                         "У игрока уже есть свой дом — подселить нельзя.",
                          reply_markup=house_settings_keyboard(uid))
         return
     guests = house_tenant_list(uid)
@@ -20814,6 +20864,7 @@ def on_house_invite_cb(call):
         return
     guests.append(target)
     house_invites.pop(target, None)
+    house_borrow(target, owner)
     save_data()
     bot.answer_callback_query(call.id, "Принял")
     try:
@@ -20847,6 +20898,7 @@ def on_house_tenants_cb(call):
         guests = house_tenant_list(uid)
         if pid in guests:
             guests.remove(pid)
+            house_release(pid)
             save_data()
             bot.answer_callback_query(call.id, "Выгнал")
             try:
