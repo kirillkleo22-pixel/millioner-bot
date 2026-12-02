@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war782"
+BUILD = "2026-12-03 war783"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18191,11 +18191,12 @@ def start_resale(chat_id, uid):
     if kind == "house":
         opts = []
         own = house_owned.get(int(uid))
-        house = resale_house(own)
-        if house is not None and not chouse_lot(own):
+        own = str(own) if own else ""
+        if (own and own != "xmas" and resale_house(own)
+                and not chouse_lot(own)):
             opts.append(own)
         if ("bgxmas" in [str(c) for c in bg_owned_list(uid)]
-                and not chouse_lot("xmas")):
+                and "xmas" not in opts and not chouse_lot("xmas")):
             opts.append("xmas")
         if not opts:
             bot.send_message(chat_id,
