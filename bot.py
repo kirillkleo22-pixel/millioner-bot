@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war776"
+BUILD = "2026-12-03 war777"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16376,19 +16376,20 @@ def on_adm_skin_give(call):
         bot.answer_callback_query(call.id, "Нет такого скина")
         return
     if str(code) == XMAS_CODE:
-        xmas_grant(target, with_money=False)
+        xmas_grant(target, with_money=False,
+                   pets=("sngl", "sngv"), pets_to_wardrobe=True)
         bot.answer_callback_query(call.id, "Выдан набор")
         bot.send_message(
             chat_id,
             "🎄 Выдал новогодний набор игроку {}.\n"
-            "Отдельно: скин «дед мороз», фон и два пета — всё лежит "
-            "у него в шкафу.".format(name_soft_link(target)),
+            "Скин «дед мороз», фон надет, два снеговика лежат "
+            "в шкафу.".format(name_soft_link(target)),
             reply_markup=adm_keyboard(), parse_mode="HTML")
         try:
             bot.send_message(
                 target,
-                "🎄 Вам выдали новогодний набор: скин «дед мороз», фон и два пета. "
-                "Всё разложено в шкафу — надевай по отдельности.")
+                "🎄 Вам выдали новогодний набор: скин «дед мороз», фон "
+                "и два снеговика. Снеговики лежат в шкафу.")
         except Exception:
             pass
         send_adm_giveskins(chat_id, owner, target)
@@ -17150,7 +17151,8 @@ def wardrobe_ensure_capacity(uid):
     save_data()
 
 
-def xmas_grant(uid, with_money=True):
+def xmas_grant(uid, with_money=True, pets=("pgnl", "pgnr"),
+               pets_to_wardrobe=False):
     """Новогодний набор: скин, два пета и фон — каждый предмет отдельно."""
     uid = int(uid)
     stored = wardrobe.setdefault(uid, [])
@@ -17158,11 +17160,13 @@ def xmas_grant(uid, with_money=True):
     if not xmas_owned(uid):
         owned_skins(uid).append(XMAS_CODE)
         gained.append(XMAS_CODE)
-    for code in ("pgnl", "pgnr"):
+    for code in pets:
         if pet_by_code(code) is None or pet_count(uid, code) > 0:
             continue
         inst = pet_instance_code(uid, code)
         pet_take(uid, inst)
+        if pets_to_wardrobe:
+            wardrobe_put_cell(uid, inst)
         gained.append(inst)
     old_bg = bg_now_code(uid)
     if "bgxmas" not in bg_owned_list(uid):
@@ -17172,8 +17176,11 @@ def xmas_grant(uid, with_money=True):
     if "bgxmas" in stored:
         stored.remove("bgxmas")
     bg_wear(uid, "bgxmas")
+    keep = [str(c) for c in gained
+            if pets_to_wardrobe and pet_by_code(c) is not None]
     for code in list(stored):
-        if str(code) in [str(c) for c in gained]:
+        if (str(code) in [str(c) for c in gained]
+                and str(code) not in keep):
             stored.remove(code)
     wardrobe_ensure_capacity(uid)
     if with_money:
