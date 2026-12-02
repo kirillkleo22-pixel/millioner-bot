@@ -1985,7 +1985,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-02 war730"
+BUILD = "2026-12-02 war731"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20136,7 +20136,7 @@ XMAS_HOUSE = {"code": "xmas", "name": "\u043d\u043e\u0432\u043e\u0433\u043e\u043
               "emoji": "\U0001f384", "price": 300_000_000_000,
               "lot_price": 150_000_000_000}
 if not any(h["code"] == "xmas" for h in CUSTOM_HOUSES):
-    CUSTOM_HOUSES.append(XMAS_HOUSE)
+    CUSTOM_HOUSES.insert(0, XMAS_HOUSE)
 
 
 def house_by_code(code):
