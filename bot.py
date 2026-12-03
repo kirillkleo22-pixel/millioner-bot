@@ -2015,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war793"
+BUILD = "2026-12-04 war794"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20201,9 +20201,9 @@ def house_keyboard(uid=None):
         hide = "\U0001f441 \u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0444\u043e\u043d" if int(uid) in house_hide \
             else "\U0001f648 \u0421\u043a\u0440\u044b\u0442\u044c \u0444\u043e\u043d"
         keyboard.row(types.KeyboardButton(hide),
-                     types.KeyboardButton(HOUSE_WARDROBE),
                      types.KeyboardButton(HOUSE_GARAGE),
                      types.KeyboardButton("\U0001f6aa \u041f\u043e\u043a\u0438\u043d\u0443\u0442\u044c"))
+        keyboard.row(types.KeyboardButton(HOUSE_WARDROBE))
         keyboard.row(types.KeyboardButton(HOUSE_BACK))
         return keyboard
     keyboard.row(types.KeyboardButton(HOUSE_WARDROBE),
