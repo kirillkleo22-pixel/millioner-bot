@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war804"
+BUILD = "2026-12-04 war805"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7520,8 +7520,6 @@ def on_gang_button(message):
         error = war_join(uid, battle["tid"])
         bot.send_message(chat_id, error or war_joined_text(uid, battle["tid"]),
                          reply_markup=gang_card_keyboard(uid), parse_mode="HTML")
-        if not error:
-            gang_screen(chat_id, uid)
         return
     if text == GANG_BTN_MEMBERS:
         gang_send(chat_id, gang_photo_for(uid), gang_members_text(uid),
@@ -8968,11 +8966,6 @@ def on_war_callback(call):
                 bot.send_message(call.message.chat.id, war_lobby_text(uid, tid),
                                  parse_mode="HTML",
                                  reply_markup=war_lobby_keyboard())
-            except Exception:
-                pass
-            try:
-                gang_screen(call.message.chat.id, uid,
-                            getattr(call.message, "message_id", 0))
             except Exception:
                 pass
         return
