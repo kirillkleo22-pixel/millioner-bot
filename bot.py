@@ -2015,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war794"
+BUILD = "2026-12-04 war795"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21316,6 +21316,114 @@ def on_house_wardrobe_button(message):
     house_wardrobe_screen(message.chat.id, uid)
 
 
+def garage_refund(key):
+    """Половина цены машины в долларах."""
+    item = CAR_BY_KEY.get(str(key)) or {}
+    return max(1, int(item.get("price", 2)) // 2) * GANG_DM_USD
+
+
+def garage_text(uid):
+    uid = int(uid)
+    key = my_car.get(uid)
+    lines = ["\U0001f697 <b>\u0413\u0430\u0440\u0430\u0436</b>", ""]
+    if not key:
+        lines.append("\u0423 \u0442\u0435\u0431\u044f \u0435\u0449\u0451 \u043d\u0435\u0442 \u043c\u0430\u0448\u0438\u043d\u044b.")
+        lines.append("\u0415\u0437\u0436\u0430\u0439 \u0432 \u0421\u043e\u0447\u0438 \u0438 \u043a\u0443\u043f\u0438 \u0435\u0451 "
+                     "\u0432 \u0430\u0432\u0442\u043e\u0441\u0430\u043b\u043e\u043d\u0435.")
+        return "\n".join(lines)
+    item = CAR_BY_KEY.get(str(key)) or {}
+    lines.append("<b>{}</b>".format(
+        html.escape(str(item.get("name", "\u043c\u0430\u0448\u0438\u043d\u0430")),
+                    quote=False)))
+    lines.append("")
+    lines.append("\u0421\u043a\u043e\u0440\u043e\u0441\u0442\u044c: <b>{} \u043a\u043c/\u0447</b>".format(
+        item.get("speed", 0)))
+    lines.append("\u041d\u043e\u0432\u0430\u044f \u0441\u0442\u043e\u0438\u0442: <b>${}</b>".format(
+        dotted(int(item.get("price", 0)) * GANG_DM_USD)))
+    lines.append("\u041f\u0440\u043e\u0434\u0430\u0436\u0430: <b>${}</b> (\u043f\u043e\u043b\u043e\u0432\u0438\u043d\u0430)".format(
+        dotted(garage_refund(key))))
+    return "\n".join(lines)
+
+
+def garage_markup(uid):
+    uid = int(uid)
+    keyboard = types.InlineKeyboardMarkup()
+    key = my_car.get(uid)
+    if key:
+        keyboard.row(types.InlineKeyboardButton(
+            "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
+                dotted(garage_refund(key))),
+            callback_data="grg:sell"))
+    keyboard.row(types.InlineKeyboardButton(
+        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="grg:back"))
+    return keyboard
+
+
+def garage_screen(chat_id, uid, message_id=None):
+    uid = int(uid)
+    key = my_car.get(uid)
+    text = garage_text(uid)
+    markup = garage_markup(uid)
+    photo = car_photo(key) if key else None
+    if photo is not None:
+        if message_id:
+            try:
+                bot.edit_message_media(
+                    types.InputMediaPhoto(photo, caption=text,
+                                          parse_mode="HTML"),
+                    chat_id, message_id, reply_markup=markup)
+                return
+            except Exception:
+                pass
+        try:
+            bot.send_photo(chat_id, photo, caption=text, parse_mode="HTML",
+                           reply_markup=markup)
+            return
+        except Exception as err:
+            print("GARAGE PHOTO FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id,
+                                  parse_mode="HTML", reply_markup=markup)
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("grg:"))
+def on_garage_callback(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    uid = int(call.from_user.id)
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+    if action == "sell":
+        key = my_car.get(uid)
+        if not key:
+            bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u043c\u0430\u0448\u0438\u043d\u044b",
+                                      show_alert=True)
+            garage_screen(chat_id, uid, message_id)
+            return
+        refund = garage_refund(key)
+        car_sell(uid)
+        bot.answer_callback_query(
+            call.id, "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u043b \u0437\u0430 ${}".format(dotted(refund)),
+            show_alert=True)
+        garage_screen(chat_id, uid, message_id)
+        return
+    if action == "back":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
+        house_main_screen(chat_id, uid)
+        return
+    bot.answer_callback_query(call.id)
+
+
 @bot.message_handler(func=lambda m: not in_group(m)
                     and (m.text or "").strip().lower() in (
                         "\U0001f697 \u0433\u0430\u0440\u0430\u0436", "\u0433\u0430\u0440\u0430\u0436"))
@@ -21325,10 +21433,7 @@ def on_house_garage_button(message):
         house_catalog_screen(message.chat.id, uid)
         return
     house_step.add(uid)
-    bot.send_message(
-        message.chat.id,
-        "\U0001f697 \u0413\u0430\u0440\u0430\u0436\n\n\u041f\u043e\u043a\u0430 \u043f\u0443\u0441\u0442\u043e.",
-        reply_markup=house_keyboard(uid))
+    garage_screen(message.chat.id, uid)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
