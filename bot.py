@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war818"
+BUILD = "2026-12-04 war819"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10549,7 +10549,34 @@ def war_send_duel(battle, duel, uid, new=False):
             sent = bot.send_photo(uid, picture, caption=text,
                                   reply_markup=war_duel_keyboard(),
                                   parse_mode="HTML")
-            duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+            mid = int(getattr(sent, "message_id", 0) or 0)
+            # проверяем, можно ли вообще править эту карточку
+            editable = True
+            try:
+                bot.edit_message_caption(caption=text, chat_id=uid,
+                                         message_id=mid,
+                                         parse_mode="HTML")
+            except Exception as err:
+                low = str(err).lower()
+                if "not modified" not in low:
+                    editable = False
+                    print("WAR PROBE FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+            if not editable:
+                # фото-карточку править нельзя — отдаём текстовую
+                try:
+                    bot.delete_message(uid, mid)
+                except Exception:
+                    pass
+                sent = bot.send_message(uid, text,
+                                        reply_markup=war_duel_keyboard(),
+                                        parse_mode="HTML")
+                duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+                duel["msg"].pop(str(uid), None)
+                photos[str(uid)] = False
+                print("WAR PROBE: карточка стала текстовой", flush=True)
+                return
+            duel["msg"][uid] = mid
             duel["msg"].pop(str(uid), None)
             pic_round[uid] = round_now
             photos[str(uid)] = True
