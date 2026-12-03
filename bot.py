@@ -209,8 +209,12 @@ def gh_request(method, url, payload=None):
     if payload is not None:
         body = json.dumps(payload).encode("utf-8")
         req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, data=body, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, data=body, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError("{} {}: {}".format(method, err.code, detail))
 
 
 def gh_url(repo_path):
@@ -410,6 +414,16 @@ def self_restart():
         os._exit(1)
 
 
+def build_rank(value):
+    """(дата, номер) сборки: «2026-12-04 war815» -> ("2026-12-04", 815)."""
+    try:
+        date_part, _, tail = str(value or "").partition(" ")
+        digits = "".join(ch for ch in tail if ch.isdigit())
+        return (date_part, int(digits or 0))
+    except Exception:
+        return ("0000-00-00", 0)
+
+
 def self_update_check(notify_chat=None):
     """Тянет свежий bot.py с GitHub. Меняет файл только если код целый."""
     def say(text):
@@ -448,6 +462,12 @@ def self_update_check(notify_chat=None):
         if line.startswith("BUILD = "):
             new_build = line.split("=", 1)[1].strip().strip('"')
             break
+    if new_build and build_rank(new_build) < build_rank(BUILD):
+        print("SELF UPDATE: {} старее {}, не ставлю".format(
+            new_build, BUILD), flush=True)
+        say("В GitHub лежит старая сборка {}, оставляю {}".format(
+            new_build, BUILD))
+        return "older"
     try:
         with open(SELF_PATH, "rb") as fh:
             current = fh.read()
@@ -2038,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war815"
+BUILD = "2026-12-04 war816"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
