@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war800"
+BUILD = "2026-12-04 war801"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11731,9 +11731,7 @@ def car_confirm(chat_id, uid, key, message_id=None):
         return
     text = ("\U0001f697 <b>\u041a\u0443\u043f\u0438\u0442\u044c {}</b> "
             "\u0437\u0430 <b>${}</b>?\n\n"
-            "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: <b>${}</b>\n"
-            "\u0414\u0435\u043d\u044c\u0433\u0438 \u0441\u043f\u0438\u0448\u0443\u0442\u0441\u044f "
-            "\u0441\u0440\u0430\u0437\u0443.").format(
+            "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: <b>${}</b>").format(
                 html.escape(str(item.get("name", "\u043c\u0430\u0448\u0438\u043d\u0430")),
                             quote=False),
                 dotted(int(item.get("price", 0)) * GANG_DM_USD),
@@ -21465,8 +21463,7 @@ def on_garage_sell_button(message):
     bot.send_message(
         message.chat.id,
         "\u041f\u0440\u043e\u0434\u0430\u0442\u044c <b>{}</b> \u0437\u0430 "
-        "<b>${}</b>?\n\u0414\u0435\u043d\u044c\u0433\u0438 \u043f\u0440\u0438\u0434\u0443\u0442 "
-        "\u0441\u0440\u0430\u0437\u0443, \u043c\u0430\u0448\u0438\u043d\u0430 \u0443\u0439\u0434\u0451\u0442.".format(
+        "<b>${}</b>?".format(
             html.escape(str(item.get("name", "\u043c\u0430\u0448\u0438\u043d\u0430")),
                         quote=False),
             dotted(garage_refund(key))),
