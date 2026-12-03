@@ -2015,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war795"
+BUILD = "2026-12-04 war796"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21345,36 +21345,29 @@ def garage_text(uid):
     return "\n".join(lines)
 
 
-def garage_markup(uid):
+garage_open = set()
+
+
+def garage_keyboard(uid):
     uid = int(uid)
-    keyboard = types.InlineKeyboardMarkup()
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     key = my_car.get(uid)
     if key:
-        keyboard.row(types.InlineKeyboardButton(
+        keyboard.row(types.KeyboardButton(
             "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
-                dotted(garage_refund(key))),
-            callback_data="grg:sell"))
-    keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="grg:back"))
+                dotted(garage_refund(key)))))
+    keyboard.row(types.KeyboardButton(HOUSE_BACK))
     return keyboard
 
 
-def garage_screen(chat_id, uid, message_id=None):
+def garage_screen(chat_id, uid):
     uid = int(uid)
+    garage_open.add(uid)
     key = my_car.get(uid)
     text = garage_text(uid)
-    markup = garage_markup(uid)
+    markup = garage_keyboard(uid)
     photo = car_photo(key) if key else None
     if photo is not None:
-        if message_id:
-            try:
-                bot.edit_message_media(
-                    types.InputMediaPhoto(photo, caption=text,
-                                          parse_mode="HTML"),
-                    chat_id, message_id, reply_markup=markup)
-                return
-            except Exception:
-                pass
         try:
             bot.send_photo(chat_id, photo, caption=text, parse_mode="HTML",
                            reply_markup=markup)
@@ -21382,46 +21375,26 @@ def garage_screen(chat_id, uid, message_id=None):
         except Exception as err:
             print("GARAGE PHOTO FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
-    if message_id:
-        try:
-            bot.edit_message_text(text, chat_id, message_id,
-                                  parse_mode="HTML", reply_markup=markup)
-            return
-        except Exception:
-            pass
     bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
 
 
-@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("grg:"))
-def on_garage_callback(call):
-    parts = (call.data or "").split(":")
-    action = parts[1] if len(parts) > 1 else ""
-    uid = int(call.from_user.id)
-    chat_id = call.message.chat.id
-    message_id = getattr(call.message, "message_id", 0)
-    if action == "sell":
-        key = my_car.get(uid)
-        if not key:
-            bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u043d\u0435\u0442 \u043c\u0430\u0448\u0438\u043d\u044b",
-                                      show_alert=True)
-            garage_screen(chat_id, uid, message_id)
-            return
-        refund = garage_refund(key)
-        car_sell(uid)
-        bot.answer_callback_query(
-            call.id, "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u043b \u0437\u0430 ${}".format(dotted(refund)),
-            show_alert=True)
-        garage_screen(chat_id, uid, message_id)
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.text or "").strip().lower().startswith(
+                        "\U0001f4b0 \u043f\u0440\u043e\u0434\u0430\u0442\u044c"))
+def on_garage_sell_button(message):
+    uid = message.from_user.id
+    key = my_car.get(uid)
+    if not key:
+        garage_screen(message.chat.id, uid)
         return
-    if action == "back":
-        bot.answer_callback_query(call.id)
-        try:
-            bot.delete_message(chat_id, message_id)
-        except Exception:
-            pass
-        house_main_screen(chat_id, uid)
-        return
-    bot.answer_callback_query(call.id)
+    refund = garage_refund(key)
+    car_sell(uid)
+    bot.send_message(
+        message.chat.id,
+        "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u043b \u043c\u0430\u0448\u0438\u043d\u0443 \u0437\u0430 ${}.".format(
+            dotted(refund)),
+        reply_markup=garage_keyboard(uid))
+    garage_screen(message.chat.id, uid)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -21452,6 +21425,10 @@ def on_house_settings_button(message):
 def on_house_back_button(message):
     uid = message.from_user.id
     house_step.discard(uid)
+    if uid in garage_open:
+        garage_open.discard(uid)
+        house_main_screen(message.chat.id, uid)
+        return
     send_menu(message)
 
 
