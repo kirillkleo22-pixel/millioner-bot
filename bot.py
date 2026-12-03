@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war805"
+BUILD = "2026-12-04 war807"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9368,6 +9368,13 @@ WAR_LAUNCH_DELAY = 5
 WAR_LIMIT_MINUTES = 90
 WAR_TEAM_SIZE = 4
 WAR_MAX_FIGHTERS = WAR_TEAM_SIZE
+
+# тестовый бой: своя территория, бот-соперник, ничего не отнимается
+TEST_TERRITORY = {"id": "test", "name": "\u0422\u0435\u0441\u0442\u043e\u0432\u0430\u044f",
+                  "price": 0, "box": (0, 0, 0, 0)}
+TERRITORY_BY_ID[TEST_TERRITORY["id"]] = TEST_TERRITORY
+TEST_BOT_UID = -777
+TEST_BOT_GID = -778
 WAR_RECRUIT_SECONDS = 10 * 60
 WAR_HP = 100
 WAR_BASE_HP = 500
@@ -10080,6 +10087,65 @@ def war_join(uid, tid, now=None):
     return None
 
 
+def war_is_bot(uid):
+    try:
+        return int(uid) == TEST_BOT_UID
+    except Exception:
+        return False
+
+
+def war_test_start(uid):
+    """Тестовый бой: тестовая территория и бот вместо соперника.
+
+    Ничего не отнимает: территория не передаётся, снаряжение не ломается.
+    """
+    uid = int(uid)
+    gang = gang_of_uid(uid)
+    if not gang:
+        return "Сначала вступи в банду."
+    gid = gang_of.get(uid)
+    if war_active(gid):
+        return "У твоей банды уже идёт бой."
+    tid = TEST_TERRITORY["id"]
+    names.setdefault(TEST_BOT_UID, "Тренировочный бот")
+    gang_battles.pop(tid, None)
+    battle = {"tid": tid, "attacker": gid, "defender": TEST_BOT_GID,
+              "state": "duel", "test": True, "started": war_ts(),
+              "recruit_until": 0, "team_size": 1,
+              "fighters": {gid: [uid], TEST_BOT_GID: [TEST_BOT_UID]},
+              "scores": {gid: 0, TEST_BOT_GID: 0},
+              "duel": None, "duel_index": 0, "log": [], "duels": []}
+    with war_lock:
+        gang_battles[tid] = battle
+    duel = war_new_duel(battle, uid, TEST_BOT_UID)
+    battle["duels"] = [duel]
+    save_data()
+    war_send_duel(battle, duel, uid, new=True)
+    return None
+
+
+@bot.message_handler(commands=['wtest', '\u0442\u0435\u0441\u0442\u0431\u043e\u0439'])
+def cmd_war_test(message):
+    uid = message.from_user.id
+    if in_group(message):
+        bot.reply_to(message, "Тестовый бой запускается в личке бота.")
+        return
+    error = war_test_start(uid)
+    if error:
+        bot.send_message(message.chat.id, error,
+                         reply_markup=main_keyboard(uid))
+        return
+    try:
+        bot.send_message(
+            message.chat.id,
+            "\U0001f9ea <b>Тестовый бой</b>\n\n"
+            "Территория «Тестовая», соперник — бот. "
+            "Ничего не отнимается.",
+            parse_mode="HTML")
+    except Exception:
+        pass
+
+
 def war_joined_text(uid, tid):
     return war_lobby_text(uid, tid)
 
@@ -10509,12 +10575,17 @@ def war_choose(uid, tid, zone, kind):
             if not duel["hit"].get(uid):
                 return "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0432\u044b\u0431\u0435\u0440\u0438, \u043a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c."
             duel["block"][uid] = zone
+        if battle.get("test") and TEST_BOT_UID in (duel["a"], duel["b"]):
+            duel["hit"].setdefault(TEST_BOT_UID, random.randint(1, 3))
+            duel["block"].setdefault(TEST_BOT_UID, random.randint(1, 3))
         duel["updated"] = war_ts()
         save_data()
         if len(duel["hit"]) == 2 and len(duel["block"]) == 2:
             war_resolve(battle, duel)
             return None
     for player in (duel["a"], duel["b"]):
+        if war_is_bot(player):
+            continue
         war_send_duel(battle, duel, player)
     return None
 
@@ -10570,6 +10641,8 @@ def war_resolve(battle, duel):
     # результат раунда дописываем в сообщение этого раунда
     report_text = "\n".join(lines) + "\n\n\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d."
     for player in (a, b):
+        if war_is_bot(player):
+            continue
         war_duel_update_msg(duel, player, report_text)
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
@@ -10586,6 +10659,8 @@ def war_resolve(battle, duel):
     war_duel_deadline(duel)
     save_data()
     for player in (a, b):
+        if war_is_bot(player):
+            continue
         duel["msg"].pop(int(player), None)
         war_send_duel(battle, duel, player, new=True)
 
@@ -10619,13 +10694,16 @@ def war_end_duel(battle, duel, loser, reason=None):
         atk_name, battle["scores"].get(battle["attacker"], 0),
         battle["scores"].get(battle["defender"], 0), dfn_name))
     for player in (a, b):
+        if war_is_bot(player):
+            continue
         try:
             bot.send_message(int(player), "\n".join(text), parse_mode="HTML",
                              reply_markup=main_keyboard(int(player)))
         except Exception:
             continue
-    for fighter in (a, b):
-        gang_break_gear(fighter)
+    if not battle.get("test"):
+        for fighter in (a, b):
+            gang_break_gear(fighter)
     duel["done"] = True
     duel["winner"] = winner_uid if loser != "draw" else None
     duel["updated"] = war_ts()
@@ -10655,6 +10733,27 @@ def war_finish(battle, walkover=None):
     battle["state"] = "done"
     battle["winner"] = winner
     battle["finished"] = war_ts()
+    if battle.get("test"):
+        save_data()
+        if winner == attacker:
+            line = "\U0001f3c6 <b>\u0422\u0435\u0441\u0442: \u043f\u043e\u0431\u0435\u0434\u0430</b>"
+        elif winner == defender:
+            line = "\u274c <b>\u0422\u0435\u0441\u0442: \u043f\u043e\u0440\u0430\u0436\u0435\u043d\u0438\u0435</b>"
+        else:
+            line = "\U0001f91d <b>\u0422\u0435\u0441\u0442: \u043d\u0438\u0447\u044c\u044f</b>"
+        text = ("\u2694\ufe0f <b>\u0422\u0435\u0441\u0442\u043e\u0432\u0430\u044f \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u044f</b>\n"
+                "\u0421\u0447\u0451\u0442: {} \u2014 {}\n\n{}\n\n"
+                "\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0437\u0430\u0431\u0440\u0430\u043d\u043e: \u044d\u0442\u043e \u0442\u0435\u0441\u0442.").format(
+                    atk_score, dfn_score, line)
+        for player in battle.get("fighters", {}).get(attacker, []):
+            if war_is_bot(player):
+                continue
+            try:
+                bot.send_message(int(player), text, parse_mode="HTML",
+                                 reply_markup=main_keyboard(int(player)))
+            except Exception:
+                continue
+        return
     territory = TERRITORY_BY_ID.get(tid) or {"name": tid}
     entry = territories_owner.get(tid) or {}
     if winner == attacker:
