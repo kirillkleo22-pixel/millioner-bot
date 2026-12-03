@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war801"
+BUILD = "2026-12-04 war802"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11633,8 +11633,9 @@ def car_markup(uid):
     keyboard = types.InlineKeyboardMarkup()
     for item in CARS:
         mark = " ✅" if mine == item["key"] else ""
+        lock = " 🔒" if mine and mine != item["key"] else ""
         keyboard.row(types.InlineKeyboardButton(
-            "🚗 {}{}".format(item["name"], mark),
+            "🚗 {}{}{}".format(item["name"], mark, lock),
             callback_data="car:view:{}".format(item["key"])))
     if mine:
         price = int(CAR_BY_KEY.get(mine, {}).get("price", 1))
@@ -11677,11 +11678,15 @@ def car_detail(chat_id, uid, key, message_id=None):
         return
     text = car_card_text(key, uid)
     markup = types.InlineKeyboardMarkup()
-    if my_car.get(int(uid)) == str(key):
-        price = int(item["price"])
+    mine_key = my_car.get(int(uid))
+    if mine_key == str(key):
         markup.row(types.InlineKeyboardButton(
             "\U0001f4b0 Продать",
             callback_data="car:sell"))
+    elif mine_key:
+        markup.row(types.InlineKeyboardButton(
+            "\U0001f512 У тебя уже есть машина",
+            callback_data="car:has"))
     else:
         markup.row(types.InlineKeyboardButton(
             "✅ Купить", callback_data="car:buy:{}".format(key)))
@@ -11812,6 +11817,10 @@ def on_car_callback(call):
     if action == "view":
         bot.answer_callback_query(call.id)
         car_detail(chat_id, uid, parts[2] if len(parts) > 2 else "", message_id)
+        return
+    if action == "has":
+        bot.answer_callback_query(
+            call.id, "Сначала продай свою машину.", show_alert=True)
         return
     if action == "buy":
         bot.answer_callback_query(call.id)
