@@ -2015,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war791"
+BUILD = "2026-12-04 war793"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20105,6 +20105,7 @@ def on_trade_money(message):
 HOUSE_BUTTON = "\U0001f3e0 \u0414\u043e\u043c"
 HOUSE_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
 HOUSE_WARDROBE = "\U0001f455 \u0428\u043a\u0430\u0444"
+HOUSE_GARAGE = "\U0001f697 \u0413\u0430\u0440\u0430\u0436"
 ITEM_ICON_STORED = "👕"
 ITEM_ICON_WORN = "✅"
 HOUSE_SETTINGS = "\u2699\ufe0f \u041e\u043f\u0446\u0438\u0438"
@@ -20201,10 +20202,12 @@ def house_keyboard(uid=None):
             else "\U0001f648 \u0421\u043a\u0440\u044b\u0442\u044c \u0444\u043e\u043d"
         keyboard.row(types.KeyboardButton(hide),
                      types.KeyboardButton(HOUSE_WARDROBE),
+                     types.KeyboardButton(HOUSE_GARAGE),
                      types.KeyboardButton("\U0001f6aa \u041f\u043e\u043a\u0438\u043d\u0443\u0442\u044c"))
         keyboard.row(types.KeyboardButton(HOUSE_BACK))
         return keyboard
     keyboard.row(types.KeyboardButton(HOUSE_WARDROBE),
+                 types.KeyboardButton(HOUSE_GARAGE),
                  types.KeyboardButton(HOUSE_SETTINGS))
     keyboard.row(types.KeyboardButton(HOUSE_BACK))
     return keyboard
@@ -20655,14 +20658,20 @@ def house_compose(code, variant, uid=None, show_guests=False):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     guests_now = []
     if show_guests and uid is not None and str(code) != "menu":
-        # хозяин видит жильцов, жилец — хозяина и соседей
+        # у жильца по центру стоит хозяин, сам жилец — сбоку
         owner_id = int(house_live.get(int(uid)) or int(uid))
-        people = [int(p) for p in house_tenant_list(owner_id)]
         if owner_id != int(uid):
-            people = [owner_id] + people
+            variant = house_costume(owner_id)
+            people = [int(uid)] + [int(p)
+                                  for p in house_tenant_list(owner_id)]
+        else:
+            people = [int(p) for p in house_tenant_list(owner_id)]
+        seen = set()
         for pid in people:
-            if pid == int(uid) or pid not in names:
+            pid = int(pid)
+            if pid == owner_id or pid not in names or pid in seen:
                 continue
+            seen.add(pid)
             guests_now.append(str(pid))
     key = "{}|{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
                                   bg_scene_code(uid, code) or "",
@@ -21309,6 +21318,21 @@ def on_house_wardrobe_button(message):
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and (m.text or "").strip().lower() in (
+                        "\U0001f697 \u0433\u0430\u0440\u0430\u0436", "\u0433\u0430\u0440\u0430\u0436"))
+def on_house_garage_button(message):
+    uid = message.from_user.id
+    if not house_effective_code(uid):
+        house_catalog_screen(message.chat.id, uid)
+        return
+    house_step.add(uid)
+    bot.send_message(
+        message.chat.id,
+        "\U0001f697 \u0413\u0430\u0440\u0430\u0436\n\n\u041f\u043e\u043a\u0430 \u043f\u0443\u0441\u0442\u043e.",
+        reply_markup=house_keyboard(uid))
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.text or "").strip().lower() in (
                         "\u2699\ufe0f \u043e\u043f\u0446\u0438\u0438", "\u043e\u043f\u0446\u0438\u0438"))
 def on_house_settings_button(message):
     uid = message.from_user.id
@@ -21474,6 +21498,10 @@ def on_house_tenant_text(message):
     if low in ("👕 шкаф", "шкаф"):
         house_tenant_wait.discard(uid)
         on_house_wardrobe_button(message)
+        return
+    if low in ("🚗 гараж", "гараж"):
+        house_tenant_wait.discard(uid)
+        on_house_garage_button(message)
         return
     if low in ("⚙️ опции", "опции", "⚙️ настройки", "настройки"):
         house_tenant_wait.discard(uid)
