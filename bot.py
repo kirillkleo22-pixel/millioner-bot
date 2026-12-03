@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war812"
+BUILD = "2026-12-04 war813"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10615,29 +10615,37 @@ def war_msg_id(duel, uid):
         return 0
 
 
-def war_duel_update_msg(duel, uid, text):
+def war_duel_update_msg(duel, uid, text, attempts=3):
     """Правит сообщение текущего раунда (подпись фото), без нового сообщения."""
     mid = war_msg_id(duel, uid)
     if not mid:
         print("WAR REPORT NO MSG: {}".format(uid), flush=True)
         return False
-    try:
-        bot.edit_message_caption(caption=text, chat_id=int(uid),
-                                 message_id=mid, parse_mode="HTML")
-        return True
-    except Exception as err:
-        print("WAR CAP EDIT: {}: {}".format(type(err).__name__, err),
-              flush=True)
-        if "not modified" in str(err).lower():
-            return True
-    try:
-        bot.edit_message_text(text=text, chat_id=int(uid),
-                              message_id=mid, parse_mode="HTML")
-        return True
-    except Exception as err:
-        print("WAR TXT EDIT: {}: {}".format(type(err).__name__, err),
-              flush=True)
-        return False
+    for method in ("caption", "text"):
+        for attempt in range(int(attempts)):
+            try:
+                if method == "caption":
+                    bot.edit_message_caption(caption=text, chat_id=int(uid),
+                                             message_id=mid,
+                                             parse_mode="HTML")
+                else:
+                    bot.edit_message_text(text=text, chat_id=int(uid),
+                                          message_id=mid,
+                                          parse_mode="HTML")
+                return True
+            except Exception as err:
+                low = str(err).lower()
+                if "not modified" in low:
+                    return True
+                print("WAR {} EDIT: {}: {}".format(
+                    method.upper(), type(err).__name__, err), flush=True)
+                if any(word in low for word in ("retry after", "too many",
+                                                "flood", "timed out",
+                                                "timeout")):
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+                break
+    return False
 
 
 def war_resolve(battle, duel):
