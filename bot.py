@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war810"
+BUILD = "2026-12-04 war811"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10428,7 +10428,7 @@ def war_send_duel(battle, duel, uid, new=False):
     duel["tid"] = battle["tid"]
     uid = int(uid)
     text = war_duel_text(battle, duel, uid)
-    message_id = duel["msg"].get(uid)
+    message_id = war_msg_id(duel, uid)
     round_now = int(duel.get("round", 1))
     pic_round = duel.setdefault("pic_round", {})
     if message_id and not new and pic_round.get(uid) == round_now:
@@ -10474,6 +10474,7 @@ def war_send_duel(battle, duel, uid, new=False):
                                   reply_markup=war_duel_keyboard(),
                                   parse_mode="HTML")
             duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+            duel["msg"].pop(str(uid), None)
             pic_round[uid] = round_now
             return
         except Exception as err:
@@ -10590,22 +10591,40 @@ def war_choose(uid, tid, zone, kind):
     return None
 
 
+def war_msg_id(duel, uid):
+    """ID сообщения раунда: ключ может быть и числом, и строкой (JSON)."""
+    msgs = duel.get("msg") or {}
+    value = msgs.get(int(uid))
+    if value is None:
+        value = msgs.get(str(uid))
+    try:
+        return int(value or 0)
+    except Exception:
+        return 0
+
+
 def war_duel_update_msg(duel, uid, text):
     """Правит сообщение текущего раунда (подпись фото), без нового сообщения."""
-    mid = int((duel.get("msg") or {}).get(int(uid), 0) or 0)
+    mid = war_msg_id(duel, uid)
     if not mid:
+        print("WAR REPORT NO MSG: {}".format(uid), flush=True)
         return False
     try:
         bot.edit_message_caption(caption=text, chat_id=int(uid),
                                  message_id=mid, parse_mode="HTML")
         return True
-    except Exception:
-        pass
+    except Exception as err:
+        print("WAR CAP EDIT: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        if "not modified" in str(err).lower():
+            return True
     try:
         bot.edit_message_text(text=text, chat_id=int(uid),
                               message_id=mid, parse_mode="HTML")
         return True
-    except Exception:
+    except Exception as err:
+        print("WAR TXT EDIT: {}: {}".format(type(err).__name__, err),
+              flush=True)
         return False
 
 
