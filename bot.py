@@ -573,6 +573,15 @@ BONUS_DAY_IMAGES = [
 ]
 
 MSK = timezone(timedelta(hours=3))
+
+
+def weekend_active(now=None):
+    """Суббота 00:00 — понедельник 00:00 по МСК: работы и бизнес x2."""
+    now = now or datetime.now(MSK)
+    return now.weekday() in (5, 6)
+
+
+weekend_state = {"sent": ""}
 BONUS_HOUR = 12
 BONUS_DAYS = [10 ** 9, 2 * 10 ** 9, 4 * 10 ** 9, 7 * 10 ** 9, None]
 BONUS_SNOW = [0, 0, 0, 0, 0]
@@ -1363,6 +1372,8 @@ def load_data():
     if boss_state["hp"] <= 0 and int(boss_state.get("respawn", 0)) <= int(time.time()):
         boss_state["hp"] = boss_state["max"]
         boss_state["top"] = {}
+    _wk = data.get("weekend") or {}
+    weekend_state["sent"] = str(_wk.get("sent") or "")
 
     global mlk_price, mlk_dir, mlk_day, mlk_history
     mlk_price = int(data.get("mlk_price", 0))
@@ -1541,6 +1552,8 @@ def save_data():
                              ((globals().get("boss_state") or {}).get("top") or {}).items()}},
             "boss_hits": {str(k): int(v) for k, v in
                           (globals().get("boss_hits") or {}).items()},
+            "weekend": {"sent": str(
+                (globals().get("weekend_state") or {}).get("sent", ""))},
             "mlk_dir": mlk_dir,
             "mlk_day": mlk_day,
             "mlk_history": mlk_history,
@@ -2002,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war786"
+BUILD = "2026-12-03 war787"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12307,9 +12320,12 @@ def taxi_ride_tick(now_ts=None):
                                str(job.get("name", "клиент"))))
                 continue
             stats = taxi_stats(uid)
+            pay = int(job.get("price", 0))
+            if weekend_active():
+                pay *= 2
             stats["orders"] = int(stats["orders"]) + 1
-            stats["earned"] = int(stats["earned"]) + int(job.get("price", 0))
-            balances[uid] = int(balances.get(uid, 0)) + int(job.get("price", 0))
+            stats["earned"] = int(stats["earned"]) + pay
+            balances[uid] = int(balances.get(uid, 0)) + pay
             taxi_ride.pop(uid, None)
             taxi_jobs.pop(str(jid), None)
             ride_to = job.get("to") or ride.get("to")
@@ -22657,6 +22673,8 @@ def biz_accrue(uid, code, now=None):
     earned = int(hours * biz["income"])
     if vip_active(uid):
         earned *= 3
+    if weekend_active():
+        earned *= 2
     item["pending"] = int(item.get("pending", 0)) + earned
     item["stock"] = max(0.0, stock - hours * biz["per_hour"])
     return earned
@@ -24100,6 +24118,47 @@ def riddle_loop():
             print("RIDDLE FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
         time.sleep(15)
+
+
+WEEKEND_TEXT = ("\U0001f389 <b>Выходные x2!</b>\n\n"
+                "Работы и бизнесы платят в 2 раза больше.\n"
+                "Бонус действует до понедельника 00:00 по МСК.\n\n"
+                "Успей заработать — «Работа» и «Бизнес» в меню.")
+
+
+def weekend_broadcast():
+    chats = [int(cid) for cid in list(chat_titles.keys())
+             if int(cid) < 0]
+    users = [int(uid) for uid in list(names.keys())]
+    targets = chats + users
+    print("WEEKEND X2: рассылка {} адресатам".format(len(targets)),
+          flush=True)
+    ok = 0
+    for cid in targets:
+        try:
+            bot.send_message(cid, WEEKEND_TEXT, parse_mode="HTML")
+            ok += 1
+        except Exception as err:
+            print("WEEKEND SEND FAIL {}: {}".format(cid, err), flush=True)
+        time.sleep(0.05)
+    print("WEEKEND X2: отправлено {}".format(ok), flush=True)
+
+
+def weekend_loop():
+    while True:
+        try:
+            now = datetime.now(MSK)
+            key = now.date().isoformat()
+            if (now.weekday() == 5 and now.hour == 0 and now.minute < 10
+                    and weekend_state.get("sent") != key):
+                weekend_state["sent"] = key
+                save_data()
+                threading.Thread(target=weekend_broadcast,
+                                 daemon=True).start()
+        except Exception as err:
+            print("WEEKEND LOOP FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        time.sleep(30)
 
 
 def track_chat_activity(chat, uid):
@@ -26057,6 +26116,7 @@ if __name__ == "__main__":
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
     threading.Thread(target=mlk_loop, daemon=True).start()
     threading.Thread(target=riddle_loop, daemon=True).start()
+    threading.Thread(target=weekend_loop, daemon=True).start()
     threading.Thread(target=gang_loop, daemon=True).start()
     threading.Thread(target=war_loop, daemon=True).start()
     threading.Thread(target=city_loop, daemon=True).start()
