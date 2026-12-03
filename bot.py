@@ -289,7 +289,17 @@ def gh_push_one(repo_path, local_path):
     }
     if state.get("sha"):
         payload["sha"] = state["sha"]
-    res = gh_request("PUT", gh_url(repo_path), payload)
+    try:
+        res = gh_request("PUT", gh_url(repo_path), payload)
+    except Exception as err:
+        if "422" not in str(err):
+            raise
+        info = gh_request("GET", gh_url(repo_path))
+        sha = (info or {}).get("sha")
+        if not sha:
+            raise
+        payload["sha"] = sha
+        res = gh_request("PUT", gh_url(repo_path), payload)
     sha = res.get("content", {}).get("sha", state.get("sha"))
     gh_state["files"][repo_path] = {"sha": sha, "digest": digest}
     print("GH PUSH OK: {} {} байт".format(repo_path, len(raw)), flush=True)
@@ -1429,9 +1439,17 @@ def _guarded_send_photo(chat_id, *args, **kwargs):
 bot.send_photo = _guarded_send_photo
 
 
+_SAVE_LOCK = threading.RLock()
+
+
 def save_data():
     if not MODULE_READY:
         return
+    with _SAVE_LOCK:
+        _save_data_write()
+
+
+def _save_data_write():
     try:
         payload = {
             "saved_at": int(time.time()),
@@ -1673,7 +1691,11 @@ def save_data():
         tmp = DATA_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False)
-        os.replace(tmp, DATA_FILE)
+        try:
+            os.replace(tmp, DATA_FILE)
+        except Exception:
+            with open(DATA_FILE, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False)
         save_stats()
     except Exception as err:
         print("\u043d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0434\u0430\u043d\u043d\u044b\u0435:", err)
@@ -2016,7 +2038,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war813"
+BUILD = "2026-12-04 war815"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10443,22 +10465,36 @@ def war_send_duel(battle, duel, uid, new=False):
     message_id = war_msg_id(duel, uid)
     round_now = int(duel.get("round", 1))
     pic_round = duel.setdefault("pic_round", {})
+    photos = duel.setdefault("photo_msg", {})
+    is_photo = photos.get(str(uid), True)
     if message_id and not new and pic_round.get(uid) == round_now:
+        if is_photo:
+            try:
+                bot.edit_message_caption(caption=text, chat_id=uid,
+                                         message_id=message_id,
+                                         parse_mode="HTML")
+                return
+            except Exception as err:
+                if "not modified" in str(err).lower():
+                    return
+                print("WAR CAP EDIT: {}: {}".format(
+                    type(err).__name__, err), flush=True)
         try:
-            bot.edit_message_caption(caption=text, chat_id=uid,
-                                     message_id=message_id,
-                                     parse_mode="HTML")
+            bot.edit_message_text(text=text, chat_id=uid,
+                                  message_id=message_id, parse_mode="HTML")
             return
         except Exception as err:
             if "not modified" in str(err).lower():
                 return
+            print("WAR TXT EDIT: {}: {}".format(
+                type(err).__name__, err), flush=True)
     picture = None
-    try:
-        picture = war_duel_picture(battle, duel, uid)
-    except Exception as err:
-        print("WAR PIC FAIL: {}".format(err), flush=True)
-        picture = None
-    if message_id and not new:
+    if message_id and not new and is_photo:
+        try:
+            picture = war_duel_picture(battle, duel, uid)
+        except Exception as err:
+            print("WAR PIC FAIL: {}".format(err), flush=True)
+            picture = None
         if picture is not None:
             try:
                 bot.edit_message_media(
@@ -10469,17 +10505,13 @@ def war_send_duel(battle, duel, uid, new=False):
                 return
             except Exception as err:
                 print("WAR PIC EDIT FAIL: {}".format(err), flush=True)
-                try:
-                    picture = war_duel_picture(battle, duel, uid)
-                except Exception:
-                    picture = None
+                picture = None
+    if picture is None:
         try:
-            bot.edit_message_text(text=text, chat_id=uid,
-                                  message_id=message_id,
-                                  parse_mode="HTML")
-            return
-        except Exception:
-            pass
+            picture = war_duel_picture(battle, duel, uid)
+        except Exception as err:
+            print("WAR PIC FAIL: {}".format(err), flush=True)
+            picture = None
     if picture is not None:
         try:
             sent = bot.send_photo(uid, picture, caption=text,
@@ -10488,6 +10520,7 @@ def war_send_duel(battle, duel, uid, new=False):
             duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
             duel["msg"].pop(str(uid), None)
             pic_round[uid] = round_now
+            photos[str(uid)] = True
             return
         except Exception as err:
             print("WAR PIC SEND FAIL: {}".format(err), flush=True)
@@ -10495,6 +10528,8 @@ def war_send_duel(battle, duel, uid, new=False):
         sent = bot.send_message(uid, text, reply_markup=war_duel_keyboard(),
                                 parse_mode="HTML")
         duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+        duel["msg"].pop(str(uid), None)
+        photos[str(uid)] = False
     except Exception:
         pass
 
@@ -10648,6 +10683,41 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
     return False
 
 
+def war_duel_replace_msg(battle, duel, uid, text):
+    """Если правка не прошла — убираем старое сообщение и шлём новое."""
+    uid = int(uid)
+    mid = war_msg_id(duel, uid)
+    if mid:
+        try:
+            bot.delete_message(uid, mid)
+        except Exception:
+            pass
+    picture = None
+    try:
+        picture = war_duel_picture(battle, duel, uid)
+    except Exception:
+        picture = None
+    photos = duel.setdefault("photo_msg", {})
+    if picture is not None:
+        try:
+            sent = bot.send_photo(uid, picture, caption=text,
+                                  parse_mode="HTML")
+            duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+            duel["msg"].pop(str(uid), None)
+            photos[str(uid)] = True
+            return True
+        except Exception:
+            pass
+    try:
+        sent = bot.send_message(uid, text, parse_mode="HTML")
+        duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+        duel["msg"].pop(str(uid), None)
+        photos[str(uid)] = False
+        return True
+    except Exception:
+        return False
+
+
 def war_resolve(battle, duel):
     if duel.get("done"):
         return
@@ -10684,10 +10754,7 @@ def war_resolve(battle, duel):
             continue
         if not war_duel_update_msg(duel, player, report_text):
             print("WAR REPORT EDIT FAIL: {}".format(player), flush=True)
-            try:
-                bot.send_message(int(player), report_text, parse_mode="HTML")
-            except Exception:
-                pass
+            war_duel_replace_msg(battle, duel, player, report_text)
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
         return
