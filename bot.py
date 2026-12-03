@@ -2015,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war788"
+BUILD = "2026-12-03 war789"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5466,6 +5466,7 @@ def on_job_work(message):
 
     index = random.randrange(len(JOB_TASKS))
     task = JOB_TASKS[index]
+    random.shuffle(task["options"])
     job_start[uid] = time.time()
     job_task[uid] = index
     job_answer.pop(uid, None)
