@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war816"
+BUILD = "2026-12-04 war817"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10672,19 +10672,22 @@ def war_msg_id(duel, uid):
 
 def war_duel_update_msg(duel, uid, text, attempts=3):
     """Правит сообщение текущего раунда (подпись фото), без нового сообщения."""
+    uid = int(uid)
     mid = war_msg_id(duel, uid)
+    duel["edit_err"] = ""
     if not mid:
+        duel["edit_err"] = "нет id сообщения раунда"
         print("WAR REPORT NO MSG: {}".format(uid), flush=True)
         return False
     for method in ("caption", "text"):
         for attempt in range(int(attempts)):
             try:
                 if method == "caption":
-                    bot.edit_message_caption(caption=text, chat_id=int(uid),
+                    bot.edit_message_caption(caption=text, chat_id=uid,
                                              message_id=mid,
                                              parse_mode="HTML")
                 else:
-                    bot.edit_message_text(text=text, chat_id=int(uid),
+                    bot.edit_message_text(text=text, chat_id=uid,
                                           message_id=mid,
                                           parse_mode="HTML")
                 return True
@@ -10692,6 +10695,8 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
                 low = str(err).lower()
                 if "not modified" in low:
                     return True
+                duel["edit_err"] = "{}: {}".format(
+                    type(err).__name__, str(err)[:120])
                 print("WAR {} EDIT: {}: {}".format(
                     method.upper(), type(err).__name__, err), flush=True)
                 if any(word in low for word in ("retry after", "too many",
@@ -10703,9 +10708,11 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
     return False
 
 
-def war_duel_replace_msg(battle, duel, uid, text):
+def war_duel_replace_msg(battle, duel, uid, text, note=""):
     """Если правка не прошла — убираем старое сообщение и шлём новое."""
     uid = int(uid)
+    if note:
+        text = "{}\n\n\u26a0\ufe0f \u043f\u0440\u0430\u0432\u043a\u0430 \u043d\u0435 \u0443\u0434\u0430\u043b\u0430\u0441\u044c: {}".format(text, note)
     mid = war_msg_id(duel, uid)
     if mid:
         try:
@@ -10774,7 +10781,8 @@ def war_resolve(battle, duel):
             continue
         if not war_duel_update_msg(duel, player, report_text):
             print("WAR REPORT EDIT FAIL: {}".format(player), flush=True)
-            war_duel_replace_msg(battle, duel, player, report_text)
+            war_duel_replace_msg(battle, duel, player, report_text,
+                                 note=duel.get("edit_err") or "")
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
         return
