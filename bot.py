@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war799"
+BUILD = "2026-12-04 war800"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10340,7 +10340,11 @@ def war_duel_text(battle, duel, uid):
     _limit = ("{} \u043c\u0438\u043d".format(_mins) if not _secs
               else "{} \u043c\u0438\u043d {} \u0441\u0435\u043a".format(_mins, _secs))
     lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {}. \u041d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u2014 \u0431\u0430\u043b\u043b \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(_limit))
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    report = duel.get("report")
+    if report:
+        return report + "\n\n" + body
+    return body
 
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
@@ -10548,11 +10552,8 @@ def war_resolve(battle, duel):
     lines.append("")
     lines.append("{} {}".format(name_link(a), war_hp_line(hp[a], top[a])))
     lines.append("{} {}".format(name_link(b), war_hp_line(hp[b], top[b])))
-    for player in (a, b):
-        try:
-            bot.send_message(int(player), "\n".join(lines), parse_mode="HTML")
-        except Exception:
-            continue
+    # результат раунда показываем в самой карточке дуэли, а не новым сообщением
+    duel["report"] = "\n".join(lines)
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
         return
