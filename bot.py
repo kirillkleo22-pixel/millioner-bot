@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war820"
+BUILD = "2026-12-04 war821"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10471,7 +10471,11 @@ def war_duel_text(battle, duel, uid):
     _limit = ("{} \u043c\u0438\u043d".format(_mins) if not _secs
               else "{} \u043c\u0438\u043d {} \u0441\u0435\u043a".format(_mins, _secs))
     lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {}. \u041d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u2014 \u0431\u0430\u043b\u043b \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(_limit))
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    report = duel.get("report")
+    if report:
+        return report + "\n\n" + body
+    return body
 
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
@@ -10491,99 +10495,30 @@ def war_duel_markup(duel, uid):
 
 
 def war_send_duel(battle, duel, uid, new=False):
+    """Присылает карточку раунда (всегда новым сообщением, с фото)."""
     duel["tid"] = battle["tid"]
     uid = int(uid)
     text = war_duel_text(battle, duel, uid)
-    message_id = war_msg_id(duel, uid)
     round_now = int(duel.get("round", 1))
     pic_round = duel.setdefault("pic_round", {})
     photos = duel.setdefault("photo_msg", {})
-    is_photo = photos.get(str(uid), True)
-    if message_id and not new and pic_round.get(uid) == round_now:
-        if is_photo:
-            try:
-                bot.edit_message_caption(caption=text, chat_id=uid,
-                                         message_id=message_id,
-                                         parse_mode="HTML")
-                return
-            except Exception as err:
-                if "not modified" in str(err).lower():
-                    return
-                print("WAR CAP EDIT: {}: {}".format(
-                    type(err).__name__, err), flush=True)
-        try:
-            bot.edit_message_text(text=text, chat_id=uid,
-                                  message_id=message_id, parse_mode="HTML")
-            return
-        except Exception as err:
-            if "not modified" in str(err).lower():
-                return
-            print("WAR TXT EDIT: {}: {}".format(
-                type(err).__name__, err), flush=True)
     picture = None
-    if message_id and not new and is_photo:
-        try:
-            picture = war_duel_picture(battle, duel, uid)
-        except Exception as err:
-            print("WAR PIC FAIL: {}".format(err), flush=True)
-            picture = None
-        if picture is not None:
-            try:
-                bot.edit_message_media(
-                    media=types.InputMediaPhoto(picture, caption=text,
-                                                parse_mode="HTML"),
-                    chat_id=uid, message_id=message_id)
-                pic_round[uid] = round_now
-                return
-            except Exception as err:
-                print("WAR PIC EDIT FAIL: {}".format(err), flush=True)
-                picture = None
-    if picture is None:
-        try:
-            picture = war_duel_picture(battle, duel, uid)
-        except Exception as err:
-            print("WAR PIC FAIL: {}".format(err), flush=True)
-            picture = None
+    try:
+        picture = war_duel_picture(battle, duel, uid)
+    except Exception as err:
+        print("WAR PIC FAIL: {}".format(err), flush=True)
+        picture = None
     if picture is not None:
         try:
             sent = bot.send_photo(uid, picture, caption=text,
                                   reply_markup=war_duel_keyboard(),
                                   parse_mode="HTML")
-            mid = int(getattr(sent, "message_id", 0) or 0)
-            print("WAR CARD SENT uid={} mid={}".format(uid, mid),
-                  flush=True)
-            # проверяем, можно ли вообще править эту карточку
-            editable = True
-            try:
-                bot.edit_message_caption(caption=text, chat_id=uid,
-                                         message_id=mid,
-                                         parse_mode="HTML")
-            except Exception as err:
-                low = str(err).lower()
-                if "not modified" not in low:
-                    editable = False
-                    print("WAR PROBE FAIL: {}: {}".format(
-                        type(err).__name__, err), flush=True)
-            if not editable:
-                # фото-карточку править нельзя — отдаём текстовую
-                try:
-                    bot.delete_message(uid, mid)
-                except Exception:
-                    pass
-                sent = bot.send_message(uid, text,
-                                        reply_markup=war_duel_keyboard(),
-                                        parse_mode="HTML")
-                duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
-                print("WAR TEXT CARD SENT uid={} mid={}".format(
-                    uid, duel["msg"][uid]), flush=True)
-                duel["msg"].pop(str(uid), None)
-                photos[str(uid)] = False
-                print("WAR PROBE: карточка стала текстовой", flush=True)
-                return
-            duel["msg"][uid] = mid
+            duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
             duel["msg"].pop(str(uid), None)
             pic_round[uid] = round_now
             photos[str(uid)] = True
+            print("WAR CARD SENT uid={} mid={}".format(
+                uid, duel["msg"][uid]), flush=True)
             return
         except Exception as err:
             print("WAR PIC SEND FAIL: {}".format(err), flush=True)
@@ -10593,6 +10528,8 @@ def war_send_duel(battle, duel, uid, new=False):
         duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
         duel["msg"].pop(str(uid), None)
         photos[str(uid)] = False
+        print("WAR TEXT CARD SENT uid={} mid={}".format(
+            uid, duel["msg"][uid]), flush=True)
     except Exception:
         pass
 
@@ -10694,10 +10631,6 @@ def war_choose(uid, tid, zone, kind):
         if len(duel["hit"]) == 2 and len(duel["block"]) == 2:
             war_resolve(battle, duel)
             return None
-    for player in (duel["a"], duel["b"]):
-        if war_is_bot(player):
-            continue
-        war_send_duel(battle, duel, player)
     return None
 
 
@@ -10817,15 +10750,22 @@ def war_resolve(battle, duel):
     lines.append("")
     lines.append("{} {}".format(war_name(a), war_hp_line(hp[a], top[a])))
     lines.append("{} {}".format(war_name(b), war_hp_line(hp[b], top[b])))
-    # результат раунда дописываем в сообщение этого раунда
-    report_text = "\n".join(lines) + "\n\n\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d."
+    lines.append("")
+    lines.append("\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d.")
+    duel["report"] = "\n".join(lines)
+    duel["edit_err"] = ""
+    # старую карточку раунда убираем
     for player in (a, b):
         if war_is_bot(player):
             continue
-        if not war_duel_update_msg(duel, player, report_text):
-            print("WAR REPORT EDIT FAIL: {}".format(player), flush=True)
-            war_duel_replace_msg(battle, duel, player, report_text,
-                                 note=duel.get("edit_err") or "")
+        mid = war_msg_id(duel, player)
+        if mid:
+            try:
+                bot.delete_message(int(player), mid)
+            except Exception:
+                pass
+        duel["msg"].pop(int(player), None)
+        duel["msg"].pop(str(player), None)
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
         return
@@ -10843,8 +10783,8 @@ def war_resolve(battle, duel):
     for player in (a, b):
         if war_is_bot(player):
             continue
-        duel["msg"].pop(int(player), None)
         war_send_duel(battle, duel, player, new=True)
+
 
 def war_end_duel(battle, duel, loser, reason=None):
     a, b = duel["a"], duel["b"]
@@ -10878,11 +10818,30 @@ def war_end_duel(battle, duel, loser, reason=None):
     for player in (a, b):
         if war_is_bot(player):
             continue
+        body = "\n".join(text)
+        report = duel.get("report")
+        if report:
+            body = report + "\n\n" + body
+        picture = None
         try:
-            bot.send_message(int(player), "\n".join(text), parse_mode="HTML",
-                             reply_markup=main_keyboard(int(player)))
+            picture = war_duel_picture(battle, duel, player)
         except Exception:
-            continue
+            picture = None
+        sent = None
+        if picture is not None:
+            try:
+                sent = bot.send_photo(
+                    int(player), picture, caption=body, parse_mode="HTML",
+                    reply_markup=main_keyboard(int(player)))
+            except Exception as err:
+                print("WAR FINAL PIC FAIL: {}".format(err), flush=True)
+                sent = None
+        if sent is None:
+            try:
+                bot.send_message(int(player), body, parse_mode="HTML",
+                                 reply_markup=main_keyboard(int(player)))
+            except Exception:
+                continue
     if not battle.get("test"):
         for fighter in (a, b):
             gang_break_gear(fighter)
