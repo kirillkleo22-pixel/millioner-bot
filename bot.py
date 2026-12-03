@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war819"
+BUILD = "2026-12-04 war820"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10550,6 +10550,8 @@ def war_send_duel(battle, duel, uid, new=False):
                                   reply_markup=war_duel_keyboard(),
                                   parse_mode="HTML")
             mid = int(getattr(sent, "message_id", 0) or 0)
+            print("WAR CARD SENT uid={} mid={}".format(uid, mid),
+                  flush=True)
             # проверяем, можно ли вообще править эту карточку
             editable = True
             try:
@@ -10572,6 +10574,8 @@ def war_send_duel(battle, duel, uid, new=False):
                                         reply_markup=war_duel_keyboard(),
                                         parse_mode="HTML")
                 duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
+                print("WAR TEXT CARD SENT uid={} mid={}".format(
+                    uid, duel["msg"][uid]), flush=True)
                 duel["msg"].pop(str(uid), None)
                 photos[str(uid)] = False
                 print("WAR PROBE: карточка стала текстовой", flush=True)
@@ -10713,6 +10717,8 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
     """Правит сообщение текущего раунда (подпись фото), без нового сообщения."""
     uid = int(uid)
     mid = war_msg_id(duel, uid)
+    print("WAR EDIT TARGET uid={} mid={} msg={}".format(
+        uid, mid, duel.get("msg")), flush=True)
     duel["edit_err"] = ""
     if not mid:
         duel["edit_err"] = "нет id сообщения раунда"
@@ -10750,8 +10756,6 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
 def war_duel_replace_msg(battle, duel, uid, text, note=""):
     """Если правка не прошла — убираем старое сообщение и шлём новое."""
     uid = int(uid)
-    if note:
-        text = "{}\n\n\u26a0\ufe0f \u043f\u0440\u0430\u0432\u043a\u0430 \u043d\u0435 \u0443\u0434\u0430\u043b\u0430\u0441\u044c: {}".format(text, note)
     mid = war_msg_id(duel, uid)
     if mid:
         try:
