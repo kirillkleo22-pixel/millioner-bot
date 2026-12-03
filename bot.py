@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war809"
+BUILD = "2026-12-04 war810"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10140,7 +10140,7 @@ def cmd_war_test(message):
             message.chat.id,
             "\U0001f9ea <b>Тестовый бой</b>\n\n"
             "Территория «Тестовая», соперник — бот. "
-            "Ничего не отнимается.",
+            "Ничего не отнимается.\n\nСборка: {}".format(BUILD),
             parse_mode="HTML")
     except Exception:
         pass
@@ -10645,6 +10645,10 @@ def war_resolve(battle, duel):
             continue
         if not war_duel_update_msg(duel, player, report_text):
             print("WAR REPORT EDIT FAIL: {}".format(player), flush=True)
+            try:
+                bot.send_message(int(player), report_text, parse_mode="HTML")
+            except Exception:
+                pass
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
         return
