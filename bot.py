@@ -2015,7 +2015,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war790"
+BUILD = "2026-12-03 war791"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20654,11 +20654,13 @@ def menu_scene_photo(uid):
 def house_compose(code, variant, uid=None, show_guests=False):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     guests_now = []
-    if (show_guests and uid is not None and str(code) != "menu"
-            and int(house_live.get(int(uid)) or int(uid)) == int(uid)):
-        # жильцов рисуем только хозяину дома, остальным — чистый дом
-        owner_id = int(uid)
-        for pid in house_tenant_list(owner_id):
+    if show_guests and uid is not None and str(code) != "menu":
+        # хозяин видит жильцов, жилец — хозяина и соседей
+        owner_id = int(house_live.get(int(uid)) or int(uid))
+        people = [int(p) for p in house_tenant_list(owner_id)]
+        if owner_id != int(uid):
+            people = [owner_id] + people
+        for pid in people:
             if pid == int(uid) or pid not in names:
                 continue
             guests_now.append(str(pid))
