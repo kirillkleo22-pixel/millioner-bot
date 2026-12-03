@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war811"
+BUILD = "2026-12-04 war812"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10104,11 +10104,23 @@ def war_test_start(uid):
     if not gang:
         return "Сначала вступи в банду."
     gid = gang_of.get(uid)
-    if war_active(gid):
-        return "У твоей банды уже идёт бой."
     tid = TEST_TERRITORY["id"]
     names.setdefault(TEST_BOT_UID, "Тренировочный бот")
-    gang_battles.pop(tid, None)
+    old = gang_battles.pop(tid, None)
+    if old:
+        for player in old.get("fighters", {}).get(old.get("attacker"), []):
+            if war_is_bot(player):
+                continue
+            try:
+                bot.send_message(
+                    int(player),
+                    "\u267b\ufe0f \u041f\u0440\u043e\u0448\u043b\u044b\u0439 \u0442\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0431\u043e\u0439 \u043e\u0442\u043c\u0435\u043d\u0451\u043d.",
+                    reply_markup=main_keyboard(int(player)))
+            except Exception:
+                continue
+        save_data()
+    if war_active(gid):
+        return "У твоей банды уже идёт бой."
     battle = {"tid": tid, "attacker": gid, "defender": TEST_BOT_GID,
               "state": "duel", "test": True, "started": war_ts(),
               "recruit_until": 0, "team_size": 1,
