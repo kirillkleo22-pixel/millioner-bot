@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war797"
+BUILD = "2026-12-04 war798"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20890,6 +20890,7 @@ def house_screen(chat_id, uid, message_id=None):
 def house_main_screen(chat_id, uid, message_id=None):
     house_opts.discard(int(uid))
     garage_open.discard(int(uid))
+    garage_ask.discard(int(uid))
     house = house_by_code(house_effective_code(uid))
     if house is None:
         house_catalog_screen(chat_id, uid, message_id)
@@ -21350,6 +21351,7 @@ def garage_text(uid):
 
 
 garage_open = set()
+garage_ask = set()
 
 
 def garage_keyboard(uid):
@@ -21382,6 +21384,13 @@ def garage_screen(chat_id, uid):
     bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
 
 
+def garage_confirm_keyboard():
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.row(types.KeyboardButton("\u2705 \u0414\u0430, \u043f\u0440\u043e\u0434\u0430\u0442\u044c"),
+                 types.KeyboardButton("\u274c \u041d\u0435 \u043f\u0440\u043e\u0434\u0430\u0432\u0430\u0442\u044c"))
+    return keyboard
+
+
 @bot.message_handler(func=lambda m: not in_group(m)
                     and (m.text or "").strip().lower().startswith(
                         "\U0001f4b0 \u043f\u0440\u043e\u0434\u0430\u0442\u044c"))
@@ -21391,13 +21400,48 @@ def on_garage_sell_button(message):
     if not key:
         garage_screen(message.chat.id, uid)
         return
+    garage_open.add(uid)
+    garage_ask.add(uid)
+    item = CAR_BY_KEY.get(str(key)) or {}
+    bot.send_message(
+        message.chat.id,
+        "\u041f\u0440\u043e\u0434\u0430\u0442\u044c <b>{}</b> \u0437\u0430 "
+        "<b>${}</b>?\n\u0414\u0435\u043d\u044c\u0433\u0438 \u043f\u0440\u0438\u0434\u0443\u0442 "
+        "\u0441\u0440\u0430\u0437\u0443, \u043c\u0430\u0448\u0438\u043d\u0430 \u0443\u0439\u0434\u0451\u0442.".format(
+            html.escape(str(item.get("name", "\u043c\u0430\u0448\u0438\u043d\u0430")),
+                        quote=False),
+            dotted(garage_refund(key))),
+        parse_mode="HTML",
+        reply_markup=garage_confirm_keyboard())
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.text or "").strip().lower() ==
+                    "\u2705 \u0434\u0430, \u043f\u0440\u043e\u0434\u0430\u0442\u044c")
+def on_garage_sell_yes(message):
+    uid = message.from_user.id
+    garage_ask.discard(uid)
+    key = my_car.get(uid)
+    if not key:
+        garage_screen(message.chat.id, uid)
+        return
     refund = garage_refund(key)
+    name = car_name(key)
     car_sell(uid)
     bot.send_message(
         message.chat.id,
-        "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u043b \u043c\u0430\u0448\u0438\u043d\u0443 \u0437\u0430 ${}.".format(
-            dotted(refund)),
+        "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u043b \u00ab{}\u00bb \u0437\u0430 ${}.".format(
+            html.escape(str(name), quote=False), dotted(refund)),
         reply_markup=garage_keyboard(uid))
+    garage_screen(message.chat.id, uid)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.text or "").strip().lower() ==
+                    "\u274c \u043d\u0435 \u043f\u0440\u043e\u0434\u0430\u0432\u0430\u0442\u044c")
+def on_garage_sell_no(message):
+    uid = message.from_user.id
+    garage_ask.discard(uid)
     garage_screen(message.chat.id, uid)
 
 
@@ -21432,6 +21476,7 @@ def on_house_back_button(message):
     if uid in garage_open or uid in house_opts:
         garage_open.discard(uid)
         house_opts.discard(uid)
+        garage_ask.discard(uid)
         house_main_screen(message.chat.id, uid)
         return
     send_menu(message)
