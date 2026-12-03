@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war798"
+BUILD = "2026-12-04 war799"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11705,6 +11705,58 @@ def car_detail(chat_id, uid, key, message_id=None):
     bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
 
 
+def car_edit(chat_id, message_id, text, markup):
+    """Правит подпись картинки (или текст) вместо нового сообщения."""
+    try:
+        bot.edit_message_caption(chat_id=chat_id, message_id=message_id,
+                                 caption=text, parse_mode="HTML",
+                                 reply_markup=markup)
+        return True
+    except Exception:
+        pass
+    try:
+        bot.edit_message_text(text, chat_id, message_id,
+                              parse_mode="HTML", reply_markup=markup)
+        return True
+    except Exception:
+        return False
+
+
+def car_confirm(chat_id, uid, key, message_id=None):
+    uid = int(uid)
+    item = CAR_BY_KEY.get(str(key))
+    if not item:
+        car_screen(chat_id, uid, message_id)
+        return
+    text = ("\U0001f697 <b>\u041a\u0443\u043f\u0438\u0442\u044c {}</b> "
+            "\u0437\u0430 <b>${}</b>?\n\n"
+            "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: <b>${}</b>\n"
+            "\u0414\u0435\u043d\u044c\u0433\u0438 \u0441\u043f\u0438\u0448\u0443\u0442\u0441\u044f "
+            "\u0441\u0440\u0430\u0437\u0443.").format(
+                html.escape(str(item.get("name", "\u043c\u0430\u0448\u0438\u043d\u0430")),
+                            quote=False),
+                dotted(int(item.get("price", 0)) * GANG_DM_USD),
+                dotted(balances.get(uid, 0)))
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "\u2705 \u0414\u0430, \u043a\u0443\u043f\u0438\u0442\u044c",
+        callback_data="car:buyok:{}".format(key)))
+    markup.row(types.InlineKeyboardButton(
+        "\u2b05\ufe0f \u041e\u0442\u043c\u0435\u043d\u0430",
+        callback_data="car:view:{}".format(key)))
+    if message_id and car_edit(chat_id, message_id, text, markup):
+        return
+    photo = car_photo(key)
+    if photo is not None:
+        try:
+            bot.send_photo(chat_id, photo, caption=text, parse_mode="HTML",
+                           reply_markup=markup)
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+
 def car_back_menu(chat_id, uid):
     uid = int(uid)
     caption = greeting(uid, with_city=True)
@@ -11763,10 +11815,16 @@ def on_car_callback(call):
         car_detail(chat_id, uid, parts[2] if len(parts) > 2 else "", message_id)
         return
     if action == "buy":
+        bot.answer_callback_query(call.id)
+        car_confirm(chat_id, uid, parts[2] if len(parts) > 2 else "",
+                    message_id)
+        return
+    if action == "buyok":
         key = parts[2] if len(parts) > 2 else ""
         error = car_buy(uid, key)
-        bot.answer_callback_query(call.id, error or "🚗 Ключи твои",
-                                 show_alert=bool(error))
+        bot.answer_callback_query(
+            call.id, error or "🚗 Ключи твои",
+            show_alert=bool(error))
         if not error:
             car_detail(chat_id, uid, key, message_id)
         return
