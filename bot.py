@@ -710,6 +710,7 @@ house_tenants = {}
 house_hide = set()
 one_shot = set()
 house_step = set()
+house_opts = set()
 house_page = {}
 house_try = {}
 wardrobe = {}
@@ -2015,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war796"
+BUILD = "2026-12-04 war797"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20887,6 +20888,8 @@ def house_screen(chat_id, uid, message_id=None):
 
 
 def house_main_screen(chat_id, uid, message_id=None):
+    house_opts.discard(int(uid))
+    garage_open.discard(int(uid))
     house = house_by_code(house_effective_code(uid))
     if house is None:
         house_catalog_screen(chat_id, uid, message_id)
@@ -21192,6 +21195,7 @@ def house_settings_screen(chat_id, uid, message_id=None):
     if not houses:
         house_catalog_screen(chat_id, uid)
         return
+    house_opts.add(int(uid))
     idx = house_view_index(uid)
     house = house_by_code(houses[idx])
     active = house_owned.get(uid)
@@ -21425,8 +21429,9 @@ def on_house_settings_button(message):
 def on_house_back_button(message):
     uid = message.from_user.id
     house_step.discard(uid)
-    if uid in garage_open:
+    if uid in garage_open or uid in house_opts:
         garage_open.discard(uid)
+        house_opts.discard(uid)
         house_main_screen(message.chat.id, uid)
         return
     send_menu(message)
