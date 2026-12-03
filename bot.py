@@ -2002,7 +2002,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-03 war785"
+BUILD = "2026-12-03 war786"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17315,7 +17315,7 @@ def skin_purchase_note(uid, code):
         skin_now[uid] = code
         return None, None
     old_name = skin_by_code(old)["name"]
-    if not house_owned.get(uid):
+    if not house_effective_code(uid):
         return "no_home", None
     stored = wardrobe.setdefault(uid, [])
     if len(stored) >= wardrobe_capacity(uid):
@@ -17347,7 +17347,7 @@ def skin_purchase_note_probe(uid, code):
     old = skin_now.get(uid)
     if not skin_by_code(old) or old == code:
         return None, None
-    if not house_owned.get(uid):
+    if not house_effective_code(uid):
         return "no_home", None
     if wardrobe_used(uid) >= wardrobe_capacity(uid):
         return "no_slot", None
@@ -21278,7 +21278,7 @@ def on_house(message):
                                                              "\u0448\u043a\u0430\u0444"))
 def on_house_wardrobe_button(message):
     uid = message.from_user.id
-    if not house_owned.get(uid):
+    if not house_effective_code(uid):
         house_catalog_screen(message.chat.id, uid)
         return
     house_step.add(uid)
@@ -21309,7 +21309,7 @@ def on_house_back_button(message):
                                                     "\U0001f441 \u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0444\u043e\u043d"))
 def on_house_hide_button(message):
     uid = message.from_user.id
-    if not house_owned.get(uid):
+    if not house_effective_code(uid):
         return
     if uid in house_hide:
         house_hide.discard(uid)
