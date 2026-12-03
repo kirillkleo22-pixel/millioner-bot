@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war803"
+BUILD = "2026-12-04 war804"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10319,8 +10319,8 @@ def war_duel_text(battle, duel, uid):
     top = duel.get("max") or {}
     best_me = int(top.get(uid, WAR_BASE_HP))
     best_foe = int(top.get(foe, WAR_BASE_HP))
-    lines = ["\u2694\ufe0f <b>\u0414\u0443\u044d\u043b\u044c \u0437\u0430 \u00ab{}\u00bb</b>".format(territory["name"]),
-             "\u0420\u0430\u0443\u043d\u0434 <b>{}</b>".format(int(duel.get("round", 1))),
+    lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {}</b> \u2014 \u00ab{}\u00bb".format(
+        int(duel.get("round", 1)), territory["name"]),
              "",
              "\u0422\u044b: {} {}".format(name_link(uid), war_hp_line(hp.get(uid, best_me), best_me)),
              "\u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a: {} {}".format(
@@ -10346,11 +10346,7 @@ def war_duel_text(battle, duel, uid):
     _limit = ("{} \u043c\u0438\u043d".format(_mins) if not _secs
               else "{} \u043c\u0438\u043d {} \u0441\u0435\u043a".format(_mins, _secs))
     lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {}. \u041d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u2014 \u0431\u0430\u043b\u043b \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(_limit))
-    body = "\n".join(lines)
-    report = duel.get("report")
-    if report:
-        return report + "\n\n" + body
-    return body
+    return "\n".join(lines)
 
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
@@ -10530,6 +10526,25 @@ def war_choose(uid, tid, zone, kind):
     return None
 
 
+def war_duel_update_msg(duel, uid, text):
+    """Правит сообщение текущего раунда (подпись фото), без нового сообщения."""
+    mid = int((duel.get("msg") or {}).get(int(uid), 0) or 0)
+    if not mid:
+        return False
+    try:
+        bot.edit_message_caption(caption=text, chat_id=int(uid),
+                                 message_id=mid, parse_mode="HTML")
+        return True
+    except Exception:
+        pass
+    try:
+        bot.edit_message_text(text=text, chat_id=int(uid),
+                              message_id=mid, parse_mode="HTML")
+        return True
+    except Exception:
+        return False
+
+
 def war_resolve(battle, duel):
     if duel.get("done"):
         return
@@ -10559,8 +10574,10 @@ def war_resolve(battle, duel):
     lines.append("")
     lines.append("{} {}".format(name_link(a), war_hp_line(hp[a], top[a])))
     lines.append("{} {}".format(name_link(b), war_hp_line(hp[b], top[b])))
-    # результат раунда показываем в самой карточке дуэли, а не новым сообщением
-    duel["report"] = "\n".join(lines)
+    # результат раунда дописываем в сообщение этого раунда
+    report_text = "\n".join(lines) + "\n\n\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d."
+    for player in (a, b):
+        war_duel_update_msg(duel, player, report_text)
     if hp[a] <= 0 and hp[b] <= 0:
         war_end_duel(battle, duel, "draw")
         return
@@ -10576,7 +10593,8 @@ def war_resolve(battle, duel):
     war_duel_deadline(duel)
     save_data()
     for player in (a, b):
-        war_send_duel(battle, duel, player)
+        duel["msg"].pop(int(player), None)
+        war_send_duel(battle, duel, player, new=True)
 
 def war_end_duel(battle, duel, loser, reason=None):
     a, b = duel["a"], duel["b"]
