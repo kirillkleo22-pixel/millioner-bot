@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war808"
+BUILD = "2026-12-04 war809"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10629,14 +10629,12 @@ def war_resolve(battle, duel):
     territory = TERRITORY_BY_ID.get(battle["tid"]) or {"name": battle["tid"]}
     lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {} \u2014 \u00ab{}\u00bb</b>".format(
         int(duel.get("round", 1)), territory["name"]), ""]
-    lines.append("{} \U0001f5e1 <b>{}</b> \u00b7 {} \U0001f6e1 <b>{}</b> \u2014 {}".format(
+    lines.append("{} \u0431\u0438\u043b \u0432 <b>{}</b> \u2014 {}".format(
         name_link(a), WAR_ZONES.get(hit_a, "?"),
-        name_link(b), WAR_ZONES.get(blk_b, "?"),
-        "\u0431\u043b\u043e\u043a" if dmg_a == 0 else "\u2212{}".format(dmg_a)))
-    lines.append("{} \U0001f5e1 <b>{}</b> \u00b7 {} \U0001f6e1 <b>{}</b> \u2014 {}".format(
+        "\u0431\u043b\u043e\u043a" if dmg_a == 0 else "\u2212{} HP".format(dmg_a)))
+    lines.append("{} \u0431\u0438\u043b \u0432 <b>{}</b> \u2014 {}".format(
         name_link(b), WAR_ZONES.get(hit_b, "?"),
-        name_link(a), WAR_ZONES.get(blk_a, "?"),
-        "\u0431\u043b\u043e\u043a" if dmg_b == 0 else "\u2212{}".format(dmg_b)))
+        "\u0431\u043b\u043e\u043a" if dmg_b == 0 else "\u2212{} HP".format(dmg_b)))
     lines.append("")
     lines.append("{} {}".format(name_link(a), war_hp_line(hp[a], top[a])))
     lines.append("{} {}".format(name_link(b), war_hp_line(hp[b], top[b])))
