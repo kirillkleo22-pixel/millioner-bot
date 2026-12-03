@@ -2016,7 +2016,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war802"
+BUILD = "2026-12-04 war803"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10334,6 +10334,12 @@ def war_duel_text(battle, duel, uid):
         lines.append("\u0422\u0435\u043f\u0435\u0440\u044c \u0432\u044b\u0431\u0435\u0440\u0438, \u0447\u0442\u043e \u0431\u043b\u043e\u043a\u0438\u0440\u0443\u0435\u0448\u044c.")
     else:
         lines.append("\u041a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c? \u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u044f \u0441\u043d\u0438\u0437\u0443.")
+    foe_hit = duel["hit"].get(foe)
+    foe_block = duel["block"].get(foe)
+    if foe_hit and foe_block:
+        lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0441\u0434\u0435\u043b\u0430\u043b \u0445\u043e\u0434.")
+    elif foe_hit or foe_block:
+        lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442\u2026")
     lines.append("")
     _mins = WAR_MOVE_SECONDS // 60
     _secs = WAR_MOVE_SECONDS % 60
@@ -10376,8 +10382,9 @@ def war_send_duel(battle, duel, uid, new=False):
                                      message_id=message_id,
                                      parse_mode="HTML")
             return
-        except Exception:
-            pass
+        except Exception as err:
+            if "not modified" in str(err).lower():
+                return
     picture = None
     try:
         picture = war_duel_picture(battle, duel, uid)
