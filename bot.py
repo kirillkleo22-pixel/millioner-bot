@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war817"
+BUILD = "2026-12-04 war818"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10424,6 +10424,18 @@ def war_move_words():
     return "{} \u0441\u0435\u043a\u0443\u043d\u0434".format(secs)
 
 
+def war_name(uid):
+    """Имя бойца: у бота и служебных id ссылку не ставим (иначе правка падает)."""
+    try:
+        value = int(uid)
+    except Exception:
+        return "игрок"
+    if value <= 0:
+        return "<b>{}</b>".format(html.escape(str(names.get(value, "бот")),
+                                               quote=False))
+    return name_link(value)
+
+
 def war_duel_text(battle, duel, uid):
     uid = int(uid)
     foe = duel["b"] if uid == duel["a"] else duel["a"]
@@ -10435,9 +10447,9 @@ def war_duel_text(battle, duel, uid):
     lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {}</b> \u2014 \u00ab{}\u00bb".format(
         int(duel.get("round", 1)), territory["name"]),
              "",
-             "\u0422\u044b: {} {}".format(name_link(uid), war_hp_line(hp.get(uid, best_me), best_me)),
+             "\u0422\u044b: {} {}".format(war_name(uid), war_hp_line(hp.get(uid, best_me), best_me)),
              "\u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a: {} {}".format(
-                 name_link(foe), war_hp_line(hp.get(foe, best_foe), best_foe)),
+                 war_name(foe), war_hp_line(hp.get(foe, best_foe), best_foe)),
              ""]
     if duel["hit"].get(uid) and duel["block"].get(uid):
         lines.append("\u0425\u043e\u0434 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d. \u0416\u0434\u0451\u043c \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0430\u2026")
@@ -10766,14 +10778,14 @@ def war_resolve(battle, duel):
     lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {} \u2014 \u00ab{}\u00bb</b>".format(
         int(duel.get("round", 1)), territory["name"]), ""]
     lines.append("{} \u0431\u0438\u043b \u0432 <b>{}</b> \u2014 {}".format(
-        name_link(a), WAR_ZONES.get(hit_a, "?"),
+        war_name(a), WAR_ZONES.get(hit_a, "?"),
         "\u0431\u043b\u043e\u043a" if dmg_a == 0 else "\u2212{} HP".format(dmg_a)))
     lines.append("{} \u0431\u0438\u043b \u0432 <b>{}</b> \u2014 {}".format(
-        name_link(b), WAR_ZONES.get(hit_b, "?"),
+        war_name(b), WAR_ZONES.get(hit_b, "?"),
         "\u0431\u043b\u043e\u043a" if dmg_b == 0 else "\u2212{} HP".format(dmg_b)))
     lines.append("")
-    lines.append("{} {}".format(name_link(a), war_hp_line(hp[a], top[a])))
-    lines.append("{} {}".format(name_link(b), war_hp_line(hp[b], top[b])))
+    lines.append("{} {}".format(war_name(a), war_hp_line(hp[a], top[a])))
+    lines.append("{} {}".format(war_name(b), war_hp_line(hp[b], top[b])))
     # результат раунда дописываем в сообщение этого раунда
     report_text = "\n".join(lines) + "\n\n\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d."
     for player in (a, b):
@@ -10823,11 +10835,11 @@ def war_end_duel(battle, duel, loser, reason=None):
     else:
         if reason == "timeout":
             text.append("\u23f1 {} \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u0437\u0430 {} \u2014 \u043f\u0430\u0440\u0430 \u0443\u0445\u043e\u0434\u0438\u0442 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
-                name_link(loser), war_move_words()))
+                war_name(loser), war_move_words()))
         else:
-            text.append("\U0001f480 {} \u0432\u044b\u0431\u0438\u0442 \u2014 0 HP.".format(name_link(loser)))
+            text.append("\U0001f480 {} \u0432\u044b\u0431\u0438\u0442 \u2014 0 HP.".format(war_name(loser)))
         text.append("\U0001f3c6 {} \u0437\u0430\u0431\u0438\u0440\u0430\u0435\u0442 \u043f\u0430\u0440\u0443 \u0438 \u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442 \u043e\u0447\u043a\u043e.".format(
-            name_link(winner_uid)))
+            war_name(winner_uid)))
     text.append("")
     text.append("\u0421\u0447\u0451\u0442: <b>\u00ab{}\u00bb {} \u2014 {} \u00ab{}\u00bb</b>".format(
         atk_name, battle["scores"].get(battle["attacker"], 0),
