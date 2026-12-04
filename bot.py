@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war871"
+BUILD = "2026-12-04 war872"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5296,7 +5296,7 @@ def cmd_case(message):
         bot.send_message(chat_id, "Сначала напиши своё имя в личку боту.")
         return
     if case_total(uid) <= 0:
-        bot.send_message(chat_id, "❌ у тебя нету боксов.")
+        bot.send_message(chat_id, "❌ у тебя нету кейсов.")
         return
     bot.send_message(chat_id, case_menu_text(uid),
                      reply_markup=case_menu_markup(uid), parse_mode="HTML")
@@ -5322,10 +5322,10 @@ def on_case_callback(call):
         bot.answer_callback_query(call.id)
         return
     if case_count(uid, kind) <= 0:
-        bot.answer_callback_query(call.id, "❌ у тебя нету боксов.", show_alert=True)
+        bot.answer_callback_query(call.id, "❌ у тебя нету кейсов.", show_alert=True)
         return
     if not case_take(uid, kind):
-        bot.answer_callback_query(call.id, "❌ у тебя нету боксов.", show_alert=True)
+        bot.answer_callback_query(call.id, "❌ у тебя нету кейсов.", show_alert=True)
         return
     bot.answer_callback_query(call.id, "Открываем…")
     reward_text, icon_bytes = case_open(uid, kind)
@@ -5333,7 +5333,7 @@ def on_case_callback(call):
     case_play(chat_id, uid, kind, reward_text, icon_bytes)
     if case_total(uid) <= 0:
         try:
-            bot.send_message(chat_id, "❌ у тебя больше нету боксов.")
+            bot.send_message(chat_id, "❌ у тебя больше нету кейсов.")
         except Exception:
             pass
 
