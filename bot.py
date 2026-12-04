@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war848"
+BUILD = "2026-12-04 war849"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6695,15 +6695,22 @@ GANG_RANKS = {1: "\U0001f451 \u0413\u043b\u0430\u0432\u0430",
               4: "\U0001f539 \u0411\u043e\u0435\u0446",
               5: "\u25ab\ufe0f \u041d\u043e\u0432\u0438\u0447\u043e\u043a"}
 GANG_COLORS = [
-    ("red", "\U0001f534", "\u043a\u0440\u0430\u0441\u043d\u044b\u0439", (231, 76, 60)),
-    ("blue", "\U0001f535", "\u0441\u0438\u043d\u0438\u0439", (52, 152, 219)),
-    ("green", "\U0001f7e2", "\u0437\u0435\u043b\u0451\u043d\u044b\u0439", (46, 204, 113)),
-    ("yellow", "\U0001f7e1", "\u0436\u0451\u043b\u0442\u044b\u0439", (241, 196, 15)),
-    ("purple", "\U0001f7e3", "\u0444\u0438\u043e\u043b\u0435\u0442\u043e\u0432\u044b\u0439", (155, 89, 182)),
-    ("orange", "\U0001f7e0", "\u043e\u0440\u0430\u043d\u0436\u0435\u0432\u044b\u0439", (230, 126, 34)),
-    ("teal", "\U0001f7e6", "\u0431\u0438\u0440\u044e\u0437\u043e\u0432\u044b\u0439", (26, 188, 156)),
-    ("pink", "\U0001f497", "\u0440\u043e\u0437\u043e\u0432\u044b\u0439", (233, 30, 99)),
+    ("wolf", "🐺", "волк", (150, 160, 185)),
+    ("dragon", "🐉", "дракон", (46, 204, 113)),
+    ("lion", "🦁", "лев", (241, 196, 15)),
+    ("skull", "💀", "череп", (205, 205, 215)),
+    ("fire", "🔥", "огонь", (231, 76, 60)),
+    ("crown", "👑", "корона", (255, 206, 84)),
+    ("bolt", "⚡", "молния", (255, 214, 10)),
+    ("snake", "🐍", "змея", (120, 200, 90)),
+    ("shark", "🦈", "акула", (52, 152, 219)),
+    ("ghost", "👻", "призрак", (226, 232, 245)),
 ]
+GANG_LEGACY_COLORS = {
+    "red": "fire", "blue": "shark", "green": "dragon",
+    "yellow": "crown", "purple": "bolt", "orange": "fire",
+    "teal": "dragon", "pink": "ghost",
+}
 GANG_COLOR_BY_KEY = {item[0]: item for item in GANG_COLORS}
 TERRITORIES = [
     {"id": "slums", "name": "\u0422\u0440\u0443\u0449\u043e\u0431\u044b", "price": 10,
@@ -6952,7 +6959,9 @@ def gang_ask_join(chat_id, uid, code):
 
 
 def gang_color(gang):
-    return GANG_COLOR_BY_KEY.get((gang or {}).get("color"), GANG_COLORS[1])
+    key = (gang or {}).get("color")
+    key = GANG_LEGACY_COLORS.get(key, key)
+    return GANG_COLOR_BY_KEY.get(key, GANG_COLORS[1])
 
 
 def gang_owned(gid):
@@ -7928,68 +7937,51 @@ def gang_top_photo():
         img = Image.new("RGB", (W * S, H * S))
         draw = ImageDraw.Draw(img)
 
-        # небо
+        # фон: тёмный градиент
         for y in range(H * S):
             k = y / float(H * S)
             draw.line([(0, y), (W * S, y)],
-                      fill=(int(5 + 9 * k), int(14 + 18 * k), int(38 + 34 * k)))
+                      fill=(int(17 + 30 * k), int(12 + 16 * k), int(31 + 45 * k)))
 
-        # звёзды
-        for _ in range(160):
-            sx, sy = rnd.randint(0, W * S), rnd.randint(0, int(H * S * 0.5))
-            sh = rnd.randint(150, 250)
-            draw.point((sx, sy), fill=(sh, sh, 255))
-
-        # северное сияние
-        aurora = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
-        ad = ImageDraw.Draw(aurora)
-        bands = ((0.34, 30, 1.7, 0.00, (80, 255, 190, 40), 130),
-                 (0.42, 24, 2.2, 0.30, (70, 220, 255, 34), 100),
-                 (0.28, 38, 1.3, 0.65, (150, 130, 255, 30), 160))
-        step = 10
-        for base, amp, freq, phase, color, height in bands:
-            top_pts, bot_pts = [], []
-            for x in range(0, W * S + step, step):
-                t = x / float(W * S)
-                y = int(H * S * base + amp * S * sine_wave(t * freq + phase))
-                top_pts.append((x, y))
-                bot_pts.append((x, y + height * S))
-            ad.polygon(top_pts + bot_pts[::-1], fill=color)
-        img = Image.alpha_composite(img.convert("RGBA"), aurora).convert("RGB")
+        # мягкое свечение за заголовком
+        glow = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse([-180 * S, -300 * S, W * S + 180 * S, int(H * S * 0.72)],
+                   fill=(128, 62, 214, 120))
+        glow = glow.filter(ImageFilter.GaussianBlur(80 * S))
+        img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
         draw = ImageDraw.Draw(img)
 
-        snow = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(snow)
+        # лучи света
+        rays = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+        rd = ImageDraw.Draw(rays)
+        for i in range(-4, 5):
+            x = int(W * S * 0.5 + i * 132 * S)
+            rd.polygon([(x, 0), (x + 72 * S, 0),
+                        (x + 300 * S, H * S), (x + 120 * S, H * S)],
+                       fill=(255, 214, 130, 12))
+        img = Image.alpha_composite(img.convert("RGBA"), rays).convert("RGB")
+        draw = ImageDraw.Draw(img)
 
-        # ели по краям
-        for tx, th, tw in ((-60, 210, 300), (70, 150, 210),
-                           (W - 320, 190, 280), (W - 190, 140, 200)):
-            base_y = int(H * S * 0.96)
-            top_y = base_y - th * S
-            cx = (tx + tw / 2.0) * S
-            sd.polygon([(int(cx), top_y),
-                        (int((tx + tw) * S), base_y),
-                        (int(tx * S), base_y)],
-                       fill=(22, 40, 74, 255))
-            sd.polygon([(int(cx), top_y),
-                        (int(cx + tw * 0.26 * S), base_y),
-                        (int(cx - tw * 0.26 * S), base_y)],
-                       fill=(232, 243, 255, 240))
+        # блики
+        bokeh = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(bokeh)
+        for _ in range(26):
+            bx, by = rnd.randint(0, W * S), rnd.randint(0, H * S)
+            br = rnd.randint(18, 68) * S // 2
+            bd.ellipse([bx - br, by - br, bx + br, by + br],
+                       fill=(255, 236, 180, rnd.randint(10, 30)))
+        bokeh = bokeh.filter(ImageFilter.GaussianBlur(6 * S))
+        img = Image.alpha_composite(img.convert("RGBA"), bokeh).convert("RGB")
+        draw = ImageDraw.Draw(img)
 
-        # снег
-        for _ in range(340):
-            sx, sy = rnd.randint(0, W * S), rnd.randint(0, H * S)
-            r = rnd.choice((2, 3, 3, 4, 5))
-            sd.ellipse([sx - r, sy - r, sx + r, sy + r],
-                       fill=(255, 255, 255, rnd.randint(70, 170)))
-
-        # сугроб
-        sd.rectangle([0, int(H * S * 0.955), W * S, H * S], fill=(244, 249, 255, 240))
-        for x in range(-120, W * S + 120, 150):
-            sd.ellipse([x - 110, int(H * S * 0.925), x + 110, int(H * S * 1.05)],
-                       fill=(244, 249, 255, 235))
-
-        img = Image.alpha_composite(img.convert("RGBA"), snow).convert("RGB")
+        # золотая линия под заголовком и подсветка пола
+        floor = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+        fd = ImageDraw.Draw(floor)
+        fd.rectangle([0, int(H * S * 0.95), W * S, H * S], fill=(120, 50, 200, 110))
+        fd.rectangle([0, int(H * S * 0.95), W * S, int(H * S * 0.955)],
+                     fill=(255, 206, 84, 180))
+        img = Image.alpha_composite(img.convert("RGBA"), floor).convert("RGB")
         draw = ImageDraw.Draw(img)
 
         title = "\u0422\u041e\u041f 3 \u0411\u0410\u041d\u0414\u042b"
@@ -8230,7 +8222,7 @@ def gang_colors_markup(uid, gang):
         mark = "\u2705 " if gang.get("color") == key else ""
         row.append(types.InlineKeyboardButton(
             "{}{}".format(mark, emoji), callback_data="gng:clr:{}".format(key)))
-        if len(row) == 4:
+        if len(row) == 5:
             keyboard.row(*row)
             row = []
     if row:
@@ -8245,11 +8237,11 @@ def gang_colors_text(uid):
     if not gang:
         return ""
     color = gang_color(gang)
-    return ("\U0001f3a8 <b>\u0426\u0432\u0435\u0442 \u0431\u0430\u043d\u0434\u044b</b>\n\n"
-            "\u0421\u0435\u0439\u0447\u0430\u0441: {} {}\n\n"
-            "\u0426\u0432\u0435\u0442 \u0432\u0438\u0434\u0435\u043d \u043d\u0430 \u043a\u0430\u0440\u0442\u0435 \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0439. "
-            "\u0421\u0435\u043c\u044c\u0438 \u043c\u043e\u0433\u0443\u0442 \u0431\u0440\u0430\u0442\u044c \u043e\u0434\u0438\u043d \u0446\u0432\u0435\u0442 \u2014 \u043d\u0430 \u043a\u0430\u0440\u0442\u0435 \u043f\u043e\u0434\u043f\u0438\u0441\u0430\u043d \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446.\n\n"
-            "\u0412\u044b\u0431\u0435\u0440\u0438 \u0446\u0432\u0435\u0442:").format(color[1], color[2])
+    return ("🏷 <b>Эмблема банды</b>\n\n"
+            "Сейчас: {} {}\n\n"
+            "Эмблема видна в списке банд, на карточке и в топе. "
+            "Эмблему могут брать несколько банд — на карте подписан владелец.\n\n"
+            "Выбери эмблему:").format(color[1], color[2])
 
 
 def gang_manage_markup(uid):
@@ -8263,7 +8255,7 @@ def gang_manage_markup(uid):
             callback_data="gng:rename"))
     if manager:
         top.append(types.InlineKeyboardButton(
-            "\U0001f3a8 \u0426\u0432\u0435\u0442", callback_data="gng:color"))
+            "🏷 Эмблема", callback_data="gng:color"))
     if manager:
         top.append(types.InlineKeyboardButton(
             "\U0001f4c8 \u0421\u043b\u043e\u0442\u044b", callback_data="gng:slots"))
@@ -8283,7 +8275,7 @@ def gang_manage_text(uid):
     if not gang_can_manage(uid):
         return ("\u2699\ufe0f <b>\u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435</b>\n\n"
                 "\u0422\u0435\u0431\u0435 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e: \u043f\u0440\u0438\u0433\u043b\u0430\u0441\u0438\u0442\u044c \u0434\u0440\u0443\u0433\u0430 \u0438 \u0432\u044b\u0439\u0442\u0438 \u0438\u0437 \u0431\u0430\u043d\u0434\u044b.\n"
-                "\u0421\u043b\u043e\u0442\u044b, \u0446\u0432\u0435\u0442 \u0438 \u043f\u0435\u0440\u0435\u0438\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u0438\u0435 \u2014 \u0443 \u0433\u043b\u0430\u0432\u044b \u0438 \u0437\u0430\u043c\u0430.")
+                "Слоты, эмблема и переименование \u2014 \u0443 \u0433\u043b\u0430\u0432\u044b \u0438 \u0437\u0430\u043c\u0430.")
     cap = int(gang.get("cap", GANG_DEFAULT_CAP))
     next_step = ""
     for size, price in GANG_SLOT_STEPS:
