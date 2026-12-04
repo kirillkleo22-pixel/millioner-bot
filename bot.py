@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war839"
+BUILD = "2026-12-04 war840"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10908,19 +10908,20 @@ def war_resolve(battle, duel):
     hp[a] = max(0, int(hp.get(a, top[a])) - dmg_b)
     hp[b] = max(0, int(hp.get(b, top[b])) - dmg_a)
     territory = TERRITORY_BY_ID.get(battle["tid"]) or {"name": battle["tid"]}
-    lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {} \u2014 \u00ab{}\u00bb</b>".format(
+    lines = ["⚔️ <b>Раунд {} — «{}»</b>".format(
         int(duel.get("round", 1)), territory["name"]), ""]
-    lines.append("{} \u0431\u0438\u043b \u0432 <b>{}</b> \u2014 {}".format(
+    lines.append("{}: бил в <b>{}</b> {}".format(
         war_name(a), WAR_ZONES.get(hit_a, "?"),
-        "\u0431\u043b\u043e\u043a" if dmg_a == 0 else "\u2212{} HP".format(dmg_a)))
-    lines.append("{} \u0431\u0438\u043b \u0432 <b>{}</b> \u2014 {}".format(
+        "— блок" if dmg_a == 0 else "−{} HP".format(dmg_a)))
+    lines.append("")
+    lines.append("{}: бил в <b>{}</b> {}".format(
         war_name(b), WAR_ZONES.get(hit_b, "?"),
-        "\u0431\u043b\u043e\u043a" if dmg_b == 0 else "\u2212{} HP".format(dmg_b)))
+        "— блок" if dmg_b == 0 else "−{} HP".format(dmg_b)))
     lines.append("")
     lines.append("{} {}".format(war_name(a), war_hp_line(hp[a], top[a])))
     lines.append("{} {}".format(war_name(b), war_hp_line(hp[b], top[b])))
     lines.append("")
-    lines.append("\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d.")
+    lines.append("🏁 Раунд закончен.")
     duel["report"] = "\n".join(lines)
     duel["edit_err"] = ""
     if hp[a] <= 0 and hp[b] <= 0:
@@ -10979,7 +10980,7 @@ def war_resolve(battle, duel):
     save_data()
 
     def _next_round(target_battle, target_duel):
-        time.sleep(2.2)
+        time.sleep(3.0)
         try:
             if target_duel.get("done"):
                 return
