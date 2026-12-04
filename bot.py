@@ -1337,14 +1337,21 @@ def load_data():
             except Exception:
                 continue
 
+    dropped_terr = []
     for tid, value in (data.get("territories") or {}).items():
         item = value or {}
+        if str(tid) not in MAP_TERRITORY_IDS:
+            dropped_terr.append(str(tid))
+            continue
         if str(item.get("gid", "")) not in gangs:
             continue
         territories_owner[str(tid)] = {"gid": str(item.get("gid", "")),
                                        "since": int(item.get("since", 0)),
                                        "paid": str(item.get("paid", "") or ""),
                                        "lock_until": int(item.get("lock_until", 0))}
+    if dropped_terr:
+        print("TERR FILTER: убраны неизвестные территории {}".format(
+            ", ".join(dropped_terr)), flush=True)
 
     global territories_sale_closed
     territories_sale_closed = int(data.get("territories_closed", 0) or 0)
@@ -2058,7 +2065,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war850"
+BUILD = "2026-12-04 war852"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6738,6 +6745,7 @@ TERRITORIES = [
      "box": (40, 520, 820, 170), "wide": True},
 ]
 TERRITORY_BY_ID = {item["id"]: item for item in TERRITORIES}
+MAP_TERRITORY_IDS = {item["id"] for item in TERRITORIES}
 
 gangs = {}
 gang_of = {}
@@ -7004,8 +7012,15 @@ def gang_emblem(gang, size=96):
 
 
 def gang_owned(gid):
-    return [tid for tid, item in territories_owner.items()
-            if item.get("gid") == gid]
+    """Только территории с карты — тестовые и мусорные не считаем."""
+    owned = []
+    for tid, item in territories_owner.items():
+        if item.get("gid") != gid:
+            continue
+        if tid not in MAP_TERRITORY_IDS:
+            continue
+        owned.append(tid)
+    return owned
 
 
 def gang_income(gid):
