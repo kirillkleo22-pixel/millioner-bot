@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war842"
+BUILD = "2026-12-04 war846"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9692,34 +9692,6 @@ def war_in_lobby(uid):
     return None
 
 
-def war_lobby_text(uid, tid):
-    battle = gang_battles.get(tid) or {}
-    gid = gang_of.get(int(uid))
-    size = int(battle.get("team_size", WAR_TEAM_SIZE))
-    other_gid = (battle.get("defender")
-                 if gid == battle.get("attacker") else battle.get("attacker"))
-    my_n = len(battle.get("fighters", {}).get(gid, []))
-    other_n = len(battle.get("fighters", {}).get(other_gid, []))
-    my_name = (gangs.get(gid) or {}).get("name", "-")
-    other_name = (gangs.get(other_gid) or {}).get("name", "-")
-    left = max(0, int(battle.get("recruit_until", 0) or 0) - war_ts())
-    lines = ["\u2694\ufe0f <b>Ты вступил в бой</b>",
-             "",
-             "Ожидание игроков: <b>{}/{}</b>".format(my_n, size),
-             ""]
-    if my_n >= size and other_n >= size:
-        lines.append("\U0001f680 <b>Запускаем бой.</b>")
-        return "\n".join(lines)
-    lines.append("<b>Ожидаем начала боя</b>")
-    lines.append("")
-    lines.append("Твоя банда <b>{}</b>: <b>{}/{}</b>".format(my_name, my_n, size))
-    lines.append("У банды <b>{}</b>: <b>{}/{}</b>".format(other_name, other_n, size))
-    lines.append("")
-    lines.append("Если не наберётся {}/{}, продолжим через {}.".format(
-        size, size, city_minutes_text(left)))
-    return "\n".join(lines)
-
-
 def war_notify_users(uids, text, markup=None):
     for uid in uids:
         try:
@@ -9812,8 +9784,15 @@ def war_lobby_text(uid, tid):
              "",
              "Ожидание игроков: <b>{}/{}</b>".format(my_n, size),
              ""]
-    if my_n >= size and other_n >= size:
+    if battle.get("test"):
+        other_name = "Тренировочный бот"
+    if my_n >= size and other_n >= size and not battle.get("wait_deadline"):
         lines.append("\U0001f680 <b>Запускаем бой.</b>")
+        return "\n".join(lines)
+    if my_n >= size and other_n >= size:
+        left = max(0, int(battle.get("recruit_until", 0) or 0) - war_ts())
+        lines.append("⏱ <b>Бой начнётся через {}.</b>".format(
+            city_minutes_text(left)))
         return "\n".join(lines)
     lines.append("<b>Ожидаем начала боя</b>")
     lines.append("")
@@ -10108,6 +10087,16 @@ def war_join(uid, tid, now=None):
     gid = gang_of.get(int(uid))
     if gid not in (battle["attacker"], battle["defender"]):
         return "Эта битва не твоей банды."
+    if battle.get("test"):
+        team = battle["fighters"].setdefault(gid, [])
+        if int(uid) in team:
+            return None
+        size = int(battle.get("team_size", 1))
+        if len(team) >= size:
+            return "Место в лобби уже занято."
+        team.append(int(uid))
+        save_data()
+        return None
     if city_of.get(int(uid), CITY_DEFAULT) != WAR_CITY:
         return "Сначала приезжай в {} (карта → \U0001f695 такси).".format(
             CITIES.get(WAR_CITY, {}).get("name", WAR_CITY))
@@ -10164,17 +10153,34 @@ def war_test_start(uid):
     if war_active(gid):
         return "У твоей банды уже идёт бой."
     battle = {"tid": tid, "attacker": gid, "defender": TEST_BOT_GID,
-              "state": "duel", "test": True, "started": war_ts(),
-              "recruit_until": 0, "team_size": 1,
-              "fighters": {gid: [uid], TEST_BOT_GID: [TEST_BOT_UID]},
+              "state": "recruit", "test": True, "owner": uid,
+              "started": war_ts(),
+              "recruit_until": war_ts() + TEST_RECRUIT_SECONDS,
+              "wait_deadline": True,
+              "team_size": 1,
+              "fighters": {gid: [], TEST_BOT_GID: [TEST_BOT_UID]},
               "scores": {gid: 0, TEST_BOT_GID: 0},
               "duel": None, "duel_index": 0, "log": [], "duels": []}
     with war_lock:
         gang_battles[tid] = battle
-    duel = war_new_duel(battle, uid, TEST_BOT_UID)
-    battle["duels"] = [duel]
     save_data()
-    war_send_duel(battle, duel, uid, new=True)
+    text = "\n".join([
+        "⚔️ <b>Тестовый бой</b>",
+        "",
+        "Территория «{}», соперник — тренировочный бот.".format(
+            TEST_TERRITORY["name"]),
+        "Ничего не забирается.",
+        "",
+        "⏱ Сбор бойцов — {} мин. Жми «⚔️ В бой».".format(
+            max(1, TEST_RECRUIT_SECONDS // 60)),
+        "",
+        "Сборка: {}".format(BUILD)])
+    try:
+        bot.send_message(uid, text, parse_mode="HTML",
+                         reply_markup=war_join_markup(tid))
+    except Exception as err:
+        print("WAR TEST RECRUIT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
     return None
 
 
@@ -10189,15 +10195,6 @@ def cmd_war_test(message):
         bot.send_message(message.chat.id, error,
                          reply_markup=main_keyboard(uid))
         return
-    try:
-        bot.send_message(
-            message.chat.id,
-            "\U0001f9ea <b>Тестовый бой</b>\n\n"
-            "Территория «Тестовая», соперник — бот. "
-            "Ничего не отнимается.\n\nСборка: {}".format(BUILD),
-            parse_mode="HTML")
-    except Exception:
-        pass
 
 
 def war_joined_text(uid, tid):
@@ -10618,6 +10615,7 @@ def war_redraw_duel(battle, duel, uid):
 
 
 TEST_BOT_DELAY = 6
+TEST_RECRUIT_SECONDS = 60
 
 
 def war_test_bot_move(battle, duel, delay=6):
@@ -11181,6 +11179,19 @@ def war_finish(battle, walkover=None):
     if battle.get("test"):
         # итог уже показан в карточке пары — второй раз не пишем
         save_data()
+        if walkover is not None:
+            owner = battle.get("owner")
+            if owner is not None and not war_is_bot(owner):
+                try:
+                    bot.send_message(
+                        int(owner),
+                        "🕐 <b>Сбор не собрался</b>\n\n"
+                        "Тестовый бой отменён. Напиши /тестбой снова.",
+                        parse_mode="HTML",
+                        reply_markup=main_keyboard(int(owner)))
+                except Exception as err:
+                    print("WAR TEST CANCEL FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
         return
     territory = TERRITORY_BY_ID.get(tid) or {"name": tid}
     entry = territories_owner.get(tid) or {}
@@ -11237,7 +11248,7 @@ def war_tick(now=None):
             atk_n = len(battle["fighters"].get(battle["attacker"], []))
             dfn_n = len(battle["fighters"].get(battle["defender"], []))
             deadline = int(battle.get("recruit_until", 0) or 0)
-            if atk_n >= size and dfn_n >= size:
+            if atk_n >= size and dfn_n >= size and not battle.get("wait_deadline"):
                 war_start(battle)
                 continue
             if deadline and now_ts < deadline:
