@@ -1,4 +1,4 @@
-﻿import base64
+import base64
 import gzip
 import hashlib
 import html
@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war882"
+BUILD = "2026-12-05 war883"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5702,12 +5702,22 @@ def job_screen_text(uid):
     shifts = job_shifts.get(uid, 0)
     level = job_level(shifts)
     nxt = job_next_level(shifts)
+    wk = weekend_active()
+    vip_bonus = vip_active(uid)
+    lo = level[2] * 10 ** 6
+    hi = level[3] * 10 ** 6
+    if wk and not vip_bonus:
+        lo, hi = int(lo * 2), int(hi * 2)
+    elif wk and vip_bonus:
+        lo, hi = int(lo * 2.5), int(hi * 2.5)
+    elif vip_bonus:
+        lo, hi = int(lo * 1.5), int(hi * 1.5)
     lines = [
         "\U0001f4a1 \u042d\u043b\u0435\u043a\u0442\u0440\u0438\u043a",
         "\u0423\u0440\u043e\u0432\u0435\u043d\u044c: {}".format(level[1]),
         "\u041e\u0442\u0440\u0430\u0431\u043e\u0442\u0430\u043d\u043e \u0441\u043c\u0435\u043d: {}.".format(shifts),
         "\u0414\u043e\u0445\u043e\u0434 \u0437\u0430 \u0441\u043c\u0435\u043d\u0443: ${} \u2013 ${}".format(
-            dotted(level[2] * 10 ** 6), dotted(level[3] * 10 ** 6)),
+            dotted(lo), dotted(hi)),
     ]
     if nxt:
         left = max(nxt[0] - shifts, 0)
@@ -24188,8 +24198,13 @@ def biz_card_text(uid, code):
     lines.append("\U0001f4b5 у тебя: ${}".format(dotted(balances.get(uid, 0))))
     per30 = int(biz["income"] // 2)
     vip = vip_active(uid)
-    if vip:
-        per30 *= 3
+    if weekend_active():
+        if vip:
+            per30 = int(per30 * 3)
+        else:
+            per30 = int(per30 * 2)
+    elif vip:
+        per30 = int(per30 * 3)
     lines.append("\U0001f4b8 доход: ${}/30 мин.{}".format(
         dotted(per30), " \U0001f48e VIP: доход ×3" if vip else ""))
     lines.append("\U0001f4e6 склад: <b>{}/{}</b> штук".format(dotted(stock),
