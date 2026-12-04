@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import gzip
 import hashlib
 import html
@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war880"
+BUILD = "2026-12-05 war881"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5171,38 +5171,64 @@ def case_give_pet(uid, codes):
     return None, None
 
 
+def case_give_dmor(uid):
+    """Даёт скин Деда Мороза: на игрока, в шкаф или +1 спец-слот."""
+    uid = int(uid)
+    code = XMAS_CODE
+    if not xmas_owned(uid):
+        owned_skins(uid).append(code)
+    stored = wardrobe.setdefault(uid, [])
+    if not skin_by_code(skin_now.get(int(uid))):
+        skin_now[int(uid)] = code
+        wear_mark(uid, code)
+        return "🎅 Скин «дед мороз» (надет)"
+    if code in [str(c) for c in stored]:
+        return "🎅 Скин «дед мороз» (у тебя уже есть)"
+    if len([c for c in stored if str(c)]) < wardrobe_capacity(uid):
+        for i, item in enumerate(stored):
+            if not str(item):
+                stored[i] = code
+                break
+        else:
+            stored.append(code)
+        return "🎅 Скин «дед мороз» (в шкаф)"
+    wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
+    stored.append(code)
+    return "🎅 Скин «дед мороз» (+1 слот)"
+
+
 def case_open(uid, kind):
     """Открывает кейс. Возвращает (текст награды, картинка или None)."""
     uid = int(uid)
     roll = random.random()
     if kind == "usual":
-        if roll < 0.04:
-            text, icon = case_give_pet(uid, ("sngl", "sngv"))
-            if text:
-                return text, icon
+        if roll < 0.60:
             value = random.randint(20 * 10 ** 9, 60 * 10 ** 9)
-        elif roll < 0.20:
-            value = random.randint(15 * 10 ** 9, 55 * 10 ** 9)
+        elif roll < 0.85:
+            value = random.randint(60 * 10 ** 9, 100 * 10 ** 9)
+        elif roll < 0.98:
+            amount = random.randint(1, 5)
+            snow_add(uid, amount)
+            return "{} снежинок".format(amount), None
         else:
-            value = random.randint(1 * 10 ** 9, 14 * 10 ** 9)
+            case_add(uid, "snow", 1)
+            return "новогодний кейс", None
         balances[uid] = int(balances.get(uid, 0)) + value
         return "${}".format(dotted(value)), None
-    if roll < 0.10:
-        text, icon = case_give_pet(uid, ("sngl", "sngv"))
-        if text:
-            return text, icon
-        value = random.randint(200 * 10 ** 6, 2 * 10 ** 9)
-        balances[uid] = int(balances.get(uid, 0)) + value
-        return "${}".format(dotted(value)), None
-    if roll < 0.45:
-        value = random.randint(50 * 10 ** 6, 2 * 10 ** 9)
-        balances[uid] = int(balances.get(uid, 0)) + value
-        return "${}".format(dotted(value)), None
-    if roll < 0.85:
-        amount = random.randint(8, 20)
+    if roll < 0.01:
+        data = SKIN_CUT_B64.get(XMAS_CODE)
+        icon = base64.b64decode(data) if data else None
+        return case_give_dmor(uid), icon
+    if roll < 0.06:
+        value = random.randint(100 * 10 ** 9, 250 * 10 ** 9)
+    elif roll < 0.21:
+        value = random.randint(50 * 10 ** 9, 150 * 10 ** 9)
+    elif roll < 0.51:
+        amount = random.randint(2, 12)
         snow_add(uid, amount)
         return "{} снежинок".format(amount), None
-    value = random.randint(5 * 10 ** 6, 40 * 10 ** 6)
+    else:
+        value = random.randint(20 * 10 ** 9, 60 * 10 ** 9)
     balances[uid] = int(balances.get(uid, 0)) + value
     return "${}".format(dotted(value)), None
 
