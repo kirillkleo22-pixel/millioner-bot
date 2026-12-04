@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war883"
+BUILD = "2026-12-05 war884"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24431,6 +24431,8 @@ def is_biz_button(text):
 
 @bot.message_handler(func=lambda m: is_biz_button(m.text))
 def on_biz(message):
+    bot.reply_to(message, "\u0411\u0438\u0437\u043d\u0435\u0441 \u043d\u0430 \u0430\u0432\u0430\u0440\u0438\u0439\u043d\u043e\u0439 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0435, \u0441\u043a\u043e\u0440\u043e \u0441\u0434\u0435\u043b\u0430\u0435\u043c.")
+    return
     uid = message.from_user.id
     if uid not in names:
         if in_group(message):
