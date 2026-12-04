@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war834"
+BUILD = "2026-12-04 war835"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10797,6 +10797,53 @@ def war_duel_replace_msg(battle, duel, uid, text, note=""):
         return False
 
 
+def war_report_id(duel, uid):
+    """ID сообщения с итогом раунда (ключ может быть числом или строкой)."""
+    ids = duel.get("report_msg") or {}
+    value = None
+    try:
+        value = ids.get(int(uid))
+    except Exception:
+        value = None
+    if value is None:
+        value = ids.get(str(uid))
+    try:
+        return int(value or 0)
+    except Exception:
+        return 0
+
+
+def war_card_from_report(battle, duel, uid):
+    """Сообщение с итогом раунда превращается в карточку нового раунда."""
+    uid = int(uid)
+    rid = war_report_id(duel, uid)
+    photo = bool((duel.get("photo_msg") or {}).get(str(uid)))
+    text = war_duel_text(battle, duel, uid)
+    markup = war_duel_markup(duel, uid)
+    if rid and photo:
+        try:
+            bot.edit_message_caption(caption=text, chat_id=uid, message_id=rid,
+                                     reply_markup=markup, parse_mode="HTML")
+            duel["msg"][uid] = rid
+            duel["msg"].pop(str(uid), None)
+            print("WAR REPORT->CARD uid={} mid={}".format(uid, rid), flush=True)
+            return True
+        except Exception as err:
+            if "not modified" in str(err).lower():
+                duel["msg"][uid] = rid
+                duel["msg"].pop(str(uid), None)
+                return True
+            print("WAR REPORT->CARD FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if rid:
+        try:
+            bot.delete_message(uid, rid)
+        except Exception:
+            pass
+    war_send_duel(battle, duel, uid, new=True)
+    return True
+
+
 def war_resolve(battle, duel):
     if duel.get("done"):
         return
@@ -10839,14 +10886,35 @@ def war_resolve(battle, duel):
     if hp[a] <= 0:
         war_end_duel(battle, duel, a, reason="ko")
         return
-    # итог раунда отдельным сообщением, старые карточки оставляем
+    report_msg = duel.setdefault("report_msg", {})
+    report_msg.clear()
+    photos = duel.setdefault("photo_msg", {})
     for player in (a, b):
         if war_is_bot(player):
             continue
+        picture = None
         try:
-            bot.send_message(int(player), duel["report"], parse_mode="HTML")
+            picture = war_duel_picture(battle, duel, player)
         except Exception:
-            continue
+            picture = None
+        sent = None
+        if picture is not None:
+            try:
+                sent = bot.send_photo(int(player), picture,
+                                      caption=duel["report"], parse_mode="HTML")
+                photos[str(player)] = True
+            except Exception as err:
+                print("WAR REPORT PIC FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                sent = None
+        if sent is None:
+            try:
+                sent = bot.send_message(int(player), duel["report"],
+                                        parse_mode="HTML")
+                photos[str(player)] = False
+            except Exception:
+                continue
+        report_msg[str(player)] = int(getattr(sent, "message_id", 0) or 0)
     duel["round"] = int(duel.get("round", 1)) + 1
     duel["hit"] = {}
     duel["block"] = {}
@@ -10866,7 +10934,7 @@ def war_resolve(battle, duel):
             for person in (target_duel["a"], target_duel["b"]):
                 if war_is_bot(person):
                     continue
-                war_send_duel(target_battle, target_duel, person, new=True)
+                war_card_from_report(target_battle, target_duel, person)
         except Exception as err:
             print("WAR NEXT ROUND FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
