@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war881"
+BUILD = "2026-12-05 war882"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5747,7 +5747,12 @@ def settle_job(uid, chat_id=None, force=False):
         if boosted:
             amount *= 2
         vip_bonus = vip_active(uid)
-        if vip_bonus:
+        wk = weekend_active()
+        if wk and not vip_bonus:
+            amount = int(amount * 2)
+        elif wk and vip_bonus:
+            amount = int(amount * 2.5)
+        elif vip_bonus:
             amount = int(amount * 1.5)
         balances[uid] = balances.get(uid, 0) + amount
         job_shifts[uid] = shifts + 1
@@ -5756,7 +5761,11 @@ def settle_job(uid, chat_id=None, force=False):
             dotted(amount), dotted(balances[uid]))
         if boosted:
             text += "\n\U0001f525 \u0411\u0443\u0441\u0442\u0435\u0440 x2 \u0438\u0437 \u043a\u043e\u043b\u0435\u0441\u0430 \u0443\u0434\u0432\u043e\u0438\u043b \u0432\u044b\u043f\u043b\u0430\u0442\u0443."
-        if vip_bonus:
+        if vip_bonus and wk:
+            text += "\n\U0001f389 \u0412\u044b\u0445\u043e\u0434\u043d\u044b\u0435 \u0443\u0432\u0435\u043b\u0438\u0447\u0438\u043b\u0438 \u0437\u0430\u0440\u043f\u043b\u0430\u0442\u0443 x2.5."
+        elif wk:
+            text += "\n\U0001f389 \u0412\u044b\u0445\u043e\u0434\u043d\u044b\u0435 \u0443\u0432\u0435\u043b\u0438\u0447\u0438\u043b\u0438 \u0437\u0430\u0440\u043f\u043b\u0430\u0442\u0443 x2."
+        if vip_bonus and not wk:
             text += "\n\U0001f48e VIP \u0434\u0430\u043b +50% \u043a \u0437\u0430\u0440\u043f\u043b\u0430\u0442\u0435."
     else:
         if task is not None:
@@ -24140,10 +24149,13 @@ def biz_accrue(uid, code, now=None):
         return 0
 
     earned = int(hours * biz["income"])
-    if vip_active(uid):
-        earned *= 3
     if weekend_active():
-        earned *= 2
+        if vip_active(uid):
+            earned = int(earned * 3)
+        else:
+            earned = int(earned * 2)
+    elif vip_active(uid):
+        earned *= 3
     item["pending"] = int(item.get("pending", 0)) + earned
     item["stock"] = max(0.0, stock - hours * biz["per_hour"])
     return earned
