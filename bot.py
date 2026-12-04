@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war846"
+BUILD = "2026-12-04 war847"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11157,6 +11157,46 @@ def war_end_duel(battle, duel, loser, reason=None):
             return
     war_finish(battle)
 
+def war_notify_photo(gid, text, battle):
+    """Итог боя банды — с картинкой последнего боя бойца, как в раундах."""
+    gang = gangs.get(gid) or {}
+    duels = battle.get("duels") or []
+    for member in list(gang.get("members", {})):
+        try:
+            uid = int(member)
+        except Exception:
+            continue
+        duel = None
+        for item in duels:
+            if uid in (item.get("a"), item.get("b")):
+                duel = item
+                break
+        picture = None
+        if duel is not None:
+            try:
+                picture = war_duel_picture(battle, duel, uid)
+            except Exception as err:
+                print("WAR FINAL PIC FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                picture = None
+        sent = False
+        if picture is not None:
+            try:
+                bot.send_photo(uid, picture, caption=text, parse_mode="HTML",
+                               reply_markup=main_keyboard(uid))
+                sent = True
+            except Exception as err:
+                print("WAR FINAL SEND FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+        if sent:
+            continue
+        try:
+            bot.send_message(uid, text, parse_mode="HTML",
+                             reply_markup=main_keyboard(uid))
+        except Exception:
+            continue
+
+
 def war_finish(battle, walkover=None):
     tid = battle["tid"]
     attacker = battle.get("attacker")
@@ -11229,8 +11269,8 @@ def war_finish(battle, walkover=None):
     elif walkover == defender:
         tail = "\n\u23f1 \u041d\u0430\u043f\u0430\u0434\u0430\u044e\u0449\u0438\u0435 \u043d\u0435 \u0441\u043e\u0431\u0440\u0430\u043b\u0438\u0441\u044c \u2014 \u0430\u0442\u0430\u043a\u0430 \u0441\u043e\u0440\u0432\u0430\u043b\u0430\u0441\u044c."
     tail += "\n\u23f3 \u041f\u0435\u0440\u0435\u043c\u0438\u0440\u0438\u0435 \u0434\u043e {}:00.".format(WAR_START_HOUR)
-    war_notify(attacker, head + atk_line + tail)
-    war_notify(defender, head + dfn_line + tail)
+    war_notify_photo(attacker, head + atk_line + tail, battle)
+    war_notify_photo(defender, head + dfn_line + tail, battle)
 
 
 def war_tick(now=None):
