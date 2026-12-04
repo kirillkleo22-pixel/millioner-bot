@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war868"
+BUILD = "2026-12-04 war869"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16676,6 +16676,7 @@ ADM_RESET = "♻️ Сбросить стату"
 ADM_DELSKIN = "🗑 Удалить скин"
 ADM_GIVESKIN = "🎁 Выдать скин"
 ADM_VIP = "💎 VIP"
+ADM_CASES = "🎁 Кейсы"
 ADM_EXIT = "Выйти"
 
 
@@ -16721,7 +16722,8 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_MONEY))
     keyboard.row(types.KeyboardButton(ADM_RESET),
                  types.KeyboardButton(ADM_DELSKIN))
-    keyboard.row(types.KeyboardButton(ADM_GIVESKIN))
+    keyboard.row(types.KeyboardButton(ADM_GIVESKIN),
+                 types.KeyboardButton(ADM_CASES))
     keyboard.row(types.KeyboardButton(ADM_VIP))
     keyboard.row(types.KeyboardButton(ADM_EXIT))
     return keyboard
@@ -16996,6 +16998,62 @@ def adm_vip_panel(chat_id, uid):
 def on_adm_vip(message):
     adm_step[message.from_user.id] = "panel"
     adm_vip_panel(message.chat.id, message.from_user.id)
+
+
+def adm_cases_text(uid):
+    uid = int(uid)
+    return ("🎁 <b>Кейсы</b>\n\n"
+            "У тебя сейчас: обыч. <b>{}</b> · нг <b>{}</b>\n\n"
+            "Жми, сколько выдать себе:").format(
+                case_count(uid, "usual"), case_count(uid, "snow"))
+
+
+def adm_cases_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(
+        types.InlineKeyboardButton("обычный +1", callback_data="caseadm:usual:1"),
+        types.InlineKeyboardButton("обычный +5", callback_data="caseadm:usual:5"))
+    keyboard.row(
+        types.InlineKeyboardButton("нг +1", callback_data="caseadm:snow:1"),
+        types.InlineKeyboardButton("нг +5", callback_data="caseadm:snow:5"))
+    return keyboard
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and (m.text or "").strip() == ADM_CASES)
+def on_adm_cases(message):
+    uid = message.from_user.id
+    adm_step[uid] = "panel"
+    bot.send_message(message.chat.id, adm_cases_text(uid),
+                     reply_markup=adm_cases_markup(), parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("caseadm:"))
+def on_adm_cases_cb(call):
+    uid = call.from_user.id
+    if uid not in admins and not is_owner(uid):
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    parts = (call.data or "").split(":")
+    kind = parts[1] if len(parts) > 1 else ""
+    amount = 1
+    if len(parts) > 2 and parts[2].isdigit():
+        amount = max(1, min(99, int(parts[2])))
+    if kind not in CASE_KINDS:
+        bot.answer_callback_query(call.id)
+        return
+    case_add(uid, kind, amount)
+    bot.answer_callback_query(call.id, "✅ +{} {}".format(amount, CASE_KINDS[kind]))
+    try:
+        bot.edit_message_text(adm_cases_text(uid),
+                              chat_id=call.message.chat.id,
+                              message_id=call.message.message_id,
+                              reply_markup=adm_cases_markup(),
+                              parse_mode="HTML")
+    except Exception as err:
+        print("ADM CASES EDIT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admvip:"))
