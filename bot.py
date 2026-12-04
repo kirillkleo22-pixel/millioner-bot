@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war829"
+BUILD = "2026-12-04 war830"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10618,6 +10618,13 @@ def war_choose(uid, tid, zone, kind):
             break
     if duel is None:
         return "Сейчас нет активной дуэли."
+    if duel.get("paused"):
+        return ("\u23f3 \u0420\u0430\u0443\u043d\u0434 {} \u0435\u0449\u0451 "
+                "\u043d\u0435 \u043d\u0430\u0447\u0430\u043b\u0441\u044f \u2014 "
+                "\u043f\u043e\u0434\u043e\u0436\u0434\u0438 \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0443. "
+                "\u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438, \u043a\u043e\u0433\u0434\u0430 "
+                "\u043e\u043d\u0430 \u043f\u0440\u0438\u0434\u0451\u0442.").format(
+                    int(duel.get("round", 1)))
     if uid not in (duel["a"], duel["b"]):
         return "\u0422\u044b \u043d\u0435 \u0443\u0447\u0430\u0441\u0442\u0432\u0443\u0435\u0448\u044c \u0432 \u044d\u0442\u043e\u0439 \u0434\u0443\u044d\u043b\u0438."
     if zone not in WAR_ZONES:
@@ -10801,7 +10808,7 @@ def war_resolve(battle, duel):
     duel["round"] = int(duel.get("round", 1)) + 1
     duel["hit"] = {}
     duel["block"] = {}
-    war_duel_deadline(duel)
+    duel["paused"] = True
     duel["msg"] = {}
     save_data()
 
@@ -10810,6 +10817,10 @@ def war_resolve(battle, duel):
         try:
             if target_duel.get("done"):
                 return
+            target_duel["paused"] = False
+            war_duel_deadline(target_duel)
+            target_duel["updated"] = war_ts()
+            save_data()
             for person in (target_duel["a"], target_duel["b"]):
                 if war_is_bot(person):
                     continue
