@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war854"
+BUILD = "2026-12-04 war855"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9534,10 +9534,6 @@ def maybe_war_notice():
         "",
         "С {}:00 до {}:{:02d} можно объявлять атаки на территории.".format(
             WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
-        "",
-        "Зайди: «Банда» → «Территории» → ⚔️ Отвоевать «…»",
-        "Сбор бойцов — {} минут, бой 4 на 4, драка до {}:00.".format(
-            WAR_RECRUIT_SECONDS // 60, WAR_END_HOUR),
         "",
         "Кто победит — забирает территорию и доход с неё."])
     for gid in list(gangs.keys()):
