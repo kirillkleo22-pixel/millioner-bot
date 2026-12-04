@@ -1356,6 +1356,9 @@ def load_data():
     global territories_sale_closed
     territories_sale_closed = int(data.get("territories_closed", 0) or 0)
 
+    global war_notice_day
+    war_notice_day = str(data.get("war_notice_day", "") or "")
+
     global pending_pay
     for code, item in (data.get("pending_pay", {}) or {}).items():
         try:
@@ -1661,6 +1664,7 @@ def _save_data_write():
                                   "lock_until": int(item.get("lock_until", 0))}
                             for tid, item in territories_owner.items()},
             "territories_closed": int(territories_sale_closed or 0),
+            "war_notice_day": str(globals().get("war_notice_day") or ""),
             "battles": {tid: {"attacker": b.get("attacker", ""),
                               "defender": b.get("defender", ""),
                               "state": b.get("state", "recruit"),
@@ -2065,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war852"
+BUILD = "2026-12-04 war853"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7644,6 +7648,7 @@ def gang_territories_text(gid=None, uid=None):
     lines = ["\U0001f5fa <b>Территории</b>", "",
              "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:{:02d}.".format(
                  WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
+             war_window_text(),
              ""]
     mine = set(gang_owned(gid)) if gid else set()
     for territory in TERRITORIES:
@@ -8345,16 +8350,20 @@ def gang_territories_markup(uid):
                 "\u23f3 \u00ab{}\u00bb \u2014 \u0431\u043e\u0439 \u0443\u0436\u0435 \u0438\u0434\u0451\u0442".format(
                     territory["name"]),
                 callback_data="gng:map"))
-        elif owner_gid:
+        elif owner_gid and war_declare_open():
             keyboard.row(types.InlineKeyboardButton(
                 "\u2694\ufe0f \u041e\u0442\u0432\u043e\u0435\u0432\u0430\u0442\u044c \u00ab{}\u00bb".format(
                     territory["name"]),
                 callback_data="war:atk:{}".format(tid)))
-        else:
+        elif not owner_gid and war_declare_open():
             keyboard.row(types.InlineKeyboardButton(
                 "\U0001f5fa \u0417\u0430\u0431\u0440\u0430\u0442\u044c \u00ab{}\u00bb".format(
                     territory["name"]),
                 callback_data="war:take:{}".format(tid)))
+    if not war_declare_open():
+        keyboard.row(types.InlineKeyboardButton(
+            war_window_text().replace("<b>", "").replace("</b>", ""),
+            callback_data="gng:map"))
     keyboard.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
     return keyboard
@@ -9477,6 +9486,7 @@ GANG_KNIFE = {"code": "knife", "name": "\u041d\u043e\u0436",
 gang_stock = {}
 gang_equip = {}
 
+war_notice_day = ""
 gang_battles = {}
 war_lock = threading.RLock()
 
@@ -9495,6 +9505,45 @@ def gang_lock_until(now=None):
     if target <= now:
         target += timedelta(days=1)
     return int(target.timestamp())
+
+
+def war_window_text():
+    """Строка про то, открыты ли атаки прямо сейчас."""
+    if war_declare_open():
+        return "🔓 <b>Атаки открыты</b> · до {}:{:02d}".format(
+            WAR_START_HOUR, WAR_DECLARE_END_MINUTE)
+    now = war_now()
+    if now.hour * 60 + now.minute < WAR_START_HOUR * 60:
+        return "🔒 <b>Атаки закрыты</b> · откроются в {}:00".format(
+            WAR_START_HOUR)
+    return "🔒 <b>Атаки закрыты</b> · завтра в {}:00".format(WAR_START_HOUR)
+
+
+def maybe_war_notice():
+    """В 19:00 по МСК — клич всем бандам, что капты начались."""
+    global war_notice_day
+    now = war_now()
+    if now.hour != WAR_START_HOUR or now.minute >= 5:
+        return
+    day = now.strftime("%Y-%m-%d")
+    if war_notice_day == day:
+        return
+    war_notice_day = day
+    text = "\n".join([
+        "🔥 <b>КАПТЫ НАЧАЛИСЬ</b>",
+        "",
+        "С {}:00 до {}:{:02d} можно объявлять атаки на территории.".format(
+            WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
+        "",
+        "Зайди: «Банда» → «Территории» → ⚔️ Отвоевать «…»",
+        "Сбор бойцов — {} минут, бой 4 на 4, драка до {}:00.".format(
+            WAR_RECRUIT_SECONDS // 60, WAR_END_HOUR),
+        "",
+        "Кто победит — забирает территорию и доход с неё."])
+    for gid in list(gangs.keys()):
+        war_notify(gid, text)
+    print("WAR NOTICE: капты начались, разослано", flush=True)
+    save_data()
 
 
 def war_active(gid):
@@ -11390,6 +11439,11 @@ def war_tick(now=None):
 
 def war_loop():
     while True:
+        try:
+            maybe_war_notice()
+        except Exception as err:
+            print("WAR NOTICE FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
         try:
             war_tick()
         except Exception as err:
