@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war863"
+BUILD = "2026-12-04 war864"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7672,7 +7672,10 @@ def gang_territories_text(gid=None, uid=None):
             battle_here = gang_battles.get(territory["id"])
             if battle_here and gid in (battle_here.get("attacker"),
                                        battle_here.get("defender")):
-                lines.extend(war_pairs_text(battle_here))
+                pairs = war_pairs_text(battle_here)
+                if pairs:
+                    lines.append("")
+                    lines.extend(pairs)
         elif int(owner.get("lock_until", 0) or 0) > war_ts(now):
             lines.append("   \U0001f54a Перемирие до {}".format(
                 datetime.fromtimestamp(
