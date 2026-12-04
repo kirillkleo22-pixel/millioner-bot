@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war837"
+BUILD = "2026-12-04 war838"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11136,18 +11136,24 @@ def war_finish(battle, walkover=None):
     if battle.get("test"):
         save_data()
         if winner == attacker:
-            line = "\U0001f3c6 <b>\u0422\u0435\u0441\u0442: \u043f\u043e\u0431\u0435\u0434\u0430</b>"
+            line = "🏆 <b>Тест: победа</b>"
         elif winner == defender:
-            line = "\u274c <b>\u0422\u0435\u0441\u0442: \u043f\u043e\u0440\u0430\u0436\u0435\u043d\u0438\u0435</b>"
+            line = "❌ <b>Тест: поражение</b>"
         else:
-            line = "\U0001f91d <b>\u0422\u0435\u0441\u0442: \u043d\u0438\u0447\u044c\u044f</b>"
+            line = "🤝 <b>Тест: ничья</b>"
+        body = "\n".join([
+            line, "",
+            "Счёт пары: <b>{} — {}</b>".format(atk_score, dfn_score), "",
+            "🎯 Тестовый бой — в зачёт банды не идёт."])
         for player in battle.get("fighters", {}).get(attacker, []):
             if war_is_bot(player):
                 continue
             try:
-                bot.send_message(int(player), text, parse_mode="HTML",
+                bot.send_message(int(player), body, parse_mode="HTML",
                                  reply_markup=main_keyboard(int(player)))
-            except Exception:
+            except Exception as err:
+                print("WAR TEST FINISH FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
                 continue
         return
     territory = TERRITORY_BY_ID.get(tid) or {"name": tid}
