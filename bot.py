@@ -5057,7 +5057,7 @@ def case_menu_text(uid):
     for kind in CASE_KINDS:
         count = case_count(uid, kind)
         if count > 0:
-            left.append("- {} — {}".format(CASE_KINDS_SHOW[kind], count))
+            left.append("• {} — {}".format(CASE_KINDS_SHOW[kind], count))
     lines.append("твои кейсы:")
     if left:
         lines.append("")
