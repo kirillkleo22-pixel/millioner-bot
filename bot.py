@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war833"
+BUILD = "2026-12-04 war834"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10444,37 +10444,34 @@ def war_duel_text(battle, duel, uid):
     top = duel.get("max") or {}
     best_me = int(top.get(uid, WAR_BASE_HP))
     best_foe = int(top.get(foe, WAR_BASE_HP))
-    lines = ["\u2694\ufe0f <b>\u0420\u0430\u0443\u043d\u0434 {}</b> \u2014 \u00ab{}\u00bb".format(
+    my_hit = duel["hit"].get(uid)
+    my_block = duel["block"].get(uid)
+    lines = ["⚔️ <b>Раунд {}</b> — «{}»".format(
         int(duel.get("round", 1)), territory["name"]),
              "",
-             "\u0422\u044b: {} {}".format(war_name(uid), war_hp_line(hp.get(uid, best_me), best_me)),
-             "\u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a: {} {}".format(
-                 war_name(foe), war_hp_line(hp.get(foe, best_foe), best_foe)),
-             ""]
-    if duel["hit"].get(uid) and duel["block"].get(uid):
-        lines.append("\u0425\u043e\u0434 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d. \u0416\u0434\u0451\u043c \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0430\u2026")
-    elif duel["hit"].get(uid):
-        lines.append("\u0411\u044c\u0451\u0448\u044c \u0432: <b>{}</b>".format(
-            WAR_ZONES.get(duel["hit"][uid], "?")))
-        lines.append("\u0422\u0435\u043f\u0435\u0440\u044c \u0432\u044b\u0431\u0435\u0440\u0438, \u0447\u0442\u043e \u0431\u043b\u043e\u043a\u0438\u0440\u0443\u0435\u0448\u044c.")
-    else:
-        lines.append("\u041a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c? \u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u044f \u0441\u043d\u0438\u0437\u0443.")
+             "Ты: {} {}".format(war_name(uid),
+                                war_hp_line(hp.get(uid, best_me), best_me)),
+             "",
+             "Соперник: {} {}".format(war_name(foe),
+                                      war_hp_line(hp.get(foe, best_foe), best_foe)),
+             "",
+             "Бьёшь: {}".format(
+                 "<b>{}</b>".format(WAR_ZONES.get(my_hit, "?")) if my_hit else ""),
+             "Блокируешь: {}".format(
+                 "<b>{}</b>".format(WAR_ZONES.get(my_block, "?")) if my_block else "")]
     foe_hit = duel["hit"].get(foe)
     foe_block = duel["block"].get(foe)
-    if war_is_bot(foe) and not (foe_hit and foe_block):
-        lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442\u2026")
-    elif foe_hit and foe_block:
-        lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0441\u0434\u0435\u043b\u0430\u043b \u0445\u043e\u0434.")
-    elif foe_hit or foe_block:
-        lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442\u2026")
+    if foe_hit and foe_block:
+        lines.append("☁️ Соперник выбрал.")
+    else:
+        lines.append("☁️ Соперник выбирает…")
     lines.append("")
     _mins = WAR_MOVE_SECONDS // 60
     _secs = WAR_MOVE_SECONDS % 60
-    _limit = ("{} \u043c\u0438\u043d".format(_mins) if not _secs
-              else "{} \u043c\u0438\u043d {} \u0441\u0435\u043a".format(_mins, _secs))
-    lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {}. \u041d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u2014 \u0431\u0430\u043b\u043b \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(_limit))
+    _limit = ("{} мин".format(_mins) if not _secs
+              else "{} мин {} сек".format(_mins, _secs))
+    lines.append("⏱ На ход — {}. Не ответил — балл сопернику.".format(_limit))
     return "\n".join(lines)
-
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
     if not duel["hit"].get(int(uid)):
@@ -10635,10 +10632,7 @@ def war_test_bot_move(battle, duel, delay=6):
             for player in (duel["a"], duel["b"]):
                 if war_is_bot(player):
                     continue
-                try:
-                    bot.send_message(int(player), "\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0441\u0434\u0435\u043b\u0430\u043b \u0445\u043e\u0434.")
-                except Exception:
-                    continue
+                war_duel_refresh(battle, duel, player)
     except Exception as err:
         print("WAR TEST BOT FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -10691,20 +10685,7 @@ def war_choose(uid, tid, zone, kind):
             war_resolve(battle, duel)
             resolved = True
     if not resolved:
-        zone_name = WAR_ZONES.get(duel["block"].get(uid)
-                                  or duel["hit"].get(uid), "?")
-        if duel["block"].get(uid):
-            ack = ("\u2705 \u0425\u043e\u0434 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d: "
-                   "\U0001f5e1 {} \u00b7 \U0001f6e1 {}".format(
-                       WAR_ZONES.get(duel["hit"].get(uid), "?"), zone_name))
-        else:
-            ack = ("\u2705 \u0423\u0434\u0430\u0440: \U0001f5e1 {}. "
-                   "\u0422\u0435\u043f\u0435\u0440\u044c \u0432\u044b\u0431\u0435\u0440\u0438 "
-                   "\u0431\u043b\u043e\u043a.".format(zone_name))
-        try:
-            bot.send_message(uid, ack)
-        except Exception:
-            pass
+        war_duel_refresh(battle, duel, uid)
     return None
 
 
@@ -10720,7 +10701,7 @@ def war_msg_id(duel, uid):
         return 0
 
 
-def war_duel_update_msg(duel, uid, text, attempts=3):
+def war_duel_update_msg(duel, uid, text, attempts=3, markup=None):
     """Правит сообщение текущего раунда (подпись фото), без нового сообщения."""
     uid = int(uid)
     mid = war_msg_id(duel, uid)
@@ -10737,10 +10718,12 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
                 if method == "caption":
                     bot.edit_message_caption(caption=text, chat_id=uid,
                                              message_id=mid,
+                                             reply_markup=markup,
                                              parse_mode="HTML")
                 else:
                     bot.edit_message_text(text=text, chat_id=uid,
                                           message_id=mid,
+                                          reply_markup=markup,
                                           parse_mode="HTML")
                 return True
             except Exception as err:
@@ -10759,6 +10742,25 @@ def war_duel_update_msg(duel, uid, text, attempts=3):
                 break
     return False
 
+
+def war_duel_refresh(battle, duel, uid):
+    """Правит карточку раунда на месте: новый текст и нужные кнопки."""
+    uid = int(uid)
+    try:
+        text = war_duel_text(battle, duel, uid)
+        markup = war_duel_markup(duel, uid)
+        if war_duel_update_msg(duel, uid, text, markup=markup):
+            return True
+    except Exception as err:
+        print("WAR REFRESH FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    try:
+        war_send_duel(battle, duel, uid, new=True)
+        return True
+    except Exception as err:
+        print("WAR REFRESH SEND FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return False
 
 def war_duel_replace_msg(battle, duel, uid, text, note=""):
     """Если правка не прошла — убираем старое сообщение и шлём новое."""
