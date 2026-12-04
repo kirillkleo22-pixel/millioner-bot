@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war876"
+BUILD = "2026-12-04 war877"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5017,6 +5017,7 @@ CASE_ICON_B64 = {
 
 
 CASE_KINDS = {"usual": "обыч. кейс", "snow": "нг кейс"}
+CASE_KINDS_SHOW = {"usual": "обычный", "snow": "новогодний"}
 case_bag = {}
 case_lock = threading.RLock()
 case_anim = set()
@@ -5051,7 +5052,10 @@ def case_total(uid):
 
 
 def case_menu_text(uid):
-    return "<b>{}</b>, вот все твои кейсы:".format(name_link(uid))
+    lines = ["{}, выбери, какой кейс будешь открывать.".format(name_link(uid))]
+    for kind in CASE_KINDS:
+        lines.append("- {} — {}".format(CASE_KINDS_SHOW[kind], case_count(uid, kind)))
+    return "\n".join(lines)
 
 
 def case_menu_markup(uid):
@@ -5059,10 +5063,8 @@ def case_menu_markup(uid):
     row = []
     for kind, title in CASE_KINDS.items():
         count = case_count(uid, kind)
-        if count <= 0:
-            continue
         row.append(types.InlineKeyboardButton(
-            "{} ({})".format(title, count),
+            "{} ({})".format(CASE_KINDS_SHOW[kind], count),
             callback_data="case:o:{}".format(kind)))
     if row:
         keyboard.row(*row)
@@ -5199,7 +5201,7 @@ def case_open(uid, kind):
     return "${}".format(dotted(value)), None
 
 
-def case_play(chat_id, uid, kind, reward_text, icon_bytes):
+def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
     """Анимация: 5 кадров по 0.7 с, затем картинка награды."""
     key = (int(chat_id), kind)
     with case_lock:
@@ -5211,17 +5213,32 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes):
         if not frames:
             return False
         first = base64.b64decode(frames[0])
-        sent = bot.send_photo(chat_id, io.BytesIO(first),
-                              caption="<b>Открывается…</b>", parse_mode="HTML")
-        mid = int(getattr(sent, "message_id", 0) or 0)
+        caption = "<b>Открываем «{}»…</b>".format(CASE_KINDS_SHOW[kind])
+        mid = int(message_id or 0)
+        if mid:
+            try:
+                bot.edit_message_media(
+                    media=types.InputMediaPhoto(io.BytesIO(first),
+                                                caption=caption,
+                                                parse_mode="HTML"),
+                    chat_id=chat_id, message_id=mid)
+            except Exception as err:
+                print("CASE FIRST FRAME FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                mid = 0
         if not mid:
-            return False
+            sent = bot.send_photo(chat_id, io.BytesIO(first),
+                                  caption=caption, parse_mode="HTML")
+            mid = int(getattr(sent, "message_id", 0) or 0)
+            if not mid:
+                return False
         for index in range(1, min(5, len(frames))):
             time.sleep(0.7)
             try:
                 bot.edit_message_media(
                     media=types.InputMediaPhoto(
-                        io.BytesIO(base64.b64decode(frames[index]))),
+                        io.BytesIO(base64.b64decode(frames[index])),
+                        caption=caption, parse_mode="HTML"),
                     chat_id=chat_id, message_id=mid)
             except Exception as err:
                 print("CASE FRAME FAIL: {}: {}".format(
@@ -5296,7 +5313,6 @@ def cmd_case(message):
         bot.send_message(chat_id, "Сначала напиши своё имя в личку боту.")
         return
     if case_total(uid) <= 0:
-        bot.send_message(chat_id, "❌ у тебя нету кейсов.")
         return
     bot.send_message(chat_id, case_menu_text(uid),
                      reply_markup=case_menu_markup(uid), parse_mode="HTML")
@@ -5322,20 +5338,16 @@ def on_case_callback(call):
         bot.answer_callback_query(call.id)
         return
     if case_count(uid, kind) <= 0:
-        bot.answer_callback_query(call.id, "❌ у тебя нету кейсов.", show_alert=True)
+        bot.answer_callback_query(call.id)
         return
     if not case_take(uid, kind):
-        bot.answer_callback_query(call.id, "❌ у тебя нету кейсов.", show_alert=True)
+        bot.answer_callback_query(call.id)
         return
     bot.answer_callback_query(call.id, "Открываем…")
     reward_text, icon_bytes = case_open(uid, kind)
     save_data()
-    case_play(chat_id, uid, kind, reward_text, icon_bytes)
-    if case_total(uid) <= 0:
-        try:
-            bot.send_message(chat_id, "❌ у тебя больше нету кейсов.")
-        except Exception:
-            pass
+    case_play(chat_id, uid, kind, reward_text, icon_bytes,
+              call.message.message_id)
 
 
 def boss_top_text():
