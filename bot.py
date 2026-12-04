@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war856"
+BUILD = "2026-12-04 war857"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8352,6 +8352,12 @@ def gang_territories_markup(uid):
                 label = "⚔️ «{}» — бой уже идёт".format(territory["name"])
             keyboard.row(types.InlineKeyboardButton(
                 label, callback_data="gng:map"))
+        elif int(owner.get("lock_until", 0) or 0) > war_ts():
+            until = datetime.fromtimestamp(
+                int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M")
+            keyboard.row(types.InlineKeyboardButton(
+                "🕊 «{}» — перемирие до {}".format(territory["name"], until),
+                callback_data="gng:map"))
         elif owner_gid and war_declare_open():
             keyboard.row(types.InlineKeyboardButton(
                 "\u2694\ufe0f \u041e\u0442\u0432\u043e\u0435\u0432\u0430\u0442\u044c \u00ab{}\u00bb".format(
