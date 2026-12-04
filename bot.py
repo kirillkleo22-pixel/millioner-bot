@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war836"
+BUILD = "2026-12-04 war837"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11051,22 +11051,32 @@ def war_end_duel(battle, duel, loser, reason=None):
     dfn_name = (gangs.get(battle["defender"]) or {}).get("name", "-")
     text = []
     if loser == "draw":
-        text.append("\U0001f91d \u041e\u0431\u0430 \u043d\u0430 \u043d\u0443\u043b\u0435 \u2014 \u043f\u0430\u0440\u0430 \u0432\u043d\u0438\u0447\u044c\u044e, \u043e\u0447\u043a\u043e \u043d\u0438\u043a\u043e\u043c\u0443.")
+        text.append("🤝 Оба на нуле — пара вничью, очко никому.")
     else:
         if reason == "left":
-            text.append("🏳️ {} вышел из боя — пара уступает сопернику.".format(
-                war_name(loser)))
+            text.append("🏳️ {} вышел из боя".format(war_name(loser)))
         elif reason == "timeout":
-            text.append("\u23f1 {} \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u0437\u0430 {} \u2014 \u043f\u0430\u0440\u0430 \u0443\u0445\u043e\u0434\u0438\u0442 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
+            text.append("⏱ {} не ответил за {} — пара уходит сопернику.".format(
                 war_name(loser), war_move_words()))
         else:
-            text.append("\U0001f480 {} \u0432\u044b\u0431\u0438\u0442 \u2014 0 HP.".format(war_name(loser)))
-        text.append("\U0001f3c6 {} \u0437\u0430\u0431\u0438\u0440\u0430\u0435\u0442 \u043f\u0430\u0440\u0443 \u0438 \u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442 \u043e\u0447\u043a\u043e.".format(
-            war_name(winner_uid)))
+            text.append("💀 {} выбит — 0 HP.".format(war_name(loser)))
+        text.append("")
+        if battle.get("test"):
+            text.append("🏆 {} забирает очко.".format(war_name(winner_uid)))
+        else:
+            text.append("🏆 {} забирает пару и приносит очко.".format(
+                war_name(winner_uid)))
     text.append("")
-    text.append("\u0421\u0447\u0451\u0442: <b>\u00ab{}\u00bb {} \u2014 {} \u00ab{}\u00bb</b>".format(
-        atk_name, battle["scores"].get(battle["attacker"], 0),
-        battle["scores"].get(battle["defender"], 0), dfn_name))
+    if battle.get("test"):
+        text.append("Счёт пары: <b>{} — {}</b>".format(
+            int(battle["scores"].get(battle["attacker"], 0)),
+            int(battle["scores"].get(battle["defender"], 0))))
+        text.append("")
+        text.append("🎯 Тестовый бой — в зачёт банды не идёт.")
+    else:
+        text.append("Счёт: <b>«{}» {} — {} «{}»</b>".format(
+            atk_name, battle["scores"].get(battle["attacker"], 0),
+            battle["scores"].get(battle["defender"], 0), dfn_name))
     for player in (a, b):
         if war_is_bot(player):
             continue
