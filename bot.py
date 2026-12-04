@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war847"
+BUILD = "2026-12-04 war848"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11045,6 +11045,24 @@ def war_leave_for_menu(uid):
     return fired
 
 
+def war_restore_keyboard(uid):
+    """Возвращает обычные кнопки меню после боя."""
+    uid = int(uid)
+    mid = 0
+    try:
+        sent = bot.send_message(uid, "\u2063", reply_markup=main_keyboard(uid))
+        mid = int(getattr(sent, "message_id", 0) or 0)
+    except Exception as err:
+        print("WAR KB RESTORE FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return
+    if mid:
+        try:
+            bot.delete_message(uid, mid)
+        except Exception:
+            pass
+
+
 def war_end_duel(battle, duel, loser, reason=None):
     a, b = duel["a"], duel["b"]
     if a is None or b is None:
@@ -11105,7 +11123,7 @@ def war_end_duel(battle, duel, loser, reason=None):
                     media=types.InputMediaPhoto(picture, caption=body,
                                                 parse_mode="HTML"),
                     chat_id=int(player), message_id=mid,
-                    reply_markup=main_keyboard(int(player)))
+                    reply_markup=types.InlineKeyboardMarkup())
                 shown = True
             except Exception as err:
                 if "not modified" in str(err).lower():
@@ -11117,7 +11135,7 @@ def war_end_duel(battle, duel, loser, reason=None):
             try:
                 bot.edit_message_caption(
                     caption=body, chat_id=int(player), message_id=mid,
-                    reply_markup=main_keyboard(int(player)), parse_mode="HTML")
+                    reply_markup=types.InlineKeyboardMarkup(), parse_mode="HTML")
                 shown = True
             except Exception as err:
                 if "not modified" in str(err).lower():
@@ -11155,6 +11173,10 @@ def war_end_duel(battle, duel, loser, reason=None):
         if left:
             save_data()
             return
+    for player in (a, b):
+        if war_is_bot(player):
+            continue
+        war_restore_keyboard(player)
     war_finish(battle)
 
 def war_notify_photo(gid, text, battle):
