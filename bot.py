@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war857"
+BUILD = "2026-12-04 war858"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11364,34 +11364,29 @@ def war_finish(battle, walkover=None):
     territories_owner[tid] = entry
     save_data()
 
-    head = ("\u2694\ufe0f <b>\u0414\u0440\u0430\u043a\u0430 \u0437\u0430 \u00ab{}\u00bb \u043e\u043a\u043e\u043d\u0447\u0435\u043d\u0430</b>\n"
-            "\u0421\u0447\u0451\u0442: {} \u2014 {}\n\n".format(
+    head = ("⚔️ <b>Драка за «{}» окончена</b>\n"
+            "Счёт: {}:{}\n\n".format(
                 territory["name"], atk_score, dfn_score))
+    holder = (gangs.get(entry.get("gid")) or {}).get("name", "-")
     if winner is None:
-        owner_name = (gangs.get(entry.get("gid")) or {}).get("name", "-")
-        draw_line = "\U0001f91d <b>\u041d\u0438\u0447\u044c\u044f \u2014 \u00ab{}\u00bb \u043e\u0441\u0442\u0430\u043b\u0430\u0441\u044c \u0443 \u00ab{}\u00bb</b>".format(
-            territory["name"], owner_name)
-        atk_line = draw_line
-        dfn_line = draw_line
+        line = "🤝 <b>Ничья — «{}» осталась у «{}»</b>".format(
+            territory["name"], holder)
     elif winner == attacker:
-        atk_line = "\U0001f3c6 <b>\u0412\u044b \u0437\u0430\u0445\u0432\u0430\u0442\u0438\u043b\u0438 \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u044e \u00ab{}\u00bb</b>".format(
-            territory["name"])
-        dfn_line = "\U0001f480 <b>\u0412\u044b \u043f\u043e\u0442\u0435\u0440\u044f\u043b\u0438 \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u044e \u00ab{}\u00bb</b>".format(
-            territory["name"])
+        line = "🏆 <b>Победа — «{}» теперь у «{}»</b>".format(
+            territory["name"], holder)
     else:
-        atk_line = "\u274c <b>\u0412\u044b \u043d\u0435 \u0441\u043c\u043e\u0433\u043b\u0438 \u0437\u0430\u0431\u0440\u0430\u0442\u044c \u00ab{}\u00bb</b>".format(
-            territory["name"])
-        dfn_line = "\U0001f6e1 <b>\u0412\u044b \u043e\u0442\u0441\u0442\u043e\u044f\u043b\u0438 \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u044e \u00ab{}\u00bb</b>".format(
-            territory["name"])
+        line = "🛡 <b>Победа — «{}» осталась у «{}»</b>".format(
+            territory["name"], holder)
     tail = ""
     if walkover == attacker:
-        tail = "\n\u23f1 \u0417\u0430\u0449\u0438\u0442\u0430 \u043d\u0435 \u0441\u043e\u0431\u0440\u0430\u043b\u0430\u0441\u044c \u0437\u0430 {} \u043c\u0438\u043d\u0443\u0442.".format(
+        tail = "\n⏱ Защита не собралась за {} минут.".format(
             WAR_RECRUIT_SECONDS // 60)
     elif walkover == defender:
-        tail = "\n\u23f1 \u041d\u0430\u043f\u0430\u0434\u0430\u044e\u0449\u0438\u0435 \u043d\u0435 \u0441\u043e\u0431\u0440\u0430\u043b\u0438\u0441\u044c \u2014 \u0430\u0442\u0430\u043a\u0430 \u0441\u043e\u0440\u0432\u0430\u043b\u0430\u0441\u044c."
-    tail += "\n\u23f3 \u041f\u0435\u0440\u0435\u043c\u0438\u0440\u0438\u0435 \u0434\u043e {}:00.".format(WAR_START_HOUR)
-    war_notify_photo(attacker, head + atk_line + tail, battle)
-    war_notify_photo(defender, head + dfn_line + tail, battle)
+        tail = "\n⏱ Нападающие не собрались — атака сорвалась."
+    tail += "\n⏳ Перемирие до {}:00.".format(WAR_START_HOUR)
+    body = head + line + tail
+    war_notify_photo(attacker, body, battle)
+    war_notify_photo(defender, body, battle)
 
 
 def war_tick(now=None):
