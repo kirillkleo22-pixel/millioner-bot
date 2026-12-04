@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war869"
+BUILD = "2026-12-04 war870"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5292,9 +5292,6 @@ def cmd_case(message):
         bot.send_message(chat_id, "✅ {} получил {} × {}".format(
             name_link(target), CASE_KINDS[kind], amount), parse_mode="HTML")
         return
-    if in_group(message):
-        bot.reply_to(message, "Кейсы открываются в личке бота.")
-        return
     if uid not in names:
         bot.send_message(chat_id, "Сначала напиши своё имя в личку боту.")
         return
@@ -5303,6 +5300,15 @@ def cmd_case(message):
         return
     bot.send_message(chat_id, case_menu_text(uid),
                      reply_markup=case_menu_markup(uid), parse_mode="HTML")
+
+
+CASE_WORDS = ("кейс", "кейсы", "case", "cases")
+
+
+@bot.message_handler(func=lambda m: not (m.text or "").strip().startswith("/")
+                    and (m.text or "").strip().lower().split("@")[0] in CASE_WORDS)
+def on_case_word(message):
+    cmd_case(message)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("case:"))
