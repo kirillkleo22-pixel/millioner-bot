@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war821"
+BUILD = "2026-12-04 war825"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10471,11 +10471,7 @@ def war_duel_text(battle, duel, uid):
     _limit = ("{} \u043c\u0438\u043d".format(_mins) if not _secs
               else "{} \u043c\u0438\u043d {} \u0441\u0435\u043a".format(_mins, _secs))
     lines.append("\u23f1 \u041d\u0430 \u0445\u043e\u0434 \u2014 {}. \u041d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u2014 \u0431\u0430\u043b\u043b \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(_limit))
-    body = "\n".join(lines)
-    report = duel.get("report")
-    if report:
-        return report + "\n\n" + body
-    return body
+    return "\n".join(lines)
 
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
@@ -10596,6 +10592,20 @@ def war_handle_move(uid, text):
     return True
 
 
+def war_redraw_duel(battle, duel, uid):
+    """Убирает карточку и присылает её заново с текущим ходом."""
+    uid = int(uid)
+    mid = war_msg_id(duel, uid)
+    if mid:
+        try:
+            bot.delete_message(uid, mid)
+        except Exception:
+            pass
+    duel["msg"].pop(uid, None)
+    duel["msg"].pop(str(uid), None)
+    war_send_duel(battle, duel, uid, new=True)
+
+
 def war_choose(uid, tid, zone, kind):
     battle = gang_battles.get(tid)
     if not battle or battle.get("state") != "duel":
@@ -10612,6 +10622,7 @@ def war_choose(uid, tid, zone, kind):
         return "\u0422\u044b \u043d\u0435 \u0443\u0447\u0430\u0441\u0442\u0432\u0443\u0435\u0448\u044c \u0432 \u044d\u0442\u043e\u0439 \u0434\u0443\u044d\u043b\u0438."
     if zone not in WAR_ZONES:
         return "\u041d\u0435\u0442 \u0442\u0430\u043a\u043e\u0439 \u0437\u043e\u043d\u044b."
+    resolved = False
     with war_lock:
         if kind == "hit":
             if duel["hit"].get(uid):
@@ -10630,7 +10641,12 @@ def war_choose(uid, tid, zone, kind):
         save_data()
         if len(duel["hit"]) == 2 and len(duel["block"]) == 2:
             war_resolve(battle, duel)
-            return None
+            resolved = True
+    if not resolved:
+        for player in (duel["a"], duel["b"]):
+            if war_is_bot(player):
+                continue
+            war_redraw_duel(battle, duel, player)
     return None
 
 
@@ -10754,7 +10770,16 @@ def war_resolve(battle, duel):
     lines.append("\U0001f3c1 \u0420\u0430\u0443\u043d\u0434 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d.")
     duel["report"] = "\n".join(lines)
     duel["edit_err"] = ""
-    # старую карточку раунда убираем
+    if hp[a] <= 0 and hp[b] <= 0:
+        war_end_duel(battle, duel, "draw")
+        return
+    if hp[b] <= 0:
+        war_end_duel(battle, duel, b, reason="ko")
+        return
+    if hp[a] <= 0:
+        war_end_duel(battle, duel, a, reason="ko")
+        return
+    # старую карточку раунда убираем, если бой продолжается
     for player in (a, b):
         if war_is_bot(player):
             continue
@@ -10766,15 +10791,6 @@ def war_resolve(battle, duel):
                 pass
         duel["msg"].pop(int(player), None)
         duel["msg"].pop(str(player), None)
-    if hp[a] <= 0 and hp[b] <= 0:
-        war_end_duel(battle, duel, "draw")
-        return
-    if hp[b] <= 0:
-        war_end_duel(battle, duel, b, reason="ko")
-        return
-    if hp[a] <= 0:
-        war_end_duel(battle, duel, a, reason="ko")
-        return
     duel["round"] = int(duel.get("round", 1)) + 1
     duel["hit"] = {}
     duel["block"] = {}
@@ -10818,10 +10834,15 @@ def war_end_duel(battle, duel, loser, reason=None):
     for player in (a, b):
         if war_is_bot(player):
             continue
+        mid = war_msg_id(duel, player)
+        if mid:
+            try:
+                bot.delete_message(int(player), mid)
+            except Exception:
+                pass
+        duel["msg"].pop(int(player), None)
+        duel["msg"].pop(str(player), None)
         body = "\n".join(text)
-        report = duel.get("report")
-        if report:
-            body = report + "\n\n" + body
         picture = None
         try:
             picture = war_duel_picture(battle, duel, player)
@@ -10882,10 +10903,6 @@ def war_finish(battle, walkover=None):
             line = "\u274c <b>\u0422\u0435\u0441\u0442: \u043f\u043e\u0440\u0430\u0436\u0435\u043d\u0438\u0435</b>"
         else:
             line = "\U0001f91d <b>\u0422\u0435\u0441\u0442: \u043d\u0438\u0447\u044c\u044f</b>"
-        text = ("\u2694\ufe0f <b>\u0422\u0435\u0441\u0442\u043e\u0432\u0430\u044f \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u044f</b>\n"
-                "\u0421\u0447\u0451\u0442: {} \u2014 {}\n\n{}\n\n"
-                "\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0437\u0430\u0431\u0440\u0430\u043d\u043e: \u044d\u0442\u043e \u0442\u0435\u0441\u0442.").format(
-                    atk_score, dfn_score, line)
         for player in battle.get("fighters", {}).get(attacker, []):
             if war_is_bot(player):
                 continue
