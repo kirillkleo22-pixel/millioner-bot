@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war853"
+BUILD = "2026-12-04 war854"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9541,7 +9541,7 @@ def maybe_war_notice():
         "",
         "Кто победит — забирает территорию и доход с неё."])
     for gid in list(gangs.keys()):
-        war_notify(gid, text)
+        war_notify(gid, text)  # внутри пропускаем забаненных
     print("WAR NOTICE: капты начались, разослано", flush=True)
     save_data()
 
@@ -9652,9 +9652,19 @@ def war_take(uid, tid, now=None):
     return None
 
 
+def is_banned_uid(uid):
+    """Забаненным в боте ничего не рассылаем."""
+    try:
+        return int(uid) in banned
+    except Exception:
+        return False
+
+
 def war_notify(gid, text, markup=None):
     gang = gangs.get(gid) or {}
     for member in list(gang.get("members", {})):
+        if is_banned_uid(member):
+            continue
         try:
             bot.send_message(int(member), text, reply_markup=markup,
                              parse_mode="HTML")
@@ -9773,6 +9783,8 @@ def war_in_lobby(uid):
 
 def war_notify_users(uids, text, markup=None):
     for uid in uids:
+        if is_banned_uid(uid):
+            continue
         try:
             bot.send_message(int(uid), text, reply_markup=markup,
                              parse_mode="HTML")
@@ -9885,6 +9897,8 @@ def war_lobby_text(uid, tid):
 
 def war_notify_users(uids, text, markup=None):
     for uid in uids:
+        if is_banned_uid(uid):
+            continue
         try:
             bot.send_message(int(uid), text, reply_markup=markup,
                              parse_mode="HTML")
@@ -11263,6 +11277,8 @@ def war_notify_photo(gid, text, battle):
     gang = gangs.get(gid) or {}
     duels = battle.get("duels") or []
     for member in list(gang.get("members", {})):
+        if is_banned_uid(member):
+            continue
         try:
             uid = int(member)
         except Exception:
