@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war831"
+BUILD = "2026-12-04 war833"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10479,7 +10479,7 @@ def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
     if not duel["hit"].get(int(uid)):
         row = [types.InlineKeyboardButton(
-            "{} {}".format(zone, WAR_ZONES[zone]),
+            "\U0001f5e1 {}".format(WAR_ZONES[zone]),
             callback_data="war:h:{}:{}".format(duel.get("tid", ""), zone))
                for zone in (1, 2, 3)]
         keyboard.row(*row)
@@ -10509,7 +10509,7 @@ def war_send_duel(battle, duel, uid, new=False):
     if picture is not None:
         try:
             sent = bot.send_photo(uid, picture, caption=text,
-                                  reply_markup=war_duel_keyboard(),
+                                  reply_markup=war_duel_markup(duel, uid),
                                   parse_mode="HTML")
             duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
             duel["msg"].pop(str(uid), None)
@@ -10521,7 +10521,8 @@ def war_send_duel(battle, duel, uid, new=False):
         except Exception as err:
             print("WAR PIC SEND FAIL: {}".format(err), flush=True)
     try:
-        sent = bot.send_message(uid, text, reply_markup=war_duel_keyboard(),
+        sent = bot.send_message(uid, text,
+                                reply_markup=war_duel_markup(duel, uid),
                                 parse_mode="HTML")
         duel["msg"][uid] = int(getattr(sent, "message_id", 0) or 0)
         duel["msg"].pop(str(uid), None)
@@ -10841,8 +10842,7 @@ def war_resolve(battle, duel):
         if war_is_bot(player):
             continue
         try:
-            bot.send_message(int(player), duel["report"], parse_mode="HTML",
-                             reply_markup=war_duel_keyboard())
+            bot.send_message(int(player), duel["report"], parse_mode="HTML")
         except Exception:
             continue
     duel["round"] = int(duel.get("round", 1)) + 1
