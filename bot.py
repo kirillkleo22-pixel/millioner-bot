@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war862"
+BUILD = "2026-12-04 war863"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10090,6 +10090,7 @@ def war_pairs_text(battle):
             lines.append("   {} — ❤️ {}/{}".format(war_name(uid), cur, best))
         if duel.get("done"):
             winner = duel.get("winner")
+            lines.append("")
             if winner is None:
                 lines.append("   🏁 ничья")
             else:
@@ -10097,7 +10098,12 @@ def war_pairs_text(battle):
         lines.append("")
     while lines and not lines[-1]:
         lines.pop()
-    return lines
+    clean = []
+    for line in lines:
+        if not line and clean and not clean[-1]:
+            continue
+        clean.append(line)
+    return clean
 
 
 def war_battle_block(battle, uid):
