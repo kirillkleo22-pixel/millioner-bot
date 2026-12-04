@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war858"
+BUILD = "2026-12-04 war859"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11191,17 +11191,27 @@ def war_end_duel(battle, duel, loser, reason=None):
         else:
             text.append("🏆 {} забирает пару и приносит очко.".format(
                 war_name(winner_uid)))
+    others_left = False
+    for item in battle.get("duels") or []:
+        if item is duel or item.get("done"):
+            continue
+        others_left = True
+        break
     text.append("")
     if battle.get("test"):
-        text.append("Счёт пары: <b>{} — {}</b>".format(
+        text.append("Счёт пары: <b>{}:{}</b>".format(
             int(battle["scores"].get(battle["attacker"], 0)),
             int(battle["scores"].get(battle["defender"], 0))))
         text.append("")
         text.append("🎯 Тестовый бой — в зачёт банды не идёт.")
     else:
-        text.append("Счёт: <b>«{}» {} — {} «{}»</b>".format(
-            atk_name, battle["scores"].get(battle["attacker"], 0),
-            battle["scores"].get(battle["defender"], 0), dfn_name))
+        text.append("Счёт боя: <b>«{}» {}:{} «{}»</b>".format(
+            atk_name, int(battle["scores"].get(battle["attacker"], 0)),
+            int(battle["scores"].get(battle["defender"], 0)), dfn_name))
+        if others_left:
+            text.append("")
+            text.append("⏳ Ждём остальные пары — итог боя придёт, "
+                        "когда закончат все.")
     for player in (a, b):
         if war_is_bot(player):
             continue
@@ -11243,6 +11253,7 @@ def war_end_duel(battle, duel, loser, reason=None):
         if shown:
             print("WAR FINAL IN CARD uid={} mid={}".format(int(player), mid),
                   flush=True)
+            war_restore_keyboard(player)
             continue
         sent = None
         if picture is not None:
