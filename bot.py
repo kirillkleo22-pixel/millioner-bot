@@ -2069,7 +2069,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war859"
+BUILD = "2026-12-04 war861"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7669,6 +7669,10 @@ def gang_territories_text(gid=None, uid=None):
         war_lines = war_territory_lines(territory["id"])
         if war_lines:
             lines.extend(war_lines)
+            battle_here = gang_battles.get(territory["id"])
+            if battle_here and gid in (battle_here.get("attacker"),
+                                       battle_here.get("defender")):
+                lines.extend(war_pairs_text(battle_here))
         elif int(owner.get("lock_until", 0) or 0) > war_ts(now):
             lines.append("   \U0001f54a Перемирие до {}".format(
                 datetime.fromtimestamp(
@@ -10057,6 +10061,43 @@ def war_territory_lines(tid):
     if state == "duel":
         return ["   \u2694\ufe0f \u0431\u043e\u0439"]
     return []
+
+
+def war_pair_name(uid):
+    """Короткое имя бойца без ссылки — для списка пар."""
+    try:
+        name = names.get(int(uid)) or "игрок"
+    except Exception:
+        name = "игрок"
+    return html.escape(str(name))
+
+
+def war_pairs_text(battle):
+    """Пары боя: кто с кем дерётся, сколько HP и кто уже взял очко."""
+    duels = battle.get("duels") or []
+    lines = []
+    for duel in duels:
+        top = duel.get("max") or {}
+        if not top:
+            continue
+        hp = duel.get("hp") or {}
+        for side in ("a", "b"):
+            uid = duel.get(side)
+            if uid is None:
+                continue
+            best = int(top.get(uid, WAR_BASE_HP))
+            cur = max(0, int(hp.get(uid, best)))
+            lines.append("   {} — ❤️ {}/{}".format(war_pair_name(uid), cur, best))
+        if duel.get("done"):
+            winner = duel.get("winner")
+            if winner is None:
+                lines.append("   🏁 ничья")
+            else:
+                lines.append("   🏁 +1 очко — {}".format(war_pair_name(winner)))
+        lines.append("")
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
 
 
 def war_battle_block(battle, uid):
