@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war830"
+BUILD = "2026-12-04 war831"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10461,7 +10461,9 @@ def war_duel_text(battle, duel, uid):
         lines.append("\u041a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c? \u0416\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u044f \u0441\u043d\u0438\u0437\u0443.")
     foe_hit = duel["hit"].get(foe)
     foe_block = duel["block"].get(foe)
-    if foe_hit and foe_block:
+    if war_is_bot(foe) and not (foe_hit and foe_block):
+        lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442\u2026")
+    elif foe_hit and foe_block:
         lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0441\u0434\u0435\u043b\u0430\u043b \u0445\u043e\u0434.")
     elif foe_hit or foe_block:
         lines.append("\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0432\u044b\u0431\u0438\u0440\u0430\u0435\u0442\u2026")
@@ -10606,6 +10608,41 @@ def war_redraw_duel(battle, duel, uid):
     war_send_duel(battle, duel, uid, new=True)
 
 
+TEST_BOT_DELAY = 6
+
+
+def war_test_bot_move(battle, duel, delay=6):
+    """Бот в тестовом бою ходит не сразу, чтобы было видно ожидание."""
+    time.sleep(float(delay))
+    try:
+        with war_lock:
+            if duel.get("done") or not battle.get("test"):
+                return
+            if TEST_BOT_UID not in (duel["a"], duel["b"]):
+                return
+            if duel["hit"].get(TEST_BOT_UID) and duel["block"].get(TEST_BOT_UID):
+                return
+            duel["hit"].setdefault(TEST_BOT_UID, random.randint(1, 3))
+            duel["block"].setdefault(TEST_BOT_UID, random.randint(1, 3))
+            duel["bot_waiting"] = 0
+            duel["updated"] = war_ts()
+            save_data()
+            full = (len(duel["hit"]) == 2 and len(duel["block"]) == 2)
+            if full:
+                war_resolve(battle, duel)
+        if not full:
+            for player in (duel["a"], duel["b"]):
+                if war_is_bot(player):
+                    continue
+                try:
+                    bot.send_message(int(player), "\u2601\ufe0f \u0421\u043e\u043f\u0435\u0440\u043d\u0438\u043a \u0441\u0434\u0435\u043b\u0430\u043b \u0445\u043e\u0434.")
+                except Exception:
+                    continue
+    except Exception as err:
+        print("WAR TEST BOT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
 def war_choose(uid, tid, zone, kind):
     battle = gang_battles.get(tid)
     if not battle or battle.get("state") != "duel":
@@ -10642,8 +10679,11 @@ def war_choose(uid, tid, zone, kind):
                 return "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0432\u044b\u0431\u0435\u0440\u0438, \u043a\u0443\u0434\u0430 \u0431\u044c\u0451\u0448\u044c."
             duel["block"][uid] = zone
         if battle.get("test") and TEST_BOT_UID in (duel["a"], duel["b"]):
-            duel["hit"].setdefault(TEST_BOT_UID, random.randint(1, 3))
-            duel["block"].setdefault(TEST_BOT_UID, random.randint(1, 3))
+            if not duel.get("bot_waiting"):
+                duel["bot_waiting"] = war_ts()
+                threading.Thread(
+                    target=war_test_bot_move,
+                    args=(battle, duel, TEST_BOT_DELAY), daemon=True).start()
         duel["updated"] = war_ts()
         save_data()
         if len(duel["hit"]) == 2 and len(duel["block"]) == 2:
