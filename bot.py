@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war878"
+BUILD = "2026-12-04 war879"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5070,13 +5070,10 @@ def case_menu_markup(uid):
     row = []
     for kind, title in CASE_KINDS.items():
         count = case_count(uid, kind)
-        if count <= 0:
-            continue
         row.append(types.InlineKeyboardButton(
             "{} ({})".format(CASE_KINDS_SHOW[kind], count),
             callback_data="case:o:{}".format(kind)))
-    if row:
-        keyboard.row(*row)
+    keyboard.row(*row)
     return keyboard
 
 
@@ -5322,6 +5319,7 @@ def cmd_case(message):
         bot.send_message(chat_id, "Сначала напиши своё имя в личку боту.")
         return
     if case_total(uid) <= 0:
+        bot.send_message(chat_id, "\u274c у тебя нету кейсов.")
         return
     bot.send_message(chat_id, case_menu_text(uid),
                      reply_markup=case_menu_markup(uid), parse_mode="HTML")
@@ -5347,7 +5345,7 @@ def on_case_callback(call):
         bot.answer_callback_query(call.id)
         return
     if case_count(uid, kind) <= 0:
-        bot.answer_callback_query(call.id)
+        bot.answer_callback_query(call.id, "\u0423 тебя нет такого кейса", show_alert=True)
         return
     if not case_take(uid, kind):
         bot.answer_callback_query(call.id)
