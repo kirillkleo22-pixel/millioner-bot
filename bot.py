@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war840"
+BUILD = "2026-12-04 war842"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10816,14 +10816,25 @@ def war_next_round_card(battle, duel, uid):
     text = war_duel_text(battle, duel, uid)
     markup = war_duel_markup(duel, uid)
     if mid and photo:
+        picture = None
         try:
             picture = war_duel_picture(battle, duel, uid)
-            if picture is not None:
-                bot.edit_message_media(media=types.InputMediaPhoto(picture),
-                                       chat_id=uid, message_id=mid)
-        except Exception as err:
-            print("WAR CARD MEDIA FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
+        except Exception:
+            picture = None
+        if picture is not None:
+            try:
+                bot.edit_message_media(
+                    media=types.InputMediaPhoto(picture, caption=text,
+                                                parse_mode="HTML"),
+                    chat_id=uid, message_id=mid, reply_markup=markup)
+                print("WAR NEXT CARD uid={} mid={}".format(uid, mid),
+                      flush=True)
+                return True
+            except Exception as err:
+                if "not modified" in str(err).lower():
+                    return True
+                print("WAR CARD MEDIA FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
         try:
             bot.edit_message_caption(caption=text, chat_id=uid, message_id=mid,
                                      reply_markup=markup, parse_mode="HTML")
@@ -11060,7 +11071,7 @@ def war_end_duel(battle, duel, loser, reason=None):
             text.append("⏱ {} не ответил за {} — пара уходит сопернику.".format(
                 war_name(loser), war_move_words()))
         else:
-            text.append("💀 {} выбит — 0 HP.".format(war_name(loser)))
+            text.append("💀 {}: выбит — ❤️ 0 HP.".format(war_name(loser)))
         text.append("")
         if battle.get("test"):
             text.append("🏆 {} забирает очко.".format(war_name(winner_uid)))
@@ -11092,12 +11103,19 @@ def war_end_duel(battle, duel, loser, reason=None):
         shown = False
         if mid and photo_now and picture is not None:
             try:
-                bot.edit_message_media(media=types.InputMediaPhoto(picture),
-                                       chat_id=int(player), message_id=mid)
+                bot.edit_message_media(
+                    media=types.InputMediaPhoto(picture, caption=body,
+                                                parse_mode="HTML"),
+                    chat_id=int(player), message_id=mid,
+                    reply_markup=main_keyboard(int(player)))
+                shown = True
             except Exception as err:
-                print("WAR FINAL MEDIA FAIL: {}: {}".format(
-                    type(err).__name__, err), flush=True)
-        if mid:
+                if "not modified" in str(err).lower():
+                    shown = False
+                else:
+                    print("WAR FINAL MEDIA FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+        if not shown and mid:
             try:
                 bot.edit_message_caption(
                     caption=body, chat_id=int(player), message_id=mid,
@@ -11161,27 +11179,8 @@ def war_finish(battle, walkover=None):
     battle["winner"] = winner
     battle["finished"] = war_ts()
     if battle.get("test"):
+        # итог уже показан в карточке пары — второй раз не пишем
         save_data()
-        if winner == attacker:
-            line = "🏆 <b>Тест: победа</b>"
-        elif winner == defender:
-            line = "❌ <b>Тест: поражение</b>"
-        else:
-            line = "🤝 <b>Тест: ничья</b>"
-        body = "\n".join([
-            line, "",
-            "Счёт пары: <b>{} — {}</b>".format(atk_score, dfn_score), "",
-            "🎯 Тестовый бой — в зачёт банды не идёт."])
-        for player in battle.get("fighters", {}).get(attacker, []):
-            if war_is_bot(player):
-                continue
-            try:
-                bot.send_message(int(player), body, parse_mode="HTML",
-                                 reply_markup=main_keyboard(int(player)))
-            except Exception as err:
-                print("WAR TEST FINISH FAIL: {}: {}".format(
-                    type(err).__name__, err), flush=True)
-                continue
         return
     territory = TERRITORY_BY_ID.get(tid) or {"name": tid}
     entry = territories_owner.get(tid) or {}
