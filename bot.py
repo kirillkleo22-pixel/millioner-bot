@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war877"
+BUILD = "2026-12-04 war878"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5053,8 +5053,15 @@ def case_total(uid):
 
 def case_menu_text(uid):
     lines = ["{}, выбери, какой кейс будешь открывать.".format(name_link(uid))]
+    left = []
     for kind in CASE_KINDS:
-        lines.append("- {} — {}".format(CASE_KINDS_SHOW[kind], case_count(uid, kind)))
+        count = case_count(uid, kind)
+        if count > 0:
+            left.append("- {} — {}".format(CASE_KINDS_SHOW[kind], count))
+    lines.append("твои кейсы:")
+    if left:
+        lines.append("")
+        lines.extend(left)
     return "\n".join(lines)
 
 
@@ -5063,6 +5070,8 @@ def case_menu_markup(uid):
     row = []
     for kind, title in CASE_KINDS.items():
         count = case_count(uid, kind)
+        if count <= 0:
+            continue
         row.append(types.InlineKeyboardButton(
             "{} ({})".format(CASE_KINDS_SHOW[kind], count),
             callback_data="case:o:{}".format(kind)))
