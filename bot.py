@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war835"
+BUILD = "2026-12-04 war836"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10493,6 +10493,17 @@ def war_send_duel(battle, duel, uid, new=False):
     """Присылает карточку раунда (всегда новым сообщением, с фото)."""
     duel["tid"] = battle["tid"]
     uid = int(uid)
+    hidden = duel.setdefault("kb_hidden", {})
+    if not hidden.get(str(uid)):
+        try:
+            bot.send_message(
+                uid, "⚔️ Ты в бою. Кнопки меню скрыты — вернутся после боя.",
+                reply_markup=types.ReplyKeyboardRemove())
+            hidden[str(uid)] = True
+            print("WAR KB HIDDEN uid={}".format(uid), flush=True)
+        except Exception as err:
+            print("WAR KB HIDE FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
     text = war_duel_text(battle, duel, uid)
     round_now = int(duel.get("round", 1))
     pic_round = duel.setdefault("pic_round", {})
@@ -10797,6 +10808,41 @@ def war_duel_replace_msg(battle, duel, uid, text, note=""):
         return False
 
 
+def war_next_round_card(battle, duel, uid):
+    """То же сообщение делаем карточкой нового раунда: новое фото, текст, кнопки."""
+    uid = int(uid)
+    mid = war_msg_id(duel, uid)
+    photo = bool((duel.get("photo_msg") or {}).get(str(uid)))
+    text = war_duel_text(battle, duel, uid)
+    markup = war_duel_markup(duel, uid)
+    if mid and photo:
+        try:
+            picture = war_duel_picture(battle, duel, uid)
+            if picture is not None:
+                bot.edit_message_media(media=types.InputMediaPhoto(picture),
+                                       chat_id=uid, message_id=mid)
+        except Exception as err:
+            print("WAR CARD MEDIA FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        try:
+            bot.edit_message_caption(caption=text, chat_id=uid, message_id=mid,
+                                     reply_markup=markup, parse_mode="HTML")
+            print("WAR NEXT CARD uid={} mid={}".format(uid, mid), flush=True)
+            return True
+        except Exception as err:
+            if "not modified" in str(err).lower():
+                return True
+            print("WAR NEXT CARD FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if mid:
+        try:
+            bot.delete_message(uid, mid)
+        except Exception:
+            pass
+    war_send_duel(battle, duel, uid, new=True)
+    return True
+
+
 def war_report_id(duel, uid):
     """ID сообщения с итогом раунда (ключ может быть числом или строкой)."""
     ids = duel.get("report_msg") or {}
@@ -10886,40 +10932,50 @@ def war_resolve(battle, duel):
     if hp[a] <= 0:
         war_end_duel(battle, duel, a, reason="ko")
         return
-    report_msg = duel.setdefault("report_msg", {})
-    report_msg.clear()
-    photos = duel.setdefault("photo_msg", {})
+    # итог раунда появляется в самой карточке, без нового сообщения
     for player in (a, b):
         if war_is_bot(player):
             continue
-        picture = None
-        try:
-            picture = war_duel_picture(battle, duel, player)
-        except Exception:
-            picture = None
-        sent = None
-        if picture is not None:
+        mid = war_msg_id(duel, player)
+        shown = False
+        if mid:
             try:
-                sent = bot.send_photo(int(player), picture,
-                                      caption=duel["report"], parse_mode="HTML")
-                photos[str(player)] = True
+                bot.edit_message_caption(
+                    caption=duel["report"], chat_id=int(player), message_id=mid,
+                    reply_markup=types.InlineKeyboardMarkup(), parse_mode="HTML")
+                shown = True
             except Exception as err:
-                print("WAR REPORT PIC FAIL: {}: {}".format(
-                    type(err).__name__, err), flush=True)
-                sent = None
-        if sent is None:
+                if "not modified" in str(err).lower():
+                    shown = True
+                else:
+                    print("WAR REPORT CAP FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+            if not shown:
+                try:
+                    bot.edit_message_text(
+                        text=duel["report"], chat_id=int(player), message_id=mid,
+                        reply_markup=types.InlineKeyboardMarkup(),
+                        parse_mode="HTML")
+                    shown = True
+                except Exception as err:
+                    if "not modified" in str(err).lower():
+                        shown = True
+                    else:
+                        print("WAR REPORT TXT FAIL: {}: {}".format(
+                            type(err).__name__, err), flush=True)
+        if not shown:
             try:
                 sent = bot.send_message(int(player), duel["report"],
                                         parse_mode="HTML")
-                photos[str(player)] = False
+                duel["msg"][int(player)] = int(getattr(sent, "message_id", 0) or 0)
+                duel["msg"].pop(str(player), None)
+                duel.setdefault("photo_msg", {})[str(player)] = False
             except Exception:
                 continue
-        report_msg[str(player)] = int(getattr(sent, "message_id", 0) or 0)
     duel["round"] = int(duel.get("round", 1)) + 1
     duel["hit"] = {}
     duel["block"] = {}
     duel["paused"] = True
-    duel["msg"] = {}
     save_data()
 
     def _next_round(target_battle, target_duel):
@@ -10934,13 +10990,49 @@ def war_resolve(battle, duel):
             for person in (target_duel["a"], target_duel["b"]):
                 if war_is_bot(person):
                     continue
-                war_card_from_report(target_battle, target_duel, person)
+                war_next_round_card(target_battle, target_duel, person)
         except Exception as err:
             print("WAR NEXT ROUND FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
 
     threading.Thread(target=_next_round, args=(battle, duel),
                      daemon=True).start()
+
+
+def war_active_duel(uid):
+    """Ищет незаконченную дуэль игрока."""
+    uid = int(uid)
+    for battle in list(gang_battles.values()):
+        if battle.get("state") != "duel":
+            continue
+        for duel in battle.get("duels") or []:
+            if duel.get("done"):
+                continue
+            if uid in (duel.get("a"), duel.get("b")):
+                return battle, duel
+    return None, None
+
+
+def war_leave_for_menu(uid):
+    """Игрок вышел в меню — бой заканчивается, очко сопернику."""
+    uid = int(uid)
+    battle, duel = war_active_duel(uid)
+    if not battle or not duel:
+        return False
+    fired = False
+    with war_lock:
+        if duel.get("done"):
+            return False
+        print("WAR LEAVE uid={}".format(uid), flush=True)
+        try:
+            war_end_duel(battle, duel, uid, reason="left")
+            fired = True
+        except Exception as err:
+            print("WAR LEAVE FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if fired:
+        save_data()
+    return fired
 
 
 def war_end_duel(battle, duel, loser, reason=None):
@@ -10961,7 +11053,10 @@ def war_end_duel(battle, duel, loser, reason=None):
     if loser == "draw":
         text.append("\U0001f91d \u041e\u0431\u0430 \u043d\u0430 \u043d\u0443\u043b\u0435 \u2014 \u043f\u0430\u0440\u0430 \u0432\u043d\u0438\u0447\u044c\u044e, \u043e\u0447\u043a\u043e \u043d\u0438\u043a\u043e\u043c\u0443.")
     else:
-        if reason == "timeout":
+        if reason == "left":
+            text.append("🏳️ {} вышел из боя — пара уступает сопернику.".format(
+                war_name(loser)))
+        elif reason == "timeout":
             text.append("\u23f1 {} \u043d\u0435 \u043e\u0442\u0432\u0435\u0442\u0438\u043b \u0437\u0430 {} \u2014 \u043f\u0430\u0440\u0430 \u0443\u0445\u043e\u0434\u0438\u0442 \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0443.".format(
                 war_name(loser), war_move_words()))
         else:
@@ -26462,7 +26557,35 @@ def remember_users_from_updates(updates):
                     remember_username_pair(rid, runame)
 
 
+WAR_KEEP_COMMANDS = {"wtest", "тестбой", "cancel", "bak", "бэкап", "ver"}
+
+
+def _war_leave_on_commands(updates):
+    """Если игрок в бою пишет /m или другую команду — бой заканчивается."""
+    for update in updates:
+        msg = getattr(update, "message", None)
+        if msg is None:
+            continue
+        text = (getattr(msg, "text", "") or "").strip()
+        if not text.startswith("/"):
+            continue
+        cmd = text.split()[0].lstrip("/").split("@")[0].lower()
+        if cmd in WAR_KEEP_COMMANDS:
+            continue
+        user = getattr(msg, "from_user", None)
+        uid = getattr(user, "id", None)
+        if uid is None:
+            continue
+        try:
+            war_leave_for_menu(uid)
+        except Exception as err:
+            print("WAR LEAVE HOOK FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    return updates
+
+
 def process_updates_with_maintenance(updates):
+    updates = _war_leave_on_commands(updates)
     try:
         remember_users_from_updates(updates)
     except Exception as err:
