@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war825"
+BUILD = "2026-12-04 war829"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10643,10 +10643,20 @@ def war_choose(uid, tid, zone, kind):
             war_resolve(battle, duel)
             resolved = True
     if not resolved:
-        for player in (duel["a"], duel["b"]):
-            if war_is_bot(player):
-                continue
-            war_redraw_duel(battle, duel, player)
+        zone_name = WAR_ZONES.get(duel["block"].get(uid)
+                                  or duel["hit"].get(uid), "?")
+        if duel["block"].get(uid):
+            ack = ("\u2705 \u0425\u043e\u0434 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d: "
+                   "\U0001f5e1 {} \u00b7 \U0001f6e1 {}".format(
+                       WAR_ZONES.get(duel["hit"].get(uid), "?"), zone_name))
+        else:
+            ack = ("\u2705 \u0423\u0434\u0430\u0440: \U0001f5e1 {}. "
+                   "\u0422\u0435\u043f\u0435\u0440\u044c \u0432\u044b\u0431\u0435\u0440\u0438 "
+                   "\u0431\u043b\u043e\u043a.".format(zone_name))
+        try:
+            bot.send_message(uid, ack)
+        except Exception:
+            pass
     return None
 
 
@@ -10779,27 +10789,37 @@ def war_resolve(battle, duel):
     if hp[a] <= 0:
         war_end_duel(battle, duel, a, reason="ko")
         return
-    # старую карточку раунда убираем, если бой продолжается
+    # итог раунда отдельным сообщением, старые карточки оставляем
     for player in (a, b):
         if war_is_bot(player):
             continue
-        mid = war_msg_id(duel, player)
-        if mid:
-            try:
-                bot.delete_message(int(player), mid)
-            except Exception:
-                pass
-        duel["msg"].pop(int(player), None)
-        duel["msg"].pop(str(player), None)
+        try:
+            bot.send_message(int(player), duel["report"], parse_mode="HTML",
+                             reply_markup=war_duel_keyboard())
+        except Exception:
+            continue
     duel["round"] = int(duel.get("round", 1)) + 1
     duel["hit"] = {}
     duel["block"] = {}
     war_duel_deadline(duel)
+    duel["msg"] = {}
     save_data()
-    for player in (a, b):
-        if war_is_bot(player):
-            continue
-        war_send_duel(battle, duel, player, new=True)
+
+    def _next_round(target_battle, target_duel):
+        time.sleep(2.2)
+        try:
+            if target_duel.get("done"):
+                return
+            for person in (target_duel["a"], target_duel["b"]):
+                if war_is_bot(person):
+                    continue
+                war_send_duel(target_battle, target_duel, person, new=True)
+        except Exception as err:
+            print("WAR NEXT ROUND FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+
+    threading.Thread(target=_next_round, args=(battle, duel),
+                     daemon=True).start()
 
 
 def war_end_duel(battle, duel, loser, reason=None):
@@ -10834,14 +10854,6 @@ def war_end_duel(battle, duel, loser, reason=None):
     for player in (a, b):
         if war_is_bot(player):
             continue
-        mid = war_msg_id(duel, player)
-        if mid:
-            try:
-                bot.delete_message(int(player), mid)
-            except Exception:
-                pass
-        duel["msg"].pop(int(player), None)
-        duel["msg"].pop(str(player), None)
         body = "\n".join(text)
         picture = None
         try:
