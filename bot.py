@@ -2058,7 +2058,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-04 war838"
+BUILD = "2026-12-04 war839"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11081,11 +11081,37 @@ def war_end_duel(battle, duel, loser, reason=None):
         if war_is_bot(player):
             continue
         body = "\n".join(text)
+        mid = war_msg_id(duel, player)
+        photo_now = bool((duel.get("photo_msg") or {}).get(str(player)))
         picture = None
         try:
             picture = war_duel_picture(battle, duel, player)
         except Exception:
             picture = None
+        shown = False
+        if mid and photo_now and picture is not None:
+            try:
+                bot.edit_message_media(media=types.InputMediaPhoto(picture),
+                                       chat_id=int(player), message_id=mid)
+            except Exception as err:
+                print("WAR FINAL MEDIA FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+        if mid:
+            try:
+                bot.edit_message_caption(
+                    caption=body, chat_id=int(player), message_id=mid,
+                    reply_markup=main_keyboard(int(player)), parse_mode="HTML")
+                shown = True
+            except Exception as err:
+                if "not modified" in str(err).lower():
+                    shown = True
+                else:
+                    print("WAR FINAL CARD FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+        if shown:
+            print("WAR FINAL IN CARD uid={} mid={}".format(int(player), mid),
+                  flush=True)
+            continue
         sent = None
         if picture is not None:
             try:
