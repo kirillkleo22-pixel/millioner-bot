@@ -2138,7 +2138,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war923"
+BUILD = "2026-12-06 war924"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3426,7 +3426,7 @@ def apply_bonus(uid, now=None):
         caption = ("🎄 Новогодний бонус получен\n\n+${}").format(dotted(amount))
     if snow_gain:
         caption += "\n❄️ +{} снежинок".format(snow_gain)
-    caption += ("\n\n{}\n"
+    caption += ("\n\n{}\n\n"
                 "Бонус будет доступен в 12:00 по МСК (через {}).").format(
                     bonus_days_line(day), bonus_time_left(now))
     if missed:
