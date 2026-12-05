@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war911"
+BUILD = "2026-12-05 war912"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12057,6 +12057,8 @@ def war_restore_keyboard(uid):
 
 
 def war_end_duel(battle, duel, loser, reason=None):
+    if duel.get("done"):
+        return
     a, b = duel["a"], duel["b"]
     if a is None or b is None:
         return
@@ -12271,9 +12273,12 @@ def war_finish(battle, walkover=None):
     territories_owner[tid] = entry
     save_data()
 
+    atk_name = (gangs.get(attacker) or {}).get("name", "-")
+    dfn_name = (gangs.get(defender) or {}).get("name", "-")
     head = ("⚔️ <b>Драка за «{}» окончена</b>\n"
-            "Счёт: {}:{}\n\n".format(
-                territory["name"], atk_score, dfn_score))
+            "Счёт: «{}» {}:{} «{}»\n\n".format(
+                territory["name"], atk_name, atk_score, dfn_score,
+                dfn_name))
     holder = (gangs.get(entry.get("gid")) or {}).get("name", "-")
     if winner is None:
         line = "🤝 <b>Ничья — «{}» осталась у «{}»</b>".format(
