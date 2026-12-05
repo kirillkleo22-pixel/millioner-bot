@@ -715,17 +715,17 @@ ROULETTE_PHOTO_B64 = "iVBORw0KGgoAAAANSUhEUgAAA+gAAAPoCAIAAADCwUOzAAEAAElEQVR4nO
 roulette = {"jackpot": ROULETTE_JACKPOT_BASE, "last": {},
             "score": {}}
 ROULETTE_PRIZES = [
-    ("$10 млрд", 20, "money", 10 * 10 ** 9),
-    ("5 ❄️", 15, "snow", 5),
-    ("$25 млрд", 15, "money", 25 * 10 ** 9),
-    ("обычный кейс", 8, "case_usual", 0),
-    ("$50 млрд", 12, "money", 50 * 10 ** 9),
-    ("15 ❄️", 7, "snow", 15),
-    ("$75 млрд", 8, "money", 75 * 10 ** 9),
-    ("новогодний кейс", 4, "case_snow", 0),
-    ("$100 млрд", 5, "money", 100 * 10 ** 9),
-    ("30 ❄️", 3, "snow", 30),
-    ("VIP на 1 день", 2, "vip", 1),
+    ("$10 млрд", 28, "money", 10 * 10 ** 9),
+    ("5 ❄️", 24, "snow", 5),
+    ("15 ❄️", 12, "snow", 15),
+    ("$25 млрд", 10, "money", 25 * 10 ** 9),
+    ("$50 млрд", 6, "money", 50 * 10 ** 9),
+    ("обычный кейс", 6, "case_usual", 0),
+    ("$75 млрд", 4, "money", 75 * 10 ** 9),
+    ("30 ❄️", 4, "snow", 30),
+    ("$100 млрд", 2, "money", 100 * 10 ** 9),
+    ("новогодний кейс", 2, "case_snow", 0),
+    ("VIP на 1 день", 1, "vip", 1),
     ("джекпот", 1, "jackpot", 0),
 ]
 
@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war915"
+BUILD = "2026-12-05 war916"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
