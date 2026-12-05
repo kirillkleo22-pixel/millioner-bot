@@ -2138,7 +2138,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war922"
+BUILD = "2026-12-06 war923"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3353,19 +3353,24 @@ def apply_bonus(uid, now=None):
         done = bonus_day.get(uid, 0) or 1
         nxt = bonus_day_reward(done + 1) if done < BONUS_LEN else None
         text = ("🎄 Новогодний бонус\n\n"
-                "✅ Сегодняшний уже забран · день {}/{}\n"
-                "{}\n\n").format(
-                    done, BONUS_LEN, bonus_days_line(done))
+                "✅ Сегодняшний уже забран!\n\n"
+                "{}\n\n").format(bonus_days_line(done))
+        tl = bonus_time_left(now)
         if nxt is None and done >= BONUS_LEN:
-            text += ("🏁 Все пять дней пройдены!\n"
-                     "Завтра серия начнётся заново: +${}.").format(
-                         dotted(BONUS_DAYS[0]))
+            text += ("⏳ Следующий через {}\n"
+                     "🏁 Все пять дней пройдены!\n"
+                     "Завтра серия начнётся заново: +${}.\n"
+                     "Бонус будет доступен в 12:00 по МСК (через {}).").format(
+                         tl, dotted(BONUS_DAYS[0]), tl)
         elif nxt is None:
-            text += ("🎁 Завтра — обычный кейс.\n"
-                     "Это последний день серии.")
+            text += ("⏳ Следующий через {}\n"
+                     "🎁 Завтра: обычный кейс.\n"
+                     "Бонус будет доступен в 12:00 по МСК (через {}).").format(tl, tl)
         else:
-            text += "⏳ Следующий — завтра в 12:00 по МСК.\n🎁 Завтра: +${}.".format(
-                dotted(nxt))
+            text += ("⏳ Следующий через {}\n"
+                     "🎁 Завтра: +${}.\n"
+                     "Бонус будет доступен в 12:00 по МСК (через {}).").format(
+                         tl, dotted(nxt), tl)
         return False, text, done
 
     if now.hour < BONUS_HOUR:
@@ -3416,31 +3421,16 @@ def apply_bonus(uid, now=None):
 
     if is_case:
         caption = ("🎄 Новогодний бонус получен\n\n"
-                   "🎁 +1 обычный кейс\n"
-                   "Твой баланс ${}").format(dotted(balances[uid]))
+                   "🎁 +1 обычный кейс")
     else:
-        caption = ("🎄 Новогодний бонус получен\n\n+${}\nТвой баланс ${}".format(
-            dotted(amount), dotted(balances[uid])))
+        caption = ("🎄 Новогодний бонус получен\n\n+${}").format(dotted(amount))
     if snow_gain:
         caption += "\n❄️ +{} снежинок".format(snow_gain)
-
-    if is_case:
-        caption += ("\n\nДень {}/{} — тебе выпал обычный кейс! "
-                    "Открой его командой /case. "
-                    "Завтра серия начинается заново: +${}.").format(
-                        day, BONUS_LEN, dotted(BONUS_DAYS[0]))
-    else:
-        nxt = bonus_day_reward(day + 1)
-        nxt_snow = BONUS_SNOW[day] if day < BONUS_LEN else 0
-        if nxt is None:
-            caption += "\n\nДень {}/{}. Завтра — обычный кейс!".format(day, BONUS_LEN)
-        else:
-            extra = " и {} снежинок".format(nxt_snow) if nxt_snow else ""
-            caption += ("\n\nДень {}/{}. Завтра: +${}{}. "
-                        "Пропустишь день — серия сбросится.").format(
-                            day, BONUS_LEN, dotted(nxt), extra)
+    caption += ("\n\n{}\n"
+                "Бонус будет доступен в 12:00 по МСК (через {}).").format(
+                    bonus_days_line(day), bonus_time_left(now))
     if missed:
-        caption += missed
+        caption += "\n\n" + missed
 
     return True, caption, day
 
