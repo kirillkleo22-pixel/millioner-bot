@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war909"
+BUILD = "2026-12-05 war910"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28209,7 +28209,7 @@ WAR_KEEP_COMMANDS = {"wtest", "тестбой", "cancel", "bak", "бэкап", "
 
 
 def _war_leave_on_commands(updates):
-    """Если игрок в бою пишет /m или другую команду — бой заканчивается."""
+    """Бой покидается только командой в личке; в чатах команды не мешают."""
     for update in updates:
         msg = getattr(update, "message", None)
         if msg is None:
@@ -28219,6 +28219,10 @@ def _war_leave_on_commands(updates):
             continue
         cmd = text.split()[0].lstrip("/").split("@")[0].lower()
         if cmd in WAR_KEEP_COMMANDS:
+            continue
+        chat = getattr(msg, "chat", None)
+        ctype = getattr(chat, "type", "") if chat is not None else ""
+        if ctype != "private":
             continue
         user = getattr(msg, "from_user", None)
         uid = getattr(user, "id", None)
