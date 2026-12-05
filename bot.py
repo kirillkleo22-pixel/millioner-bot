@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war894"
+BUILD = "2026-12-05 war895"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5285,8 +5285,14 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
                     type(err).__name__, err), flush=True)
         time.sleep(0.7)
         left = case_count(uid, kind)
-        card = case_drop_card(kind, reward_text,
-                              icon_key="snow" if "снежин" in reward_text else "money",
+        if "снежин" in reward_text:
+            drop_icon = "snow"
+        elif "кейс" in reward_text:
+            drop_icon = "gift"
+        else:
+            drop_icon = "money"
+        card = case_drop_card(kind, reward_text.replace("🎅 ", ""),
+                              icon_key=drop_icon,
                               icon_bytes=icon_bytes, left=left)
         caption = "Тебе выпало «{}», глянь".format(reward_text)
         if card is not None:
@@ -16808,7 +16814,8 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_WIPE))
     keyboard.row(types.KeyboardButton(ADM_GIVESKIN),
                  types.KeyboardButton(ADM_DELSKIN))
-    keyboard.row(types.KeyboardButton(ADM_VIP))
+    keyboard.row(types.KeyboardButton(ADM_CASES),
+                 types.KeyboardButton(ADM_VIP))
     keyboard.row(types.KeyboardButton(ADM_BROADCAST),
                  types.KeyboardButton(ADM_DM))
     keyboard.row(types.KeyboardButton(ADM_BAN),
@@ -17091,19 +17098,21 @@ def on_adm_vip(message):
 def adm_cases_text(uid):
     uid = int(uid)
     return ("🎁 <b>Кейсы</b>\n\n"
-            "У тебя сейчас: обыч. <b>{}</b> · нг <b>{}</b>\n\n"
-            "Жми, сколько выдать себе:").format(
+            "Игрок: {}\n"
+            "У него сейчас: обыч. <b>{}</b> · нг <b>{}</b>\n\n"
+            "Жми, сколько выдать:").format(
+                name_soft_link(uid),
                 case_count(uid, "usual"), case_count(uid, "snow"))
 
 
-def adm_cases_markup():
+def adm_cases_markup(owner, target):
     keyboard = types.InlineKeyboardMarkup()
     keyboard.row(
-        types.InlineKeyboardButton("обычный +1", callback_data="caseadm:usual:1"),
-        types.InlineKeyboardButton("обычный +5", callback_data="caseadm:usual:5"))
+        types.InlineKeyboardButton("обычный +1", callback_data="caseadm:{}:{}:usual:1".format(owner, target)),
+        types.InlineKeyboardButton("обычный +5", callback_data="caseadm:{}:{}:usual:5".format(owner, target)))
     keyboard.row(
-        types.InlineKeyboardButton("нг +1", callback_data="caseadm:snow:1"),
-        types.InlineKeyboardButton("нг +5", callback_data="caseadm:snow:5"))
+        types.InlineKeyboardButton("нг +1", callback_data="caseadm:{}:{}:snow:1".format(owner, target)),
+        types.InlineKeyboardButton("нг +5", callback_data="caseadm:{}:{}:snow:5".format(owner, target)))
     return keyboard
 
 
@@ -17112,9 +17121,7 @@ def adm_cases_markup():
                     and (m.text or "").strip() == ADM_CASES)
 def on_adm_cases(message):
     uid = message.from_user.id
-    adm_step[uid] = "panel"
-    bot.send_message(message.chat.id, adm_cases_text(uid),
-                     reply_markup=adm_cases_markup(), parse_mode="HTML")
+    adm_ask_target(message.chat.id, uid, "cases")
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("caseadm:"))
@@ -17124,20 +17131,42 @@ def on_adm_cases_cb(call):
         bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
         return
     parts = (call.data or "").split(":")
-    kind = parts[1] if len(parts) > 1 else ""
-    amount = 1
-    if len(parts) > 2 and parts[2].isdigit():
-        amount = max(1, min(99, int(parts[2])))
+    owner = uid
+    target = uid
+    if len(parts) >= 5:
+        try:
+            owner = int(parts[1])
+            target = int(parts[2])
+        except Exception:
+            bot.answer_callback_query(call.id, "Кнопка устарела")
+            return
+        kind = parts[3]
+        amount = parts[4]
+    else:
+        kind = parts[1] if len(parts) > 1 else ""
+        amount = parts[2] if len(parts) > 2 else "1"
+    if owner != uid:
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    amount = max(1, min(99, int(amount))) if str(amount).isdigit() else 1
     if kind not in CASE_KINDS:
         bot.answer_callback_query(call.id)
         return
-    case_add(uid, kind, amount)
-    bot.answer_callback_query(call.id, "✅ +{} {}".format(amount, CASE_KINDS[kind]))
+    if target not in names:
+        bot.answer_callback_query(call.id, "Игрок не найден", show_alert=True)
+        return
+    case_add(target, kind, amount)
+    bot.answer_callback_query(call.id, "✅ {} × {}".format(CASE_KINDS[kind], amount))
     try:
-        bot.edit_message_text(adm_cases_text(uid),
+        bot.send_message(target, "🎁 Тебе выдали {} × {}.".format(
+            CASE_KINDS[kind], amount), reply_markup=main_keyboard(target))
+    except Exception:
+        pass
+    try:
+        bot.edit_message_text(adm_cases_text(target),
                               chat_id=call.message.chat.id,
                               message_id=call.message.message_id,
-                              reply_markup=adm_cases_markup(),
+                              reply_markup=adm_cases_markup(owner, target),
                               parse_mode="HTML")
     except Exception as err:
         print("ADM CASES EDIT FAIL: {}: {}".format(
@@ -17962,6 +17991,13 @@ def on_adm_target(message):
         return
 
     adm_target[uid] = target
+
+    if action == "cases":
+        adm_step[uid] = "panel"
+        bot.send_message(message.chat.id, adm_cases_text(target),
+                         reply_markup=adm_cases_markup(uid, target),
+                         parse_mode="HTML")
+        return
 
     if action == "give":
         if int(target) in banned:
