@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war903"
+BUILD = "2026-12-05 war904"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5331,6 +5331,30 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
             mid = int(getattr(sent, "message_id", 0) or 0)
             if not mid:
                 return False
+        left = case_count(uid, kind)
+        card_box = {}
+
+        def _make_drop_card():
+            try:
+                if "снежин" in reward_text:
+                    drop_icon = "snow"
+                elif "облом" in reward_text:
+                    drop_icon = "frag"
+                elif "кейс" in reward_text or "VIP" in reward_text:
+                    drop_icon = "gift"
+                else:
+                    drop_icon = "money"
+                card_box["card"] = case_drop_card(
+                    kind, reward_text.replace("🎅 ", ""),
+                    icon_key=drop_icon, icon_bytes=icon_bytes,
+                    left=left)
+            except Exception as err:
+                print("CASE CARD THREAD FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+
+        card_maker = threading.Thread(target=_make_drop_card,
+                                      daemon=True)
+        card_maker.start()
         for index in range(1, min(5, len(frames))):
             time.sleep(0.7)
             try:
@@ -5343,29 +5367,33 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
                 print("CASE FRAME FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
         time.sleep(0.7)
-        left = case_count(uid, kind)
-        if "снежин" in reward_text:
-            drop_icon = "snow"
-        elif "облом" in reward_text:
-            drop_icon = "frag"
-        elif "кейс" in reward_text or "VIP" in reward_text:
-            drop_icon = "gift"
-        else:
-            drop_icon = "money"
-        card = case_drop_card(kind, reward_text.replace("🎅 ", ""),
-                              icon_key=drop_icon,
-                              icon_bytes=icon_bytes, left=left)
+        try:
+            card_maker.join(timeout=5)
+        except Exception:
+            pass
+        card = card_box.get("card")
         caption = "{}, тебе выпало\n{}".format(
             name_link_quiet(uid), reward_text)
         if card is not None:
+            for attempt in range(2):
+                try:
+                    card.seek(0)
+                    bot.edit_message_media(
+                        media=types.InputMediaPhoto(card, caption=caption,
+                                                    parse_mode="HTML"),
+                        chat_id=chat_id, message_id=mid)
+                    return True
+                except Exception as err:
+                    print("CASE DROP FAIL {}: {}: {}".format(
+                        attempt, type(err).__name__, err), flush=True)
+                    time.sleep(0.6)
             try:
-                bot.edit_message_media(
-                    media=types.InputMediaPhoto(card, caption=caption,
-                                                parse_mode="HTML"),
-                    chat_id=chat_id, message_id=mid)
+                card.seek(0)
+                bot.send_photo(chat_id, card, caption=caption,
+                               parse_mode="HTML")
                 return True
             except Exception as err:
-                print("CASE DROP FAIL: {}: {}".format(
+                print("CASE DROP SEND FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
         try:
             bot.edit_message_caption(caption="{}".format(caption),
