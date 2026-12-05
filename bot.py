@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war898"
+BUILD = "2026-12-05 war899"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21129,13 +21129,16 @@ def trade_markup(trade, viewer):
         snow = int(trade.get(side_key + "_snow") or 0)
         cu = int(trade.get(side_key + "_cusual") or 0)
         cs = int(trade.get(side_key + "_csnow") or 0)
-        snow_label = ("❄️ Снежинки ×{} ✅".format(snow) if snow
-                      else "❄️ Снежинки")
-        markup.row(trade_button(snow_label, "trd:snowq:{}".format(tid)))
-        markup.row(trade_button("🎁 обыч. −1", "trd:bn:{}:cusual:-1".format(tid)),
-                   trade_button("🎁 обыч. +1 · {}".format(cu), "trd:bn:{}:cusual:1".format(tid)))
-        markup.row(trade_button("🎁 нг −1", "trd:bn:{}:csnow:-1".format(tid)),
-                   trade_button("🎁 нг +1 · {}".format(cs), "trd:bn:{}:csnow:1".format(tid)))
+        if snow or snow_get(viewer) > 0:
+            snow_label = ("❄️ Снежинки ×{} ✅".format(snow) if snow
+                          else "❄️ Снежинки")
+            markup.row(trade_button(snow_label, "trd:snowq:{}".format(tid)))
+        if cu or case_count(viewer, "usual") > 0:
+            markup.row(trade_button("🎁 обыч. −1", "trd:bn:{}:cusual:-1".format(tid)),
+                       trade_button("🎁 обыч. +1 · {}".format(cu), "trd:bn:{}:cusual:1".format(tid)))
+        if cs or case_count(viewer, "snow") > 0:
+            markup.row(trade_button("🎁 нг −1", "trd:bn:{}:csnow:-1".format(tid)),
+                       trade_button("🎁 нг +1 · {}".format(cs), "trd:bn:{}:csnow:1".format(tid)))
         markup.row(trade_button("⬅️ Назад", "trd:men:{}".format(tid)))
         return markup
 
@@ -21166,7 +21169,12 @@ def trade_markup(trade, viewer):
                 text_part += " +{}".format(left)
             pet_label = "\U0001f43e {} \u2705".format(text_part)
     markup.row(trade_button(pet_label, "trd:petv:{}".format(tid)))
-    markup.row(trade_button("❄️ Снежинки и кейсы", "trd:bnv:{}".format(tid)))
+    if (snow_get(viewer) > 0 or case_count(viewer, "usual") > 0
+            or case_count(viewer, "snow") > 0
+            or int(trade.get(side_key + "_snow") or 0)
+            or int(trade.get(side_key + "_cusual") or 0)
+            or int(trade.get(side_key + "_csnow") or 0)):
+        markup.row(trade_button("❄️ Снежинки и кейсы", "trd:bnv:{}".format(tid)))
     my_house = house_owned.get(viewer)
     if my_house:
         house_obj = house_by_code(my_house)
