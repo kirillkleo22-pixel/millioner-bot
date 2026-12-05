@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war914"
+BUILD = "2026-12-05 war915"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26794,9 +26794,10 @@ def number_info_text():
             "💡 Примеры:\n"
             "число 1мк 10 — число будет от 3 до 10\n"
             "число 25мк 1000 — число будет от 3 до 1000 (по умолчанию)\n\n"
-            "🎲 Можно загадать сколько угодно чисел одновременно — первый, "
-            "кто напишет загаданное число прямо в чат, заберёт приз этой "
-            "конкретной игры. Если за 1ч игру никто не угадает, она сгорает — "
+            "🎲 Можно загадать сколько угодно чисел одновременно.\n\n"
+            "— первый, кто напишет загаданное число прямо в чат, заберёт приз "
+            "этой конкретной игры.\n\n"
+            "Если за 1ч игру никто не угадает, она сгорает — "
             "деньги никому не возвращаются.")
 
 
@@ -26823,15 +26824,16 @@ def number_games_text(chat_id):
         if not int(game.get("prize", 0) or 0):
             continue
         number += 1
-        lines.append("{}. диапазон {}-{} · приз ${} · загадал {}".format(
-            number, game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
+        lines.append("диапазон {}-{} · приз ${} · загадал {}".format(
+            game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
             dotted(game.get("prize", 0)),
             name_soft_link(game["creator"])))
     if number == 0:
         return number_info_text()
     lines.append("")
-    lines.append("Пиши число прямо в чат — угадаешь любое из них, "
-                 "заберёшь его приз 💸")
+    lines.append("Пиши число прямо в чат")
+    lines.append("")
+    lines.append("— угадаешь любое из них, заберёшь его приз 💸")
     return "\n".join(lines)
 
 
@@ -26839,7 +26841,7 @@ def number_created_text(game):
     return ("🔢 Игрок загадал число от {} до {}!\n\n"
             "💰 Приз — ${}\n\n"
             "Пиши число прямо в чат — кто угадает первым, тот и заберёт "
-            "весь приз 💸\n"
+            "весь приз 💸\n\n"
             "⏰ Если за 1ч никто не угадает, игра сгорает — деньги никому "
             "не возвращаются".format(game["low"], game["high"],
                                      dotted(game["prize"])))
