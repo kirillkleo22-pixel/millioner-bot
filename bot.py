@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war900"
+BUILD = "2026-12-05 war901"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5418,14 +5418,16 @@ INV_WORDS = ("инв", "инвентарь", "inv", "inventory")
 
 def inv_text(uid):
     uid = int(uid)
-    return "\n".join([
-        "{}, твой инвентарь:".format(name_link(uid)),
-        "",
-        "❄️ снежинки: {}".format(dotted(snow_get(uid))),
-        "🧩 обломки кейса: {}/{}".format(frag_get(uid), FRAG_PER_CASE),
-        "🎁 кейсы: обыч. {} · нг {}".format(
-            case_count(uid, "usual"), case_count(uid, "snow")),
-    ])
+    lines = ["{}, твой инвентарь:".format(name_link(uid)), ""]
+    snow = snow_get(uid)
+    frag = frag_get(uid)
+    if snow:
+        lines.append("❄️ снежинки: {}".format(dotted(snow)))
+    if frag:
+        lines.append("🧩 обломки кейса: {}/{}".format(frag, FRAG_PER_CASE))
+    if not snow and not frag:
+        lines.append("пусто")
+    return "\n".join(lines)
 
 
 def inv_markup(uid):
@@ -5439,9 +5441,7 @@ def inv_markup(uid):
         markup.row(types.InlineKeyboardButton(
             "🎁 Кейс за {} 🧩".format(FRAG_PER_CASE),
             callback_data="inv:craft:frag"))
-    markup.row(types.InlineKeyboardButton(
-        "🎁 Открыть кейсы", callback_data="inv:cases"))
-    return markup
+    return markup if markup.keyboard else None
 
 
 def inv_show(message):
