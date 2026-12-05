@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war893"
+BUILD = "2026-12-05 war894"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3354,7 +3354,7 @@ def apply_bonus(uid, now=None):
 
     if is_case:
         caption += ("\n\nДень {}/{} — тебе выпал обычный кейс! "
-                    "Открой его в «🎁 Кейсы». "
+                    "Открой его командой /case. "
                     "Завтра серия начинается заново: +${}.").format(
                         day, BONUS_LEN, dotted(BONUS_DAYS[0]))
     else:
@@ -16808,8 +16808,7 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_WIPE))
     keyboard.row(types.KeyboardButton(ADM_GIVESKIN),
                  types.KeyboardButton(ADM_DELSKIN))
-    keyboard.row(types.KeyboardButton(ADM_CASES),
-                 types.KeyboardButton(ADM_VIP))
+    keyboard.row(types.KeyboardButton(ADM_VIP))
     keyboard.row(types.KeyboardButton(ADM_BROADCAST),
                  types.KeyboardButton(ADM_DM))
     keyboard.row(types.KeyboardButton(ADM_BAN),
