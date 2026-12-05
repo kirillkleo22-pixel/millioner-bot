@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war901"
+BUILD = "2026-12-05 war902"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5238,6 +5238,15 @@ def case_give_dmor(uid):
     return "🎅 Скин «дед мороз» (+1 слот)"
 
 
+def ru_count(n, one, few, many):
+    n = abs(int(n))
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
 def case_open(uid, kind):
     """Открывает кейс. Возвращает (текст награды, картинка или None)."""
     uid = int(uid)
@@ -5250,11 +5259,14 @@ def case_open(uid, kind):
         elif roll < 0.96:
             amount = random.randint(1, 5)
             snow_add(uid, amount)
-            return "{} снежинок".format(amount), None
+            return "{} {}".format(amount, ru_count(amount, "снежинка", "снежинки",
+                                              "снежинок")), None
         elif roll < 0.98:
             amount = random.randint(1, 5)
             frag_add(uid, amount)
-            return "{} обломков кейса".format(amount), None
+            return "{} {}".format(amount, ru_count(amount, "обломок кейса",
+                                              "обломка кейса",
+                                              "обломков кейса")), None
         else:
             case_add(uid, "snow", 1)
             return "новогодний кейс", None
@@ -5271,7 +5283,8 @@ def case_open(uid, kind):
     elif roll < 0.51:
         amount = random.randint(2, 12)
         snow_add(uid, amount)
-        return "{} снежинок".format(amount), None
+        return "{} {}".format(amount, ru_count(amount, "снежинка", "снежинки",
+                                              "снежинок")), None
     else:
         value = random.randint(20 * 10 ** 9, 60 * 10 ** 9)
     balances[uid] = int(balances.get(uid, 0)) + value
@@ -5333,7 +5346,8 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
         card = case_drop_card(kind, reward_text.replace("🎅 ", ""),
                               icon_key=drop_icon,
                               icon_bytes=icon_bytes, left=left)
-        caption = "Тебе выпало «{}», глянь".format(reward_text)
+        caption = "{}, тебе выпало\n{}".format(
+            name_link_quiet(uid), reward_text)
         if card is not None:
             try:
                 bot.edit_message_media(
