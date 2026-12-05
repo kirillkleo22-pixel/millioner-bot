@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war912"
+BUILD = "2026-12-05 war913"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8561,7 +8561,32 @@ def on_gang_button(message):
         return
 
 
+def war_fighter_battle_block(battle, gid):
+    atk = battle.get("attacker")
+    dfn = battle.get("defender")
+    atk_name = (gangs.get(atk) or {}).get("name", "-")
+    dfn_name = (gangs.get(dfn) or {}).get("name", "-")
+    pairs = [ln.strip() for ln in war_pairs_text(battle)]
+    scores = battle.get("scores") or {}
+    lines = ["\u2694\ufe0f <b>\u0431\u043e\u0439</b>",
+             "\u00ab{}\u00bb \u043f\u0440\u043e\u0442\u0438\u0432 \u00ab{}\u00bb".format(
+                 atk_name, dfn_name),
+             ""]
+    lines.extend(pairs)
+    if pairs:
+        lines.append("")
+    lines.append("\u0421\u0427\u0401\u0422: {}:{}".format(
+        int(scores.get(atk, 0)), int(scores.get(dfn, 0))))
+    return lines
+
+
 def gang_territories_text(gid=None, uid=None):
+    if gid:
+        fight = war_active(gid)
+        if fight and fight.get("state") == "duel":
+            lines = ["\U0001f5fa <b>Территории</b>", ""]
+            lines.extend(war_fighter_battle_block(fight, gid))
+            return "\n".join(lines)
     now = war_now()
     lines = ["\U0001f5fa <b>Территории</b>", "",
              "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:{:02d}.".format(
@@ -12698,6 +12723,8 @@ def city_route_key(from_city, to_city):
 
 CITY_RIDE_MIN = 30
 CITY_RIDE_MAX = 78
+CAR_RIDE_SEC_MIN = 20
+CAR_RIDE_SEC_MAX = 40
 
 
 def city_ride_clamp(seconds):
@@ -12756,12 +12783,15 @@ def city_own_car_seconds(uid, target):
     car = CAR_BY_KEY.get(str(car_key)) if car_key else None
     if not car:
         return None
-    try:
-        base = int(city_ride_seconds(city_of.get(int(uid), CITY_DEFAULT), target))
-    except Exception:
-        base = 120
-    speed = max(40, int(car.get("speed", 60) or 60))
-    return city_ride_clamp(int(base * 60 / speed))
+    return random.randint(CAR_RIDE_SEC_MIN, CAR_RIDE_SEC_MAX)
+
+
+def city_car_caption(car, target, travel_text):
+    return ("\U0001f697 <b>{}</b> \u00b7 {} \u043a\u043c/\u0447\n\n"
+            "\u0415\u0434\u0435\u0448\u044c \u043d\u0430 \u0441\u0432\u043e\u0435\u0439 \u043c\u0430\u0448\u0438\u043d\u0435 \u0432 \u00ab{}\u00bb.\n"
+            "\u0412 \u043f\u0443\u0442\u0438 \u043f\u0440\u0438\u043c\u0435\u0440\u043d\u043e {}.".format(
+                html.escape(str(car["name"])), car["speed"],
+                html.escape(str(CITIES[target]["name"])), travel_text))
 
 
 def city_start_drive(chat_id, uid, target):
@@ -12788,11 +12818,7 @@ def city_start_drive(chat_id, uid, target):
                             "told": False, "car": True}
         save_data()
     travel_text = city_hours_text(ride)
-    caption = ("\U0001f697 <b>{}</b> \u00b7 {} \u043a\u043c/\u0447\n\n"
-               "\u0415\u0434\u0435\u0448\u044c \u043d\u0430 \u0441\u0432\u043e\u0435\u0439 \u043c\u0430\u0448\u0438\u043d\u0435 \u0432 \u00ab{}\u00bb.\n"
-               "\u0412 \u043f\u0443\u0442\u0438 \u043f\u0440\u0438\u043c\u0435\u0440\u043d\u043e {} \u043c\u0438\u043d.".format(
-                   html.escape(str(car["name"])), car["speed"],
-                   html.escape(str(CITIES[target]["name"])), travel_text))
+    caption = city_car_caption(car, target, travel_text)
     photo = car_photo(car_key)
     if photo is not None:
         try:
@@ -14278,6 +14304,25 @@ def on_city_refresh(message):
                      reply_markup=city_back_keyboard())
         return
     left = int(order.get("ready_at", 0)) - int(time.time())
+    if left > 0 and not order.get("car"):
+        bot.reply_to(message, "\u23f3 \u0415\u0449\u0451 <b>{}</b>.".format(
+            city_minutes_text(left)), reply_markup=city_refresh_keyboard(),
+            parse_mode="HTML")
+        return
+    if order.get("car"):
+        car_key = my_car.get(uid)
+        car = CAR_BY_KEY.get(str(car_key)) if car_key else None
+        travel_text = city_hours_text(left)
+        caption = city_car_caption(car, order.get("to"), travel_text) if car else ""
+        photo = car_photo(car_key)
+        if photo is not None and car:
+            try:
+                bot.send_photo(message.chat.id, photo, caption=caption,
+                               parse_mode="HTML",
+                               reply_markup=city_travel_keyboard())
+                return
+            except Exception:
+                pass
     if left > 0:
         bot.reply_to(message, "\u23f3 \u0415\u0449\u0451 <b>{}</b>.".format(
             city_minutes_text(left)), reply_markup=city_refresh_keyboard(),
