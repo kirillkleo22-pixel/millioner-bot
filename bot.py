@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war890"
+BUILD = "2026-12-05 war891"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19185,7 +19185,7 @@ def on_shop_callback(call):
             resale_kind[uid] = "normal"
             resale_origin[uid] = "clothes"
         shop_screen[uid] = "resale"
-        start_resale(chat_id, uid)
+        start_resale(chat_id, uid, message_id)
         return
 
 
@@ -19529,9 +19529,15 @@ def on_chouse(call):
 
 
 
-def start_resale(chat_id, uid):
-    bot.send_message(chat_id, "\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
-                     reply_markup=shop_return_keyboard())
+def start_resale(chat_id, uid, message_id=None):
+    def _out(text, markup=None):
+        nonlocal message_id
+        res = market_edit(chat_id, message_id, text, markup)
+        if res is not None and getattr(res, "message_id", None):
+            message_id = res.message_id
+
+    _out("\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
+         shop_return_keyboard())
 
     _kind = resale_kind.get(int(uid), "normal")
     _lot_type = {"normal": "normal", "custom": "custom",
@@ -19551,7 +19557,7 @@ def start_resale(chat_id, uid):
             markup.row(types.InlineKeyboardButton(
                 "\u0421\u043d\u044f\u0442\u044c {}".format(item["name"]),
                 callback_data="rsl:take:{}".format(lot["code"])))
-        bot.send_message(chat_id, "\n".join(lines), reply_markup=markup)
+        _out("\n".join(lines), markup)
 
     kind = resale_kind.get(int(uid), "normal")
     kind = {"houses": "house", "pets": "pet"}.get(kind, kind)
@@ -19566,9 +19572,8 @@ def start_resale(chat_id, uid):
                 and "xmas" not in opts and not chouse_lot("xmas")):
             opts.append("xmas")
         if not opts:
-            bot.send_message(chat_id,
-                             "Тебе нечего выставлять.",
-                             reply_markup=shop_back_keyboard())
+            _out("Тебе нечего выставлять.",
+                 shop_back_keyboard())
             return
         shop_step[uid] = "choose"
         markup = types.InlineKeyboardMarkup()
@@ -19579,8 +19584,7 @@ def start_resale(chat_id, uid):
             markup.row(types.InlineKeyboardButton(
                 "\U0001f3e0 {}".format(item["name"]),
                 callback_data="rsl:{}".format(code)))
-        bot.send_message(chat_id, "Выбери что хочешь продать:",
-                         reply_markup=markup)
+        _out("Выбери что хочешь продать:", markup)
         return
     if kind == "custom":
         available = [code for code in owned_skins(uid)
@@ -19600,8 +19604,8 @@ def start_resale(chat_id, uid):
             if is_shop == want_shop:
                 available.append(pet_code)
     if not available:
-        bot.send_message(chat_id, "\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
-                         reply_markup=shop_back_keyboard())
+        _out("\u0422\u0435\u0431\u0435 \u043d\u0435\u0447\u0435\u0433\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u044f\u0442\u044c.",
+             shop_back_keyboard())
         return
 
     shop_step[uid] = "choose"
@@ -19613,7 +19617,7 @@ def start_resale(chat_id, uid):
         markup.row(types.InlineKeyboardButton(
             "{} {}".format(item["emoji"], item["name"]),
             callback_data="rsl:{}".format(code)))
-    bot.send_message(chat_id, "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", reply_markup=markup)
+    _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", markup)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("rsl:"))
@@ -20025,17 +20029,15 @@ def market_edit(chat_id, message_id, text, markup, photo=None):
             except Exception:
                 pass
             try:
-                bot.edit_message_media(
+                return bot.edit_message_media(
                     types.InputMediaPhoto(photo, caption=text, parse_mode="HTML"),
                     chat_id=chat_id, message_id=message_id, reply_markup=markup)
-                return
             except Exception:
                 pass
         else:
             try:
-                bot.edit_message_text(text, chat_id, message_id,
-                                      reply_markup=markup, parse_mode="HTML")
-                return
+                return bot.edit_message_text(text, chat_id, message_id,
+                                             reply_markup=markup, parse_mode="HTML")
             except Exception:
                 pass
         try:
@@ -20048,12 +20050,11 @@ def market_edit(chat_id, message_id, text, markup, photo=None):
         except Exception:
             pass
         try:
-            bot.send_photo(chat_id, photo, caption=text, reply_markup=markup,
-                           parse_mode="HTML")
-            return
+            return bot.send_photo(chat_id, photo, caption=text, reply_markup=markup,
+                                  parse_mode="HTML")
         except Exception:
             pass
-    bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
+    return bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
 
 
 def resale_list_text(page, kind="normal", uid=None):
@@ -20177,7 +20178,10 @@ def resale_search(query):
     return sorted(found, key=lambda lot: (lot["price"], lot["id"]))
 
 
-def send_resale_search(chat_id, query):
+resale_search_msg = {}
+
+
+def send_resale_search(chat_id, query, prompt=None):
     lots = resale_search(query)
     lines = ["\U0001f50d \u041f\u043e\u0438\u0441\u043a: \u00ab{}\u00bb".format(query), ""]
     markup = types.InlineKeyboardMarkup()
@@ -20196,7 +20200,10 @@ def send_resale_search(chat_id, query):
                                           callback_data="rsb:search"))
     markup.row(types.InlineKeyboardButton("\u267b\ufe0f \u0412\u0435\u0441\u044c \u0440\u044b\u043d\u043e\u043a",
                                           callback_data="rsb:page:0"))
-    bot.send_message(chat_id, "\n".join(lines), reply_markup=markup)
+    if prompt:
+        market_edit(prompt[0], prompt[1], "\n".join(lines), markup)
+    else:
+        bot.send_message(chat_id, "\n".join(lines), reply_markup=markup)
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in names
@@ -20209,7 +20216,12 @@ def on_resale_search(message):
                          reply_markup=shop_back_keyboard())
         return
     shop_step.pop(uid, None)
-    send_resale_search(message.chat.id, query)
+    prompt = resale_search_msg.pop(uid, None)
+    send_resale_search(message.chat.id, query, prompt)
+    try:
+        bot.delete_message(message.chat.id, message.message_id)
+    except Exception:
+        pass
 
 
 def resale_view_text(lot):
@@ -20330,11 +20342,12 @@ def on_resale_buy(call):
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
         shop_step[uid] = "search"
-        bot.send_message(
-            chat_id,
+        res = market_edit(
+            chat_id, message_id,
             "\U0001f50d \u041d\u0430\u043f\u0438\u0448\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0441\u0435\u0442\u0430 \u2014 \u043f\u043e\u043a\u0430\u0436\u0443, \u0447\u0442\u043e \u0435\u0441\u0442\u044c \u043d\u0430 \u0440\u044b\u043d\u043a\u0435.\n"
             "\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: \u0441\u0435\u0442 \u0432\u043e\u0440\u0430",
-            reply_markup=shop_back_keyboard())
+            shop_back_keyboard())
+        resale_search_msg[uid] = (chat_id, getattr(res, "message_id", message_id))
         return
 
     if action == "mylots":
