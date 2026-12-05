@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war902"
+BUILD = "2026-12-05 war903"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5277,10 +5277,19 @@ def case_open(uid, kind):
         icon = base64.b64decode(data) if data else None
         return case_give_dmor(uid), icon
     if roll < 0.06:
+        vip_grant(uid, 1)
+        return "VIP на 1 день", None
+    if roll < 0.08:
+        vip_grant(uid, 5)
+        return "VIP на 5 дней", None
+    if roll < 0.085:
+        vip_grant(uid, 30)
+        return "VIP на 30 дней", None
+    if roll < 0.135:
         value = random.randint(100 * 10 ** 9, 250 * 10 ** 9)
-    elif roll < 0.21:
+    elif roll < 0.285:
         value = random.randint(50 * 10 ** 9, 150 * 10 ** 9)
-    elif roll < 0.51:
+    elif roll < 0.585:
         amount = random.randint(2, 12)
         snow_add(uid, amount)
         return "{} {}".format(amount, ru_count(amount, "снежинка", "снежинки",
@@ -5339,7 +5348,7 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
             drop_icon = "snow"
         elif "облом" in reward_text:
             drop_icon = "frag"
-        elif "кейс" in reward_text:
+        elif "кейс" in reward_text or "VIP" in reward_text:
             drop_icon = "gift"
         else:
             drop_icon = "money"
@@ -5436,9 +5445,9 @@ def inv_text(uid):
     snow = snow_get(uid)
     frag = frag_get(uid)
     if snow:
-        lines.append("❄️ снежинки: {}".format(dotted(snow)))
+        lines.append("❄️ снежинки: {} шт.".format(dotted(snow)))
     if frag:
-        lines.append("🧩 обломки кейса: {}/{}".format(frag, FRAG_PER_CASE))
+        lines.append("🧩 обломки: {}/{} шт.".format(frag, FRAG_PER_CASE))
     if not snow and not frag:
         lines.append("пусто")
     return "\n".join(lines)
@@ -5449,7 +5458,7 @@ def inv_markup(uid):
     markup = types.InlineKeyboardMarkup()
     if snow_get(uid) >= CASE_SNOW_PRICE:
         markup.row(types.InlineKeyboardButton(
-            "🎁 Кейс за {} ❄️".format(CASE_SNOW_PRICE),
+            "🎁 НГ-кейс за {} ❄️".format(CASE_SNOW_PRICE),
             callback_data="inv:craft:snow"))
     if frag_get(uid) >= FRAG_PER_CASE:
         markup.row(types.InlineKeyboardButton(
@@ -5494,9 +5503,9 @@ def on_inv_cb(call):
             bot.answer_callback_query(call.id, "Мало снежинок", show_alert=True)
             return
         snowflakes[uid] = snow_get(uid) - CASE_SNOW_PRICE
-        case_add(uid, "usual", 1)
+        case_add(uid, "snow", 1)
         save_data()
-        bot.answer_callback_query(call.id, "🎁 Собрал обычный кейс")
+        bot.answer_callback_query(call.id, "🎁 Собрал новогодний кейс")
     elif action == "craft:frag":
         if not frag_take(uid, FRAG_PER_CASE):
             bot.answer_callback_query(call.id, "Мало обломков", show_alert=True)
