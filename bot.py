@@ -728,6 +728,8 @@ ROULETTE_PRIZES = [
     ("VIP на 1 день", 1, "vip", 1),
     ("джекпот", 1, "jackpot", 0),
 ]
+ROULETTE_TOP_PAGE = 10
+ROULETTE_TOP_MAX = 50
 
 CASE_SNOW_PRICE = 25
 SNOW_PER_DAMAGE = 1000
@@ -2136,7 +2138,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war917"
+BUILD = "2026-12-06 war918"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5711,8 +5713,14 @@ def on_roul_callback(call):
         bot.answer_callback_query(call.id, "Сначала напиши имя в личку боту")
         return
     if action == "top":
+        page = 1
+        if len(parts) > 2 and parts[2] == "none":
+            bot.answer_callback_query(call.id)
+            return
+        if len(parts) > 3 and parts[2] == "page" and parts[3].isdigit():
+            page = int(parts[3])
         bot.answer_callback_query(call.id)
-        bot.send_message(chat_id, roul_top_text(), parse_mode="HTML")
+        send_roul_top(chat_id, message_id, page)
         return
     if action == "menu":
         bot.answer_callback_query(call.id)
@@ -5883,7 +5891,15 @@ def roul_spin(uid, paid=False):
     return (text, icon), None, jackpot_won
 
 
-def roul_top_text():
+def roul_top_pages():
+    score = roulette.get("score") or {}
+    n = len(score)
+    pages = (n + ROULETTE_TOP_PAGE - 1) // ROULETTE_TOP_PAGE
+    return max(1, min(pages, ROULETTE_TOP_MAX // ROULETTE_TOP_PAGE))
+
+
+def roul_top_text(page=1):
+    page = max(1, min(int(page), roul_top_pages()))
     score = roulette.get("score") or {}
     rows = []
     for k, v in score.items():
@@ -5895,10 +5911,47 @@ def roul_top_text():
     lines = ["🏆 Топ выигрышей на колесе", ""]
     if not rows:
         lines.append("Пока никто не крутил.")
-    for i, (uid, value) in enumerate(rows[:10], 1):
+    start = (page - 1) * ROULETTE_TOP_PAGE
+    for i, (uid, value) in enumerate(
+            rows[start:start + ROULETTE_TOP_PAGE], start + 1):
         lines.append("{}. {} — <b>{}</b>".format(
             i, name_link(uid), roul_mk(value)))
     return "\n".join(lines)
+
+
+def roul_top_markup(page=1):
+    kb = types.InlineKeyboardMarkup()
+    max_p = roul_top_pages()
+    page = max(1, min(int(page), max_p))
+    if max_p > 1:
+        left = ("⬅️", "roul:top:page:{}".format(page - 1)) \
+            if page > 1 else ("⬅️", "roul:top:none")
+        right = ("➡️", "roul:top:page:{}".format(page + 1)) \
+            if page < max_p else ("➡️", "roul:top:none")
+        kb.row(
+            types.InlineKeyboardButton(left[0], callback_data=left[1]),
+            types.InlineKeyboardButton(
+                "{}/{}".format(page, max_p),
+                callback_data="roul:top:none"),
+            types.InlineKeyboardButton(right[0], callback_data=right[1]))
+    kb.row(types.InlineKeyboardButton(
+        "◀️ К колесу", callback_data="roul:menu"))
+    return kb
+
+
+def send_roul_top(chat_id, message_id, page=1):
+    text = roul_top_text(page)
+    markup = roul_top_markup(page)
+    try:
+        bot.edit_message_media(
+            media=types.InputMediaPhoto(
+                io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
+                caption=text, parse_mode="HTML"),
+            chat_id=chat_id, message_id=message_id,
+            reply_markup=markup)
+    except Exception as err:
+        print("ROUL TOP EDIT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
 
 
 def roul_play(chat_id, uid, message_id, text, icon, jackpot):
