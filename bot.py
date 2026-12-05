@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war889"
+BUILD = "2026-12-05 war890"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20016,6 +20016,46 @@ def lot_name(lot):
     return "{} {}".format(skin["emoji"], skin["name"])
 
 
+def market_edit(chat_id, message_id, text, markup, photo=None):
+    """Одна карточка рынка: правим её же, а не шлём новую."""
+    if message_id:
+        if photo is not None:
+            try:
+                photo.seek(0)
+            except Exception:
+                pass
+            try:
+                bot.edit_message_media(
+                    types.InputMediaPhoto(photo, caption=text, parse_mode="HTML"),
+                    chat_id=chat_id, message_id=message_id, reply_markup=markup)
+                return
+            except Exception:
+                pass
+        else:
+            try:
+                bot.edit_message_text(text, chat_id, message_id,
+                                      reply_markup=markup, parse_mode="HTML")
+                return
+            except Exception:
+                pass
+        try:
+            bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
+    if photo is not None:
+        try:
+            photo.seek(0)
+        except Exception:
+            pass
+        try:
+            bot.send_photo(chat_id, photo, caption=text, reply_markup=markup,
+                           parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
+
+
 def resale_list_text(page, kind="normal", uid=None):
     page = max(0, min(page, resale_pages(kind) - 1))
     chunk = resale_sorted(kind)[page * RESALE_PAGE_SIZE:(page + 1) * RESALE_PAGE_SIZE]
@@ -20025,13 +20065,6 @@ def resale_list_text(page, kind="normal", uid=None):
     for index, lot in enumerate(chunk, start=page * RESALE_PAGE_SIZE + 1):
         lines.append("{}. {} \u2014 ${}".format(index, lot_name(lot),
                                           dotted(lot["price"])))
-    if kind == "custom" and uid is not None:
-        mine = [skin_by_code(code) for code in owned_skins(uid) if is_custom_skin(code)]
-        mine = [skin for skin in mine if skin]
-        if mine:
-            lines.append("")
-            lines.append("\u0423 \u0442\u0435\u0431\u044f \u0435\u0441\u0442\u044c: {}".format(
-                ", ".join("{} {}".format(skin["emoji"], skin["name"]) for skin in mine)))
     lines.append("")
     lines.append("\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(page + 1, resale_pages(kind)))
     return "\n".join(lines)
@@ -20307,7 +20340,8 @@ def on_resale_buy(call):
     if action == "mylots":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
-        send_my_lots(chat_id, uid)
+        market_edit(chat_id, message_id, resale_my_text(uid),
+                    resale_my_markup(uid))
         return
 
     if action == "unlot":
@@ -20324,7 +20358,8 @@ def on_resale_buy(call):
         kind, page = resale_view_ctx.get(uid, ("normal", 0))
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
-        send_resale_list(chat_id, page, kind, uid)
+        market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
+                    resale_list_markup(page, kind, uid))
         return
 
     if action == "page":
@@ -20347,7 +20382,8 @@ def on_resale_buy(call):
             bot.edit_message_text(resale_list_text(page, kind, uid), chat_id, message_id,
                                   reply_markup=resale_list_markup(page, kind, uid))
         except Exception:
-            send_resale_list(chat_id, page, kind, uid)
+            market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
+                        resale_list_markup(page, kind, uid))
         return
 
     try:
@@ -20364,17 +20400,8 @@ def on_resale_buy(call):
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "view"
         photo = market_photo(lot["code"]) or set_photo(lot["code"])
-        if photo is not None:
-            try:
-                bot.send_photo(chat_id, photo, caption=resale_view_text(lot),
-                               reply_markup=resale_view_markup(lot, uid),
-                               parse_mode="HTML")
-                return
-            except Exception:
-                pass
-        bot.send_message(chat_id, resale_view_text(lot),
-                         reply_markup=resale_view_markup(lot, uid),
-                         parse_mode="HTML")
+        market_edit(chat_id, message_id, resale_view_text(lot),
+                    resale_view_markup(lot, uid), photo)
         return
 
     if action == "buy":
@@ -20383,7 +20410,9 @@ def on_resale_buy(call):
             return
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "view"
-        send_resale_confirm(chat_id, uid, lot)
+        market_edit(chat_id, message_id, resale_confirm_text(uid, lot),
+                    resale_confirm_markup(lot),
+                    market_photo(lot["code"]) or set_photo(lot["code"]))
         return
 
     if action == "buyok":
