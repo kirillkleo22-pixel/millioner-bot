@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war910"
+BUILD = "2026-12-05 war911"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11188,78 +11188,6 @@ def war_is_bot(uid):
         return int(uid) == TEST_BOT_UID
     except Exception:
         return False
-
-
-def war_test_start(uid):
-    """Тестовый бой: тестовая территория и бот вместо соперника.
-
-    Ничего не отнимает: территория не передаётся, снаряжение не ломается.
-    """
-    uid = int(uid)
-    gang = gang_of_uid(uid)
-    if not gang:
-        return "Сначала вступи в банду."
-    gid = gang_of.get(uid)
-    tid = TEST_TERRITORY["id"]
-    names.setdefault(TEST_BOT_UID, "Тренировочный бот")
-    old = gang_battles.pop(tid, None)
-    if old:
-        for player in old.get("fighters", {}).get(old.get("attacker"), []):
-            if war_is_bot(player):
-                continue
-            try:
-                bot.send_message(
-                    int(player),
-                    "\u267b\ufe0f \u041f\u0440\u043e\u0448\u043b\u044b\u0439 \u0442\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0431\u043e\u0439 \u043e\u0442\u043c\u0435\u043d\u0451\u043d.",
-                    reply_markup=main_keyboard(int(player)))
-            except Exception:
-                continue
-        save_data()
-    if war_active(gid):
-        return "У твоей банды уже идёт бой."
-    battle = {"tid": tid, "attacker": gid, "defender": TEST_BOT_GID,
-              "state": "recruit", "test": True, "owner": uid,
-              "started": war_ts(),
-              "recruit_until": war_ts() + TEST_RECRUIT_SECONDS,
-              "wait_deadline": True,
-              "team_size": 1,
-              "fighters": {gid: [], TEST_BOT_GID: [TEST_BOT_UID]},
-              "scores": {gid: 0, TEST_BOT_GID: 0},
-              "duel": None, "duel_index": 0, "log": [], "duels": []}
-    with war_lock:
-        gang_battles[tid] = battle
-    save_data()
-    text = "\n".join([
-        "⚔️ <b>Тестовый бой</b>",
-        "",
-        "Территория «{}», соперник — тренировочный бот.".format(
-            TEST_TERRITORY["name"]),
-        "Ничего не забирается.",
-        "",
-        "⏱ Сбор бойцов — {} мин. Жми «⚔️ В бой».".format(
-            max(1, TEST_RECRUIT_SECONDS // 60)),
-        "",
-        "Сборка: {}".format(BUILD)])
-    try:
-        bot.send_message(uid, text, parse_mode="HTML",
-                         reply_markup=war_join_markup(tid))
-    except Exception as err:
-        print("WAR TEST RECRUIT FAIL: {}: {}".format(
-            type(err).__name__, err), flush=True)
-    return None
-
-
-@bot.message_handler(commands=['wtest', '\u0442\u0435\u0441\u0442\u0431\u043e\u0439'])
-def cmd_war_test(message):
-    uid = message.from_user.id
-    if in_group(message):
-        bot.reply_to(message, "Тестовый бой запускается в личке бота.")
-        return
-    error = war_test_start(uid)
-    if error:
-        bot.send_message(message.chat.id, error,
-                         reply_markup=main_keyboard(uid))
-        return
 
 
 def war_joined_text(uid, tid):
@@ -28205,7 +28133,7 @@ def remember_users_from_updates(updates):
                     remember_username_pair(rid, runame)
 
 
-WAR_KEEP_COMMANDS = {"wtest", "тестбой", "cancel", "bak", "бэкап", "ver"}
+WAR_KEEP_COMMANDS = {"cancel", "bak", "бэкап", "ver"}
 
 
 def _war_leave_on_commands(updates):
