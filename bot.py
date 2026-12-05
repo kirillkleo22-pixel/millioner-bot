@@ -2138,7 +2138,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war921"
+BUILD = "2026-12-06 war922"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5765,17 +5765,17 @@ def roul_time_text(sec):
     h, rem = divmod(sec, 3600)
     m, s = divmod(rem, 60)
     if h:
-        parts = ["{} {}".format(h, ru_count(h, "час", "часа", "часов"))]
+        parts = ["{} час".format(h)]
         if m:
-            parts.append("{} {}".format(m, ru_count(m, "минута", "минуты", "минут")))
+            parts.append("{} мин".format(m))
         return " ".join(parts)
     parts = []
     if m:
-        parts.append("{} {}".format(m, ru_count(m, "минута", "минуты", "минут")))
+        parts.append("{} мин".format(m))
     if s:
-        parts.append("{} {}".format(s, ru_count(s, "секунда", "секунды", "секунд")))
+        parts.append("{} сек".format(s))
     if not parts:
-        return "0 секунд"
+        return "0 сек"
     return " ".join(parts)
 
 
