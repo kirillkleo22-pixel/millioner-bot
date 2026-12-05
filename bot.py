@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war897"
+BUILD = "2026-12-05 war898"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5441,8 +5441,6 @@ def inv_markup(uid):
             callback_data="inv:craft:frag"))
     markup.row(types.InlineKeyboardButton(
         "🎁 Открыть кейсы", callback_data="inv:cases"))
-    markup.row(types.InlineKeyboardButton(
-        "💰 Выставить на рынок", callback_data="inv:sell"))
     return markup
 
 
@@ -20454,8 +20452,6 @@ def resale_menu_markup():
                                           callback_data="rss:pets"))
     markup.row(types.InlineKeyboardButton("🏠 Кастом дома",
                                           callback_data="rss:houses"))
-    markup.row(types.InlineKeyboardButton("❄️ Снежинки и кейсы",
-                                          callback_data="rss:trade"))
     return markup
 
 
@@ -20896,6 +20892,7 @@ TRADE_OFFER_SECONDS = 300
 trades = {}
 trade_seq = 0
 trade_input = {}
+trade_snow_input = {}
 trade_of = {}
 
 
@@ -21132,8 +21129,9 @@ def trade_markup(trade, viewer):
         snow = int(trade.get(side_key + "_snow") or 0)
         cu = int(trade.get(side_key + "_cusual") or 0)
         cs = int(trade.get(side_key + "_csnow") or 0)
-        markup.row(trade_button("❄️ −10", "trd:bn:{}:snow:-10".format(tid)),
-                   trade_button("❄️ +10 · {}".format(snow), "trd:bn:{}:snow:10".format(tid)))
+        snow_label = ("❄️ Снежинки ×{} ✅".format(snow) if snow
+                      else "❄️ Снежинки")
+        markup.row(trade_button(snow_label, "trd:snowq:{}".format(tid)))
         markup.row(trade_button("🎁 обыч. −1", "trd:bn:{}:cusual:-1".format(tid)),
                    trade_button("🎁 обыч. +1 · {}".format(cu), "trd:bn:{}:cusual:1".format(tid)))
         markup.row(trade_button("🎁 нг −1", "trd:bn:{}:csnow:-1".format(tid)),
@@ -21676,7 +21674,7 @@ def on_trade_callback(call):
 
     if trade["stage"] == "final":
         if action in ("skn", "mon", "hse", "inv", "pg", "men", "petv", "pet",
-                        "pp", "add", "bnv", "bn"):
+                        "pp", "add", "bnv", "bn", "snowq"):
             if trade.get("timer") is not None:
                 try:
                     trade["timer"].cancel()
@@ -21709,6 +21707,22 @@ def on_trade_callback(call):
         trade.setdefault("view", {})[uid] = "pets"
         bot.answer_callback_query(call.id)
         trade_render(trade)
+        return
+
+    if action == "snowq":
+        key = "a" if uid == trade["a"] else "b"
+        if int(trade.get(key + "_snow") or 0) > 0:
+            trade[key + "_snow"] = 0
+            trade["a_ok" if uid == trade["a"] else "b_ok"] = False
+            bot.answer_callback_query(call.id, "Убрал снежинки")
+            trade_render(trade)
+            return
+        trade_snow_input[uid] = tid
+        bot.answer_callback_query(call.id)
+        bot.send_message(
+            call.message.chat.id,
+            "Сколько снежинок передать? Напиши число.\n"
+            "У тебя ❄️ {}.".format(snow_get(uid)))
         return
 
     if action == "bnv":
@@ -21860,6 +21874,44 @@ def on_trade_callback(call):
         else:
             trade_render(trade)
         return
+
+
+@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in trade_snow_input)
+def on_trade_snow_amount(message):
+    uid = message.from_user.id
+    tid = trade_snow_input.pop(uid, None)
+    trade = trades.get(tid)
+    if trade is None:
+        return
+    raw = (message.text or "").strip().replace(" ", "").lower()
+    have = snow_get(uid)
+    if raw in ALL_WORDS:
+        amount = have
+    elif raw.isdigit():
+        amount = int(raw)
+    else:
+        amount = None
+    if amount is None:
+        bot.send_message(message.chat.id, "Напиши число, например 10.")
+        trade_snow_input[uid] = tid
+        return
+    if amount < 1:
+        bot.send_message(message.chat.id, "Нужно хотя бы 1 снежинку.")
+        trade_snow_input[uid] = tid
+        return
+    if amount > have:
+        bot.send_message(message.chat.id, "У тебя только ❄️ {}.".format(have))
+        trade_snow_input[uid] = tid
+        return
+    key = "a" if uid == trade["a"] else "b"
+    trade[key + "_snow"] = int(amount)
+    trade["a_ok" if uid == trade["a"] else "b_ok"] = False
+    try:
+        bot.send_message(uid, "❄️ Ты поставил {} снежинок.".format(amount))
+    except Exception:
+        pass
+    trade_send_fresh_one(trade, uid)
+    trade_render(trade)
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in trade_input)
