@@ -2136,7 +2136,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war913"
+BUILD = "2026-12-05 war914"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2849,19 +2849,31 @@ def on_refresh_button(message):
         to_name = html.escape(str(CITIES.get(order.get("to"), {}).get("name", "")))
         if order.get("stage") == "ride":
             if order.get("car"):
-                text = ("\U0001f697 Едешь на своей машине в <b>{}</b>\n\n"
-                        "Осталось: <b>{}</b>").format(to_name, taxi_seconds_text(left))
+                car_key = my_car.get(int(uid))
+                car = CAR_BY_KEY.get(str(car_key)) if car_key else None
+                caption = city_car_caption(car, order.get("to"), city_hours_text(left)) if car else \
+                    ("\U0001f697 Едешь на своей машине в <b>{}</b>\n\n"
+                     "Осталось: <b>{}</b>").format(to_name, taxi_seconds_text(left))
+                photo = car_photo(car_key)
+                if photo is not None and car:
+                    taxi_spawn(bot.send_photo, message.chat.id, photo,
+                               caption=caption, parse_mode="HTML",
+                               reply_markup=city_travel_keyboard())
+                else:
+                    taxi_spawn(bot.send_message, message.chat.id, caption,
+                               parse_mode="HTML",
+                               reply_markup=city_travel_keyboard())
             else:
                 text = "\U0001f695 Едем в город <b>{}</b>\n\nОсталось: <b>{}</b>".format(
                     to_name, taxi_seconds_text(left))
+                taxi_spawn(bot.send_message, message.chat.id, text, parse_mode="HTML",
+                           reply_markup=city_travel_keyboard())
         else:
             text = ("\U0001f696 Ждём такси\n\nДо подачи машины: <b>{}</b>\n"
                     "Если тебя не подберёт игрок, поедет бот-таксист.").format(
                 taxi_seconds_text(max(0, int(order.get("started", 0)) + CITY_TAXI_WAIT - int(time.time()))))
-        taxi_spawn(bot.send_message, message.chat.id, text, parse_mode="HTML",
-                   reply_markup=(city_travel_keyboard()
-                                 if order.get("stage") == "ride"
-                                 else city_ride_keyboard()))
+            taxi_spawn(bot.send_message, message.chat.id, text, parse_mode="HTML",
+                       reply_markup=city_ride_keyboard())
         return
     if uid in names:
         if bank_step.get(uid):
