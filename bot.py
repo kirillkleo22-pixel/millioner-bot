@@ -2086,7 +2086,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war899"
+BUILD = "2026-12-05 war900"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5525,14 +5525,25 @@ def on_case_callback(call):
     if case_count(uid, kind) <= 0:
         bot.answer_callback_query(call.id, "\u0423 тебя нет такого кейса", show_alert=True)
         return
+    with case_lock:
+        if (int(chat_id), kind) in case_anim:
+            busy = True
+        else:
+            busy = False
+    if busy:
+        bot.answer_callback_query(call.id, "Ты уже открываешь кейс", show_alert=True)
+        return
     if not case_take(uid, kind):
         bot.answer_callback_query(call.id)
         return
     bot.answer_callback_query(call.id, "Открываем…")
     reward_text, icon_bytes = case_open(uid, kind)
     save_data()
-    case_play(chat_id, uid, kind, reward_text, icon_bytes,
-              call.message.message_id)
+    threading.Thread(
+        target=case_play,
+        args=(chat_id, uid, kind, reward_text, icon_bytes,
+              call.message.message_id),
+        daemon=True).start()
 
 
 def boss_top_text():
