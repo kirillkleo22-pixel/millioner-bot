@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war891"
+BUILD = "2026-12-05 war892"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13092,9 +13092,18 @@ def taxi_stats(uid):
     return item
 
 
-def taxi_pay_text(pay_min, pay_max):
-    return "{} млн \u2013 {} млн".format(int(pay_min) // 1000000,
-                                         int(pay_max) // 1000000)
+def taxi_mult(uid):
+    if uid is None or not weekend_active():
+        return 1
+    return 2.5 if vip_active(uid) else 2
+
+
+def taxi_pay_text(pay_min, pay_max, uid=None):
+    mult = taxi_mult(uid)
+    pay_min = int(int(pay_min) * mult)
+    pay_max = int(int(pay_max) * mult)
+    return "{} млн – {} млн".format(int(pay_min) // 1000000,
+                                      int(pay_max) // 1000000)
 
 
 def taxi_level(orders):
@@ -13147,14 +13156,15 @@ def taxi_make_npc_job():
     taxi_job_add(city, target, name, price)
 
 
-def taxi_job_line(job):
+def taxi_job_line(job, uid=None):
     emoji = TAXI_CLIENT_EMOJI.get(job.get("name"), "\U0001f464")
     if job.get("puid"):
         emoji = "\U0001f464"
     frm = CITIES.get(job.get("from"), {}).get("name", job.get("from"))
     to = CITIES.get(job.get("to"), {}).get("name", job.get("to"))
-    return "{} {} \u00b7 {} \u2192 {} \u00b7 \u2248${}".format(
-        emoji, job.get("name", "Клиент"), frm, to, dotted(job.get("price", 0)))
+    price = int(int(job.get("price", 0)) * taxi_mult(uid))
+    return "{} {} · {} → {} · ≈${}".format(
+        emoji, job.get("name", "Клиент"), frm, to, dotted(price))
 
 
 def taxi_pool(uid):
@@ -13180,7 +13190,7 @@ def taxi_pool_text(uid):
     lines = ["\U0001f696 <b>Таксист</b>", "",
              "Город: <b>{}</b>".format(html.escape(str(city))),
              "Уровень: <b>{}</b> \u00b7 заказов: <b>{}</b>".format(level, stats["orders"]),
-             "Оплата за заказ: {}".format(taxi_pay_text(pay_min, pay_max)),
+             "Оплата за заказ: {}".format(taxi_pay_text(pay_min, pay_max, uid)),
              ""]
     items = taxi_pool(uid)
     if items:
@@ -13193,7 +13203,7 @@ def taxi_pool_text(uid):
 def taxi_jobs_markup(uid):
     keyboard = types.InlineKeyboardMarkup()
     for job in taxi_pool(uid):
-        label = taxi_job_line(job)
+        label = taxi_job_line(job, uid)
         keyboard.row(types.InlineKeyboardButton(
             label, callback_data="txi:take:{}".format(job["id"])))
     keyboard.row(types.InlineKeyboardButton(
@@ -13227,7 +13237,7 @@ def taxi_panel(chat_id, uid, message_id=None):
              "Статус: <b>{}</b>".format("на смене" if stats["on"] else "не работаешь"),
              "Уровень: <b>{}</b> \u00b7 заказов выполнено: <b>{}</b>".format(
                  level, stats["orders"]),
-             "Оплата за заказ: {}".format(taxi_pay_text(pay_min, pay_max)),
+             "Оплата за заказ: {}".format(taxi_pay_text(pay_min, pay_max, uid)),
              ""]
     if stats["on"]:
         lines.append("Жми «Заказы», чтобы увидеть, кого везти.")
@@ -13261,7 +13271,7 @@ def taxi_details(chat_id, uid, message_id=None):
     lines = [head, "",
              "Заказов выполнено: <b>{}</b>".format(stats["orders"]),
              "Уровень: <b>{}</b>".format(level),
-             "Оплата за заказ: {}".format(taxi_pay_text(pay_min, pay_max)),
+             "Оплата за заказ: {}".format(taxi_pay_text(pay_min, pay_max, uid)),
              "Заработано: <b>${}</b>".format(dotted(stats["earned"]))]
     if not car:
         lines.append("")
@@ -13387,7 +13397,7 @@ def taxi_ride_status(uid):
         head = "\U0001f696 <b>Заказ взят</b>\n\nЕдем к клиенту…"
         tail = "До клиента: <b>{}</b>".format(taxi_seconds_text(left))
         if job:
-            tail += "\n\n{}".format(taxi_job_line(job))
+            tail += "\n\n{}".format(taxi_job_line(job, uid))
     else:
         head = "\U0001f695 <b>Везём клиента</b>"
         tail = "До города «{}»: <b>{}</b>".format(html.escape(str(to_name)),
@@ -13508,7 +13518,7 @@ def _taxi_notify(item):
         try:
             bot.send_message(uid,
                              "✅ Заказ выполнен: ${}\nВсего заказов: {}\nБаланс: ${}{}".format(
-                                 dotted(job.get("price", 0)),
+                                 dotted(job.get("pay", job.get("price", 0))),
                                  taxi_stats(uid)["orders"],
                                  dotted(balances.get(uid, 0)), city_line),
                              parse_mode="HTML",
@@ -13588,8 +13598,9 @@ def taxi_ride_tick(now_ts=None):
                 continue
             stats = taxi_stats(uid)
             pay = int(job.get("price", 0))
-            if weekend_active():
-                pay *= 2
+            mult = taxi_mult(uid)
+            if mult != 1:
+                pay = int(pay * mult)
             stats["orders"] = int(stats["orders"]) + 1
             stats["earned"] = int(stats["earned"]) + pay
             balances[uid] = int(balances.get(uid, 0)) + pay
@@ -13605,7 +13616,7 @@ def taxi_ride_tick(now_ts=None):
                 taxi_orders[puid]["stage"] = "ride"
                 taxi_orders[puid]["told"] = False
                 taxi_spawn(city_finish, puid, puid)
-            events.append(("done", uid, puid, dict(job)))
+            events.append(("done", uid, puid, dict(job, pay=pay)))
     if changed:
         save_data()
     for item in events:
