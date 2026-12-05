@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war884"
+BUILD = "2026-12-05 war885"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23964,23 +23964,23 @@ biz_deposit = {}
 
 BUSINESSES = [
     {"code": "coffee", "name": "\u041a\u043e\u0444\u0435\u0439\u043d\u044f", "emoji": "\u2615",
-     "price": 4000000000, "income": 1_200_000_000, "per_hour": 1000,
-     "unit": 1_000_000, "cap": 20000},
+     "price": 3_000_000_000, "income": 21_000_000, "per_hour": 8,
+     "unit": 2_000_000, "cap": 2000},
     {"code": "shaurma", "name": "\u0428\u0430\u0443\u0440\u043c\u0438\u0447\u043d\u0430\u044f", "emoji": "\U0001f32f",
-     "price": 8000000000, "income": 1_200_000_000, "per_hour": 600,
-     "unit": 1_500_000, "cap": 12000},
+     "price": 8_000_000_000, "income": 53_300_000, "per_hour": 20,
+     "unit": 2_000_000, "cap": 3000},
     {"code": "wash", "name": "\u0410\u0432\u0442\u043e\u043c\u043e\u0439\u043a\u0430", "emoji": "\U0001f697",
-     "price": 20000000000, "income": 1_200_000_000, "per_hour": 400,
-     "unit": 2_000_000, "cap": 8000},
+     "price": 20_000_000_000, "income": 133_300_000, "per_hour": 25,
+     "unit": 4_000_000, "cap": 4000},
     {"code": "shop", "name": "\u041c\u0430\u0433\u0430\u0437\u0438\u043d", "emoji": "\U0001f3ea",
-     "price": 25000000000, "income": 1_200_000_000, "per_hour": 300,
-     "unit": 2_500_000, "cap": 6000},
+     "price": 35_000_000_000, "income": 238_300_000, "per_hour": 30,
+     "unit": 6_000_000, "cap": 8000},
     {"code": "factory", "name": "\u0417\u0430\u0432\u043e\u0434", "emoji": "\U0001f3ed",
-     "price": 40000000000, "income": 1_200_000_000, "per_hour": 200,
-     "unit": 3_000_000, "cap": 4000},
+     "price": 60_000_000_000, "income": 400_000_000, "per_hour": 50,
+     "unit": 6_000_000, "cap": 12000},
     {"code": "oil", "name": "\u041d\u0435\u0444\u0442\u0435\u0432\u044b\u0448\u043a\u0430", "emoji": "\U0001f6e2",
-     "price": 50_000_000_000, "income": 1_200_000_000, "per_hour": 100,
-     "unit": 4_000_000, "cap": 2000},
+     "price": 100_000_000_000, "income": 666_700_000, "per_hour": 50,
+     "unit": 10_000_000, "cap": 15000},
 ]
 
 BIZ_IMAGES = {
@@ -24064,7 +24064,7 @@ def biz_payback(biz):
     net = biz["income"] - biz_expense(biz)
     if net < 1:
         return 0
-    return int(biz["price"] // net)
+    return int((biz["price"] / net) * 0.5)
 
 
 def biz_pack_price(biz, count):
@@ -24148,7 +24148,7 @@ def biz_accrue(uid, code, now=None):
         item["ts"] = now
         return 0
 
-    hours = elapsed / 3600.0
+    hours = elapsed / 1800.0
     stock = float(item.get("stock", 0))
     if stock <= 0:
         hours = 0
@@ -24174,7 +24174,7 @@ def biz_accrue(uid, code, now=None):
 def biz_hours_text(stock, per_hour):
     if per_hour <= 0:
         return "0"
-    hours = float(stock) / float(per_hour)
+    hours = float(stock) / float(per_hour) * 0.5
     if hours >= 10:
         return "{:.0f}".format(hours)
     return "{:.1f}".format(hours).replace(".", ",")
@@ -24196,7 +24196,7 @@ def biz_card_text(uid, code):
     lines.append("")
     lines.append("\U0001f4b0 на счету: ${}.".format(dotted(account)))
     lines.append("\U0001f4b5 у тебя: ${}".format(dotted(balances.get(uid, 0))))
-    per30 = int(biz["income"] // 2)
+    per30 = int(biz["income"])
     vip = vip_active(uid)
     if weekend_active():
         if vip:
@@ -24282,8 +24282,8 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
     biz = options[idx]
     lines = ["\U0001f3e2 {}".format(biz["name"]), ""]
     lines.append("\u0426\u0435\u043d\u0430: ${}".format(dotted(biz["price"])))
-    lines.append("\u0414\u043e\u0445\u043e\u0434: ${}/\u0447".format(dotted(biz["income"])))
-    lines.append("\u041f\u0440\u043e\u0434\u0443\u043a\u0442\u044b: <b>{} \u0448\u0442/\u0447</b>".format(biz["per_hour"]))
+    lines.append("\u0414\u043e\u0445\u043e\u0434: ${}/30 \u043c\u0438\u043d".format(dotted(biz["income"])))
+    lines.append("\u041f\u0440\u043e\u0434\u0443\u043a\u0442\u044b: <b>{} \u0448\u0442/30 \u043c\u0438\u043d</b>".format(biz["per_hour"]))
     lines.append("\u0421\u043a\u043b\u0430\u0434: <b>{} \u0448\u0442</b>".format(dotted(biz["cap"])))
     lines.append("\u041e\u043a\u0443\u043f\u0430\u0435\u043c\u043e\u0441\u0442\u044c: ~{} \u0447".format(biz_payback(biz)))
     lines.append("")
