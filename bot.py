@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war886"
+BUILD = "2026-12-05 war887"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23968,19 +23968,19 @@ BUSINESSES = [
      "unit": 2_000_000, "cap": 2000},
     {"code": "shaurma", "name": "\u0428\u0430\u0443\u0440\u043c\u0438\u0447\u043d\u0430\u044f", "emoji": "\U0001f32f",
      "price": 8_000_000_000, "income": 53_300_000, "per_hour": 20,
-     "unit": 2_000_000, "cap": 3000},
+     "unit": 2_000_000, "cap": 2000},
     {"code": "wash", "name": "\u0410\u0432\u0442\u043e\u043c\u043e\u0439\u043a\u0430", "emoji": "\U0001f697",
      "price": 20_000_000_000, "income": 133_300_000, "per_hour": 25,
-     "unit": 4_000_000, "cap": 4000},
+     "unit": 4_000_000, "cap": 2000},
     {"code": "shop", "name": "\u041c\u0430\u0433\u0430\u0437\u0438\u043d", "emoji": "\U0001f3ea",
      "price": 35_000_000_000, "income": 238_300_000, "per_hour": 30,
-     "unit": 6_000_000, "cap": 8000},
+     "unit": 6_000_000, "cap": 2000},
     {"code": "factory", "name": "\u0417\u0430\u0432\u043e\u0434", "emoji": "\U0001f3ed",
      "price": 60_000_000_000, "income": 400_000_000, "per_hour": 50,
-     "unit": 6_000_000, "cap": 12000},
+     "unit": 6_000_000, "cap": 2000},
     {"code": "oil", "name": "\u041d\u0435\u0444\u0442\u0435\u0432\u044b\u0448\u043a\u0430", "emoji": "\U0001f6e2",
      "price": 100_000_000_000, "income": 666_700_000, "per_hour": 50,
-     "unit": 10_000_000, "cap": 15000},
+     "unit": 10_000_000, "cap": 2000},
 ]
 
 BIZ_IMAGES = {
