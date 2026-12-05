@@ -2078,7 +2078,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-05 war892"
+BUILD = "2026-12-05 war893"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3289,7 +3289,7 @@ def apply_bonus(uid, now=None):
                      "Завтра серия начнётся заново: +${}.").format(
                          dotted(BONUS_DAYS[0]))
         elif nxt is None:
-            text += ("🎁 Завтра — новогодний кейс на 10–60 млрд.\n"
+            text += ("🎁 Завтра — обычный кейс.\n"
                      "Это последний день серии.")
         else:
             text += "⏳ Следующий — завтра в 12:00 по МСК.\n🎁 Завтра: +${}.".format(
@@ -3322,15 +3322,17 @@ def apply_bonus(uid, now=None):
     day = bonus_next_day(uid, today)
     reward = bonus_day_reward(day)
     is_case = reward is None
-    amount = bonus_case_amount() if is_case else reward
+    amount = 0 if is_case else reward
     vip_boost = vip_active(uid)
-    if vip_boost:
+    if vip_boost and not is_case:
         amount = int(amount * 1.5)
 
     snow_gain = 0
     if not is_case and 1 <= day <= BONUS_LEN:
         snow_gain = BONUS_SNOW[day - 1]
     balances[uid] = balances.get(uid, 0) + amount
+    if is_case:
+        case_add(uid, "usual")
     if snow_gain:
         try:
             snow_add(uid, snow_gain)
@@ -3340,20 +3342,26 @@ def apply_bonus(uid, now=None):
     bonus_day[uid] = day
     save_data()
 
-    caption = ("🎄 Новогодний бонус получен\n\n+${}\nТвой баланс ${}".format(
-        dotted(amount), dotted(balances[uid])))
+    if is_case:
+        caption = ("🎄 Новогодний бонус получен\n\n"
+                   "🎁 +1 обычный кейс\n"
+                   "Твой баланс ${}").format(dotted(balances[uid]))
+    else:
+        caption = ("🎄 Новогодний бонус получен\n\n+${}\nТвой баланс ${}".format(
+            dotted(amount), dotted(balances[uid])))
     if snow_gain:
         caption += "\n❄️ +{} снежинок".format(snow_gain)
 
     if is_case:
-        caption += ("\n\nДень {}/{} — тебе выпал новогодний кейс! "
+        caption += ("\n\nДень {}/{} — тебе выпал обычный кейс! "
+                    "Открой его в «🎁 Кейсы». "
                     "Завтра серия начинается заново: +${}.").format(
                         day, BONUS_LEN, dotted(BONUS_DAYS[0]))
     else:
         nxt = bonus_day_reward(day + 1)
         nxt_snow = BONUS_SNOW[day] if day < BONUS_LEN else 0
         if nxt is None:
-            caption += "\n\nДень {}/{}. Завтра — кейс на 10–60 млрд!".format(day, BONUS_LEN)
+            caption += "\n\nДень {}/{}. Завтра — обычный кейс!".format(day, BONUS_LEN)
         else:
             extra = " и {} снежинок".format(nxt_snow) if nxt_snow else ""
             caption += ("\n\nДень {}/{}. Завтра: +${}{}. "
@@ -4015,7 +4023,7 @@ def donate_screen(message):
                    "🎁 Сегодняшний подарок ждёт тебя\n"
                    "Нажми «Собрать бонус» и забери его.\n\n"
                    "💰 Дни: $1 → $2 → $4 → $7 млрд\n"
-                   "🎁 Пятый день — кейс на 10–60 млрд")
+                   "🎁 Пятый день — обычный кейс")
         markup = donate_bonus_markup()
     else:
         done = bonus_day.get(uid, 0) or 1
@@ -4026,7 +4034,7 @@ def donate_screen(message):
                          "Завтра начнётся заново: +${}").format(
                              dotted(BONUS_DAYS[0]))
         elif nxt_r is None:
-            next_line = "🎁 Завтра: новогодний кейс на 10–60 млрд"
+            next_line = "🎁 Завтра: обычный кейс"
         else:
             next_line = "🎁 Завтра: +${}".format(dotted(nxt_r))
         caption = ("🎄 Новогодний бонус\n\n"
