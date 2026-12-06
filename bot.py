@@ -766,6 +766,7 @@ shop_screen = {}
 shop_page = {}
 shop_step = {}
 shop_skin = {}
+shop_msg = {}
 pending_pay = {}
 donate_admin_wait = {}
 donate_pay_msg = {}
@@ -2178,7 +2179,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war952"
+BUILD = "2026-12-06 war953"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6668,12 +6669,7 @@ def on_job_back(message):
         step = shop_step.pop(uid, None)
         if step in ("price", "choose") and shop_screen.get(uid) == "resale":
             shop_skin.pop(uid, None)
-            kind, page = resale_view_ctx.get(uid, ("normal", 0))
-            bot.send_message(message.chat.id,
-                             "\u267b\ufe0f \u0412\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u0438\u0435 "
-                             "\u043e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.",
-                             reply_markup=shop_back_keyboard())
-            send_resale_list(message.chat.id, page, kind, uid)
+            start_resale(message.chat.id, uid, shop_msg.pop(uid, None))
             return
         if shop_screen.get(uid) in ("clothes", "resale", "view", "barber"):
             shop_screen[uid] = "menu"
@@ -20404,6 +20400,7 @@ def start_resale(chat_id, uid, message_id=None):
 def on_resale_choose(call):
     uid = call.from_user.id
     chat_id = call.message.chat.id
+    message_id = call.message.message_id
     parts = (call.data or "").split(":")
 
     if len(parts) >= 3 and parts[1] == "take":
@@ -20448,12 +20445,11 @@ def on_resale_choose(call):
     bot.answer_callback_query(call.id)
     shop_step[uid] = "price"
     shop_skin[uid] = code
-    bot.send_message(
-        chat_id,
-        "\u0417\u0430 \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1.000.000.000.".format(
-            name),
-        reply_markup=shop_back_keyboard(),
-    )
+    shop_msg[uid] = message_id
+    market_edit(chat_id, message_id,
+                "За сколько хочешь выставить {}?\n"
+                "Напиши цену, например 1.000.000.000.".format(name),
+                shop_back_keyboard())
 
 
 def buy_lot(chat_id, uid, code, call=None):
@@ -20659,22 +20655,31 @@ def on_resale_price(message):
     pet = pet_by_code(code)
     chouse = resale_house(code)
 
+    chat_id = message.chat.id
+    target = shop_msg.pop(int(uid), None)
+
+    def _say(text, reply_markup=None):
+        market_edit(chat_id, target, text, reply_markup)
+
+    def _say_pic(pic_code, text, reply_markup=None):
+        market_edit(chat_id, target, text, reply_markup, market_photo(pic_code))
+
     trade = market_item(code)
     if trade is not None:
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
         if amount is None or amount == "all" or amount < 1:
-            bot.send_message(message.chat.id,
+            _say(
                              "Напиши цену цифрой, например 500мк.",
                              reply_markup=shop_back_keyboard())
             return
         if skin_lot(code):
-            bot.send_message(message.chat.id, "Уже на рынке",
+            _say( "Уже на рынке",
                              reply_markup=shop_back_keyboard())
             return
         if not market_take(uid, code):
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
-            bot.send_message(message.chat.id, "Этого уже нет, начни заново.",
+            _say( "Этого уже нет, начни заново.",
                              reply_markup=shop_back_keyboard())
             return
         resale.append({"seller": uid, "code": code, "price": int(amount),
@@ -20682,7 +20687,7 @@ def on_resale_price(message):
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         save_data()
-        market_send(message.chat.id, code,
+        _say_pic(code,
                     "✅ {} выставлено на рынок за ${}.".format(
                         trade["name"], dotted(amount)),
                     reply_markup=shop_back_keyboard())
@@ -20696,12 +20701,12 @@ def on_resale_price(message):
         if not _own_ch:
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
-            bot.send_message(message.chat.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f.",
+            _say( "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f.",
                              reply_markup=shop_back_keyboard())
             return
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
         if amount is None or amount == "all" or amount < 1:
-            bot.send_message(message.chat.id,
+            _say(
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 500\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
@@ -20719,7 +20724,7 @@ def on_resale_price(message):
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         save_data()
-        market_send(message.chat.id, code,
+        _say_pic(code,
                     "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n"
                     "\u0414\u043e\u043c \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f \u0438 \u0443\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.".format(chouse["name"], dotted(amount)),
                     reply_markup=shop_back_keyboard())
@@ -20729,12 +20734,12 @@ def on_resale_price(message):
         if not has_pet(uid, code):
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
-            bot.send_message(message.chat.id, "\u041f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443\u0436\u0435 \u043d\u0435\u0442, \u043d\u0430\u0447\u043d\u0438 \u0437\u0430\u043d\u043e\u0432\u043e.",
+            _say( "\u041f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443\u0436\u0435 \u043d\u0435\u0442, \u043d\u0430\u0447\u043d\u0438 \u0437\u0430\u043d\u043e\u0432\u043e.",
                              reply_markup=shop_back_keyboard())
             return
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
         if amount is None or amount == "all" or amount < 1:
-            bot.send_message(message.chat.id,
+            _say(
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
@@ -20746,8 +20751,7 @@ def on_resale_price(message):
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         save_data()
-        market_send(
-            message.chat.id, code,
+        _say_pic(code,
             "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n"
             "\u041f\u0438\u0442\u043e\u043c\u0435\u0446 \u0443\u0448\u0451\u043b \u0441 \u0442\u0435\u0431\u044f.".format(
                 pet["name"], dotted(amount)),
@@ -20757,13 +20761,13 @@ def on_resale_price(message):
     if skin is None or code not in owned_skins(uid):
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
-        bot.send_message(message.chat.id, "\u0421\u043a\u0438\u043d \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f, \u043d\u0430\u0447\u043d\u0438 \u0437\u0430\u043d\u043e\u0432\u043e.",
+        _say( "\u0421\u043a\u0438\u043d \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f, \u043d\u0430\u0447\u043d\u0438 \u0437\u0430\u043d\u043e\u0432\u043e.",
                          reply_markup=shop_back_keyboard())
         return
 
     amount = parse_amount((message.text or "").strip().replace(" ", ""))
     if amount is None or amount == "all" or amount < 1:
-        bot.send_message(message.chat.id,
+        _say(
                          "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1.000.000.000.",
                          reply_markup=shop_back_keyboard())
         return
@@ -20777,8 +20781,7 @@ def on_resale_price(message):
     shop_skin.pop(uid, None)
     save_data()
 
-    market_send(
-        message.chat.id, code,
+    _say_pic(code,
         "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n\u0421\u043a\u0438\u043d \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f.".format(
             skin["name"], dotted(amount)),
         reply_markup=shop_back_keyboard(),
@@ -26941,7 +26944,8 @@ EXIT_TEXTS = {"\u0432\u044b\u0439\u0442\u0438", "\u0432\u044b\u0445\u043e\u0434"
                     and (m.text or "").strip().lower() in EXIT_TEXTS)
 def on_exit_text(message):
     uid = message.from_user.id
-    for store in (shop_step, shop_screen, shop_active, house_step, biz_step,
+    for store in (shop_step, shop_msg, shop_screen, shop_active, house_step,
+                  biz_step,
                   donate_step, settings_step, biz_deposit, biz_product):
         try:
             store.pop(uid, None)
