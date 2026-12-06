@@ -629,7 +629,7 @@ def weekend_active(now=None):
     return now.weekday() in (5, 6)
 
 
-weekend_state = {"sent": ""}
+weekend_state = {"sent": "", "over": ""}
 BONUS_HOUR = 12
 BONUS_DAYS = [10 ** 9, 2 * 10 ** 9, 4 * 10 ** 9, 7 * 10 ** 9, None]
 BONUS_SNOW = [0, 0, 0, 0, 0]
@@ -1492,6 +1492,7 @@ def load_data():
                 continue
     _wk = data.get("weekend") or {}
     weekend_state["sent"] = str(_wk.get("sent") or "")
+    weekend_state["over"] = str(_wk.get("over") or "")
 
     global mlk_price, mlk_dir, mlk_day, mlk_history
     mlk_price = int(data.get("mlk_price", 0))
@@ -1690,7 +1691,9 @@ def _save_data_write():
                           ((globals().get("roulette") or {}).get(
                               "score") or {}).items()}},
             "weekend": {"sent": str(
-                (globals().get("weekend_state") or {}).get("sent", ""))},
+                (globals().get("weekend_state") or {}).get("sent", "")),
+                           "over": str(
+                (globals().get("weekend_state") or {}).get("over", ""))},
             "mlk_dir": mlk_dir,
             "mlk_day": mlk_day,
             "mlk_history": mlk_history,
@@ -2179,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war953"
+BUILD = "2026-12-06 war954"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26700,6 +26703,10 @@ WEEKEND_TEXT = ("\U0001f389 <b>Выходные x2!</b>\n\n"
                 "Бонус действует до понедельника 00:00 по МСК.\n\n"
                 "Успей заработать — «Работа» и «Бизнес» в меню.")
 
+MONDAY_TEXT = ("\U0001f389 <b>Выходные закончились.</b>\n\n"
+               "Работы и бизнесы вернулись к обычному доходу.\n"
+               "Новые выходные x2 — в субботу в 00:00.")
+
 
 def weekend_broadcast():
     chats = [int(cid) for cid in list(chat_titles.keys())
@@ -26719,6 +26726,24 @@ def weekend_broadcast():
     print("WEEKEND X2: отправлено {}".format(ok), flush=True)
 
 
+def monday_broadcast():
+    chats = [int(cid) for cid in list(chat_titles.keys())
+             if int(cid) < 0]
+    users = [int(uid) for uid in list(names.keys())]
+    targets = chats + users
+    print("MONDAY X2: рассылка {} адресатам".format(len(targets)),
+          flush=True)
+    ok = 0
+    for cid in targets:
+        try:
+            bot.send_message(cid, MONDAY_TEXT, parse_mode="HTML")
+            ok += 1
+        except Exception as err:
+            print("MONDAY SEND FAIL {}: {}".format(cid, err), flush=True)
+        time.sleep(0.05)
+    print("MONDAY X2: отправлено {}".format(ok), flush=True)
+
+
 def weekend_loop():
     while True:
         try:
@@ -26729,6 +26754,12 @@ def weekend_loop():
                 weekend_state["sent"] = key
                 save_data()
                 threading.Thread(target=weekend_broadcast,
+                                 daemon=True).start()
+            if (now.weekday() == 0 and now.hour == 0 and now.minute < 10
+                    and weekend_state.get("over") != key):
+                weekend_state["over"] = key
+                save_data()
+                threading.Thread(target=monday_broadcast,
                                  daemon=True).start()
         except Exception as err:
             print("WEEKEND LOOP FAIL: {}: {}".format(
