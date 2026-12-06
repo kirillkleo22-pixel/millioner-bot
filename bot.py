@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war945"
+BUILD = "2026-12-06 war946"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5726,8 +5726,18 @@ def on_roul_callback(call):
         bot.answer_callback_query(call.id)
         return
     paid = len(parts) > 2 and parts[2] == "pay"
+    with roul_lock:
+        busy = roul_is_playing(uid)
+        if not busy:
+            roul_playing[uid] = time.time()
+    if busy:
+        bot.answer_callback_query(call.id, "Колесо уже крутится, подожди.",
+                                  show_alert=True)
+        return
     res, err, jackpot = roul_spin(uid, paid)
     if err:
+        with roul_lock:
+            roul_playing.pop(uid, None)
         bot.answer_callback_query(call.id, err, show_alert=True)
         return
     text, icon = res
@@ -5841,55 +5851,81 @@ def roul_prize_pick():
     return ROULETTE_PRIZES[-1]
 
 
+roul_lock = threading.Lock()
+roul_busy = set()
+roul_playing = {}
+ROUL_PLAY_GUARD = 8
+
+
+def roul_is_playing(uid):
+    started = roul_playing.get(int(uid))
+    return bool(started) and (time.time() - started) < ROUL_PLAY_GUARD
+
+
+def roul_after_markup():
+    """Кнопки на карточке приза — нейтральные: крутят только себя."""
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton("🎡 Колесо", callback_data="roul:menu"),
+           types.InlineKeyboardButton("🏆 Топ", callback_data="roul:top"))
+    return kb
+
+
 def roul_spin(uid, paid=False):
     uid = int(uid)
-    left = roul_left(uid)
-    if left > 0:
-        if not paid:
+    with roul_lock:
+        if uid in roul_busy:
+            return None, "Ты уже крутишь колесо, погоди.", 0
+        left = roul_left(uid)
+        if left > 0 and not paid:
             return None, "Бесплатное вращение через {}.".format(
                 roul_time_text(left)), 0
-        if snow_get(uid) < ROULETTE_PAY_COST:
-            return None, "Нужно {} ❄️, а у тебя {}.".format(
-                ROULETTE_PAY_COST, snow_get(uid)), 0
-        snowflakes[uid] = snow_get(uid) - ROULETTE_PAY_COST
-    title, _w, kind, value = roul_prize_pick()
-    roulette.setdefault("last", {})[uid] = int(time.time())
-    score = roulette.setdefault("score", {})
-    jackpot_won = 0
-    if kind == "money":
-        balances[uid] = int(balances.get(uid, 0)) + int(value)
-        score[uid] = int(score.get(uid, 0)) + int(value)
-        roulette["jackpot"] = min(
-            ROULETTE_JACKPOT_MAX,
-            roul_jackpot() + max(1, int(int(value) * 0.1)))
-        text = roul_mk(value)
-        icon = "money"
-    elif kind == "snow":
-        snow_add(uid, int(value))
-        text = "{} {}".format(int(value), ru_count(
-            int(value), "снежинка", "снежинки", "снежинок"))
-        icon = "snow"
-    elif kind == "case_usual":
-        case_add(uid, "usual", 1)
-        text = "обычный кейс"
-        icon = "gift"
-    elif kind == "case_snow":
-        case_add(uid, "snow", 1)
-        text = "новогодний кейс"
-        icon = "gift"
-    elif kind == "vip":
-        vip_grant(uid, int(value))
-        text = "VIP на {} {}".format(
-            int(value), "день" if int(value) == 1 else "дней")
-        icon = "gift"
-    else:
-        jackpot_won = roul_jackpot()
-        balances[uid] = int(balances.get(uid, 0)) + jackpot_won
-        score[uid] = int(score.get(uid, 0)) + jackpot_won
-        roulette["jackpot"] = ROULETTE_JACKPOT_BASE
-        text = "🎉 ДЖЕКПОТ {}".format(roul_mk(jackpot_won))
-        icon = "money"
-    save_data()
+        if left > 0:
+            if snow_get(uid) < ROULETTE_PAY_COST:
+                return None, "Нужно {} ❄️, а у тебя {}.".format(
+                    ROULETTE_PAY_COST, snow_get(uid)), 0
+            snowflakes[uid] = snow_get(uid) - ROULETTE_PAY_COST
+        roulette.setdefault("last", {})[uid] = int(time.time())
+        roul_busy.add(uid)
+    try:
+        title, _w, kind, value = roul_prize_pick()
+        score = roulette.setdefault("score", {})
+        jackpot_won = 0
+        if kind == "money":
+            balances[uid] = int(balances.get(uid, 0)) + int(value)
+            score[uid] = int(score.get(uid, 0)) + int(value)
+            roulette["jackpot"] = min(
+                ROULETTE_JACKPOT_MAX,
+                roul_jackpot() + max(1, int(int(value) * 0.1)))
+            text = roul_mk(value)
+            icon = "money"
+        elif kind == "snow":
+            snow_add(uid, int(value))
+            text = "{} {}".format(int(value), ru_count(
+                int(value), "снежинка", "снежинки", "снежинок"))
+            icon = "snow"
+        elif kind == "case_usual":
+            case_add(uid, "usual", 1)
+            text = "обычный кейс"
+            icon = "gift"
+        elif kind == "case_snow":
+            case_add(uid, "snow", 1)
+            text = "новогодний кейс"
+            icon = "gift"
+        elif kind == "vip":
+            vip_grant(uid, int(value))
+            text = "VIP на {} {}".format(
+                int(value), "день" if int(value) == 1 else "дней")
+            icon = "gift"
+        else:
+            jackpot_won = roul_jackpot()
+            balances[uid] = int(balances.get(uid, 0)) + jackpot_won
+            score[uid] = int(score.get(uid, 0)) + jackpot_won
+            roulette["jackpot"] = ROULETTE_JACKPOT_BASE
+            text = "🎉 ДЖЕКПОТ {}".format(roul_mk(jackpot_won))
+            icon = "money"
+        save_data()
+    finally:
+        roul_busy.discard(uid)
     return (text, icon), None, jackpot_won
 
 
@@ -5992,7 +6028,7 @@ def roul_play(chat_id, uid, message_id, text, icon, jackpot):
                     media=types.InputMediaPhoto(
                         card, caption=caption, parse_mode="HTML"),
                     chat_id=chat_id, message_id=message_id,
-                    reply_markup=roul_markup(uid))
+                    reply_markup=roul_after_markup())
                 sent = True
                 break
             except Exception as err:
@@ -6003,7 +6039,7 @@ def roul_play(chat_id, uid, message_id, text, icon, jackpot):
             try:
                 card.seek(0)
                 bot.send_photo(chat_id, card, caption=caption,
-                               reply_markup=roul_markup(uid),
+                               reply_markup=roul_after_markup(),
                                parse_mode="HTML")
                 sent = True
             except Exception as err:
@@ -6013,7 +6049,7 @@ def roul_play(chat_id, uid, message_id, text, icon, jackpot):
         try:
             bot.edit_message_caption(caption=caption, chat_id=chat_id,
                                      message_id=message_id,
-                                     reply_markup=roul_markup(uid),
+                                     reply_markup=roul_after_markup(),
                                      parse_mode="HTML")
         except Exception:
             pass
