@@ -2178,7 +2178,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war951"
+BUILD = "2026-12-06 war952"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19673,33 +19673,29 @@ def on_pets_shop(call):
             return
         markup = types.InlineKeyboardMarkup()
         markup.row(
-            types.InlineKeyboardButton("\u2705 \u041a\u0443\u043f\u0438\u0442\u044c",
+            types.InlineKeyboardButton("✅ Купить",
                                        callback_data="pshop:yes:" + pet["code"]),
-            types.InlineKeyboardButton("\u274c \u041e\u0442\u043c\u0435\u043d\u0430",
+            types.InlineKeyboardButton("❌ Отмена",
                                        callback_data="pshop:no"))
         bot.answer_callback_query(call.id)
-        bot.send_message(
-            chat_id,
-            "Купить {} за ${}?\n\n"
-            "🗡 Атака: {}.\n"
-            "У тебя таких: {} · мест в шкафу: {}.\n"
-            "В кармане: ${}.\n\n"
-            "После покупки пет ляжет в шкаф.".format(
-                "{} {}".format(pet["emoji"], pet["name"]),
-                dotted(pet["price"]), int(pet.get("attack", 0)),
-                pet_count(uid, pet["code"]), pet_slots_free(uid),
-                dotted(balances.get(uid, 0))),
-            reply_markup=markup)
+        text = ("Купить {} за ${}?\n\n"
+                "🗡 Атака: {}.\n"
+                "У тебя таких: {} · мест в шкафу: {}.\n"
+                "В кармане: ${}.\n\n"
+                "После покупки пет ляжет в шкаф.").format(
+                    "{} {}".format(pet["emoji"], pet["name"]),
+                    dotted(pet["price"]), int(pet.get("attack", 0)),
+                    pet_count(uid, pet["code"]), pet_slots_free(uid),
+                    dotted(balances.get(uid, 0)))
+        if not card_edit(chat_id, message_id, text, markup,
+                         market_photo(pet["code"])):
+            bot.send_message(chat_id, text, reply_markup=markup)
         return
 
     if action == "no":
-        bot.answer_callback_query(call.id, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e")
-        try:
-            bot.edit_message_text("\u274c \u041f\u043e\u043a\u0443\u043f\u043a\u0430 "
-                                  "\u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430.",
-                                  chat_id, message_id)
-        except Exception:
-            pass
+        bot.answer_callback_query(call.id, "Отменено")
+        edit_pets(chat_id, message_id, uid,
+                  bool(getattr(call.message, "photo", None)))
         return
 
     if action.startswith("yes:"):
@@ -19743,29 +19739,44 @@ def on_pets_shop(call):
                     "\u0432 \u0448\u043a\u0430\u0444\u0443 \u2014 \u043d\u0430\u0434\u0435\u043d\u044c "
                     "\u0435\u0433\u043e \u043e\u0442\u0442\u0443\u0434\u0430.")
         save_data()
-        bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
-        try:
-            bot.edit_message_text("\u2705 \u041a\u0443\u043f\u043b\u0435\u043d\u043e.",
-                                  chat_id, message_id)
-        except Exception:
-            pass
-        bot.send_message(chat_id,
-                         "\u2705 \u0422\u044b \u043a\u0443\u043f\u0438\u043b "
-                         "{} \u0437\u0430 ${}.\n\n"
-                         "\u0410\u0442\u0430\u043a\u0430: {}.\n"
-                         "\u041f\u0438\u0442\u043e\u043c\u0446\u0435\u0432 \u0443 \u0442\u0435\u0431\u044f: {} \u00b7 "
-                         "\u0430\u0442\u0430\u043a\u0430 \u0432\u0441\u0435\u0433\u043e: {}.".format(
-                             "{} {}".format(pet["emoji"], pet["name"]),
-                             dotted(pet["price"]), int(pet.get("attack", 0)),
-                             len(player_pets(uid)), player_attack(uid)) + note,
-                         reply_markup=shop_back_keyboard())
+        bot.answer_callback_query(call.id, note.strip() or "Куплено")
+        edit_pets(chat_id, message_id, uid,
+                  bool(getattr(call.message, "photo", None)))
         return
 
     bot.answer_callback_query(call.id)
 
 
-def clothes_buy_confirm(chat_id, uid, code):
-    """Карточка подтверждения покупки сета."""
+def card_edit(chat_id, message_id, text, markup, photo=None):
+    """Правит текущую карточку магазина в другую, не отправляя новую."""
+    if not message_id:
+        return False
+    if photo is not None:
+        try:
+            bot.edit_message_media(
+                chat_id=chat_id, message_id=message_id,
+                media=types.InputMediaPhoto(photo, caption=text),
+                reply_markup=markup)
+            return True
+        except Exception as err:
+            print("CARD MEDIA EDIT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    try:
+        bot.edit_message_caption(chat_id=chat_id, message_id=message_id,
+                                 caption=text, reply_markup=markup)
+        return True
+    except Exception:
+        pass
+    try:
+        bot.edit_message_text(text, chat_id, message_id, reply_markup=markup)
+        return True
+    except Exception:
+        pass
+    return False
+
+
+def clothes_buy_confirm(chat_id, uid, code, message_id=None):
+    """Подтверждение покупки сета — правит карточку магазина на месте."""
     skin = skin_by_code(str(code))
     if skin is None:
         send_clothes(chat_id, uid)
@@ -19786,6 +19797,8 @@ def clothes_buy_confirm(chat_id, uid, code):
         types.InlineKeyboardButton("❌ Отмена", callback_data="shop:no"))
     text = "\n".join(lines)
     photo = clothes_photo(skin["code"])
+    if card_edit(chat_id, message_id, text, markup, photo):
+        return
     if photo is not None:
         try:
             bot.send_photo(chat_id, photo, caption=text, reply_markup=markup)
@@ -19793,20 +19806,6 @@ def clothes_buy_confirm(chat_id, uid, code):
         except Exception:
             pass
     bot.send_message(chat_id, text, reply_markup=markup)
-
-
-def shop_confirm_result(chat_id, message_id, text):
-    """Заменяет карточку подтверждения на итог покупки."""
-    try:
-        bot.edit_message_caption(chat_id=chat_id, message_id=message_id,
-                                 caption=text)
-        return
-    except Exception:
-        pass
-    try:
-        bot.edit_message_text(text, chat_id, message_id)
-    except Exception:
-        pass
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("shop:"))
@@ -19876,15 +19875,13 @@ def on_shop_callback(call):
     if action == "buy":
         skin = SKINS[shop_page_of(uid)]
         bot.answer_callback_query(call.id)
-        clothes_buy_confirm(chat_id, uid, skin["code"])
+        clothes_buy_confirm(chat_id, uid, skin["code"], message_id)
         return
 
     if action == "no":
         bot.answer_callback_query(call.id, "Отменено")
-        try:
-            bot.delete_message(chat_id, message_id)
-        except Exception:
-            pass
+        edit_clothes(chat_id, message_id, uid,
+                     bool(getattr(call.message, "photo", None)))
         return
 
     if action.startswith("yes:"):
@@ -19914,12 +19911,10 @@ def on_shop_callback(call):
             if skin["code"] not in wardrobe.setdefault(uid, []):
                 wardrobe[uid].append(skin["code"])
             save_data()
-            bot.answer_callback_query(call.id, "Куплено")
-            shop_confirm_result(
-                chat_id, message_id,
-                "✅ Купил вторую копию {} за ${}. Она лежит в шкафу.".format(
-                    skin["name"], dotted(skin["price"])))
-            send_clothes(chat_id, uid)
+            bot.answer_callback_query(call.id,
+                                      "Куплено · вторая копия в шкафу")
+            edit_clothes(chat_id, message_id, uid,
+                         bool(getattr(call.message, "photo", None)))
             return
         if balances.get(uid, 0) < skin["price"]:
             bot.answer_callback_query(call.id, "Мало денег")
@@ -19937,13 +19932,9 @@ def on_shop_callback(call):
             owned_skins(uid).append(skin["code"])
         _, note = skin_purchase_note(uid, skin["code"])
         save_data()
-        bot.answer_callback_query(call.id, "Куплено")
-        text = "✅ Ты купил {} за ${}.".format(
-            skin["name"], dotted(skin["price"]))
-        if note:
-            text += "\n\n" + note
-        shop_confirm_result(chat_id, message_id, text)
-        send_clothes(chat_id, uid)
+        bot.answer_callback_query(call.id, note or "Куплено")
+        edit_clothes(chat_id, message_id, uid,
+                     bool(getattr(call.message, "photo", None)))
         return
 
     if action == "lotbuy":
