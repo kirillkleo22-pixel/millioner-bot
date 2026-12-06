@@ -1964,6 +1964,18 @@ def money_compact(number):
     return text
 
 
+def no_money_text(uid, price):
+    """Понятный отказ: цена, баланс и сколько не хватает."""
+    need = int(price or 0)
+    have = int(balances.get(uid, 0) or 0)
+    lines = ["💸 Недостаточно средств", "",
+             "Цена: ${}".format(dotted(need)),
+             "У тебя: ${}".format(dotted(have))]
+    if need > have:
+        lines.append("Не хватает: ${}".format(dotted(need - have)))
+    return "\n".join(lines)
+
+
 def parse_amount(raw):
     text = raw.strip().lower().replace("$", "")
     if text in ALL_WORDS:
@@ -2169,7 +2181,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war948"
+BUILD = "2026-12-06 war949"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7495,8 +7507,7 @@ def mn_start(chat_id, uid, amount, message_id=None):
     if amount < 1:
         return "Минимальная ставка — $1."
     if amount > balances.get(uid, 0):
-        return "Недостаточно средств. Твой баланс ${}.".format(
-            dotted(balances.get(uid, 0)))
+        return no_money_text(uid, amount)
     with mn_lock:
         balances[uid] = int(balances.get(uid, 0)) - amount
         game = {"bet": amount, "opened": [],
@@ -19659,11 +19670,8 @@ def on_pets_shop(call):
                              reply_markup=shop_back_keyboard())
             return
         if balances.get(uid, 0) < pet["price"]:
-            bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
-            bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e "
-                                      "\u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 "
-                                      "\u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
-                                          dotted(balances.get(uid, 0))),
+            bot.answer_callback_query(call.id, "Мало денег")
+            bot.send_message(chat_id, no_money_text(uid, pet["price"]),
                              reply_markup=shop_back_keyboard())
             return
         markup = types.InlineKeyboardMarkup()
@@ -19675,15 +19683,15 @@ def on_pets_shop(call):
         bot.answer_callback_query(call.id)
         bot.send_message(
             chat_id,
-            "\u041a\u0443\u043f\u0438\u0442\u044c {} \u0437\u0430 ${}?\n\n"
-            "\U0001f5e1 \u0410\u0442\u0430\u043a\u0430: {}.\n"
-            "\u0423 \u0442\u0435\u0431\u044f \u0442\u0430\u043a\u0438\u0445: {} \u00b7 "
-            "\u043c\u0435\u0441\u0442 \u0432 \u0448\u043a\u0430\u0444\u0443: {}.\n\n"
-            "\u041f\u043e\u0441\u043b\u0435 \u043f\u043e\u043a\u0443\u043f\u043a\u0438 \u043f\u0435\u0442 "
-            "\u043b\u044f\u0436\u0435\u0442 \u0432 \u0448\u043a\u0430\u0444.".format(
+            "Купить {} за ${}?\n\n"
+            "🗡 Атака: {}.\n"
+            "У тебя таких: {} · мест в шкафу: {}.\n"
+            "В кармане: ${}.\n\n"
+            "После покупки пет ляжет в шкаф.".format(
                 "{} {}".format(pet["emoji"], pet["name"]),
                 dotted(pet["price"]), int(pet.get("attack", 0)),
-                pet_count(uid, pet["code"]), pet_slots_free(uid)),
+                pet_count(uid, pet["code"]), pet_slots_free(uid),
+                dotted(balances.get(uid, 0))),
             reply_markup=markup)
         return
 
@@ -19718,11 +19726,8 @@ def on_pets_shop(call):
                              reply_markup=shop_back_keyboard())
             return
         if balances.get(uid, 0) < pet["price"]:
-            bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
-            bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e "
-                                      "\u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 "
-                                      "\u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
-                                          dotted(balances.get(uid, 0))),
+            bot.answer_callback_query(call.id, "Мало денег")
+            bot.send_message(chat_id, no_money_text(uid, pet["price"]),
                              reply_markup=shop_back_keyboard())
             return
         balances[uid] = max(0, balances.get(uid, 0) - pet["price"])
@@ -19841,12 +19846,10 @@ def on_shop_callback(call):
                     reply_markup=shop_back_keyboard())
                 return
             if balances.get(uid, 0) < skin["price"]:
-                bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
+                bot.answer_callback_query(call.id, "Мало денег")
                 bot.send_message(
                     chat_id,
-                    "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. "
-                    "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
-                        dotted(balances.get(uid, 0))),
+                    no_money_text(uid, skin["price"]),
                     reply_markup=shop_back_keyboard())
                 return
             balances[uid] = max(0, balances.get(uid, 0) - skin["price"])
@@ -19865,9 +19868,9 @@ def on_shop_callback(call):
                          bool(getattr(call.message, "photo", None)))
             return
         if balances.get(uid, 0) < skin["price"]:
-            bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
-            bot.send_message(chat_id, "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
-                dotted(balances.get(uid, 0))), reply_markup=shop_back_keyboard())
+            bot.answer_callback_query(call.id, "Мало денег")
+            bot.send_message(chat_id, no_money_text(uid, skin["price"]),
+                             reply_markup=shop_back_keyboard())
             return
         error = skin_purchase_error(uid, skin["code"])
         if error:
@@ -20125,6 +20128,8 @@ def on_chouse(call):
         price = int(lot["price"]) if lot else int(house["price"])
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
+            bot.send_message(chat_id, no_money_text(uid, price),
+                             reply_markup=shop_back_keyboard())
             return
         bot.answer_callback_query(call.id)
         chouse_buy_confirm(chat_id, uid, code, message_id)
@@ -20154,6 +20159,8 @@ def on_chouse(call):
         price = int(lot["price"]) if lot else int(house["price"])
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
+            bot.send_message(chat_id, no_money_text(uid, price),
+                             reply_markup=shop_back_keyboard())
             return
         balances[uid] = max(0, balances.get(uid, 0) - price)
         if lot:
@@ -20427,10 +20434,7 @@ def buy_lot(chat_id, uid, code, call=None):
     if balances.get(uid, 0) < price:
         if call is not None:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-        bot.send_message(chat_id,
-                         "Недостаточно средств. "
-                         "Твой баланс ${}.".format(
-                             dotted(balances.get(uid, 0))),
+        bot.send_message(chat_id, no_money_text(uid, price),
                          reply_markup=shop_back_keyboard())
         return
 
@@ -21228,8 +21232,8 @@ def on_resale_buy(call):
         if trade is not None:
             if balances.get(uid, 0) < price:
                 bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-                bot.send_message(chat_id, "Недостаточно средств. Твой баланс ${}.".format(
-                    dotted(balances.get(uid, 0))), reply_markup=shop_back_keyboard())
+                bot.send_message(chat_id, no_money_text(uid, price),
+                                 reply_markup=shop_back_keyboard())
                 return
             balances[uid] = max(0, balances.get(uid, 0) - price)
             if lot.get("seller"):
@@ -21255,8 +21259,8 @@ def on_resale_buy(call):
                     return
                 if balances.get(uid, 0) < price:
                     bot.answer_callback_query(call.id, "Мало денег")
-                    bot.send_message(chat_id, "Недостаточно средств. Твой баланс ${}.".format(
-                        dotted(balances.get(uid, 0))), reply_markup=shop_back_keyboard())
+                    bot.send_message(chat_id, no_money_text(uid, price),
+                                     reply_markup=shop_back_keyboard())
                     return
                 balances[uid] = max(0, balances.get(uid, 0) - price)
                 if lot["seller"]:
@@ -24598,6 +24602,7 @@ def on_house_skin_callback(call):
         price = wardrobe_slot_price(uid)
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
+            bot.send_message(chat_id, no_money_text(uid, price))
             return
         balances[uid] = max(0, balances.get(uid, 0) - price)
         wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
@@ -24795,7 +24800,8 @@ def on_house_callback(call):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c")
             return
         if balances.get(uid, 0) < house["price"]:
-            bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
+            bot.answer_callback_query(call.id, "Мало денег")
+            bot.send_message(chat_id, no_money_text(uid, house["price"]))
             return
         balances[uid] = max(0, balances.get(uid, 0) - house["price"])
         house_owned[uid] = house["code"]
@@ -27078,8 +27084,7 @@ def on_number_command(message):
         return
 
     if prize > int(balances.get(uid, 0)):
-        bot.reply_to(message, "Недостаточно средств. Твой баланс ${}.".format(
-            dotted(balances.get(uid, 0))))
+        bot.reply_to(message, no_money_text(uid, prize))
         return
 
     balances[uid] = int(balances.get(uid, 0)) - prize
