@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war931"
+BUILD = "2026-12-06 war932"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10781,7 +10781,7 @@ def war_hp_line(value, maximum=None):
 def war_lobby_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(REFRESH_BUTTON))
-    keyboard.row(types.KeyboardButton(GANG_BTN_MENU))
+    keyboard.row(types.KeyboardButton(GANG_BTN_BACK))
     return keyboard
 
 
