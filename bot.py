@@ -1953,6 +1953,17 @@ def fmt_money(number):
     return dotted(number)
 
 
+def money_compact(number):
+    """Коротко и с пробелом: 5 мк, 700 м, 1,5 мк."""
+    text = short_money(int(number))
+    if not text:
+        return dotted(int(number))
+    for suffix in ("мм", "мк", "м", "к"):
+        if text.endswith(suffix):
+            return text[:-len(suffix)] + " " + suffix
+    return text
+
+
 def parse_amount(raw):
     text = raw.strip().lower().replace("$", "")
     if text in ALL_WORDS:
@@ -2158,7 +2169,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war946"
+BUILD = "2026-12-06 war947"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3307,9 +3318,11 @@ def bonus_time_left(now):
     if delta <= 0:
         delta += 24 * 3600
     hours, minutes = delta // 3600, (delta % 3600) // 60
+    if hours and minutes:
+        return "{}ч {}м".format(hours, minutes)
     if hours:
-        return "{} \u0447 {} \u043c\u0438\u043d".format(hours, minutes)
-    return "{} \u043c\u0438\u043d".format(max(minutes, 1))
+        return "{}ч".format(hours)
+    return "{}м".format(max(minutes, 1))
 
 
 BONUS_LEN = len(BONUS_DAYS)
@@ -3363,24 +3376,45 @@ def bonus_next_day(uid, today):
     return 1 if day + 1 > BONUS_LEN else day + 1
 
 
+def bonus_money(value):
+    """Награда коротко и по-человечески: $4 млрд, $1,5 млрд, $700 млн."""
+    value = int(value)
+    for base, unit in ((10 ** 9, "млрд"), (10 ** 6, "млн"), (10 ** 3, "тыс")):
+        if value >= base:
+            num = ("{:.2f}".format(value / float(base)))
+            num = num.rstrip("0").rstrip(".").replace(".", ",")
+            return "${} {}".format(num, unit)
+    return "${}".format(dotted(value))
+
+
+def bonus_gift_text(day):
+    """Строка награды за день: «💰 +$4 млрд» или «📦 обычный кейс»."""
+    reward = bonus_day_reward(day)
+    if reward is None:
+        return "📦 обычный кейс"
+    return "💰 +{}".format(bonus_money(reward))
+
+
+def bonus_gift_short(day):
+    """То же без значка награды: «+$4 млрд» или «обычный кейс»."""
+    reward = bonus_day_reward(day)
+    if reward is None:
+        return "обычный кейс"
+    return "+{}".format(bonus_money(reward))
+
+
 def bonus_claimed_caption(uid, now):
     """Единый текст «бонус уже забран» — для «бонус» и для донат-карточки."""
     done = bonus_day.get(uid, 0) or 1
-    nxt = bonus_day_reward(done + 1) if done < BONUS_LEN else None
-    text = ("🎄 Новогодний бонус\n\n"
-            "✅ Сегодняшний уже забран!\n\n"
-            "{}\n\n").format(bonus_days_line(done))
     tl = bonus_time_left(now)
     if done >= BONUS_LEN:
-        text += ("⏳ Следующий через {}\n"
-                 "🏁 Все пять дней пройдены!").format(tl)
-    elif nxt is None:
-        text += ("⏳ Следующий через {}\n"
-                 "🎁 Завтра: обычный кейс.").format(tl)
+        tomorrow = "+{} (новый круг)".format(bonus_money(BONUS_DAYS[0]))
     else:
-        text += ("⏳ Следующий через {}\n"
-                 "🎁 Завтра: +${}.").format(tl, dotted(nxt))
-    return text
+        tomorrow = bonus_gift_short(done + 1)
+    return ("🎄 Новогодний бонус\n\n"
+            "✅ Сегодняшний забран\n"
+            "🎁 Завтра: {}\n"
+            "⏳ Через {}").format(tomorrow, tl)
 
 
 def apply_bonus(uid, now=None):
@@ -3395,13 +3429,11 @@ def apply_bonus(uid, now=None):
 
     if now.hour < BONUS_HOUR:
         day = bonus_next_day(uid, today)
-        reward = bonus_day_reward(day)
-        if reward is None:
-            hint = "\u0421\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c {}/{} \u2014 \u043a\u0435\u0439\u0441.".format(day, BONUS_LEN)
-        else:
-            hint = "\u0421\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c {}/{}: +${}.".format(day, BONUS_LEN, dotted(reward))
-        text = "\u0421\u0435\u0433\u043e\u0434\u043d\u044f\u0448\u043d\u0438\u0439 \u0431\u043e\u043d\u0443\u0441 \u0431\u0443\u0434\u0435\u0442 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d \u0432 12:00 \u043f\u043e \u041c\u0421\u041a (\u0447\u0435\u0440\u0435\u0437 {}).\n{}".format(
-            bonus_time_left(now), hint)
+        text = ("🎄 Новогодний бонус\n\n"
+                "⏳ Откроется в {:02d}:00 МСК (через {})\n\n"
+                "🎁 Сегодня: {}").format(BONUS_HOUR,
+                                         bonus_time_left(now),
+                                         bonus_gift_short(day))
         return False, text, day - 1
 
     missed = ""
@@ -3410,9 +3442,9 @@ def apply_bonus(uid, now=None):
             last_day = datetime.strptime(claimed, "%Y-%m-%d").date()
             gap = (today - last_day).days
             if gap == 2:
-                missed = "\n\n\u0412\u0447\u0435\u0440\u0430 \u0442\u044b \u0431\u043e\u043d\u0443\u0441 \u043f\u0440\u043e\u043f\u0443\u0441\u0442\u0438\u043b \u2014 \u0441\u0435\u0440\u0438\u044f \u0441\u0431\u0440\u043e\u0441\u0438\u043b\u0430\u0441\u044c, \u043d\u0430\u0447\u0438\u043d\u0430\u0435\u043c \u0441 1-\u0433\u043e \u0434\u043d\u044f."
+                missed = "\u21a9\ufe0f \u0412\u0447\u0435\u0440\u0430 \u043f\u0440\u043e\u043f\u0443\u0441\u043a \u2014 \u0441\u0435\u0440\u0438\u044f \u0441\u0431\u0440\u043e\u0448\u0435\u043d\u0430, \u0441\u043d\u043e\u0432\u0430 \u0441 1 \u0434\u043d\u044f"
             elif gap > 2:
-                missed = "\n\n\u0422\u044b \u043f\u0440\u043e\u043f\u0443\u0441\u0442\u0438\u043b \u043d\u0435\u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u043d\u0435\u0439 \u2014 \u0441\u0435\u0440\u0438\u044f \u0441\u0431\u0440\u043e\u0441\u0438\u043b\u0430\u0441\u044c, \u043d\u0430\u0447\u0438\u043d\u0430\u0435\u043c \u0441 1-\u0433\u043e \u0434\u043d\u044f."
+                missed = "\u21a9\ufe0f \u0411\u044b\u043b\u0438 \u043f\u0440\u043e\u043f\u0443\u0441\u043a\u0438 \u2014 \u0441\u0435\u0440\u0438\u044f \u0441\u0431\u0440\u043e\u0448\u0435\u043d\u0430, \u0441\u043d\u043e\u0432\u0430 \u0441 1 \u0434\u043d\u044f"
         except ValueError:
             pass
 
@@ -3440,17 +3472,18 @@ def apply_bonus(uid, now=None):
     save_data()
 
     if is_case:
-        caption = ("🎄 Новогодний бонус получен\n\n"
-                   "🎁 +1 обычный кейс")
+        caption = ("🎄 Новогодний бонус\n\n"
+                   "🎁 День {} из {}\n"
+                   "📦 +1 обычный кейс").format(day, BONUS_LEN)
     else:
-        caption = ("🎄 Новогодний бонус получен\n\n+${}").format(dotted(amount))
+        caption = ("🎄 Новогодний бонус\n\n"
+                   "🎁 День {} из {}\n"
+                   "💰 +{}").format(day, BONUS_LEN, bonus_money(amount))
     if snow_gain:
-        caption += "\n❄️ +{} снежинок".format(snow_gain)
-    caption += ("\n\n{}\n\n"
-                "Бонус будет доступен (через {}).").format(
-                    bonus_days_line(day), bonus_time_left(now))
+        caption += "\n❄️ +{}".format(snow_gain)
+    caption += "\n⏳ Следующий через {}".format(bonus_time_left(now))
     if missed:
-        caption += "\n\n" + missed
+        caption += "\n" + missed
 
     return True, caption, day
 
@@ -4100,12 +4133,13 @@ def donate_screen(message):
                      reply_markup=donate_back_keyboard())
 
     if bonus_ready(uid, now):
-        photo = bonus_card_photo(max(0, bonus_next_day(uid, now.date()) - 1))
+        day_now = bonus_next_day(uid, now.date())
+        photo = bonus_card_photo(max(0, day_now - 1))
         caption = ("🎄 Новогодний бонус\n\n"
-                   "🎁 Сегодняшний подарок ждёт тебя\n"
-                   "Нажми «Собрать бонус» и забери его.\n\n"
-                   "💰 Дни: $1 → $2 → $4 → $7 млрд\n"
-                   "🎁 Пятый день — обычный кейс")
+                   "🎁 День {} из {}\n"
+                   "{}\n\n"
+                   "Забирай — жми «Собрать бонус»").format(
+                       day_now, BONUS_LEN, bonus_gift_text(day_now))
         markup = donate_bonus_markup()
     else:
         done = bonus_day.get(uid, 0) or 1
@@ -19388,8 +19422,6 @@ def clothes_text(uid):
     lot = skin_lot_best(skin["code"])
     if lot:
         lines.append("Этот скин сейчас на рынке за ${}.".format(dotted(lot["price"])))
-    elif skin["code"] in owned_skins(uid):
-        lines.append("У тебя уже есть.")
     if skin_now.get(uid) == skin["code"]:
         lines.append("Скин надет на тебя.")
     return "\n".join(lines)
