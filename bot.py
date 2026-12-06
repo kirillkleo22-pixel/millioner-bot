@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war935"
+BUILD = "2026-12-06 war936"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5774,11 +5774,11 @@ def roul_text(uid):
         "━━━━━━━━━━━━━━━━━━",
         "💰 <b>Джекпот:</b> {}".format(roul_mk(roul_jackpot())),
         "❄️ <b>Снежинки:</b> {}".format(snow_get(uid)),
-        "─────────",
+        "",
     ]
     left = roul_left(uid)
     if left:
-        lines.append("🔄 <b>Бесплатный спин:</b> через {}".format(
+        lines.append("🔄 <b>Бесплатный спин:</b> {}".format(
             roul_time_text(left)))
         lines.append("⚡ <b>Или сейчас:</b> {} ❄️".format(
             ROULETTE_PAY_COST))
