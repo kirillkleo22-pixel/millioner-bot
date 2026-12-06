@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war959"
+BUILD = "2026-12-07 war960"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3438,11 +3438,7 @@ def apply_bonus(uid, now=None):
 
     if now.hour < BONUS_HOUR:
         day = bonus_next_day(uid, today)
-        text = ("⏳ Откроется в {:02d}:00 МСК\n"
-                "🕐 Осталось {}\n\n"
-                "🎁 Сегодня · {}").format(BONUS_HOUR,
-                                          bonus_time_left(now),
-                                          bonus_gift_short(day))
+        text = bonus_claimed_caption(uid, now)
         return False, text, day - 1
 
     missed = ""
