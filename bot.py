@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war936"
+BUILD = "2026-12-06 war937"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15096,14 +15096,18 @@ def _roulette_bet(message):
 
 def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
                       balance):
-    name = names.get(uid, "\u0418\u0433\u0440\u043e\u043a")
+    name = html.escape(names.get(uid, "Игрок"), quote=False)
 
     if multiplier:
-        text = "{} {}, \u043f\u043e\u0437\u0434\u0440\u0430\u0432\u043b\u044f\u044e \u0442\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u043b\n${} (x{})\n\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}".format(
+        text = ("{} {}, поздравляю <b>ты выиграл</b>\n"
+                "<b>${}</b> (x{})\n\n"
+                "Твой баланс: <b>${}</b>").format(
             ROULETTE_EMOJI, name, dotted(amount * multiplier), multiplier,
             dotted(balance))
     else:
-        text = "{} {}, \u0442\u044b \u043f\u0440\u043e\u0438\u0433\u0440\u0430\u043b\n${} (x0)\n\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}".format(
+        text = ("{} {}, <b>ты проиграл</b>\n"
+                "<b>${}</b> (x0)\n\n"
+                "Твой баланс: <b>${}</b>").format(
             ROULETTE_EMOJI, name, dotted(amount), dotted(balance))
 
     sent_photo = False
@@ -15113,6 +15117,7 @@ def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
     if photo is not None:
         try:
             bot.send_photo(chat_id, photo, caption=text,
+                           parse_mode="HTML",
                            reply_to_message_id=reply_to_id)
             sent_photo = True
         except Exception as err:
@@ -15121,10 +15126,11 @@ def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
 
     if not sent_photo:
         try:
-            bot.send_message(chat_id, text, reply_to_message_id=reply_to_id)
+            bot.send_message(chat_id, text, parse_mode="HTML",
+                             reply_to_message_id=reply_to_id)
         except Exception:
             try:
-                bot.send_message(chat_id, text)
+                bot.send_message(chat_id, text, parse_mode="HTML")
             except Exception as err:
                 print("ROULETTE RESULT FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
