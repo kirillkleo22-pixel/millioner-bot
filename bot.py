@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war958"
+BUILD = "2026-12-07 war959"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3422,9 +3422,8 @@ def bonus_gift_short(day):
 def bonus_claimed_caption(uid, now):
     """Единый текст «бонус уже забран» — для «бонус» и для донат-карточки."""
     tl = bonus_time_left(now)
-    return ("😌 {}, ты уже получил ежедневный бонус.\n\n"
-            "Ты сможешь забрать его в 12:00 (МСК)!\n\n"
-            "⏳ Новый через {}.").format(name_link_quiet(uid), tl)
+    return ("😌 Игрок, ты уже получил ежедневный бонус.\n\n"
+            "⏳ Новый через {}.").format(tl)
 
 
 def apply_bonus(uid, now=None):
