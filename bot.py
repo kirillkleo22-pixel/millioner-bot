@@ -2169,7 +2169,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war947"
+BUILD = "2026-12-06 war948"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3408,13 +3408,12 @@ def bonus_claimed_caption(uid, now):
     done = bonus_day.get(uid, 0) or 1
     tl = bonus_time_left(now)
     if done >= BONUS_LEN:
-        tomorrow = "+{} (новый круг)".format(bonus_money(BONUS_DAYS[0]))
+        tomorrow = "+{} · новый круг".format(bonus_money(BONUS_DAYS[0]))
     else:
         tomorrow = bonus_gift_short(done + 1)
-    return ("🎄 Новогодний бонус\n\n"
-            "✅ Сегодняшний забран\n"
-            "🎁 Завтра: {}\n"
-            "⏳ Через {}").format(tomorrow, tl)
+    return ("✅ Сегодня забрано\n\n"
+            "🎁 Завтра · {}\n"
+            "⏳ Новый через {}").format(tomorrow, tl)
 
 
 def apply_bonus(uid, now=None):
@@ -3429,11 +3428,11 @@ def apply_bonus(uid, now=None):
 
     if now.hour < BONUS_HOUR:
         day = bonus_next_day(uid, today)
-        text = ("🎄 Новогодний бонус\n\n"
-                "⏳ Откроется в {:02d}:00 МСК (через {})\n\n"
-                "🎁 Сегодня: {}").format(BONUS_HOUR,
-                                         bonus_time_left(now),
-                                         bonus_gift_short(day))
+        text = ("⏳ Откроется в {:02d}:00 МСК\n"
+                "🕐 Осталось {}\n\n"
+                "🎁 Сегодня · {}").format(BONUS_HOUR,
+                                          bonus_time_left(now),
+                                          bonus_gift_short(day))
         return False, text, day - 1
 
     missed = ""
@@ -3472,16 +3471,13 @@ def apply_bonus(uid, now=None):
     save_data()
 
     if is_case:
-        caption = ("🎄 Новогодний бонус\n\n"
-                   "🎁 День {} из {}\n"
-                   "📦 +1 обычный кейс").format(day, BONUS_LEN)
+        caption = ("✅ День {} из {} · обычный кейс\n").format(day, BONUS_LEN)
     else:
-        caption = ("🎄 Новогодний бонус\n\n"
-                   "🎁 День {} из {}\n"
-                   "💰 +{}").format(day, BONUS_LEN, bonus_money(amount))
+        caption = ("✅ День {} из {} · +{}\n").format(
+            day, BONUS_LEN, bonus_money(amount))
     if snow_gain:
-        caption += "\n❄️ +{}".format(snow_gain)
-    caption += "\n⏳ Следующий через {}".format(bonus_time_left(now))
+        caption += "❄️ +{}\n".format(snow_gain)
+    caption += "⏳ Следующий через {}".format(bonus_time_left(now))
     if missed:
         caption += "\n" + missed
 
@@ -4135,11 +4131,9 @@ def donate_screen(message):
     if bonus_ready(uid, now):
         day_now = bonus_next_day(uid, now.date())
         photo = bonus_card_photo(max(0, day_now - 1))
-        caption = ("🎄 Новогодний бонус\n\n"
-                   "🎁 День {} из {}\n"
-                   "{}\n\n"
-                   "Забирай — жми «Собрать бонус»").format(
-                       day_now, BONUS_LEN, bonus_gift_text(day_now))
+        caption = ("🎁 День {} из {} · {}\n\n"
+                   "Жми «Собрать бонус»").format(
+                       day_now, BONUS_LEN, bonus_gift_short(day_now))
         markup = donate_bonus_markup()
     else:
         done = bonus_day.get(uid, 0) or 1
