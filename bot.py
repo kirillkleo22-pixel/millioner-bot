@@ -1964,16 +1964,13 @@ def money_compact(number):
     return text
 
 
-def no_money_text(uid, price):
-    """Понятный отказ: цена, баланс и сколько не хватает."""
-    need = int(price or 0)
+def no_money_text(uid, price=None, html=True):
+    """Короткий отказ: заголовок и сумма жирным."""
     have = int(balances.get(uid, 0) or 0)
-    lines = ["💸 Недостаточно средств", "",
-             "Цена: ${}".format(dotted(need)),
-             "У тебя: ${}".format(dotted(have))]
-    if need > have:
-        lines.append("Не хватает: ${}".format(dotted(need - have)))
-    return "\n".join(lines)
+    money = "${}".format(dotted(have))
+    if html:
+        return "<b>💸 Недостаточно средств</b>\n\nУ тебя: <b>{}</b>".format(money)
+    return "💸 Недостаточно средств\n\nУ тебя: {}".format(money)
 
 
 def parse_amount(raw):
@@ -2181,7 +2178,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war950"
+BUILD = "2026-12-06 war951"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7507,7 +7504,7 @@ def mn_start(chat_id, uid, amount, message_id=None):
     if amount < 1:
         return "Минимальная ставка — $1."
     if amount > balances.get(uid, 0):
-        return no_money_text(uid, amount)
+        return no_money_text(uid, amount, html=False)
     with mn_lock:
         balances[uid] = int(balances.get(uid, 0)) - amount
         game = {"bet": amount, "opened": [],
@@ -19671,7 +19668,7 @@ def on_pets_shop(call):
             return
         if balances.get(uid, 0) < pet["price"]:
             bot.answer_callback_query(call.id, "Мало денег")
-            bot.send_message(chat_id, no_money_text(uid, pet["price"]),
+            bot.send_message(chat_id, no_money_text(uid, pet["price"]), parse_mode="HTML",
                              reply_markup=shop_back_keyboard())
             return
         markup = types.InlineKeyboardMarkup()
@@ -19727,7 +19724,7 @@ def on_pets_shop(call):
             return
         if balances.get(uid, 0) < pet["price"]:
             bot.answer_callback_query(call.id, "Мало денег")
-            bot.send_message(chat_id, no_money_text(uid, pet["price"]),
+            bot.send_message(chat_id, no_money_text(uid, pet["price"]), parse_mode="HTML",
                              reply_markup=shop_back_keyboard())
             return
         balances[uid] = max(0, balances.get(uid, 0) - pet["price"])
@@ -19909,7 +19906,7 @@ def on_shop_callback(call):
                 return
             if balances.get(uid, 0) < skin["price"]:
                 bot.answer_callback_query(call.id, "Мало денег")
-                bot.send_message(chat_id, no_money_text(uid, skin["price"]),
+                bot.send_message(chat_id, no_money_text(uid, skin["price"]), parse_mode="HTML",
                                  reply_markup=shop_back_keyboard())
                 return
             balances[uid] = max(0, balances.get(uid, 0) - skin["price"])
@@ -19926,7 +19923,7 @@ def on_shop_callback(call):
             return
         if balances.get(uid, 0) < skin["price"]:
             bot.answer_callback_query(call.id, "Мало денег")
-            bot.send_message(chat_id, no_money_text(uid, skin["price"]),
+            bot.send_message(chat_id, no_money_text(uid, skin["price"]), parse_mode="HTML",
                              reply_markup=shop_back_keyboard())
             return
         error = skin_purchase_error(uid, skin["code"])
@@ -20184,7 +20181,7 @@ def on_chouse(call):
         price = int(lot["price"]) if lot else int(house["price"])
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-            bot.send_message(chat_id, no_money_text(uid, price),
+            bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML",
                              reply_markup=shop_back_keyboard())
             return
         bot.answer_callback_query(call.id)
@@ -20215,7 +20212,7 @@ def on_chouse(call):
         price = int(lot["price"]) if lot else int(house["price"])
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-            bot.send_message(chat_id, no_money_text(uid, price),
+            bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML",
                              reply_markup=shop_back_keyboard())
             return
         balances[uid] = max(0, balances.get(uid, 0) - price)
@@ -20490,7 +20487,7 @@ def buy_lot(chat_id, uid, code, call=None):
     if balances.get(uid, 0) < price:
         if call is not None:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-        bot.send_message(chat_id, no_money_text(uid, price),
+        bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML",
                          reply_markup=shop_back_keyboard())
         return
 
@@ -21288,7 +21285,7 @@ def on_resale_buy(call):
         if trade is not None:
             if balances.get(uid, 0) < price:
                 bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-                bot.send_message(chat_id, no_money_text(uid, price),
+                bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML",
                                  reply_markup=shop_back_keyboard())
                 return
             balances[uid] = max(0, balances.get(uid, 0) - price)
@@ -21315,7 +21312,7 @@ def on_resale_buy(call):
                     return
                 if balances.get(uid, 0) < price:
                     bot.answer_callback_query(call.id, "Мало денег")
-                    bot.send_message(chat_id, no_money_text(uid, price),
+                    bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML",
                                      reply_markup=shop_back_keyboard())
                     return
                 balances[uid] = max(0, balances.get(uid, 0) - price)
@@ -24658,7 +24655,7 @@ def on_house_skin_callback(call):
         price = wardrobe_slot_price(uid)
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-            bot.send_message(chat_id, no_money_text(uid, price))
+            bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML")
             return
         balances[uid] = max(0, balances.get(uid, 0) - price)
         wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
@@ -24857,7 +24854,7 @@ def on_house_callback(call):
             return
         if balances.get(uid, 0) < house["price"]:
             bot.answer_callback_query(call.id, "Мало денег")
-            bot.send_message(chat_id, no_money_text(uid, house["price"]))
+            bot.send_message(chat_id, no_money_text(uid, house["price"]), parse_mode="HTML")
             return
         balances[uid] = max(0, balances.get(uid, 0) - house["price"])
         house_owned[uid] = house["code"]
@@ -27140,7 +27137,7 @@ def on_number_command(message):
         return
 
     if prize > int(balances.get(uid, 0)):
-        bot.reply_to(message, no_money_text(uid, prize))
+        bot.reply_to(message, no_money_text(uid, prize), parse_mode="HTML")
         return
 
     balances[uid] = int(balances.get(uid, 0)) - prize
