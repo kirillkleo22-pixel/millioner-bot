@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war938"
+BUILD = "2026-12-06 war939"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15099,7 +15099,7 @@ def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
     name = html.escape(names.get(uid, "Игрок"), quote=False)
 
     if multiplier:
-        text = ("{} {}, поздравляю <b>ты выиграл</b>\n"
+        text = ("{} {}, <b>ты выиграл</b>\n"
                 "<b>${}</b> (x{})\n\n"
                 "Твой баланс: <b>${}</b>").format(
             ROULETTE_EMOJI, name, dotted(amount * multiplier), multiplier,
