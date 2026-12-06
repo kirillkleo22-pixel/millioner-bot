@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war944"
+BUILD = "2026-12-06 war945"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10484,10 +10484,10 @@ TEST_BOT_UID = -777
 TEST_BOT_GID = -778
 WAR_RECRUIT_SECONDS = 5 * 60
 WAR_HP = 100
-WAR_BASE_HP = 500
+WAR_BASE_HP = 1500
 WAR_DMG_SCALE = 1
-WAR_DMG_MIN = 50
-WAR_DMG_MAX = 150
+WAR_DMG_MIN = 150
+WAR_DMG_MAX = 450
 WAR_WIN_SCORE = 3
 WAR_CITY = "sochi"
 WAR_ITEMS = (("\u041a\u0443\u043b\u0430\u043a", 20), ("\u0411\u0438\u0442\u0430", 30),
@@ -19342,13 +19342,12 @@ def shop_page_of(uid):
 def clothes_text(uid):
     skin = SKINS[shop_page_of(uid)]
     lines = [
-        "\U0001f455 Одежда",
+        "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
+            shop_page_of(uid) + 1, len(SKINS)),
         "",
         "{} {}".format(skin["emoji"], skin["name"]),
         "Цена: ${}".format(dotted(skin["price"])),
         "\U0001f6e1 Защита: {}".format(int(skin.get("defence", 0))),
-        "",
-        "Страница {} из {}".format(shop_page_of(uid) + 1, len(SKINS)),
     ]
     lot = skin_lot_best(skin["code"])
     if lot:
@@ -19378,9 +19377,16 @@ def send_shop_menu(chat_id, uid=None):
     bot.send_message(chat_id, "\u0412\u044b\u0431\u0435\u0440\u0438 \u043a\u0443\u0434\u0430 \u043f\u043e\u0439\u0434\u0451\u0448\u044c",
                      reply_markup=shop_menu_markup())
 
+def clothes_photo(code):
+    photo = set_photo(code)
+    if photo is None:
+        photo = market_photo(code)
+    return photo
+
+
 def send_clothes(chat_id, uid):
     skin = SKINS[shop_page_of(uid)]
-    photo = set_photo(skin["code"])
+    photo = clothes_photo(skin["code"])
     if photo is not None:
         bot.send_photo(chat_id, photo, caption=clothes_text(uid),
                        reply_markup=clothes_markup(uid))
@@ -19389,10 +19395,23 @@ def send_clothes(chat_id, uid):
 
 
 def edit_clothes(chat_id, message_id, uid, has_photo):
-    """\u041a\u0430\u0440\u0442\u043e\u0447\u043a\u0443 \u0441 \u043a\u0430\u0440\u0442\u0438\u043d\u043a\u043e\u0439 \u043d\u0435\u043b\u044c\u0437\u044f \u0437\u0430\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u0440\u0430\u0432\u043a\u043e\u0439 \u2014 \u0448\u043b\u0451\u043c \u043d\u043e\u0432\u0443\u044e \u0438 \u0443\u0431\u0438\u0440\u0430\u0435\u043c \u0441\u0442\u0430\u0440\u0443\u044e."""
+    """Листаем карточку правкой сообщения, а не пересылкой новой."""
     skin = SKINS[shop_page_of(uid)]
+    photo = clothes_photo(skin["code"])
+    markup = clothes_markup(uid)
 
-    if set_photo(skin["code"]) is not None:
+    if photo is not None and has_photo and message_id:
+        try:
+            bot.edit_message_media(
+                chat_id=chat_id, message_id=message_id,
+                media=types.InputMediaPhoto(photo, caption=clothes_text(uid)),
+                reply_markup=markup)
+            return
+        except Exception as err:
+            print("CLOTHES MEDIA EDIT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+
+    if photo is not None:
         send_clothes(chat_id, uid)
         if message_id:
             try:
@@ -19401,7 +19420,6 @@ def edit_clothes(chat_id, message_id, uid, has_photo):
                 pass
         return
 
-    markup = clothes_markup(uid)
     try:
         bot.edit_message_text(clothes_text(uid), chat_id, message_id,
                               reply_markup=markup)
@@ -19511,11 +19529,24 @@ def send_pets(chat_id, uid):
         bot.send_message(chat_id, pets_text(uid), reply_markup=pets_markup())
 
 
-def edit_pets(chat_id, message_id, uid):
-    """Карточку с картинкой нельзя заменить правкой — шлём новую и убираем старую."""
+def edit_pets(chat_id, message_id, uid, has_photo=False):
+    """Листаем карточку правкой сообщения, а не пересылкой новой."""
     pet = pet_shop_items()[pet_page_of(uid)]
+    photo = market_photo(pet["code"])
+    markup = pets_markup()
 
-    if market_photo(pet["code"]) is not None:
+    if photo is not None and has_photo and message_id:
+        try:
+            bot.edit_message_media(
+                chat_id=chat_id, message_id=message_id,
+                media=types.InputMediaPhoto(photo, caption=pets_text(uid)),
+                reply_markup=markup)
+            return
+        except Exception as err:
+            print("PETS MEDIA EDIT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+
+    if photo is not None:
         send_pets(chat_id, uid)
         if message_id:
             try:
@@ -19526,7 +19557,7 @@ def edit_pets(chat_id, message_id, uid):
 
     try:
         bot.edit_message_text(pets_text(uid), chat_id, message_id,
-                              reply_markup=pets_markup())
+                              reply_markup=markup)
     except Exception:
         send_pets(chat_id, uid)
 
@@ -19551,7 +19582,8 @@ def on_pets_shop(call):
         step = -1 if action == "prev" else 1
         pet_page[uid] = (pet_page_of(uid) + step) % len(pet_shop_items())
         bot.answer_callback_query(call.id)
-        edit_pets(chat_id, message_id, uid)
+        edit_pets(chat_id, message_id, uid,
+                  bool(getattr(call.message, "photo", None)))
         return
 
     if action == "buy":
