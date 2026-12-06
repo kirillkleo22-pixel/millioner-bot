@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war957"
+BUILD = "2026-12-07 war958"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3637,7 +3637,8 @@ def cmd_bonus(message):
     grant_bonus(message)
 
 
-@bot.message_handler(func=lambda m: (m.text or "").strip().lower() == "\u0431\u043e\u043d\u0443\u0441")
+@bot.message_handler(func=lambda m: re.search(r"\b\u0431\u043e\u043d\u0443\u0441\b",
+                                               (m.text or "").lower()))
 def on_bonus_word(message):
     grant_bonus(message)
 
