@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war954"
+BUILD = "2026-12-06 war955"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3424,9 +3424,10 @@ def bonus_claimed_caption(uid, now):
         tomorrow = "+{} · новый круг".format(bonus_money(BONUS_DAYS[0]))
     else:
         tomorrow = bonus_gift_short(done + 1)
-    return ("✅ Сегодня забрано\n\n"
+    return ("😌 {}, ты уже получил ежедневный бонус.\n\n"
+            "Ты сможешь забрать его в 12:00 (МСК)!\n\n"
             "🎁 Завтра · {}\n"
-            "⏳ Новый через {}").format(tomorrow, tl)
+            "⏳ Новый через {}").format(name_link_quiet(uid), tomorrow, tl)
 
 
 def apply_bonus(uid, now=None):
@@ -3484,13 +3485,14 @@ def apply_bonus(uid, now=None):
     save_data()
 
     if is_case:
-        caption = ("✅ День {} из {} · обычный кейс\n").format(day, BONUS_LEN)
+        reward_txt = "обычный кейс"
     else:
-        caption = ("✅ День {} из {} · +{}\n").format(
-            day, BONUS_LEN, bonus_money(amount))
+        reward_txt = "+" + bonus_money(amount)
+    caption = ("🎉 {}, ты получил ежедневный бонус в размере {}.\n\n"
+               "Следующая попытка в 12:00 (МСК).").format(
+        name_link_quiet(uid), reward_txt)
     if snow_gain:
-        caption += "❄️ +{}\n".format(snow_gain)
-    caption += "⏳ Следующий через {}".format(bonus_time_left(now))
+        caption += "\n❄️ +{}".format(snow_gain)
     if missed:
         caption += "\n" + missed
 
