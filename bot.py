@@ -380,6 +380,7 @@ def gh_loop():
 UPDATE_REPO = (os.environ.get("GH_CODE_REPO")
                or "kirillkleo22-pixel/millioner-bot").strip()
 UPDATE_PATH = (os.environ.get("GH_CODE_FILE") or "bot.py").strip()
+UPDATE_BRANCH = (os.environ.get("GH_CODE_BRANCH") or "main").strip()
 try:
     UPDATE_SECONDS = int(os.environ.get("SELF_UPDATE_SECONDS") or 3600)
 except Exception:
@@ -388,14 +389,31 @@ SELF_PATH = os.path.abspath(__file__)
 
 
 def gh_code_download(path=None):
-    """Скачивает файл кода из репозитория (raw)."""
-    url = "{}/repos/{}/contents/{}".format(
-        GH_API, UPDATE_REPO, path or UPDATE_PATH)
+    """Скачивает файл кода из репозитория (raw).
+
+    Сначала пробуем API с токеном, если он не имеет доступа к репозиторию
+    кода — берём файл с raw.githubusercontent.com (репозиторий публичный).
+    """
+    target = path or UPDATE_PATH
+    url = "{}/repos/{}/contents/{}".format(GH_API, UPDATE_REPO, target)
     req = urllib.request.Request(url, method="GET")
-    req.add_header("Authorization", "Bearer " + GH_TOKEN)
+    if GH_TOKEN:
+        req.add_header("Authorization", "Bearer " + GH_TOKEN)
     req.add_header("Accept", "application/vnd.github.raw")
     req.add_header("User-Agent", "millioner-bot")
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.read()
+    except Exception as err:
+        print("GH CODE API FAIL: {}: {}, пробую raw".format(
+            type(err).__name__, err), flush=True)
+    raw_url = "https://raw.githubusercontent.com/{}/{}/{}".format(
+        UPDATE_REPO, UPDATE_BRANCH, target)
+    raw_req = urllib.request.Request(raw_url, method="GET")
+    raw_req.add_header("User-Agent", "millioner-bot")
+    if GH_TOKEN:
+        raw_req.add_header("Authorization", "Bearer " + GH_TOKEN)
+    with urllib.request.urlopen(raw_req, timeout=30) as resp:
         return resp.read()
 
 
@@ -2138,7 +2156,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war924"
+BUILD = "2026-12-06 war929"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3343,6 +3361,26 @@ def bonus_next_day(uid, today):
     return 1 if day + 1 > BONUS_LEN else day + 1
 
 
+def bonus_claimed_caption(uid, now):
+    """Единый текст «бонус уже забран» — для «бонус» и для донат-карточки."""
+    done = bonus_day.get(uid, 0) or 1
+    nxt = bonus_day_reward(done + 1) if done < BONUS_LEN else None
+    text = ("🎄 Новогодний бонус\n\n"
+            "✅ Сегодняшний уже забран!\n\n"
+            "{}\n\n").format(bonus_days_line(done))
+    tl = bonus_time_left(now)
+    if done >= BONUS_LEN:
+        text += ("⏳ Следующий через {}\n"
+                 "🏁 Все пять дней пройдены!").format(tl)
+    elif nxt is None:
+        text += ("⏳ Следующий через {}\n"
+                 "🎁 Завтра: обычный кейс.").format(tl)
+    else:
+        text += ("⏳ Следующий через {}\n"
+                 "🎁 Завтра: +${}.").format(tl, dotted(nxt))
+    return text
+
+
 def apply_bonus(uid, now=None):
     """\u041d\u0430\u0447\u0438\u0441\u043b\u044f\u0435\u0442 \u0431\u043e\u043d\u0443\u0441. \u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 (\u043f\u043e\u043b\u0443\u0447\u0438\u043b_\u043b\u0438, \u0442\u0435\u043a\u0441\u0442, \u0434\u0435\u043d\u044c_\u0434\u043b\u044f_\u0444\u043e\u0442\u043e)."""
     now = now or datetime.now(MSK)
@@ -3351,27 +3389,7 @@ def apply_bonus(uid, now=None):
 
     if claimed == today.isoformat():
         done = bonus_day.get(uid, 0) or 1
-        nxt = bonus_day_reward(done + 1) if done < BONUS_LEN else None
-        text = ("🎄 Новогодний бонус\n\n"
-                "✅ Сегодняшний уже забран!\n\n"
-                "{}\n\n").format(bonus_days_line(done))
-        tl = bonus_time_left(now)
-        if nxt is None and done >= BONUS_LEN:
-            text += ("⏳ Следующий через {}\n"
-                     "🏁 Все пять дней пройдены!\n"
-                     "Завтра серия начнётся заново: +${}.\n"
-                     "Бонус будет доступен в 12:00 по МСК (через {}).").format(
-                         tl, dotted(BONUS_DAYS[0]), tl)
-        elif nxt is None:
-            text += ("⏳ Следующий через {}\n"
-                     "🎁 Завтра: обычный кейс.\n"
-                     "Бонус будет доступен в 12:00 по МСК (через {}).").format(tl, tl)
-        else:
-            text += ("⏳ Следующий через {}\n"
-                     "🎁 Завтра: +${}.\n"
-                     "Бонус будет доступен в 12:00 по МСК (через {}).").format(
-                         tl, dotted(nxt), tl)
-        return False, text, done
+        return False, bonus_claimed_caption(uid, now), done
 
     if now.hour < BONUS_HOUR:
         day = bonus_next_day(uid, today)
@@ -3427,7 +3445,7 @@ def apply_bonus(uid, now=None):
     if snow_gain:
         caption += "\n❄️ +{} снежинок".format(snow_gain)
     caption += ("\n\n{}\n\n"
-                "Бонус будет доступен в 12:00 по МСК (через {}).").format(
+                "Бонус будет доступен (через {}).").format(
                     bonus_days_line(day), bonus_time_left(now))
     if missed:
         caption += "\n\n" + missed
@@ -4090,21 +4108,7 @@ def donate_screen(message):
     else:
         done = bonus_day.get(uid, 0) or 1
         photo = bonus_photo(done)
-        nxt_r = bonus_day_reward(done + 1)
-        if done >= BONUS_LEN:
-            next_line = ("🏁 Серия пройдена!\n"
-                         "Завтра начнётся заново: +${}").format(
-                             dotted(BONUS_DAYS[0]))
-        elif nxt_r is None:
-            next_line = "🎁 Завтра: обычный кейс"
-        else:
-            next_line = "🎁 Завтра: +${}".format(dotted(nxt_r))
-        caption = ("🎄 Новогодний бонус\n\n"
-                   "✅ Сегодняшний уже забран · день {}/{}\n"
-                   "{}\n\n"
-                   "⏳ Следующий через {}\n"
-                   "{}").format(done, BONUS_LEN, bonus_days_line(done),
-                                bonus_time_left(now), next_line)
+        caption = bonus_claimed_caption(uid, now)
         markup = None
 
     sent_bonus = None
@@ -10478,7 +10482,7 @@ TEST_TERRITORY = {"id": "test", "name": "\u0422\u0435\u0441\u0442\u043e\u0432\u0
 TERRITORY_BY_ID[TEST_TERRITORY["id"]] = TEST_TERRITORY
 TEST_BOT_UID = -777
 TEST_BOT_GID = -778
-WAR_RECRUIT_SECONDS = 10 * 60
+WAR_RECRUIT_SECONDS = 5 * 60
 WAR_HP = 100
 WAR_BASE_HP = 500
 WAR_DMG_SCALE = 1
@@ -19470,19 +19474,14 @@ def pet_page_of(uid):
 def pets_text(uid):
     pet = pet_shop_items()[pet_page_of(uid)]
     lines = [
-        "\U0001f43e \u041f\u0435\u0442\u044b",
+        "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
+            pet_page_of(uid) + 1, len(pet_shop_items())),
         "",
         "{} {}".format(pet["emoji"], pet["name"]),
         "\u0426\u0435\u043d\u0430: ${}".format(dotted(pet["price"])),
         "\U0001f5e1 \u0410\u0442\u0430\u043a\u0430: {}".format(
             int(pet.get("attack", 0))),
-        "",
-        "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
-            pet_page_of(uid) + 1, len(pet_shop_items())),
     ]
-    lines.append("\u0423 \u0442\u0435\u0431\u044f \u0442\u0430\u043a\u0438\u0445: {} \u00b7 "
-                 "\u043c\u0435\u0441\u0442 \u0432 \u0448\u043a\u0430\u0444\u0443: {}".format(
-                     pet_count(uid, pet["code"]), pet_slots_free(uid)))
     return "\n".join(lines)
 
 
@@ -28298,6 +28297,36 @@ def process_updates_with_maintenance(updates):
             _flood_warn(uid, chat_id, None)
 
 
+def maint_is_action(msg):
+    """Техработы: в чате реагируем на всё, что бот умеет в игре.
+
+    Слэш-команды, подписи кнопок, «я топ», «б» и прочие игровые слова.
+    """
+    if maint_is_command(msg):
+        return True
+    text = (getattr(msg, "text", None)
+            or getattr(msg, "caption", None) or "").strip()
+    if not text:
+        return False
+    if text.lower() in LETTERS:
+        return True
+    checks = (is_play_command, is_gang_command, is_roulette_command,
+              is_dice_command, is_cube_command, is_slot_command,
+              is_taxi_job_command, is_auto_command, is_city_command,
+              is_pay_command, is_rob_command, is_view_command,
+              is_trade_command, is_bj_command, is_mines_command,
+              is_biz_button, is_house_button, _is_bonus_text)
+    for check in checks:
+        try:
+            if check(text):
+                return True
+        except Exception as err:
+            print("MAINT CHECK FAIL {}: {}: {}".format(
+                getattr(check, "__name__", "?"),
+                type(err).__name__, err), flush=True)
+    return False
+
+
 def _process_after_flood(updates, blocked=None):
     if not MAINTENANCE["on"]:
         return _orig_process_updates(updates)
@@ -28323,7 +28352,15 @@ def _process_after_flood(updates, blocked=None):
         if call is not None:
             _maint_notice_once(update, None, call)
             continue
-        if not maint_is_command(msg):
+        if msg is None:
+            continue
+        chat = getattr(msg, "chat", None)
+        chat_type = getattr(chat, "type", "") if chat is not None else ""
+        if chat_type == "private":
+            if chat_id is not None:
+                _maint_notice_once(update, msg, None)
+            continue
+        if not maint_is_action(msg):
             continue
         _maint_notice_once(update, msg, None)
     _maint_advance_offset(updates)
