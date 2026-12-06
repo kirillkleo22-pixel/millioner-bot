@@ -2158,7 +2158,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-06 war934"
+BUILD = "2026-12-06 war935"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5761,30 +5761,20 @@ def roul_time_text(sec):
     h, rem = divmod(sec, 3600)
     m, s = divmod(rem, 60)
     if h:
-        parts = ["{} час".format(h)]
-        if m:
-            parts.append("{} мин".format(m))
-        return " ".join(parts)
-    parts = []
+        return "{}ч {}м".format(h, m) if m else "{}ч".format(h)
     if m:
-        parts.append("{} мин".format(m))
-    if s:
-        parts.append("{} сек".format(s))
-    if not parts:
-        return "0 сек"
-    return " ".join(parts)
+        return "{}м {}с".format(m, s) if s else "{}м".format(m)
+    return "{}с".format(max(s, 1))
 
 
 def roul_text(uid):
     uid = int(uid)
-    sep = "━━━━━━━━━━━━━━━━━━"
     lines = [
         "🎡 <b>КОЛЕСО ФОРТУНЫ</b>",
-        sep,
-        "",
+        "━━━━━━━━━━━━━━━━━━",
         "💰 <b>Джекпот:</b> {}".format(roul_mk(roul_jackpot())),
         "❄️ <b>Снежинки:</b> {}".format(snow_get(uid)),
-        "",
+        "─────────",
     ]
     left = roul_left(uid)
     if left:
@@ -5794,8 +5784,7 @@ def roul_text(uid):
             ROULETTE_PAY_COST))
     else:
         lines.append("🔄 <b>Бесплатный спин:</b> готов ✅")
-    lines.append("")
-    lines.append(sep)
+    lines.append("━━━━━━━━━━━━━━━━━━")
     lines.append("🎁 <b>Призы:</b> деньги · снежинки · кейсы · VIP · джекпот")
     return "\n".join(lines)
 
