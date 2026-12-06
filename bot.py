@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war956"
+BUILD = "2026-12-07 war957"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3310,18 +3310,21 @@ def send_bonus_photo(message, caption, ticks=0):
     try:
         if in_group(message):
             bot.send_photo(chat_id, bonus_photo(ticks), caption=caption,
+                           parse_mode="HTML",
                            reply_to_message_id=message.message_id,
                            reply_markup=types.ReplyKeyboardRemove())
         else:
             bot.send_photo(chat_id, bonus_photo(ticks), caption=caption,
+                           parse_mode="HTML",
                            reply_markup=main_keyboard(message.from_user.id))
         return
     except Exception as err:
         print("BONUS PHOTO FAIL: {}: {}".format(type(err).__name__, err), flush=True)
     if in_group(message):
-        bot.send_message(chat_id, caption, reply_markup=types.ReplyKeyboardRemove())
+        bot.send_message(chat_id, caption, parse_mode="HTML",
+                         reply_markup=types.ReplyKeyboardRemove())
     else:
-        bot.send_message(chat_id, caption,
+        bot.send_message(chat_id, caption, parse_mode="HTML",
                          reply_markup=main_keyboard(message.from_user.id))
 
 
@@ -4148,11 +4151,13 @@ def donate_screen(message):
     sent_bonus = None
     try:
         sent_bonus = bot.send_photo(chat_id, photo, caption=caption,
+                                    parse_mode="HTML",
                                     reply_markup=markup)
     except Exception as err:
         print("DONATE BONUS PHOTO FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        sent_bonus = bot.send_message(chat_id, caption, reply_markup=markup)
+        sent_bonus = bot.send_message(chat_id, caption, parse_mode="HTML",
+                                      reply_markup=markup)
     donate_track(uid, chat_id, sent_bonus)
 
     shop_caption = ("💎 Донат-магазин\n\n"
@@ -4336,9 +4341,10 @@ def on_donate_action(call):
         ok, caption, _ = apply_bonus(uid)
         bot.answer_callback_query(call.id, "\u0411\u043e\u043d\u0443\u0441 \u043f\u043e\u043b\u0443\u0447\u0435\u043d" if ok else "\u0411\u043e\u043d\u0443\u0441 \u0443\u0436\u0435 \u0441\u043e\u0431\u0440\u0430\u043d")
         try:
-            bot.edit_message_caption(caption, chat_id, message_id, reply_markup=None)
+            bot.edit_message_caption(caption, chat_id, message_id,
+                                     parse_mode="HTML", reply_markup=None)
         except Exception:
-            bot.send_message(chat_id, caption)
+            bot.send_message(chat_id, caption, parse_mode="HTML")
         return
 
     if call.data == "don:noop":
