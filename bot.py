@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war969"
+BUILD = "2026-12-07 war970"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7857,6 +7857,12 @@ def gang_can_bank(uid):
     return rank is not None and rank <= 3
 
 
+def gang_can_withdraw(uid):
+    """Забирать из общака может только Зам (2) и Глава (1)."""
+    rank = gang_rank(uid)
+    return rank is not None and int(rank) <= 2
+
+
 def gang_can_manage(uid):
     rank = gang_rank(uid)
     return rank is not None and rank <= 2
@@ -8030,6 +8036,32 @@ def gang_ask_join(chat_id, uid, code):
     bot.send_message(chat_id,
                      "\u2705 \u0417\u0430\u044f\u0432\u043a\u0430 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0430 \u0433\u043b\u0430\u0432\u0435 \u0431\u0430\u043d\u0434\u044b \u00ab{}\u00bb. \u0416\u0434\u0451\u043c \u043e\u0442\u0432\u0435\u0442\u0430.".format(
                          gang_name_safe))
+
+
+def gang_request_join(uid, gid):
+    """Подать заявку на вступление — решает глава (Разрешить/Запретить)."""
+    uid = int(uid)
+    if gang_of_uid(uid):
+        return "Ты уже в банде."
+    gang = gangs.get(gid)
+    if not gang:
+        return "Такой банды нет."
+    if int(gang.get("chief", 0) or 0) == uid:
+        return "Ты уже глава этой банды."
+    if len(gang.get("members", {})) >= int(gang.get("cap", GANG_DEFAULT_CAP)):
+        return "В банде нет свободных мест."
+    rid = gang_request_add(uid, gid)
+    item = gang_requests.get(rid) or {}
+    gname = html.escape(str(gang.get("name", "-")))
+    if item.get("sent"):
+        return "✏️ Заявка уже отправлена главе банды «{}». Ждём ответа.".format(gname)
+    chief = int(gang.get("chief", 0) or 0)
+    if gang_player_busy(chief):
+        return ("⏳ Глава банды «{}» сейчас занят (бой или поездка). "
+                "Заявка сохранена — он получит её, как только освободится.").format(gname)
+    if not gang_send_request(rid, item):
+        return "Заявка сохранена — передам главе, как только он откроет бота."
+    return "✅ Заявка отправлена главе банды «{}». Ждём ответа.".format(gname)
 
 
 def gang_color(gang):
@@ -9218,14 +9250,12 @@ def gang_members_text(uid):
     gang = gang_of_uid(uid)
     if not gang:
         return ""
-    members = sorted(gang["members"].items(),
-                     key=lambda item: (item[1], -int(balances.get(item[0], 0))))
+    members = sorted(gang["members"].items(), key=lambda item: item[1])
     lines = ["\U0001f465 <b>{}</b> \u2014 \u0441\u043e\u0441\u0442\u0430\u0432 ({}/{})".format(
         gang["name"], len(members), gang.get("cap", GANG_DEFAULT_CAP)), ""]
     for member_uid, rank in members:
-        lines.append("{} {} \u2014 ${}".format(
-            GANG_RANKS.get(rank, GANG_RANKS[5]), name_soft_link(member_uid),
-            dotted(balances.get(member_uid, 0))))
+        lines.append("{} {}".format(
+            GANG_RANKS.get(rank, GANG_RANKS[5]), name_soft_link(member_uid)))
     if gang_can_manage(uid):
         lines.append("")
         lines.append("\u041d\u0430\u0436\u043c\u0438 \u043d\u0430 \u0438\u0433\u0440\u043e\u043a\u0430 \u2014 \u043f\u043e\u0432\u044b\u0441\u0438\u0442\u044c / \u043f\u043e\u043d\u0438\u0437\u0438\u0442\u044c / \u0432\u044b\u0433\u043d\u0430\u0442\u044c.")
@@ -9322,7 +9352,7 @@ def gang_bank_text(uid):
             "\u0421\u0435\u0439\u0447\u0430\u0441: <b>${}</b>\n"
             "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: <b>${}</b>\n\n"
             "\u041f\u043e\u043b\u043e\u0436\u0438\u0442\u044c \u043c\u043e\u0433\u0443\u0442 \u0432\u0441\u0435, "
-            "\u0437\u0430\u0431\u0440\u0430\u0442\u044c \u2014 \u0441 \u0440\u0430\u043d\u0433\u0430 \u00ab\u041e\u0444\u0438\u0446\u0435\u0440\u00bb \u0438 \u0432\u044b\u0448\u0435.").format(
+            "\u0437\u0430\u0431\u0440\u0430\u0442\u044c \u2014 \u0441 \u0440\u0430\u043d\u0433\u0430 \u00ab\u0417\u0430\u043c\u00bb \u0438 \u0432\u044b\u0448\u0435.").format(
                 gang["name"], dotted(gang.get("bank", 0)),
                 dotted(balances.get(uid, 0)))
 
@@ -9331,7 +9361,7 @@ def gang_bank_markup(uid):
     keyboard = types.InlineKeyboardMarkup()
     buttons = [types.InlineKeyboardButton(
         "\u270d\ufe0f \u0421\u0432\u043e\u044f \u0441\u0443\u043c\u043c\u0430", callback_data="gng:dep:own")]
-    if gang_can_bank(uid):
+    if gang_can_withdraw(uid):
         buttons.append(types.InlineKeyboardButton(
             "\U0001f4b8 \u0417\u0430\u0431\u0440\u0430\u0442\u044c", callback_data="gng:wth"))
     keyboard.row(*buttons)
@@ -9544,7 +9574,7 @@ def gang_join_by_code(uid, code):
     code = (code or "").strip().upper()
     for gid, gang in gangs.items():
         if gang.get("code") == code:
-            return gang_join(uid, gid)
+            return gang_request_join(uid, gid)
     return "\u041a\u043e\u0434 \u043d\u0435 \u043f\u043e\u0434\u043e\u0448\u0451\u043b."
 
 
@@ -9728,8 +9758,8 @@ def gang_bank_withdraw(uid, amount):
     gang = gang_of_uid(uid)
     if not gang:
         return "\u0422\u044b \u043d\u0435 \u0432 \u0431\u0430\u043d\u0434\u0435."
-    if not gang_can_bank(uid):
-        return "\u0417\u0430\u0431\u0438\u0440\u0430\u0442\u044c \u0438\u0437 \u043e\u0431\u0449\u0430\u043a\u0430 \u043c\u043e\u0436\u043d\u043e \u0441 \u0440\u0430\u043d\u0433\u0430 \u00ab\u041e\u0444\u0438\u0446\u0435\u0440\u00bb."
+    if not gang_can_withdraw(uid):
+        return "Забирать из общака можно с ранга «Зам»."
     try:
         amount = int(amount)
     except Exception:
@@ -10195,10 +10225,8 @@ def on_gang_callback(call):
         return
 
     if action == "in":
-        error = gang_join(uid, arg)
-        bot.answer_callback_query(call.id, error or "\u2705 \u0412\u0441\u0442\u0443\u043f\u0438\u043b")
-        if not error:
-            gang_screen(chat_id, uid, message_id)
+        msg = gang_request_join(uid, arg)
+        bot.answer_callback_query(call.id, msg, show_alert=True)
         return
 
     if action == "invite":
@@ -10254,8 +10282,8 @@ def on_gang_callback(call):
         return
 
     if action == "wth":
-        if not gang_can_bank(uid):
-            bot.answer_callback_query(call.id, "\u041d\u0443\u0436\u0435\u043d \u0440\u0430\u043d\u0433 \u00ab\u041e\u0444\u0438\u0446\u0435\u0440\u00bb \u0438\u043b\u0438 \u0432\u044b\u0448\u0435")
+        if not gang_can_withdraw(uid):
+            bot.answer_callback_query(call.id, "Забирать из общака можно с ранга «Зам»", show_alert=True)
             return
         bot.answer_callback_query(call.id)
         gang_amount_wait[int(uid)] = "wth"
@@ -11333,6 +11361,9 @@ def war_join(uid, tid, now=None):
     gang = gang_of_uid(uid)
     if not gang:
         return "Ты не в банде."
+    rank = gang_rank(uid)
+    if rank is not None and int(rank) >= 5:
+        return "🔒 Новичкам бой недоступен. Пусть глава повысит тебя до «Бойца»."
     gid = gang_of.get(int(uid))
     if gid not in (battle["attacker"], battle["defender"]):
         return "Эта битва не твоей банды."
