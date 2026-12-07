@@ -2229,7 +2229,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war994"
+BUILD = "2026-12-07 war995"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13107,7 +13107,7 @@ CITY_TRAVEL_CITIES = ("chelny", "moscow")
 CITIES = {
     "sochi": {"name": "\u0421\u043e\u0447\u0438", "places": ""},
     "moscow": {"name": "\u041c\u043e\u0441\u043a\u0432\u0430", "places": "\u043a\u0430\u0437\u0438\u043d\u043e, \u0431\u0430\u043d\u043a, \u043c\u0430\u0433\u0430\u0437\u0438\u043d"},
-    "chelny": {"name": "\u041d. \u0427\u0435\u043b\u043d\u044b", "places": "\u0431\u0430\u043d\u0434\u0430, \u0430\u0432\u0442\u043e\u0441\u0430\u043b\u043e\u043d"},
+    "chelny": {"name": "\u041d.\u0427\u0435\u043b\u043d\u044b", "places": "\u0431\u0430\u043d\u0434\u0430, \u0430\u0432\u0442\u043e\u0441\u0430\u043b\u043e\u043d"},
     "saratov": {"name": "\u0421\u0430\u0440\u0430\u0442\u043e\u0432", "places": ""},
 }
 CITY_MOVED = {"sochi": "chelny"}
