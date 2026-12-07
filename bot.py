@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war968"
+BUILD = "2026-12-07 war969"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12881,9 +12881,9 @@ def city_travel_keyboard():
 
 
 def city_taxi_keyboard():
+    # пока клиент в машине — отменить нельзя, только обновить
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(CITY_REFRESH))
-    keyboard.row(types.KeyboardButton(CITY_CANCEL))
     return keyboard
 
 
@@ -13345,7 +13345,8 @@ def city_block_update(update):
         return False
     if "обновить" in low:
         return False
-    if low in (CITY_BACK.strip().lower(), CITY_CANCEL.strip().lower()):
+    if low in (CITY_BACK.strip().lower(), CITY_CANCEL.strip().lower(),
+               "❌ отменить заказ"):
         return False
     if low == "txi:pstate":
         return False
@@ -14338,7 +14339,10 @@ def taxi_ride_tick(now_ts=None):
 def on_taxi_cancel_button(message):
     error = taxi_ride_cancel(message.from_user.id, message.chat.id)
     if error:
-        bot.send_message(message.chat.id, error, reply_markup=taxi_ride_keyboard(True))
+        ride = taxi_ride.get(int(message.from_user.id))
+        can_cancel = bool(ride and ride.get("stage") == "to_client")
+        bot.send_message(message.chat.id, error,
+                         reply_markup=taxi_ride_keyboard(can_cancel))
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "") == "txi:pstate")
