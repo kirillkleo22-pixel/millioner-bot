@@ -2220,7 +2220,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war980"
+BUILD = "2026-12-07 war981"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17839,19 +17839,19 @@ def adm_password_2():
 def adm_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(ADM_PLAYERS),
-                 types.KeyboardButton(ADM_MONEY))
-    keyboard.row(types.KeyboardButton(ADM_GIVE),
-                 types.KeyboardButton(ADM_WIPE))
-    keyboard.row(types.KeyboardButton(ADM_GIVESKIN),
+                 types.KeyboardButton(ADM_MONEY),
+                 types.KeyboardButton(ADM_GIVE))
+    keyboard.row(types.KeyboardButton(ADM_WIPE),
+                 types.KeyboardButton(ADM_GIVESKIN),
                  types.KeyboardButton(ADM_DELSKIN))
     keyboard.row(types.KeyboardButton(ADM_CASES),
                  types.KeyboardButton(ADM_VIP))
-    keyboard.row(types.KeyboardButton(ADM_BROADCAST),
-                 types.KeyboardButton(ADM_DM))
-    keyboard.row(types.KeyboardButton(ADM_BAN),
+    keyboard.row(types.KeyboardButton(ADM_BROADCAST))
+    keyboard.row(types.KeyboardButton(ADM_DM),
+                 types.KeyboardButton(ADM_BAN),
                  types.KeyboardButton(ADM_RESET))
-    keyboard.row(types.KeyboardButton(ADM_PROMO))
-    keyboard.row(types.KeyboardButton(ADM_EXIT))
+    keyboard.row(types.KeyboardButton(ADM_PROMO),
+                 types.KeyboardButton(ADM_EXIT))
     return keyboard
 
 
