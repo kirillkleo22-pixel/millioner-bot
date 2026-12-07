@@ -2222,7 +2222,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war989"
+BUILD = "2026-12-07 war990"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2895,6 +2895,7 @@ def send_menu(message, text=None):
         biz_deposit.pop(uid, None)
         biz_product.pop(uid, None)
         casino_slots_ok.discard(uid)
+        promo_input_drop(uid)
     caption = text or greeting(message.from_user.id,
                                with_city=not in_group(message))
     worn = None
@@ -3170,6 +3171,7 @@ def on_settings_back(message):
     uid = message.from_user.id
     chat_id = message.chat.id
     step = settings_step.get(uid)
+    promo_input_drop(uid)
 
     if step == "main":
         settings_root_screen(chat_id, uid)
@@ -4241,6 +4243,7 @@ def on_donate_button(message):
 def on_donate_back(message):
     uid = message.from_user.id
     donate_step.pop(uid, None)
+    promo_input_drop(uid)
     donate_clear_pay(uid)
     donate_forget(uid)
     send_menu(message)
@@ -4292,6 +4295,7 @@ def on_donate_amount(message):
 
     if text.lower() == SETTINGS_BACK.lower():
         donate_step.pop(uid, None)
+        promo_input_drop(uid)
         send_menu(message)
         return
 
@@ -4399,6 +4403,7 @@ def on_donate_action(call):
         except ValueError:
             page = 0
         page = max(0, min(DONATE_PAGES - 1, page))
+        promo_input_drop(call.from_user.id)
         bot.answer_callback_query(call.id)
         picture = donate_page_photo(page)
         try:
@@ -7959,9 +7964,18 @@ GANG_REQUEST_TTL = 24 * 3600
 promocodes = {}
 promo_used = {}
 promo_create = {}
-promo_input = set()
+promo_input = {}
+PROMO_INPUT_TTL = 600
 _bot_username = ""
 gang_lock = threading.RLock()
+
+
+def promo_input_drop(uid):
+    """Сброс ввода промокода: /cancel, «Назад», выход в меню."""
+    try:
+        return promo_input.pop(int(uid), None) is not None
+    except (TypeError, ValueError):
+        return False
 
 
 def gang_gid():
@@ -10335,8 +10349,7 @@ def cmd_cancel(message):
     if uid in gang_give_wait:
         gang_give_wait.pop(uid, None)
         done = True
-    if uid in promo_input:
-        promo_input.discard(uid)
+    if promo_input_drop(uid):
         done = True
     if done:
         bot.reply_to(message, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.")
@@ -17489,6 +17502,7 @@ def on_account_amount(message):
     text = (message.text or "").strip().lower()
 
     if text == SETTINGS_BACK.lower():
+        promo_input_drop(uid)
         send_bank_screen(message.chat.id, uid)
         return
 
@@ -17650,6 +17664,7 @@ def on_mlk_amount(message):
     text = (message.text or "").strip().lower()
 
     if text == SETTINGS_BACK.lower():
+        promo_input_drop(uid)
         send_mlk_screen(message.chat.id, uid)
         return
 
@@ -18488,7 +18503,7 @@ def on_promo_enter(call):
         bot.send_message(call.message.chat.id,
                          "Сначала зайди в игру: /start")
         return
-    promo_input.add(uid)
+    promo_input[uid] = time.time()
     bot.send_message(
         call.message.chat.id,
         "🎟 Введи промокод.\n"
@@ -18500,14 +18515,18 @@ def _promo_input_match(m):
     if in_group(m):
         return False
     uid = int(getattr(m.from_user, "id", 0) or 0)
-    if uid not in promo_input:
+    started = promo_input.get(uid)
+    if started is None:
+        return False
+    if time.time() - started > PROMO_INPUT_TTL:
+        promo_input.pop(uid, None)
         return False
     text = (m.text or "").strip()
     if not text:
         return False
     if text.startswith("/"):
         if not text.lower().startswith("/promo"):
-            promo_input.discard(uid)
+            promo_input_drop(uid)
         return False
     return True
 
@@ -18515,7 +18534,7 @@ def _promo_input_match(m):
 @bot.message_handler(func=_promo_input_match)
 def on_promo_input(message):
     uid = int(message.from_user.id)
-    promo_input.discard(uid)
+    promo_input_drop(uid)
     code = promo_norm((message.text or "").split()[0])
     promo_redeem(uid, code, message.chat.id)
 
