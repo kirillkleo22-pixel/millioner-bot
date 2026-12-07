@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war970"
+BUILD = "2026-12-07 war971"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8493,6 +8493,10 @@ GANG_BTN_BANK = "💵 Общак"
 GANG_BTN_MANAGE = "⚙️ Управление"
 GANG_BTN_MENU = "🏠 Меню"
 GANG_BTN_BACK = "⬅️ Банда"
+GANG_BTN_RENAME = "✏️ Переименовать"
+GANG_BTN_COLOR = "🏷 Эмблема"
+GANG_BTN_SLOTS = "📈 Слоты"
+GANG_BTN_LEAVE = "🚪 Выйти"
 
 
 def gang_gear(uid):
@@ -8668,7 +8672,9 @@ def gang_send_kb(chat_id, photo, caption, keyboard):
 def is_gang_button(text):
     low = (text or "").strip()
     return low in (GANG_BTN_TERR, GANG_BTN_JOIN, GANG_BTN_MEMBERS, GANG_BTN_BANK,
-                   GANG_BTN_MANAGE, GANG_BTN_MENU, GANG_BTN_BACK)
+                   GANG_BTN_MANAGE, GANG_BTN_MENU, GANG_BTN_BACK,
+                   GANG_BTN_RENAME, GANG_BTN_COLOR, GANG_BTN_SLOTS,
+                   GANG_BTN_LEAVE)
 
 
 def gang_button_ready(message):
@@ -8720,8 +8726,52 @@ def on_gang_button(message):
         gang_bank_screen(uid)
         return
     if text == GANG_BTN_MANAGE:
-        gang_send(chat_id, gang_photo_for(uid), gang_manage_text(uid),
-                  gang_manage_markup(uid))
+        gang_send_kb(chat_id, gang_photo_for(uid), gang_manage_text(uid),
+                     gang_manage_keyboard(uid))
+        return
+    if text == GANG_BTN_RENAME:
+        if not gang_is_chief(uid):
+            bot.send_message(chat_id, "Переименовать может только глава.",
+                             reply_markup=gang_manage_keyboard(uid))
+            return
+        gang_name_wait.add(int(uid))
+        bot.send_message(chat_id,
+                         "✏️ Отправь новое название.\n/cancel — отмена.")
+        return
+    if text == GANG_BTN_COLOR:
+        if not gang_can_manage(uid):
+            bot.send_message(chat_id, "Недоступно.",
+                             reply_markup=gang_manage_keyboard(uid))
+            return
+        gang_send(chat_id, gang_photo_for(uid), gang_colors_text(uid),
+                  gang_colors_markup(uid, gang))
+        return
+    if text == GANG_BTN_SLOTS:
+        if not gang_can_manage(uid):
+            bot.send_message(chat_id, "Недоступно.",
+                             reply_markup=gang_manage_keyboard(uid))
+            return
+        keyboard = types.InlineKeyboardMarkup()
+        cap = int(gang.get("cap", GANG_DEFAULT_CAP))
+        nxt = None
+        for size, price in GANG_SLOT_STEPS:
+            if cap < size:
+                nxt = (size, price)
+                break
+        if nxt is not None:
+            keyboard.row(types.InlineKeyboardButton(
+                "➕ {} чел — {}мк".format(
+                    nxt[0], int(nxt[1] / GANG_DM_USD)),
+                callback_data="gng:cap:{}".format(nxt[0])))
+        keyboard.row(types.InlineKeyboardButton(
+            "⬅️ Назад", callback_data="gng:manage"))
+        bot.send_message(
+            chat_id, "📈 Слоты банды\nСейчас: {}/{}".format(
+                len(gang["members"]), cap), reply_markup=keyboard)
+        return
+    if text == GANG_BTN_LEAVE:
+        gang_send(chat_id, gang_photo_for(uid), gang_leave_prompt_text(uid),
+                  gang_leave_prompt_markup(uid))
         return
 
 
@@ -9420,6 +9470,23 @@ def gang_manage_markup(uid):
         "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"),
         types.InlineKeyboardButton(
         "\U0001f6aa \u0412\u044b\u0439\u0442\u0438", callback_data="gng:leave"))
+    return keyboard
+
+
+def gang_manage_keyboard(uid):
+    """Нижняя клавиатура для экрана «Управление» — кнопки под клавиатурой."""
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    row = []
+    if gang_is_chief(uid):
+        row.append(types.KeyboardButton(GANG_BTN_RENAME))
+    if gang_can_manage(uid):
+        row.append(types.KeyboardButton(GANG_BTN_COLOR))
+        row.append(types.KeyboardButton(GANG_BTN_SLOTS))
+    if row:
+        keyboard.row(*row)
+    keyboard.row(types.KeyboardButton(GANG_BTN_BACK),
+                 types.KeyboardButton(GANG_BTN_MENU))
+    keyboard.row(types.KeyboardButton(GANG_BTN_LEAVE))
     return keyboard
 
 
@@ -10324,8 +10391,8 @@ def on_gang_callback(call):
         bot.answer_callback_query(call.id)
         if not gang:
             return
-        gang_send(chat_id, gang_photo_for(uid), gang_manage_text(uid),
-                  gang_manage_markup(uid), message_id)
+        gang_send_kb(chat_id, gang_photo_for(uid), gang_manage_text(uid),
+                     gang_manage_keyboard(uid))
         return
 
     if action == "slots":
