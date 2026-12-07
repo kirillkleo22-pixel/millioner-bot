@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war976"
+BUILD = "2026-12-07 war977"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9776,7 +9776,8 @@ def gang_transfer(uid, target):
     tgt_gid = gang_of.get(target)
     my_gid = gang_of.get(int(uid))
     if tgt_gid and tgt_gid != my_gid:
-        return "У игрока уже есть своя банда — передать ему нельзя."
+        return ("Игрок в другой банде — передать ему нельзя. "
+                "Можно передать игроку без банды или из твоей банды.")
     if tgt_gid is None and len(gang["members"]) >= int(
             gang.get("cap", GANG_DEFAULT_CAP)):
         return "В банде нет свободного места — сначала расширь слоты."
@@ -9787,6 +9788,52 @@ def gang_transfer(uid, target):
         gang_of[int(target)] = my_gid
         save_data()
     return None
+
+
+def gang_give_check(uid, target):
+    gang = gang_of_uid(uid)
+    if not gang:
+        return "Ты не в банде."
+    if not gang_is_chief(uid):
+        return "Передать банду может только глава."
+    try:
+        target = int(target)
+    except Exception:
+        return "Такого игрока нет."
+    if target == int(uid):
+        return "Это ты — укажи другого игрока."
+    my_gid = gang_of.get(int(uid))
+    tgt_gid = gang_of.get(target)
+    if tgt_gid is not None and tgt_gid != my_gid:
+        return ("Игрок в другой банде — передать ему нельзя. "
+                "Можно передать игроку без банды или из твоей банды.")
+    if target not in gang["members"] and len(gang["members"]) >= int(
+            gang.get("cap", GANG_DEFAULT_CAP)):
+        return "В банде нет свободного места — сначала расширь слоты."
+    return None
+
+
+def gang_give_confirm(chat_id, uid, target, nick=None):
+    target = int(target)
+    gang_give_wait[int(uid)] = target
+    if nick is None:
+        nick = ""
+        for other, uname in list(usernames.items()):
+            if int(other) == target:
+                nick = str(uname or "").strip().lstrip("@")
+                break
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(
+        types.InlineKeyboardButton(
+            "✅ Передать", callback_data="gng:giveok:{}".format(target)),
+        types.InlineKeyboardButton(
+            "❌ Отмена", callback_data="gng:givecancel"))
+    bot.send_message(
+        chat_id,
+        "Передать банду игроку {} (@{})?\n"
+        "После передачи ты выйдешь из банды.".format(
+            name_soft_link(target), html.escape(nick)),
+        reply_markup=keyboard, parse_mode="HTML")
 
 
 def gang_leave_final(uid):
@@ -10109,27 +10156,11 @@ def on_gang_give(message):
     if target == uid:
         bot.reply_to(message, "Это твой @ник — укажи другого игрока.")
         return
-    tgt_gid = gang_of.get(int(target))
-    if tgt_gid and tgt_gid != gang_of.get(uid):
-        bot.reply_to(message, "У игрока уже есть своя банда — передать ему нельзя.")
+    error = gang_give_check(uid, target)
+    if error:
+        bot.reply_to(message, error)
         return
-    if tgt_gid is None and len(gang["members"]) >= int(
-            gang.get("cap", GANG_DEFAULT_CAP)):
-        bot.reply_to(message, "В банде нет свободного места — сначала расширь слоты.")
-        return
-    gang_give_wait[uid] = target
-    keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(
-        types.InlineKeyboardButton(
-            "✅ Передать", callback_data="gng:giveok:{}".format(target)),
-        types.InlineKeyboardButton(
-            "❌ Отмена", callback_data="gng:givecancel"))
-    bot.send_message(
-        chat_id,
-        "Передать банду игроку {} (@{})?\n"
-        "После передачи ты выйдешь из банды.".format(
-            name_soft_link(target), html.escape(nick)),
-        reply_markup=keyboard, parse_mode="HTML")
+    gang_give_confirm(chat_id, uid, target, nick)
 
 
 def gang_bank_screen(uid, message_id=None):
@@ -10628,8 +10659,22 @@ def on_gang_callback(call):
             return
         gang_give_wait[int(uid)] = 0
         bot.send_message(chat_id,
-                         "👑 Введи @ник игрока из своей банды, кому передать главу.\n"
+                         "👑 Введи @ник игрока, кому передать главу.\n"
+                         "Передать можно игроку без банды или из твоей банды.\n"
                          "/cancel — отмена.")
+        return
+
+    if action == "givev":
+        bot.answer_callback_query(call.id)
+        try:
+            target = int(arg)
+        except Exception:
+            return
+        error = gang_give_check(uid, target)
+        if error:
+            bot.send_message(chat_id, error)
+            return
+        gang_give_confirm(chat_id, uid, target)
         return
 
     if action == "giveok":
@@ -10649,10 +10694,9 @@ def on_gang_callback(call):
         if not gang or pending == int(uid):
             bot.send_message(chat_id, "Не получилось — начни заново.")
             return
-        my_gid = gang_of.get(int(uid))
-        tgt_gid = gang_of.get(pending)
-        if tgt_gid and tgt_gid != my_gid:
-            bot.send_message(chat_id, "У игрока уже есть своя банда — передать нельзя.")
+        error = gang_give_check(uid, pending)
+        if error:
+            bot.send_message(chat_id, error)
             return
         error = gang_transfer(uid, pending)
         if error:
