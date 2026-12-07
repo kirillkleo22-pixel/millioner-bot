@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war965"
+BUILD = "2026-12-07 war966"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10562,7 +10562,7 @@ WAR_ZONES = {1: "\u0413\u043e\u043b\u043e\u0432\u0430", 2: "\u0422\u0443\u043b\u
 WAR_ZONE_LOW = {1: "голову", 2: "туловище", 3: "ноги"}
 WAR_ZONE_BTN = {1: "Голова", 2: "Туловище", 3: "Ноги"}
 WAR_HANDS = {1: "левой", 2: "правой"}
-WAR_HAND_BTN = {1: "Левая рука", 2: "Правая рука"}
+WAR_HAND_BTN = {1: "Левой рукой", 2: "Правой рукой"}
 WAR_HAND_FULL = {1: "Левой рукой", 2: "Правой рукой"}
 
 GANG_ITEMS = (
@@ -11638,7 +11638,7 @@ def war_duel_text(battle, duel, uid):
     elif my_hand:
         lines.append("Бьёшь: <b>{}</b>".format(WAR_HAND_FULL.get(my_hand, "")))
     else:
-        lines.append("Бьёшь: —")
+        lines.append("Бьёшь:")
     lines.append("блокируешь: {}".format(
         "<b>{}</b>".format(WAR_ZONE_LOW.get(my_block, "")) if my_block else ""))
     foe_hand = (duel.get("hand") or {}).get(foe)
