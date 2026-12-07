@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war963"
+BUILD = "2026-12-07 war964"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11623,9 +11623,6 @@ def war_duel_text(battle, duel, uid):
     my_hand = (duel.get("hand") or {}).get(uid)
     my_hit = duel["hit"].get(uid)
     my_block = duel["block"].get(uid)
-    last = (duel.get("last_hand") or {}).get(uid)
-    left_atk = war_hand_attack(uid, 1)
-    right_atk = war_hand_attack(uid, 2)
     lines = ["⚔️ <b>Раунд {}</b> — «{}»".format(
         int(duel.get("round", 1)), territory["name"]),
              "",
@@ -11634,10 +11631,7 @@ def war_duel_text(battle, duel, uid):
              "",
              "Соперник: {} {}".format(war_name(foe),
                                       war_hp_line(hp.get(foe, best_foe), best_foe)),
-             "",
-             "🗡 Левая: <b>{}</b> · Правая: <b>{}</b>".format(
-                 left_atk if left_atk > 0 else "100–150",
-                 right_atk if right_atk > 0 else "100–150")]
+             ""]
     if my_hand and my_hit:
         lines.append("Бьёшь: <b>{}</b>, <b>{}</b>".format(
             WAR_HAND_FULL.get(my_hand, ""), WAR_ZONE_LOW.get(my_hit, "")))
@@ -11647,9 +11641,6 @@ def war_duel_text(battle, duel, uid):
         lines.append("Бьёшь: —")
     lines.append("блокируешь: {}".format(
         "<b>{}</b>".format(WAR_ZONE_LOW.get(my_block, "")) if my_block else ""))
-    if last:
-        lines.append("🚫 В прошлом раунде бил {} — теперь другой рукой.".format(
-            WAR_HANDS.get(int(last), "")))
     foe_hand = (duel.get("hand") or {}).get(foe)
     foe_hit = duel["hit"].get(foe)
     foe_block = duel["block"].get(foe)
