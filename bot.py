@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war972"
+BUILD = "2026-12-07 war973"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9710,8 +9710,6 @@ def gang_leave_prompt_markup(uid):
             "\U0001f451 \u041f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0431\u0430\u043d\u0434\u0443", callback_data="gng:give"))
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f6aa \u0412\u044b\u0439\u0442\u0438", callback_data="gng:leaveok"))
-    keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:manage"))
     return keyboard
 
 
