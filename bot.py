@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war967"
+BUILD = "2026-12-07 war968"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12213,7 +12213,7 @@ def war_resolve(battle, duel):
     save_data()
 
     def _next_round(target_battle, target_duel):
-        time.sleep(3.0)
+        time.sleep(3.5)
         try:
             if target_duel.get("done"):
                 return
