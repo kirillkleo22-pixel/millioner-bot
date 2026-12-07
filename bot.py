@@ -1126,9 +1126,11 @@ def load_data():
         store = {}
         for code, item in (items or {}).items():
             try:
-                store[str(code)] = {"stock": float(item.get("stock", 0)),
-                                    "ts": float(item.get("ts", 0)),
-                                    "pending": int(item.get("pending", 0))}
+                store[str(code)] = {
+                    "stock": float(item.get("stock", 0)),
+                    "ts": float(item.get("ts", 0)),
+                    "pending": int(item.get("pending", 0)),
+                    "empty_notified": bool(item.get("empty_notified", False))}
             except Exception:
                 continue
         business_owned[int(uid)] = store
@@ -1654,7 +1656,9 @@ def _save_data_write():
             "business_owned": {
                 str(k): {code: {"stock": item["stock"],
                                 "ts": item["ts"],
-                                "pending": item["pending"]}
+                                "pending": item["pending"],
+                                "empty_notified": bool(
+                                    item.get("empty_notified", False))}
                          for code, item in items.items()}
                 for k, items in business_owned.items()},
             "player_since": {str(k): int(v) for k, v in
@@ -2222,7 +2226,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war990"
+BUILD = "2026-12-07 war991"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25849,8 +25853,7 @@ BIZ_SLOTS = 1
 BIZ_MAX_HOURS = 8
 BIZ_OFF_HOUR = 0
 BIZ_ON_HOUR = 7
-BIZ_WARNING = ("\u2757 \u0431\u0438\u0437\u043d\u0435\u0441 \u043d\u0435 \u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442, \u0442\u0430\u043a \u043a\u0430\u043a \u043d\u0430 \u0441\u043a\u043b\u0430\u0434\u0435 \u043d\u0435\u0442 \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u043e\u0432. "
-               "\u043d\u0430\u0436\u043c\u0438 \u043d\u0430 \u043a\u043d\u043e\u043f\u043a\u0443 \"\U0001f4e6 \u0417\u0430\u043a\u0443\u043f\u0438\u0442\u044c \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b\".")
+BIZ_WARNING = "\u2757 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u043d\u0435 \u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442.\n\u0416\u043c\u0438 \xab\U0001f4e6 \u0417\u0430\u043a\u0443\u043f\u0438\u0442\u044c \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b\xbb \u2014 \u0438 \u043e\u043d \u0441\u043d\u043e\u0432\u0430 \u043f\u043e\u0439\u0434\u0451\u0442."
 
 biz_deposit = {}
 
@@ -26048,6 +26051,7 @@ def biz_accrue(uid, code, now=None):
         hours = min(hours, stock / float(biz["per_hour"]))
     item["ts"] = now
     if hours <= 0:
+        biz_check_empty(uid, biz, item)
         return 0
 
     earned = int(hours * biz["income"])
@@ -26060,7 +26064,64 @@ def biz_accrue(uid, code, now=None):
         earned *= 3
     item["pending"] = int(item.get("pending", 0)) + earned
     item["stock"] = max(0.0, stock - hours * biz["per_hour"])
+    biz_check_empty(uid, biz, item)
     return earned
+
+
+BIZ_LOOP_SECONDS = 60
+biz_notify_seq = 0
+
+
+def biz_notify_empty(uid, biz):
+    """\u041b\u0438\u0447\u043a\u0430 \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0443: \u0441\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442, \u0431\u0438\u0437\u043d\u0435\u0441 \u0432\u0441\u0442\u0430\u043b."""
+    global biz_notify_seq
+    item = business_owned.get(uid, {}).get(biz["code"]) or {}
+    text = ("\U0001f4e6 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u0432\u0441\u0442\u0430\u043b\n\n\U0001f3ed \xab{}\xbb\n\U0001f4c9 \u0441\u043a\u043b\u0430\u0434: 0/{} \u0448\u0442\u0443\u043a\n\U0001f4b0 \u043d\u0430 \u0441\u0447\u0435\u0442\u0443: ${}\n\U0001f552 \u043f\u0440\u043e\u0441\u0442\u043e\u0439 \u0441 {} \u043f\u043e \u041c\u0421\u041a\n\n\u0417\u0430\u043a\u0443\u043f\u0438 \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b, \u0438 \u0431\u0438\u0437\u043d\u0435\u0441 \u0441\u043d\u043e\u0432\u0430 \u043d\u0430\u0447\u043d\u0451\u0442\n\u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442\u044c \u0434\u043e\u0445\u043e\u0434.").format(
+        biz["name"],
+        dotted(biz["cap"]),
+        dotted(int(item.get("pending", 0) or 0)),
+        datetime.now(MSK).strftime("%H:%M"))
+    markup = types.InlineKeyboardMarkup()
+    markup.row(
+        types.InlineKeyboardButton(
+            "\U0001f4e6 \u041f\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u044c \u0441\u043a\u043b\u0430\u0434",
+            callback_data="bizg:stock:{}".format(biz["code"])),
+        types.InlineKeyboardButton(
+            "\U0001f4b0 \u0421\u043e\u0431\u0440\u0430\u0442\u044c",
+            callback_data="bizg:collect:{}".format(biz["code"])))
+    try:
+        bot.send_message(uid, text, reply_markup=markup, parse_mode="HTML")
+        biz_notify_seq += 1
+    except Exception as err:
+        print("BIZ EMPTY NOTIFY FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
+def biz_check_empty(uid, biz, item):
+    """Один раз сообщает владельцу, что склад закончился."""
+    if float(item.get("stock", 0)) > 0:
+        item["empty_notified"] = False
+        return False
+    if item.get("empty_notified"):
+        return False
+    item["empty_notified"] = True
+    biz_notify_empty(uid, biz)
+    return True
+
+
+def biz_loop():
+    while True:
+        try:
+            seq = biz_notify_seq
+            for uid, items in list(business_owned.items()):
+                for code in list(items.keys()):
+                    biz_accrue(uid, code)
+            if biz_notify_seq != seq:
+                save_data()
+        except Exception as err:
+            print("BIZ LOOP FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        time.sleep(BIZ_LOOP_SECONDS)
 
 
 def biz_hours_text(stock, per_hour):
@@ -26265,6 +26326,9 @@ def biz_stock_text(uid, code):
                                                   dotted(biz["cap"])))
     lines.append("\u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e: <b>{}</b> \u0448\u0442".format(dotted(free)))
     lines.append("")
+    if stock <= 0:
+        lines.append("\u2757 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u043d\u0435 \u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442.")
+        lines.append("")
     lines.append("\u0412\u044b\u0431\u0435\u0440\u0438 \u043f\u0430\u0447\u043a\u0443:")
     return "\n".join(lines)
 
@@ -26621,9 +26685,14 @@ def on_biz_group_callback(call):
             bot.edit_message_caption(
                 biz_card_text(uid, code), chat_id, message_id,
                 reply_markup=biz_group_markup(code), parse_mode="HTML")
-        except Exception as err:
-            print("BIZ CAPTION FAIL: {}: {}".format(type(err).__name__, err),
-                  flush=True)
+        except Exception:
+            try:
+                bot.edit_message_text(
+                    biz_card_text(uid, code), chat_id, message_id,
+                    reply_markup=biz_group_markup(code), parse_mode="HTML")
+            except Exception as err:
+                print("BIZ CAPTION FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
         return
 
     if action == "stock":
@@ -26649,6 +26718,7 @@ def on_biz_group_callback(call):
             bot.answer_callback_query(call.id, "\u041d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u0434\u0435\u043d\u0435\u0433")
             return
         item["stock"] = float(stock + count)
+        item.pop("empty_notified", None)
         save_data()
         bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
         try:
@@ -26705,7 +26775,8 @@ def on_biz_callback(call):
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
             return
         balances[uid] = max(0, balances.get(uid, 0) - biz["price"])
-        owned[biz["code"]] = {"stock": 0.0, "ts": time.time(), "pending": 0}
+        owned[biz["code"]] = {"stock": 0.0, "ts": time.time(),
+                                  "pending": 0, "empty_notified": True}
         biz_page[uid] = biz_codes(uid).index(biz["code"])
         biz_step.add(uid)
         biz_product.pop(uid, None)
@@ -29602,6 +29673,7 @@ def da_loop():
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
+    threading.Thread(target=biz_loop, daemon=True).start()
     threading.Thread(target=mlk_loop, daemon=True).start()
     threading.Thread(target=riddle_loop, daemon=True).start()
     threading.Thread(target=weekend_loop, daemon=True).start()
