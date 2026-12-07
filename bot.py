@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war973"
+BUILD = "2026-12-07 war974"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9758,6 +9758,9 @@ def gang_transfer(uid, target):
         return "\u0422\u0430\u043a\u043e\u0433\u043e \u0438\u0433\u0440\u043e\u043a\u0430 \u043d\u0435\u0442."
     if target == int(uid):
         return "\u0422\u044b \u0443\u0436\u0435 \u0433\u043b\u0430\u0432\u0430."
+    tgt_gid = gang_of.get(target)
+    if tgt_gid and tgt_gid != gang_of.get(int(uid)):
+        return "У игрока уже есть своя банда — передать ему нельзя."
     if target not in gang["members"]:
         return "\u042d\u0442\u043e\u0442 \u0438\u0433\u0440\u043e\u043a \u043d\u0435 \u0432 \u0442\u0432\u043e\u0435\u0439 \u0431\u0430\u043d\u0434\u0435."
     with gang_lock:
@@ -10087,6 +10090,10 @@ def on_gang_give(message):
         return
     if target == uid:
         bot.reply_to(message, "Это твой @ник — укажи другого игрока.")
+        return
+    tgt_gid = gang_of.get(int(target))
+    if tgt_gid and tgt_gid != gang_of.get(uid):
+        bot.reply_to(message, "У игрока уже есть своя банда — передать ему нельзя.")
         return
     if target not in gang["members"]:
         bot.reply_to(message, "Этот игрок не в твоей банде.")
