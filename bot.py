@@ -2222,7 +2222,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war986"
+BUILD = "2026-12-07 war987"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5498,8 +5498,10 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
         card_maker = threading.Thread(target=_make_drop_card,
                                       daemon=True)
         card_maker.start()
-        for index in range(1, min(5, len(frames))):
-            time.sleep(0.7)
+        for index in (1, 3, 5):
+            if index >= len(frames):
+                continue
+            time.sleep(0.8)
             try:
                 bot.edit_message_media(
                     media=types.InputMediaPhoto(
