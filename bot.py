@@ -2229,7 +2229,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war996"
+BUILD = "2026-12-07 war997"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8957,14 +8957,17 @@ def gang_territories_text(gid=None, uid=None):
     if gid:
         fight = war_active(gid)
         if fight and fight.get("state") == "duel":
-            lines = ["\U0001f5fa <b>Территории</b>", ""]
-            lines.extend(war_fighter_battle_block(fight, gid))
-            return "\n".join(lines)
+            return "\U0001f5fa <b>Территории</b>\n\n" + "\n".join(
+                war_fighter_battle_block(fight, gid))
+        recent = war_recent_done(gid)
+        if recent:
+            return "\U0001f5fa <b>Территории</b>\n\n" + "\n".join(
+                war_fighter_battle_block(recent, gid))
     now = war_now()
     lines = ["\U0001f5fa <b>Территории</b>", "",
-             "Пустую забирают сразу, занятую отвоёвывают с {}:00 до {}:{:02d}.".format(
-                 WAR_START_HOUR, WAR_START_HOUR, WAR_DECLARE_END_MINUTE),
              war_window_text(),
+             "Доход с территорий капает в общак каждый день в {}:00.".format(
+                 GANG_INCOME_HOUR),
              ""]
     mine = set(gang_owned(gid)) if gid else set()
     for territory in TERRITORIES:
@@ -8997,8 +9000,6 @@ def gang_territories_text(gid=None, uid=None):
                 datetime.fromtimestamp(
                     int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M")))
         lines.append("")
-    lines.append("Доход с территорий капает в общак каждый день в {}:00.".format(
-        GANG_INCOME_HOUR))
     return "\n".join(lines)
 
 
@@ -11020,7 +11021,7 @@ def war_window_text():
             WAR_START_HOUR, WAR_DECLARE_END_MINUTE)
     now = war_now()
     if now.hour * 60 + now.minute < WAR_START_HOUR * 60:
-        return "🔒 <b>Атаки закрыты</b> · откроются в {}:00".format(
+        return "🔒 <b>Атаки закрыты</b> · до {}:00".format(
             WAR_START_HOUR)
     return "🔒 <b>Атаки закрыты</b> · завтра в {}:00".format(WAR_START_HOUR)
 
@@ -11046,6 +11047,22 @@ def maybe_war_notice():
         war_notify(gid, text)  # внутри пропускаем забаненных
     print("WAR NOTICE: капты начались, разослано", flush=True)
     save_data()
+
+
+def war_recent_done(gid, seconds=30):
+    now_ts = war_ts()
+    best = None
+    for battle in gang_battles.values():
+        if battle.get("state") != "done":
+            continue
+        if battle.get("attacker") != gid and battle.get("defender") != gid:
+            continue
+        finished = int(battle.get("finished", 0) or 0)
+        if not finished or now_ts - finished > seconds:
+            continue
+        if best is None or finished > int(best.get("finished", 0) or 0):
+            best = battle
+    return best
 
 
 def war_active(gid):
