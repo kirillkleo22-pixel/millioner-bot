@@ -2229,7 +2229,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war997"
+BUILD = "2026-12-07 war999"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8963,44 +8963,12 @@ def gang_territories_text(gid=None, uid=None):
         if recent:
             return "\U0001f5fa <b>Территории</b>\n\n" + "\n".join(
                 war_fighter_battle_block(recent, gid))
-    now = war_now()
-    lines = ["\U0001f5fa <b>Территории</b>", "",
-             war_window_text(),
-             "Доход с территорий капает в общак каждый день в {}:00.".format(
-                 GANG_INCOME_HOUR),
-             ""]
-    mine = set(gang_owned(gid)) if gid else set()
-    for territory in TERRITORIES:
-        owner = territories_owner.get(territory["id"]) or {}
-        if not owner.get("gid") and territory["id"] in mine:
-            owner = {"gid": gid}
-        gang = gangs.get(owner.get("gid")) if owner.get("gid") else None
-        if gang:
-            mark = gang_color(gang)[1]
-            lines.append("{} <b>{}</b> — <b>{} мк</b>".format(
-                mark, territory["name"], territory["price"]))
-            lines.append("   Владелец: {} {}".format(
-                gang["name"], gang_at(gang["chief"])))
-        else:
-            lines.append("\u2b1c <b>{}</b> — <b>{} мк</b>".format(
-                territory["name"], territory["price"]))
-            lines.append("   Свободна — можно забрать")
-        war_lines = war_territory_lines(territory["id"])
-        if war_lines:
-            lines.extend(war_lines)
-            battle_here = gang_battles.get(territory["id"])
-            if battle_here and gid in (battle_here.get("attacker"),
-                                       battle_here.get("defender")):
-                pairs = war_pairs_text(battle_here)
-                if pairs:
-                    lines.append("")
-                    lines.extend(pairs)
-        elif int(owner.get("lock_until", 0) or 0) > war_ts(now):
-            lines.append("   \U0001f54a Перемирие до {}".format(
-                datetime.fromtimestamp(
-                    int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M")))
-        lines.append("")
-    return "\n".join(lines)
+    return "\n".join([
+        "\U0001f5fa <b>Территории</b>", "",
+        war_window_text(), "",
+        "Доход с территорий капает в общак каждый день в {}:00.".format(
+            GANG_INCOME_HOUR)
+    ])
 
 
 def gang_home_markup(uid):
