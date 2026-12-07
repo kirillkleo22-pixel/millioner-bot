@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war964"
+BUILD = "2026-12-07 war965"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11667,7 +11667,7 @@ def war_duel_markup(duel, uid):
         keyboard.row(*row)
     elif not (duel.get("hit") or {}).get(uid):
         row = [types.InlineKeyboardButton(
-            "\U0001f3af {}".format(WAR_ZONE_BTN[zone]),
+            "\u2694\ufe0f {}".format(WAR_ZONE_BTN[zone]),
             callback_data="war:t:{}:{}".format(tid, zone))
                for zone in (1, 2, 3)]
         keyboard.row(*row)
