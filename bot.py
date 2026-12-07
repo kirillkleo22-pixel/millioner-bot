@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war975"
+BUILD = "2026-12-07 war976"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9360,17 +9360,32 @@ def gang_member_card_markup(uid, target):
     return keyboard
 
 
-def gang_member_card_send(chat_id, uid, target, message_id=None):
-    text = gang_member_card_text(uid, target)
-    markup = gang_member_card_markup(uid, target)
-    if message_id:
-        try:
-            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
-                                  reply_markup=markup)
+def gang_edit_msg(chat_id, message_id, text, markup=None):
+    """Правит то же сообщение (подпись фото или текст), иначе шлёт новое."""
+    if not message_id:
+        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+        return
+    try:
+        bot.edit_message_caption(caption=text, chat_id=chat_id,
+                                 message_id=message_id, reply_markup=markup,
+                                 parse_mode="HTML")
+        return
+    except Exception as err:
+        if "not modified" in str(err).lower():
             return
-        except Exception:
-            pass
+    try:
+        bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+                              reply_markup=markup)
+        return
+    except Exception as err:
+        if "not modified" in str(err).lower():
+            return
     bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+
+def gang_member_card_send(chat_id, uid, target, message_id=None):
+    gang_edit_msg(chat_id, message_id, gang_member_card_text(uid, target),
+                  gang_member_card_markup(uid, target))
 
 
 def gang_members_markup(uid):
@@ -10387,9 +10402,8 @@ def on_gang_callback(call):
         bot.answer_callback_query(call.id)
         if not gang:
             return
-        bot.send_message(chat_id, gang_members_text(uid),
-                         reply_markup=gang_members_markup(uid),
-                         parse_mode="HTML")
+        gang_edit_msg(chat_id, message_id, gang_members_text(uid),
+                      gang_members_markup(uid))
         return
 
     if action == "bank":
@@ -10559,14 +10573,8 @@ def on_gang_callback(call):
             save_data()
         bot.answer_callback_query(call.id, "\u0420\u0430\u043d\u0433: {}".format(
             GANG_RANKS.get(new_rank)))
-        try:
-            bot.edit_message_text(gang_member_card_text(uid, target),
-                                  chat_id, message_id, parse_mode="HTML",
-                                  reply_markup=gang_member_card_markup(uid, target))
-        except Exception:
-            bot.send_message(chat_id, gang_member_card_text(uid, target),
-                             reply_markup=gang_member_card_markup(uid, target),
-                             parse_mode="HTML")
+        gang_edit_msg(chat_id, message_id, gang_member_card_text(uid, target),
+                      gang_member_card_markup(uid, target))
         return
 
     if action == "kick":
@@ -10594,8 +10602,8 @@ def on_gang_callback(call):
                 gang["name"]))
         except Exception:
             pass
-        bot.send_message(chat_id, gang_members_text(uid),
-                         reply_markup=gang_members_markup(uid), parse_mode="HTML")
+        gang_edit_msg(chat_id, message_id, gang_members_text(uid),
+                      gang_members_markup(uid))
         return
 
     if action == "mem":
