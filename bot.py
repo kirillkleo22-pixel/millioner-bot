@@ -964,15 +964,16 @@ def load_data():
     promos_store.clear()
     for code, item in (data.get("promocodes") or {}).items():
         try:
-            if "left" in item and "per" not in item:
-                per, uses = 1, (int(item.get("total", 0))
-                                 - int(item.get("left", 0)))
+            if "left" in item:
+                left = int(item.get("left", 0))
+                total = int(item.get("total", left))
             else:
-                per, uses = int(item.get("per", 1)), int(item.get("uses", 0))
+                left = total = int(item.get("per", 1))
             promos_store[str(code)] = {
                 "amount": int(item.get("amount", 0)),
-                "per": max(1, per),
-                "uses": max(0, uses),
+                "left": max(0, left),
+                "total": max(0, total),
+                "uses": max(0, int(item.get("uses", 0))),
                 "by": int(item.get("by", 0)),
                 "ts": int(item.get("ts", 0)),
             }
@@ -1626,7 +1627,8 @@ def _save_data_write():
                           for c, users in chat_mods.items()},
             "admins": [str(uid) for uid in admins],
             "promocodes": {str(c): {"amount": int(v.get("amount", 0)),
-                                    "per": int(v.get("per", 1)),
+                                    "left": int(v.get("left", 0)),
+                                    "total": int(v.get("total", 0)),
                                     "uses": int(v.get("uses", 0)),
                                     "by": int(v.get("by", 0)),
                                     "ts": int(v.get("ts", 0))}
@@ -2220,7 +2222,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war982"
+BUILD = "2026-12-07 war983"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18174,14 +18176,18 @@ def promo_redeem(uid, code, chat_id):
     if not item:
         bot.send_message(chat_id, "❌ Такого промокода не существует.")
         return
-    if promo_used_count(uid, code) >= int(item.get("per", 1)):
+    if promo_used_count(uid, code) >= 1:
         bot.send_message(chat_id, "😌 Ты уже вводил такой промокод.")
+        return
+    if int(item.get("left", 0)) <= 0:
+        bot.send_message(chat_id, "❌ Этот промокод уже закончился.")
         return
     amount = int(item.get("amount", 0))
     balances[uid] = int(balances.get(uid, 0)) + amount
     key = "{}:{}".format(uid, code)
-    promo_used[key] = promo_used_count(uid, code) + 1
+    promo_used[key] = 1
     item["uses"] = int(item.get("uses", 0)) + 1
+    item["left"] = max(0, int(item.get("left", 0)) - 1)
     save_data()
     bot.send_message(chat_id,
                      "🎟 Промокод активирован! Тебе начислено ${}.".format(
@@ -18198,9 +18204,10 @@ def promo_list_text():
     lines = ["🎟 <b>Промокоды</b>", ""]
     for code, item in codes[:40]:
         lines.append(
-            "<code>{}</code> — ${} · по {} на игрока · ввели {} раз".format(
+            "<code>{}</code> — ${} · осталось {}/{} · ввели {} раз".format(
                 html.escape(code), dotted(int(item.get("amount", 0))),
-                int(item.get("per", 1)), int(item.get("uses", 0))))
+                int(item.get("left", 0)), int(item.get("total", 0)),
+                int(item.get("uses", 0))))
     lines.append("")
     lines.append("Создать новый: <code>/promo КОД</code>")
     return "\n".join(lines)
@@ -18247,10 +18254,11 @@ def on_adm_promo_cb(call):
         return
     item = promocodes[code]
     if action == "add":
-        item["per"] = int(item.get("per", 1)) + 1
+        item["left"] = int(item.get("left", 0)) + 1
+        item["total"] = int(item.get("total", 0)) + 1
         save_data()
         bot.answer_callback_query(
-            call.id, "Теперь по {} активаций на игрока".format(item["per"]))
+            call.id, "Осталось активаций: {}".format(item["left"]))
     elif action == "del":
         promocodes.pop(code, None)
         for key in [k for k in list(promo_used.keys())
@@ -18336,9 +18344,9 @@ def on_adm_promo_amount(message):
     adm_step[uid] = "promo_per"
     bot.send_message(
         message.chat.id,
-        "🔢 Сколько активаций на игрока?\n"
-        "1 — каждый игрок сможет ввести код один раз.\n"
-        "Напиши число.",
+        "🔢 Сколько всего активаций у кода?\n"
+        "Каждый игрок может ввести код только 1 раз.\n"
+        "Напиши число, например 10.",
         parse_mode="HTML")
 
 
@@ -18357,19 +18365,19 @@ def on_adm_promo_per(message):
         return
     if not raw.isdigit() or int(raw) < 1:
         bot.send_message(message.chat.id,
-                         "Напиши число активаций, например 1 или 5.")
+                         "Напиши число активаций, например 10.")
         return
-    per = min(int(raw), 1000)
-    promocodes[code] = {"amount": amount, "per": per, "uses": 0,
-                        "by": int(uid), "ts": int(time.time())}
+    total = min(int(raw), 100000)
+    promocodes[code] = {"amount": amount, "left": total, "total": total,
+                        "uses": 0, "by": int(uid), "ts": int(time.time())}
     promo_create.pop(uid, None)
     adm_step[uid] = "panel"
     save_data()
     bot.send_message(
         message.chat.id,
         "🎟 Код создан: <code>{}</code>\n"
-        "💰 ${} · по {} активаций на игрока".format(
-            html.escape(code), dotted(amount), per),
+        "💰 ${} · активаций: {} · по 1 на игрока".format(
+            html.escape(code), dotted(amount), total),
         parse_mode="HTML")
 
 
