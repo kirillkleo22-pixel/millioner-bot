@@ -2222,7 +2222,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war987"
+BUILD = "2026-12-07 war989"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5267,6 +5267,101 @@ def case_image_b64(kind, index):
     return frames[index]
 
 
+CASE_FRAME_CACHE = {}
+
+
+def _case_art_bbox(data):
+    try:
+        img = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
+    except Exception:
+        return None
+    w, h = img.size
+    small = img.resize((180, 180))
+    px = small.load()
+    left = top = 10 ** 9
+    right = bottom = -1
+    for y in range(180):
+        for x in range(180):
+            if min(px[x, y]) < 240:
+                if x < left:
+                    left = x
+                if y < top:
+                    top = y
+                if x > right:
+                    right = x
+                if y > bottom:
+                    bottom = y
+    if right < 0:
+        return None
+    fx = w / 180.0
+    fy = h / 180.0
+    return (int(left * fx), int(top * fy),
+            int(right * fx), int(bottom * fy))
+
+
+def case_frames_union_box(kind):
+    cached = CASE_FRAME_CACHE.get(("box", kind))
+    if cached:
+        return cached
+    frames = CASE_FRAMES_B64.get(kind) or []
+    boxes = [b for b in (_case_art_bbox(d) for d in frames) if b]
+    if not boxes:
+        box = (0, 0, 900, 900)
+    else:
+        pad = 12
+        box = (max(0, min(b[0] for b in boxes) - pad),
+               max(0, min(b[1] for b in boxes) - pad),
+               max(b[2] for b in boxes) + pad,
+               max(b[3] for b in boxes) + pad)
+    CASE_FRAME_CACHE[("box", kind)] = box
+    return box
+
+
+def case_frame_photo(kind, index):
+    frames = CASE_FRAMES_B64.get(kind) or []
+    if not frames:
+        return None
+    if index >= len(frames):
+        index = len(frames) - 1
+    cache_key = ("img", kind, index)
+    data = CASE_FRAME_CACHE.get(cache_key)
+    if data:
+        return io.BytesIO(data)
+    if Image is None:
+        return io.BytesIO(base64.b64decode(frames[index]))
+    try:
+        W, H = 1440, 736
+        img = Image.open(io.BytesIO(base64.b64decode(frames[index]))).convert("RGB")
+        iw, ih = img.size
+        box = case_frames_union_box(kind)
+        box = (max(0, box[0]), max(0, box[1]),
+               min(iw, box[2]), min(ih, box[3]))
+        base_box = _case_art_bbox(frames[0]) or box
+        art = img.crop(box)
+        target_h = int(H * 0.90)
+        scale = target_h / float(art.size[1])
+        if art.size[0] * scale > W * 0.92:
+            scale = (W * 0.92) / float(art.size[0])
+        size = (max(1, int(art.size[0] * scale)),
+                max(1, int(art.size[1] * scale)))
+        art = art.resize(size, Image.LANCZOS)
+        canvas = Image.new("RGB", (W, H), (255, 255, 255))
+        base_cx = (base_box[0] + base_box[2]) / 2.0 - box[0]
+        base_bottom = base_box[3] - box[1]
+        px = int(W / 2 - base_cx * scale)
+        py = int(H * 0.95 - base_bottom * scale)
+        canvas.paste(art, (px, py))
+        buf = io.BytesIO()
+        canvas.save(buf, format="JPEG", quality=90)
+        data = buf.getvalue()
+    except Exception as err:
+        print("CASE FRAME RESIZE FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return io.BytesIO(base64.b64decode(frames[index]))
+    CASE_FRAME_CACHE[cache_key] = data
+    return io.BytesIO(data)
+
+
 def case_icon_image(key):
     data = CASE_ICON_B64.get(key)
     if not data or Image is None:
@@ -5454,7 +5549,10 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
         frames = CASE_FRAMES_B64.get(kind) or []
         if not frames:
             return False
-        first = base64.b64decode(frames[0])
+        first_photo = case_frame_photo(kind, 0)
+        if first_photo is None:
+            return False
+        first = first_photo.getvalue()
         caption = "<b>Открываем «{}»…</b>".format(CASE_KINDS_SHOW[kind])
         mid = int(message_id or 0)
         if mid:
@@ -5505,7 +5603,7 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
             try:
                 bot.edit_message_media(
                     media=types.InputMediaPhoto(
-                        io.BytesIO(base64.b64decode(frames[index])),
+                        case_frame_photo(kind, index),
                         caption=caption, parse_mode="HTML"),
                     chat_id=chat_id, message_id=mid)
             except Exception as err:
