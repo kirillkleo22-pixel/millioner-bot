@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war977"
+BUILD = "2026-12-07 war978"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -12741,7 +12741,7 @@ def war_finish(battle, walkover=None):
                     bot.send_message(
                         int(owner),
                         "🕐 <b>Сбор не собрался</b>\n\n"
-                        "Тестовый бой отменён. Напиши /тестбой снова.",
+                        "Тестовый бой отменён. Напиши /wtest снова.",
                         parse_mode="HTML",
                         reply_markup=main_keyboard(int(owner)))
                 except Exception as err:
@@ -12821,14 +12821,13 @@ def war_start_test(message):
     war_start(gang_battles[tid])
 
 
-@bot.message_handler(commands=['wtest', '\u0442\u0435\u0441\u0442\u0431\u043e\u0439'])
+@bot.message_handler(commands=['wtest'])
 def cmd_test_battle(message):
     war_start_test(message)
 
 
 @bot.message_handler(func=lambda m: (m.text or "").strip().lower()
-                    in ("\u0442\u0435\u0441\u0442\u0431\u043e\u0439", "wtest",
-                        "/\u0442\u0435\u0441\u0442\u0431\u043e\u0439", "/wtest"))
+                    in ("wtest", "/wtest"))
 def on_test_battle_word(message):
     war_start_test(message)
 
