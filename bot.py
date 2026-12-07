@@ -2222,7 +2222,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war983"
+BUILD = "2026-12-07 war985"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3345,13 +3345,6 @@ def bonus_photo(ticks=0):
     return bonus_card_photo(ticks)
 
 
-def bonus_promo_markup():
-    keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton(
-        "🎟 Промокод", callback_data="promo:enter"))
-    return keyboard
-
-
 def send_bonus_photo(message, caption, ticks=0):
     chat_id = message.chat.id
     try:
@@ -3363,7 +3356,7 @@ def send_bonus_photo(message, caption, ticks=0):
         else:
             bot.send_photo(chat_id, bonus_photo(ticks), caption=caption,
                            parse_mode="HTML",
-                           reply_markup=bonus_promo_markup())
+                           reply_markup=main_keyboard(message.from_user.id))
         return
     except Exception as err:
         print("BONUS PHOTO FAIL: {}: {}".format(type(err).__name__, err), flush=True)
@@ -3372,7 +3365,7 @@ def send_bonus_photo(message, caption, ticks=0):
                          reply_markup=types.ReplyKeyboardRemove())
     else:
         bot.send_message(chat_id, caption, parse_mode="HTML",
-                         reply_markup=bonus_promo_markup())
+                         reply_markup=main_keyboard(message.from_user.id))
 
 
 def bonus_time_left(now):
@@ -3851,8 +3844,14 @@ def donate_mk_photo():
     return io.BytesIO(base64.b64decode(DONATE_MK_IMAGE_B64))
 
 
-def donate_bonus_markup():
+def promo_button_markup():
     keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton("🎟 Промокод", callback_data="promo:enter"))
+    return keyboard
+
+
+def donate_bonus_markup():
+    keyboard = promo_button_markup()
     keyboard.row(types.InlineKeyboardButton("\U0001f381 \u0421\u043e\u0431\u0440\u0430\u0442\u044c \u0431\u043e\u043d\u0443\u0441", callback_data="don:bonus"))
     return keyboard
 
@@ -4189,7 +4188,7 @@ def donate_screen(message):
         done = bonus_day.get(uid, 0) or 1
         photo = bonus_photo(done)
         caption = bonus_claimed_caption(uid, now)
-        markup = None
+        markup = promo_button_markup()
 
     sent_bonus = None
     try:
