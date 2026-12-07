@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war962"
+BUILD = "2026-12-07 war963"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10141,12 +10141,13 @@ def on_war_callback(call):
                 pass
         return
 
-    if action in ("h", "b"):
+    if action in ("h", "t", "b"):
         try:
             zone = int(parts[3]) if len(parts) > 3 else 0
         except Exception:
             zone = 0
-        error = war_choose(uid, tid, zone, "hit" if action == "h" else "block")
+        kind = {"h": "hand", "t": "hit", "b": "block"}.get(action, "hit")
+        error = war_choose(uid, tid, zone, kind)
         bot.answer_callback_query(call.id, error or "", show_alert=bool(error))
         return
 
@@ -10556,10 +10557,13 @@ WAR_WIN_SCORE = 3
 WAR_CITY = "sochi"
 WAR_ITEMS = (("\u041a\u0443\u043b\u0430\u043a", 20), ("\u0411\u0438\u0442\u0430", 30),
              ("\u0422\u0440\u0443\u0431\u0430", 35), ("\u0410\u0440\u0431\u0430\u043b\u0435\u0442", 45))
-WAR_ZONES = {1: "\u0413\u043e\u043b\u043e\u0432\u0430", 2: "\u041a\u043e\u0440\u043f\u0443\u0441",
+WAR_ZONES = {1: "\u0413\u043e\u043b\u043e\u0432\u0430", 2: "\u0422\u0443\u043b\u043e\u0432\u0438\u0449\u0435",
              3: "\u041d\u043e\u0433\u0438"}
+WAR_ZONE_LOW = {1: "голову", 2: "туловище", 3: "ноги"}
+WAR_ZONE_BTN = {1: "Голова", 2: "Туловище", 3: "Ноги"}
 WAR_HANDS = {1: "левой", 2: "правой"}
 WAR_HAND_BTN = {1: "Левая рука", 2: "Правая рука"}
+WAR_HAND_FULL = {1: "Левой рукой", 2: "Правой рукой"}
 
 GANG_ITEMS = (
     {"code": "pistol", "name": "\u041f\u0438\u0441\u0442\u043e\u043b\u0435\u0442",
@@ -11444,14 +11448,16 @@ def war_new_duel(battle, a, b):
         solo = a if a is not None else b
         top = war_max_hp(solo)
         return {"a": a, "b": b, "hp": {solo: top}, "max": {solo: top},
-                "hit": {}, "block": {}, "last_hand": {}, "round": 1, "quiet": 0,
+                "hand": {}, "hit": {}, "block": {}, "last_hand": {},
+                "round": 1, "quiet": 0,
                 "updated": war_ts(), "started": war_ts(), "msg": {},
                 "tid": battle["tid"], "done": True, "winner": solo,
                 "walkover": True}
     top_a, top_b = war_max_hp(a), war_max_hp(b)
     duel = {"a": a, "b": b, "hp": {a: top_a, b: top_b},
             "max": {a: top_a, b: top_b}, "taken": {},
-            "hit": {}, "block": {}, "last_hand": {}, "round": 1, "quiet": 0,
+            "hand": {}, "hit": {}, "block": {}, "last_hand": {},
+            "round": 1, "quiet": 0,
             "updated": war_ts(), "started": war_ts(), "msg": {},
             "tid": battle["tid"], "done": False, "winner": None}
     war_duel_deadline(duel)
@@ -11614,7 +11620,9 @@ def war_duel_text(battle, duel, uid):
     top = duel.get("max") or {}
     best_me = int(top.get(uid, WAR_BASE_HP))
     best_foe = int(top.get(foe, WAR_BASE_HP))
+    my_hand = (duel.get("hand") or {}).get(uid)
     my_hit = duel["hit"].get(uid)
+    my_block = duel["block"].get(uid)
     last = (duel.get("last_hand") or {}).get(uid)
     left_atk = war_hand_attack(uid, 1)
     right_atk = war_hand_attack(uid, 2)
@@ -11629,14 +11637,23 @@ def war_duel_text(battle, duel, uid):
              "",
              "🗡 Левая: <b>{}</b> · Правая: <b>{}</b>".format(
                  left_atk if left_atk > 0 else "100–150",
-                 right_atk if right_atk > 0 else "100–150"),
-             "Бьёшь: {}".format(
-                 "<b>{}</b>".format(WAR_HAND_BTN.get(my_hit, "?")) if my_hit else "—")]
+                 right_atk if right_atk > 0 else "100–150")]
+    if my_hand and my_hit:
+        lines.append("Бьёшь: <b>{}</b>, <b>{}</b>".format(
+            WAR_HAND_FULL.get(my_hand, ""), WAR_ZONE_LOW.get(my_hit, "")))
+    elif my_hand:
+        lines.append("Бьёшь: <b>{}</b>".format(WAR_HAND_FULL.get(my_hand, "")))
+    else:
+        lines.append("Бьёшь: —")
+    lines.append("блокируешь: {}".format(
+        "<b>{}</b>".format(WAR_ZONE_LOW.get(my_block, "")) if my_block else ""))
     if last:
         lines.append("🚫 В прошлом раунде бил {} — теперь другой рукой.".format(
             WAR_HANDS.get(int(last), "")))
+    foe_hand = (duel.get("hand") or {}).get(foe)
     foe_hit = duel["hit"].get(foe)
-    if foe_hit:
+    foe_block = duel["block"].get(foe)
+    if foe_hand and foe_hit and foe_block:
         lines.append("☁️ Соперник выбрал.")
     else:
         lines.append("☁️ Соперник выбирает…")
@@ -11650,11 +11667,24 @@ def war_duel_text(battle, duel, uid):
 def war_duel_markup(duel, uid):
     keyboard = types.InlineKeyboardMarkup()
     uid = int(uid)
-    if not duel["hit"].get(uid):
+    tid = duel.get("tid", "")
+    if not (duel.get("hand") or {}).get(uid):
         row = [types.InlineKeyboardButton(
             "\U0001f5e1 {}".format(WAR_HAND_BTN[hand]),
-            callback_data="war:h:{}:{}".format(duel.get("tid", ""), hand))
+            callback_data="war:h:{}:{}".format(tid, hand))
                for hand in (1, 2)]
+        keyboard.row(*row)
+    elif not (duel.get("hit") or {}).get(uid):
+        row = [types.InlineKeyboardButton(
+            "\U0001f3af {}".format(WAR_ZONE_BTN[zone]),
+            callback_data="war:t:{}:{}".format(tid, zone))
+               for zone in (1, 2, 3)]
+        keyboard.row(*row)
+    elif not (duel.get("block") or {}).get(uid):
+        row = [types.InlineKeyboardButton(
+            "\U0001f6e1 {}".format(WAR_ZONE_BTN[zone]),
+            callback_data="war:b:{}:{}".format(tid, zone))
+               for zone in (1, 2, 3)]
         keyboard.row(*row)
     return keyboard
 
@@ -11800,15 +11830,19 @@ def war_test_bot_move(battle, duel, delay=6):
                 return
             if TEST_BOT_UID not in (duel["a"], duel["b"]):
                 return
-            if duel["hit"].get(TEST_BOT_UID):
+            if (duel.get("hand") or {}).get(TEST_BOT_UID):
                 return
             last = (duel.get("last_hand") or {}).get(TEST_BOT_UID)
             picks = [h for h in (1, 2) if int(h) != int(last or 0)] or [1, 2]
-            duel["hit"].setdefault(TEST_BOT_UID, random.choice(picks))
+            duel.setdefault("hand", {}).setdefault(
+                TEST_BOT_UID, random.choice(picks))
+            duel["hit"].setdefault(TEST_BOT_UID, random.choice((1, 2, 3)))
+            duel["block"].setdefault(TEST_BOT_UID, random.choice((1, 2, 3)))
             duel["bot_waiting"] = 0
             duel["updated"] = war_ts()
             save_data()
-            full = (len(duel["hit"]) == 2)
+            full = (len(duel.get("hand") or {}) == 2 and len(duel["hit"]) == 2
+                    and len(duel["block"]) == 2)
             if full:
                 war_resolve(battle, duel)
         if not full:
@@ -11842,23 +11876,40 @@ def war_choose(uid, tid, zone, kind):
                     int(duel.get("round", 1)))
     if uid not in (duel["a"], duel["b"]):
         return "\u0422\u044b \u043d\u0435 \u0443\u0447\u0430\u0441\u0442\u0432\u0443\u0435\u0448\u044c \u0432 \u044d\u0442\u043e\u0439 \u0434\u0443\u044d\u043b\u0438."
-    if kind != "hit":
+    if kind not in ("hand", "hit", "block"):
         return None
     try:
         zone = int(zone)
     except (TypeError, ValueError):
-        return "Нет такой руки."
-    if zone not in (1, 2):
-        return "Нет такой руки."
+        return "Нет такого выбора."
     resolved = False
     with war_lock:
-        if duel["hit"].get(uid):
-            return "Удар уже выбран."
-        last = (duel.get("last_hand") or {}).get(uid)
-        if last and zone == int(last):
-            return "Ты уже атаковал {} в прошлом раунде — бей другой рукой.".format(
-                WAR_HANDS.get(int(last), ""))
-        duel["hit"][uid] = zone
+        if kind == "hand":
+            if zone not in (1, 2):
+                return "Нет такой руки."
+            if (duel.get("hand") or {}).get(uid):
+                return "Рука уже выбрана."
+            last = (duel.get("last_hand") or {}).get(uid)
+            if last and zone == int(last):
+                return "Ты уже атаковал {} в прошлом раунде — бей другой рукой.".format(
+                    WAR_HANDS.get(int(last), ""))
+            duel.setdefault("hand", {})[uid] = zone
+        elif kind == "hit":
+            if not (duel.get("hand") or {}).get(uid):
+                return "Сначала выбери руку."
+            if zone not in (1, 2, 3):
+                return "Нет такой зоны."
+            if duel["hit"].get(uid):
+                return "Удар уже выбран."
+            duel["hit"][uid] = zone
+        else:
+            if not duel["hit"].get(uid):
+                return "Сначала выбери, куда бьёшь."
+            if zone not in (1, 2, 3):
+                return "Нет такой зоны."
+            if duel["block"].get(uid):
+                return "Блок уже выбран."
+            duel["block"][uid] = zone
         if battle.get("test") and TEST_BOT_UID in (duel["a"], duel["b"]):
             if not duel.get("bot_waiting"):
                 duel["bot_waiting"] = war_ts()
@@ -11867,7 +11918,8 @@ def war_choose(uid, tid, zone, kind):
                     args=(battle, duel, TEST_BOT_DELAY), daemon=True).start()
         duel["updated"] = war_ts()
         save_data()
-        if len(duel["hit"]) == 2:
+        if (len(duel.get("hand") or {}) == 2 and len(duel["hit"]) == 2
+                and len(duel["block"]) == 2):
             war_resolve(battle, duel)
             resolved = True
     if not resolved:
@@ -12083,10 +12135,14 @@ def war_resolve(battle, duel):
     top = duel.setdefault("max", {})
     top[a] = int(top.get(a, war_max_hp(a)))
     top[b] = int(top.get(b, war_max_hp(b)))
-    hit_a = int(duel["hit"].get(a) or random.choice((1, 2)))
-    hit_b = int(duel["hit"].get(b) or random.choice((1, 2)))
-    dmg_a = war_hand_damage(a, hit_a)
-    dmg_b = war_hand_damage(b, hit_b)
+    hand_a = int((duel.get("hand") or {}).get(a) or random.choice((1, 2)))
+    hand_b = int((duel.get("hand") or {}).get(b) or random.choice((1, 2)))
+    hit_a = int(duel["hit"].get(a) or random.choice((1, 2, 3)))
+    hit_b = int(duel["hit"].get(b) or random.choice((1, 2, 3)))
+    blk_a = int(duel["block"].get(a) or random.choice((1, 2, 3)))
+    blk_b = int(duel["block"].get(b) or random.choice((1, 2, 3)))
+    dmg_a = 0 if hit_a == blk_b else war_hand_damage(a, hand_a)
+    dmg_b = 0 if hit_b == blk_a else war_hand_damage(b, hand_b)
     duel["taken"] = {a: int(dmg_b), b: int(dmg_a)}
     hp = duel.setdefault("hp", {a: top[a], b: top[b]})
     hp[a] = max(0, int(hp.get(a, top[a])) - dmg_b)
@@ -12094,11 +12150,13 @@ def war_resolve(battle, duel):
     territory = TERRITORY_BY_ID.get(battle["tid"]) or {"name": battle["tid"]}
     lines = ["⚔️ <b>Раунд {} — «{}»</b>".format(
         int(duel.get("round", 1)), territory["name"]), ""]
-    lines.append("{}: бил {} −{} HP".format(
-        war_name(a), WAR_HANDS.get(hit_a, ""), dmg_a))
+    lines.append("{}: бил {} в {} {}".format(
+        war_name(a), WAR_HANDS.get(hand_a, ""), WAR_ZONE_LOW.get(hit_a, ""),
+        "— блок" if dmg_a == 0 else "−{} HP".format(dmg_a)))
     lines.append("")
-    lines.append("{}: бил {} −{} HP".format(
-        war_name(b), WAR_HANDS.get(hit_b, ""), dmg_b))
+    lines.append("{}: бил {} в {} {}".format(
+        war_name(b), WAR_HANDS.get(hand_b, ""), WAR_ZONE_LOW.get(hit_b, ""),
+        "— блок" if dmg_b == 0 else "−{} HP".format(dmg_b)))
     lines.append("")
     lines.append("{} {}".format(war_name(a), war_hp_line(hp[a], top[a])))
     lines.append("{} {}".format(war_name(b), war_hp_line(hp[b], top[b])))
@@ -12156,7 +12214,8 @@ def war_resolve(battle, duel):
             except Exception:
                 continue
     duel["round"] = int(duel.get("round", 1)) + 1
-    duel["last_hand"] = {a: hit_a, b: hit_b}
+    duel["last_hand"] = {a: hand_a, b: hand_b}
+    duel["hand"] = {}
     duel["hit"] = {}
     duel["block"] = {}
     duel["paused"] = True
@@ -12574,7 +12633,8 @@ def war_tick(now=None):
             for duel in list(duels):
                 if battle.get("state") == "done" or duel.get("done"):
                     continue
-                if len(duel["hit"]) == 2:
+                if (len(duel.get("hand") or {}) == 2 and len(duel["hit"]) == 2
+                        and len(duel["block"]) == 2):
                     war_resolve(battle, duel)
                     continue
                 deadline = duel.get("deadline") or {}
@@ -12583,7 +12643,7 @@ def war_tick(now=None):
                 for player in (duel["a"], duel["b"]):
                     if player is None:
                         continue
-                    if duel["hit"].get(player):
+                    if (duel.get("hand") or {}).get(player) and duel["hit"].get(player) and duel["block"].get(player):
                         continue
                     if now_ts >= int(deadline.get(player) or fallback):
                         late.append(player)
