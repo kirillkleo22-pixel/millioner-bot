@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war974"
+BUILD = "2026-12-07 war975"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9759,14 +9759,17 @@ def gang_transfer(uid, target):
     if target == int(uid):
         return "\u0422\u044b \u0443\u0436\u0435 \u0433\u043b\u0430\u0432\u0430."
     tgt_gid = gang_of.get(target)
-    if tgt_gid and tgt_gid != gang_of.get(int(uid)):
+    my_gid = gang_of.get(int(uid))
+    if tgt_gid and tgt_gid != my_gid:
         return "У игрока уже есть своя банда — передать ему нельзя."
-    if target not in gang["members"]:
-        return "\u042d\u0442\u043e\u0442 \u0438\u0433\u0440\u043e\u043a \u043d\u0435 \u0432 \u0442\u0432\u043e\u0435\u0439 \u0431\u0430\u043d\u0434\u0435."
+    if tgt_gid is None and len(gang["members"]) >= int(
+            gang.get("cap", GANG_DEFAULT_CAP)):
+        return "В банде нет свободного места — сначала расширь слоты."
     with gang_lock:
         gang["chief"] = target
         gang["members"][target] = 1
         gang["members"][int(uid)] = 2
+        gang_of[int(target)] = my_gid
         save_data()
     return None
 
@@ -10095,8 +10098,9 @@ def on_gang_give(message):
     if tgt_gid and tgt_gid != gang_of.get(uid):
         bot.reply_to(message, "У игрока уже есть своя банда — передать ему нельзя.")
         return
-    if target not in gang["members"]:
-        bot.reply_to(message, "Этот игрок не в твоей банде.")
+    if tgt_gid is None and len(gang["members"]) >= int(
+            gang.get("cap", GANG_DEFAULT_CAP)):
+        bot.reply_to(message, "В банде нет свободного места — сначала расширь слоты.")
         return
     gang_give_wait[uid] = target
     keyboard = types.InlineKeyboardMarkup()
@@ -10634,8 +10638,13 @@ def on_gang_callback(call):
             bot.send_message(chat_id, "Заявка устарела — начни заново.")
             return
         gang = gang_of_uid(uid)
-        if not gang or pending not in gang["members"] or pending == int(uid):
-            bot.send_message(chat_id, "Этот игрок уже не в банде.")
+        if not gang or pending == int(uid):
+            bot.send_message(chat_id, "Не получилось — начни заново.")
+            return
+        my_gid = gang_of.get(int(uid))
+        tgt_gid = gang_of.get(pending)
+        if tgt_gid and tgt_gid != my_gid:
+            bot.send_message(chat_id, "У игрока уже есть своя банда — передать нельзя.")
             return
         error = gang_transfer(uid, pending)
         if error:
