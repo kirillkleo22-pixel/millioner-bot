@@ -2220,7 +2220,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war981"
+BUILD = "2026-12-07 war982"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18292,7 +18292,7 @@ def cmd_promo(message):
                          "Такой код уже есть. Удали его в списке "
                          "промокодов и создай заново.")
             return
-        promo_create[uid] = code
+        promo_create[uid] = {"code": code}
         adm_step[uid] = "promo_amount"
         bot.send_message(
             message.chat.id,
@@ -18315,7 +18315,8 @@ def cmd_promo(message):
                     and adm_step.get(m.from_user.id) == "promo_amount")
 def on_adm_promo_amount(message):
     uid = message.from_user.id
-    code = promo_norm(promo_create.get(uid) or "")
+    draft = promo_create.get(uid) or {}
+    code = promo_norm(draft.get("code") or "")
     if not code:
         adm_promo_panel(message.chat.id, uid)
         return
@@ -18330,7 +18331,36 @@ def on_adm_promo_amount(message):
         bot.send_message(message.chat.id,
                          "Напиши сумму цифрой, например 100к.")
         return
-    promocodes[code] = {"amount": amount, "per": 1, "uses": 0,
+    draft["amount"] = amount
+    promo_create[uid] = draft
+    adm_step[uid] = "promo_per"
+    bot.send_message(
+        message.chat.id,
+        "🔢 Сколько активаций на игрока?\n"
+        "1 — каждый игрок сможет ввести код один раз.\n"
+        "Напиши число.",
+        parse_mode="HTML")
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and adm_step.get(m.from_user.id) == "promo_per")
+def on_adm_promo_per(message):
+    uid = message.from_user.id
+    draft = promo_create.get(uid) or {}
+    code = promo_norm(draft.get("code") or "")
+    amount = int(draft.get("amount", 0) or 0)
+    raw = (message.text or "").strip()
+    if not code or amount < 1:
+        promo_create.pop(uid, None)
+        adm_promo_panel(message.chat.id, uid)
+        return
+    if not raw.isdigit() or int(raw) < 1:
+        bot.send_message(message.chat.id,
+                         "Напиши число активаций, например 1 или 5.")
+        return
+    per = min(int(raw), 1000)
+    promocodes[code] = {"amount": amount, "per": per, "uses": 0,
                         "by": int(uid), "ts": int(time.time())}
     promo_create.pop(uid, None)
     adm_step[uid] = "panel"
@@ -18338,8 +18368,8 @@ def on_adm_promo_amount(message):
     bot.send_message(
         message.chat.id,
         "🎟 Код создан: <code>{}</code>\n"
-        "💰 ${} · по 1 активации на игрока".format(
-            html.escape(code), dotted(amount)),
+        "💰 ${} · по {} активаций на игрока".format(
+            html.escape(code), dotted(amount), per),
         parse_mode="HTML")
 
 
