@@ -2222,7 +2222,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war985"
+BUILD = "2026-12-07 war986"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3851,7 +3851,7 @@ def promo_button_markup():
 
 
 def donate_bonus_markup():
-    keyboard = promo_button_markup()
+    keyboard = types.InlineKeyboardMarkup()
     keyboard.row(types.InlineKeyboardButton("\U0001f381 \u0421\u043e\u0431\u0440\u0430\u0442\u044c \u0431\u043e\u043d\u0443\u0441", callback_data="don:bonus"))
     return keyboard
 
@@ -3897,7 +3897,7 @@ def donate_page_photo(page=0):
 
 
 def donate_shop_markup(page=0):
-    keyboard = types.InlineKeyboardMarkup()
+    keyboard = promo_button_markup()
     if page == 0:
         keyboard.row(types.InlineKeyboardButton(
             "🎄 Новогодний набор — {}₽".format(XMAS_PRICE_RUB),
@@ -4188,7 +4188,7 @@ def donate_screen(message):
         done = bonus_day.get(uid, 0) or 1
         photo = bonus_photo(done)
         caption = bonus_claimed_caption(uid, now)
-        markup = promo_button_markup()
+        markup = None
 
     sent_bonus = None
     try:
