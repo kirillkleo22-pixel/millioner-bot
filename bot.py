@@ -2182,7 +2182,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war971"
+BUILD = "2026-12-07 war972"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7806,6 +7806,7 @@ territories_owner = {}
 gang_name_wait = set()
 gang_code_wait = set()
 gang_amount_wait = {}
+gang_give_wait = {}
 gang_requests = {}
 gang_join_pending = {}
 GANG_REQUEST_TTL = 24 * 3600
@@ -8493,7 +8494,7 @@ GANG_BTN_BANK = "💵 Общак"
 GANG_BTN_MANAGE = "⚙️ Управление"
 GANG_BTN_MENU = "🏠 Меню"
 GANG_BTN_BACK = "⬅️ Банда"
-GANG_BTN_RENAME = "✏️ Переименовать"
+GANG_BTN_RENAME = "✏️ Имя"
 GANG_BTN_COLOR = "🏷 Эмблема"
 GANG_BTN_SLOTS = "📈 Слоты"
 GANG_BTN_LEAVE = "🚪 Выйти"
@@ -8679,7 +8680,8 @@ def is_gang_button(text):
 
 def gang_button_ready(message):
     uid = message.from_user.id
-    if uid in gang_name_wait or uid in gang_code_wait or uid in gang_amount_wait:
+    if (uid in gang_name_wait or uid in gang_code_wait
+            or uid in gang_amount_wait or uid in gang_give_wait):
         return False
     return is_gang_button(message.text)
 
@@ -9485,8 +9487,7 @@ def gang_manage_keyboard(uid):
     if row:
         keyboard.row(*row)
     keyboard.row(types.KeyboardButton(GANG_BTN_BACK),
-                 types.KeyboardButton(GANG_BTN_MENU))
-    keyboard.row(types.KeyboardButton(GANG_BTN_LEAVE))
+                 types.KeyboardButton(GANG_BTN_LEAVE))
     return keyboard
 
 
@@ -9691,10 +9692,10 @@ def gang_leave_prompt_text(uid):
         return "\u0422\u044b \u043d\u0435 \u0432 \u0431\u0430\u043d\u0434\u0435."
     lines = ["\U0001f6aa <b>\u0412\u044b\u0445\u043e\u0434 \u0438\u0437 \u0431\u0430\u043d\u0434\u044b</b>", ""]
     if gang_is_chief(uid):
-        lines.append("\u0422\u044b \u0433\u043b\u0430\u0432\u0430. \u041c\u043e\u0436\u0435\u0448\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0431\u0430\u043d\u0434\u0443 \u0434\u0440\u0443\u0433\u043e\u043c\u0443 \u0438\u0433\u0440\u043e\u043a\u0443 \u2014 \u0442\u043e\u0433\u0434\u0430 \u043e\u0441\u0442\u0430\u043d\u0435\u0448\u044c\u0441\u044f \u0437\u0430\u043c\u043e\u043c.")
+        lines.append("Ты глава. Можешь передать банду другому игроку — введёшь его @ник. После передачи выйдешь из банды.")
         lines.append("")
-        lines.append("\u0415\u0441\u043b\u0438 \u0432\u044b\u0439\u0434\u0435\u0448\u044c \u0441\u0430\u043c\u0438\u043c \u2014 \u0431\u0430\u043d\u0434\u0430 \u0440\u0430\u0441\u043f\u0430\u0434\u0451\u0442\u0441\u044f: \u0434\u0435\u043d\u044c\u0433\u0438 \u0438\u0437 \u043e\u0431\u0449\u0430\u043a\u0430 \u0441\u0440\u0430\u0437\u0443 \u043f\u0435\u0440\u0435\u0439\u0434\u0443\u0442 \u0442\u0435\u0431\u0435, "
-                     "\u0430 \u043d\u0435\u0432\u044b\u043f\u043b\u0430\u0447\u0435\u043d\u043d\u044b\u0439 \u0434\u043e\u0445\u043e\u0434 \u0441 \u0442\u0435\u0440\u0440\u0438\u0442\u043e\u0440\u0438\u0439 \u0441\u0433\u043e\u0440\u0438\u0442.")
+        lines.append("Если выйдешь, никому не передав главу, — банда распустится: всех участников выкинет, "
+                     "территории станут свободными, а общак перейдёт тебе.")
     else:
         lines.append("\u0422\u044b \u0432\u044b\u0439\u0434\u0435\u0448\u044c \u0438\u0437 \u0431\u0430\u043d\u0434\u044b. \u041e\u0431\u0449\u0430\u043a \u043e\u0441\u0442\u0430\u043d\u0435\u0442\u0441\u044f \u0431\u0430\u043d\u0434\u0435.")
     return "\n".join(lines)
@@ -9718,7 +9719,7 @@ def gang_leave_confirm_text(uid):
     gang = gang_of_uid(uid)
     lines = ["\u2753 <b>\u0422\u044b \u0442\u043e\u0447\u043d\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0439\u0442\u0438?</b>", ""]
     if gang and gang_is_chief(uid):
-        lines.append("\u0422\u044b \u0433\u043b\u0430\u0432\u0430: \u0431\u0430\u043d\u0434\u0430 \u0440\u0430\u0441\u043f\u0430\u0434\u0451\u0442\u0441\u044f, \u0434\u0435\u043d\u044c\u0433\u0438 \u0438\u0437 \u043e\u0431\u0449\u0430\u043a\u0430 \u043f\u0435\u0440\u0435\u0439\u0434\u0443\u0442 \u0442\u0435\u0431\u0435.")
+        lines.append("Ты глава: банда распадётся — всех участников выкинет, территории станут свободными, общак перейдёт тебе.")
     lines.append("\u0415\u0441\u043b\u0438 \u0434\u0430 \u2014 \u043d\u0430\u0436\u043c\u0438 \u00ab\U0001f6aa \u0412\u044b\u0439\u0442\u0438\u00bb \u0435\u0449\u0451 \u0440\u0430\u0437.")
     return "\n".join(lines)
 
@@ -10055,6 +10056,58 @@ def on_gang_amount(message):
     gang_bank_screen(uid)
 
 
+@bot.message_handler(func=lambda m: m.from_user.id in gang_give_wait)
+def on_gang_give(message):
+    uid = int(message.from_user.id)
+    chat_id = message.chat.id
+    raw = (message.text or "").strip()
+    if is_gang_button(raw):
+        gang_give_wait.pop(uid, None)
+        on_gang_button(message)
+        return
+    if raw.startswith("/"):
+        gang_give_wait.pop(uid, None)
+        bot.reply_to(message, "Отменено.")
+        return
+    nick = raw.lstrip("@").strip()
+    if not nick:
+        bot.reply_to(message, "Отправь @ник игрока, например: @username")
+        return
+    target = None
+    for other, uname in list(usernames.items()):
+        if str(uname or "").strip().lstrip("@").lower() == nick.lower():
+            target = int(other)
+            break
+    gang = gang_of_uid(uid)
+    if not gang:
+        gang_give_wait.pop(uid, None)
+        return
+    if target is None:
+        bot.reply_to(message,
+                     "Не нашёл такой @ник. Проверь и отправь ещё раз.\n"
+                     "/cancel — отмена.")
+        return
+    if target == uid:
+        bot.reply_to(message, "Это твой @ник — укажи другого игрока.")
+        return
+    if target not in gang["members"]:
+        bot.reply_to(message, "Этот игрок не в твоей банде.")
+        return
+    gang_give_wait[uid] = target
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(
+        types.InlineKeyboardButton(
+            "✅ Передать", callback_data="gng:giveok:{}".format(target)),
+        types.InlineKeyboardButton(
+            "❌ Отмена", callback_data="gng:givecancel"))
+    bot.send_message(
+        chat_id,
+        "Передать банду игроку {} (@{})?\n"
+        "После передачи ты выйдешь из банды.".format(
+            name_soft_link(target), html.escape(nick)),
+        reply_markup=keyboard, parse_mode="HTML")
+
+
 def gang_bank_screen(uid, message_id=None):
     gang = gang_of_uid(uid)
     if not gang:
@@ -10073,6 +10126,9 @@ def cmd_cancel(message):
             done = True
     if uid in gang_amount_wait:
         gang_amount_wait.pop(uid, None)
+        done = True
+    if uid in gang_give_wait:
+        gang_give_wait.pop(uid, None)
         done = True
     if done:
         bot.reply_to(message, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.")
@@ -10551,18 +10607,52 @@ def on_gang_callback(call):
     if action == "give":
         bot.answer_callback_query(call.id)
         if not gang_is_chief(uid):
-            bot.send_message(chat_id, "\u041f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0431\u0430\u043d\u0434\u0443 \u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0433\u043b\u0430\u0432\u0430.")
+            bot.send_message(chat_id, "Передать банду может только глава.")
             return
-        bot.send_message(chat_id, "\U0001f451 \u041a\u043e\u043c\u0443 \u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0431\u0430\u043d\u0434\u0443?",
-                         reply_markup=gang_give_markup(uid))
+        gang_give_wait[int(uid)] = 0
+        bot.send_message(chat_id,
+                         "👑 Введи @ник игрока из своей банды, кому передать главу.\n"
+                         "/cancel — отмена.")
         return
 
-    if action == "givev":
-        error = gang_transfer(uid, arg)
-        bot.answer_callback_query(call.id, error or "\U0001f451 \u0413\u043b\u0430\u0432\u0435\u043d\u0441\u0442\u0432\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e",
-                                 show_alert=bool(error))
-        if not error:
-            gang_screen(chat_id, uid, message_id)
+    if action == "giveok":
+        bot.answer_callback_query(call.id)
+        if not gang_is_chief(uid):
+            return
+        pending = gang_give_wait.get(int(uid))
+        gang_give_wait.pop(int(uid), None)
+        try:
+            pending = int(pending)
+        except Exception:
+            return
+        if str(pending) != str(arg):
+            bot.send_message(chat_id, "Заявка устарела — начни заново.")
+            return
+        gang = gang_of_uid(uid)
+        if not gang or pending not in gang["members"] or pending == int(uid):
+            bot.send_message(chat_id, "Этот игрок уже не в банде.")
+            return
+        error = gang_transfer(uid, pending)
+        if error:
+            bot.send_message(chat_id, error)
+            return
+        gang_leave(uid)
+        try:
+            bot.send_message(pending,
+                             "👑 Тебе передали банду — теперь ты глава.",
+                             reply_markup=gang_card_keyboard(pending))
+        except Exception:
+            pass
+        gang_screen(chat_id, uid)
+        return
+
+    if action == "givecancel":
+        bot.answer_callback_query(call.id)
+        gang_give_wait.pop(int(uid), None)
+        gang = gang_of_uid(uid)
+        if gang:
+            gang_send_kb(chat_id, gang_photo_for(uid), gang_manage_text(uid),
+                         gang_manage_keyboard(uid))
         return
 
     if action == "leaveok":
