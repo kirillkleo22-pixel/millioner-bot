@@ -2226,7 +2226,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-07 war991"
+BUILD = "2026-12-07 war992"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3487,18 +3487,6 @@ def apply_bonus(uid, now=None):
         text = bonus_claimed_caption(uid, now)
         return False, text, day - 1
 
-    missed = ""
-    if claimed:
-        try:
-            last_day = datetime.strptime(claimed, "%Y-%m-%d").date()
-            gap = (today - last_day).days
-            if gap == 2:
-                missed = "\u21a9\ufe0f \u0412\u0447\u0435\u0440\u0430 \u043f\u0440\u043e\u043f\u0443\u0441\u043a \u2014 \u0441\u0435\u0440\u0438\u044f \u0441\u0431\u0440\u043e\u0448\u0435\u043d\u0430, \u0441\u043d\u043e\u0432\u0430 \u0441 1 \u0434\u043d\u044f"
-            elif gap > 2:
-                missed = "\u21a9\ufe0f \u0411\u044b\u043b\u0438 \u043f\u0440\u043e\u043f\u0443\u0441\u043a\u0438 \u2014 \u0441\u0435\u0440\u0438\u044f \u0441\u0431\u0440\u043e\u0448\u0435\u043d\u0430, \u0441\u043d\u043e\u0432\u0430 \u0441 1 \u0434\u043d\u044f"
-        except ValueError:
-            pass
-
     day = bonus_next_day(uid, today)
     reward = bonus_day_reward(day)
     is_case = reward is None
@@ -3526,8 +3514,6 @@ def apply_bonus(uid, now=None):
                "Следующая попытка в 12:00 (МСК).").format(name_link_quiet(uid))
     if snow_gain:
         caption += "\n❄️ +{}".format(snow_gain)
-    if missed:
-        caption += "\n" + missed
 
     return True, caption, day
 
