@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1047"
+BUILD = "2026-12-08 war1048"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28237,6 +28237,18 @@ def biz_hours_text(stock, per_hour):
     return "{:.1f}".format(hours).replace(".", ",")
 
 
+def biz_plural(n, one, few, many):
+    n = abs(int(n)) % 100
+    if 11 <= n <= 14:
+        return many
+    n = n % 10
+    if n == 1:
+        return one
+    if 2 <= n <= 4:
+        return few
+    return many
+
+
 def biz_left_text(stock, per_hour):
     if per_hour <= 0:
         return "\u2014"
@@ -28250,11 +28262,15 @@ def biz_left_text(stock, per_hour):
     if m >= 60:
         h += 1
         m = 0
+    hour_word = biz_plural(h, "\u0447\u0430\u0441", "\u0447\u0430\u0441\u0430",
+                           "\u0447\u0430\u0441\u043e\u0432")
+    min_word = biz_plural(m, "\u043c\u0438\u043d\u0443\u0442\u0430",
+                          "\u043c\u0438\u043d\u0443\u0442\u044b", "\u043c\u0438\u043d\u0443\u0442")
     if h and m:
-        return "{} \u0447\u0430\u0441. {} \u043c\u0438\u043d.".format(h, m)
+        return "{} {} {} {}".format(h, hour_word, m, min_word)
     if h:
-        return "{} \u0447\u0430\u0441".format(h)
-    return "{} \u043c\u0438\u043d".format(m)
+        return "{} {}".format(h, hour_word)
+    return "{} {}".format(m, min_word)
 
 
 def biz_card_text(uid, code):
