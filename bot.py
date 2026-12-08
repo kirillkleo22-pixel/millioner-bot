@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1037"
+BUILD = "2026-12-08 war1038"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28369,6 +28369,18 @@ def biz_screen(chat_id, uid, message_id=None):
              parse_mode="HTML")
 
 
+BIZ_ALL_MONEY = "💰 На все деньги"
+
+
+def biz_big_label(biz):
+    return "📦 1.000 шт — ${}".format(dotted(int(biz["unit"]) * 1000))
+
+
+def is_biz_buy_text(text):
+    t = (text or "").strip()
+    return t == BIZ_ALL_MONEY or t.startswith("📦 1.000 шт")
+
+
 def biz_products_screen(chat_id, uid, message_id=None):
     biz_delete(chat_id, message_id)
     code = biz_current(uid)
@@ -28396,8 +28408,8 @@ def biz_products_screen(chat_id, uid, message_id=None):
     lines.append("\u041f\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u044c \u0441\u0447\u0451\u0442: \u043f\u043e\u043b\u043e\u0436\u0438\u0442\u044c 5\u043c\u043a")
 
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    for count in (100, 500, 1000):
-        keyboard.row(types.KeyboardButton(biz_pack_label(biz, count)))
+    keyboard.row(types.KeyboardButton(biz_big_label(biz)))
+    keyboard.row(types.KeyboardButton(BIZ_ALL_MONEY))
     keyboard.row(types.KeyboardButton(REFRESH_BUTTON))
     keyboard.row(types.KeyboardButton(BIZ_BACK))
 
@@ -28461,13 +28473,11 @@ def biz_stock_markup(code):
     biz = biz_by_code(code)
     markup = types.InlineKeyboardMarkup()
     if biz:
-        price = int(biz["unit"]) * 1000
         markup.row(types.InlineKeyboardButton(
-            "📦 1.000 шт — ${}".format(dotted(price)),
+            biz_big_label(biz),
             callback_data="bizg:pack:{}:1000".format(code)))
         markup.row(types.InlineKeyboardButton(
-            "💰 На все деньги",
-            callback_data="bizg:all:{}".format(code)))
+            BIZ_ALL_MONEY, callback_data="bizg:all:{}".format(code)))
     markup.row(types.InlineKeyboardButton(
         "⬅️ Назад", callback_data="bizg:close:{}".format(code)))
     return markup
@@ -28641,8 +28651,7 @@ def on_biz_sell(message):
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in biz_product
-                    and (m.text or "").strip().startswith(
-                        ("100 \u0448\u0442", "500 \u0448\u0442", "1.000 \u0448\u0442")))
+                    and is_biz_buy_text(m.text))
 def on_biz_pack(message):
     uid = message.from_user.id
     code = biz_product.get(uid)
@@ -28651,36 +28660,45 @@ def on_biz_pack(message):
     if biz is None or item is None:
         return
     raw = (message.text or "").strip()
-    if raw.startswith("1.000 \u0448\u0442"):
-        count = 1000
-    elif raw.startswith("500 \u0448\u0442"):
-        count = 500
-    else:
-        count = 100
 
     biz_accrue(uid, code)
     stock = int(item.get("stock", 0))
     free = max(0, int(biz["cap"] - stock))
-    if count > free:
-        bot.send_message(message.chat.id,
-                         "\u041d\u0430 \u0441\u043a\u043b\u0430\u0434\u0435 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e \u0442\u043e\u043b\u044c\u043a\u043e {} \u0448\u0442.".format(dotted(free)))
+    unit = int(biz["unit"])
+    if free <= 0:
+        bot.send_message(message.chat.id, "Склад полон.")
+        return
+    if raw == BIZ_ALL_MONEY:
+        money = int(item.get("pending", 0)) + int(balances.get(uid, 0))
+        take = min(free, money // unit) if unit > 0 else 0
+    else:
+        take = min(1000, free)
+    if take <= 0:
+        bot.send_message(
+            message.chat.id,
+            "Не хватает денег: нужно ${}.\n"
+            "На счету ${}, у тебя ${}.\n"
+            "Пополни счёт: положить 5мк".format(
+                dotted(unit), dotted(int(item.get("pending", 0))),
+                dotted(balances.get(uid, 0))))
         return
 
-    price = biz_pack_price(biz, count)
+    price = unit * take
     if not biz_pay(uid, item, price):
         bot.send_message(
             message.chat.id,
-            "\u041d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u0434\u0435\u043d\u0435\u0433: \u043d\u0443\u0436\u043d\u043e ${}.\n"
-            "\u041d\u0430 \u0441\u0447\u0435\u0442\u0443 ${}, \u0443 \u0442\u0435\u0431\u044f ${}.\n"
-            "\u041f\u043e\u043f\u043e\u043b\u043d\u0438 \u0441\u0447\u0451\u0442: \u043f\u043e\u043b\u043e\u0436\u0438\u0442\u044c 5\u043c\u043a".format(
+            "Не хватает денег: нужно ${}.\n"
+            "На счету ${}, у тебя ${}.\n"
+            "Пополни счёт: положить 5мк".format(
                 dotted(price), dotted(int(item.get("pending", 0))),
                 dotted(balances.get(uid, 0))))
         return
 
-    item["stock"] = float(stock + count)
+    item["stock"] = float(stock + take)
+    item.pop("empty_notified", None)
     save_data()
-    bot.send_message(message.chat.id, "\U0001f4e6 \u041a\u0443\u043f\u043b\u0435\u043d\u043e {} \u0448\u0442 \u0437\u0430 ${}.".format(
-        dotted(count), dotted(price)))
+    bot.send_message(message.chat.id, "📦 Куплено {} шт за ${}.".format(
+        dotted(take), dotted(price)))
     biz_products_screen(message.chat.id, uid)
 
 
