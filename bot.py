@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1042"
+BUILD = "2026-12-08 war1043"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28330,7 +28330,7 @@ def biz_keyboard(uid):
     keyboard.row(types.KeyboardButton(BIZ_COLLECT),
                  types.KeyboardButton(BIZ_STOCK))
     biz = biz_by_code(biz_current(uid))
-    refund_row = [types.KeyboardButton(BIZ_REFRESH)]
+    refund_row = [types.KeyboardButton(REFRESH_BUTTON)]
     if biz:
         refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
         refund_row.append(types.KeyboardButton(
