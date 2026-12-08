@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1043"
+BUILD = "2026-12-08 war1044"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28288,7 +28288,7 @@ def biz_card_text(uid, code):
                                                    dotted(biz["cap"])))
     if stock > 0:
         lines.append("")
-        lines.append("закончится примерно через {}".format(
+        lines.append("⏳ Закончится ≈ через {}".format(
             biz_left_text(stock, biz["per_hour"])))
     codes = biz_codes(uid)
     if len(codes) > 1 and code in codes:
