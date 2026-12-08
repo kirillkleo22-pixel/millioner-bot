@@ -1333,6 +1333,17 @@ def load_data():
                                      "earned": int((item or {}).get("earned", 0))}
         except Exception:
             continue
+    snow_data = data.get("snow") or {}
+    for uid, value in (snow_data.get("score") or {}).items():
+        try:
+            snow_score[int(uid)] = int(value)
+        except Exception:
+            continue
+    for uid, value in (snow_data.get("cd") or {}).items():
+        try:
+            snow_cd[int(uid)] = int(value)
+        except Exception:
+            continue
     for uid, key in (data.get("my_car") or {}).items():
         try:
             if str(key) in CAR_BY_KEY:
@@ -1789,6 +1800,10 @@ def _save_data_write():
                                        "earned": int(item.get("earned", 0))}
                             for uid, item in taxi_driver.items()},
             "city_of": {str(uid): city for uid, city in city_of.items()},
+            "snow": {"score": {str(uid): int(value)
+                               for uid, value in snow_score.items()},
+                     "cd": {str(uid): int(value)
+                            for uid, value in snow_cd.items()}},
             "taxi": {str(uid): {"to": order.get("to", ""),
                                 "stage": order.get("stage", "wait"),
                                 "started": int(order.get("started", 0)),
@@ -2229,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1005"
+BUILD = "2026-12-08 war1006"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2635,7 +2650,7 @@ HELP_BUTTON = "\u041f\u043e\u043c\u043e\u0449\u044c"
 SETTINGS_BUTTON = "\u2699\ufe0f"
 DONATE_BUTTON = "\U0001f48e \u0414\u043e\u043d\u0430\u0442"
 DONATE_BUTTON_NEW = "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757"
-GIFT_BUTTON = "\u041f\u043e\u0434\u0430\u0440\u043a\u0438"
+GIFT_BUTTON = "\u0417\u0438\u043c\u043d\u0438\u0439 \u043f\u0430\u0440\u043a"
 DONATE_RATE_DM = 500
 DONATE_RATE_RUB = 75
 DONATE_MIN_DM = 500
@@ -5720,7 +5735,7 @@ CASE_WORDS = ("кейс", "кейсы", "case", "cases")
 @bot.message_handler(func=lambda m: not in_group(m)
                     and (m.text or "").strip() == GIFT_BUTTON)
 def on_gift_button(message):
-    cmd_case(message)
+    snow_park_screen(message.chat.id, message.from_user.id)
 
 
 @bot.message_handler(func=lambda m: not (m.text or "").strip().startswith("/")
@@ -30043,6 +30058,677 @@ def on_number_guess(message):
     # не угадал — молчим, чтобы не спамить список на каждое число
 
 
+# ---------- зимний парк: сбор снежинок и лобби ----------
+
+SNOW_COLLECT_SECONDS = 30
+SNOW_COOLDOWN_SECONDS = 3600
+SNOW_GRID = 25
+SNOW_COLS = 5
+SNOW_MAX_PLAYERS = 4
+SNOW_LOBBY_TTL = 600
+
+snow_score = {}
+snow_cd = {}
+snow_sessions = {}
+snow_bet_wait = {}
+snow_bet = {}
+snow_lobbies = {}
+snow_lobby_of = {}
+snow_matches = {}
+snow_seq = [0]
+
+
+def snow_total(uid):
+    return int(snow_score.get(int(uid), 0))
+
+
+def snow_cd_left(uid):
+    return max(0, int(snow_cd.get(int(uid), 0)) - int(time.time()))
+
+
+def snow_fmt_left(seconds):
+    seconds = max(0, int(seconds))
+    if seconds >= 3600:
+        hours, rest = divmod(seconds, 3600)
+        minutes = rest // 60
+        return "{} ч {} мин".format(hours, minutes) if minutes else "{} ч".format(hours)
+    if seconds >= 60:
+        return "{} мин {} сек".format(seconds // 60, seconds % 60)
+    return "{} сек".format(seconds)
+
+
+def snow_back_keyboard():
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.row(types.KeyboardButton(CITY_BACK))
+    return keyboard
+
+
+def snow_park_text(uid):
+    return ("❄️ <b>Зимний лес</b>\n\n"
+            "{}, ты попал в зимний лес.\n"
+            "Выбери, что хочешь сделать.\n\n"
+            "У тебя снежинок: ❄️ <b>{}</b>".format(
+                name_link(uid), snow_total(uid)))
+
+
+def snow_park_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "❄️ Собирать", callback_data="snow:collect"))
+    keyboard.row(types.InlineKeyboardButton(
+        "🎮 Сыграть", callback_data="snow:play"),
+        types.InlineKeyboardButton(
+            "🏆 Топ", callback_data="snow:top"))
+    return keyboard
+
+
+def snow_park_screen(chat_id, uid, message_id=None):
+    city_screens.add(int(uid))
+    text = snow_park_text(uid)
+    markup = snow_park_markup()
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+                                  reply_markup=markup)
+            return
+        except Exception:
+            pass
+    try:
+        bot.send_message(chat_id, "⬅️ Назад — выйти в меню.",
+                         reply_markup=snow_back_keyboard())
+    except Exception:
+        pass
+    try:
+        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+    except Exception as err:
+        print("SNOW PARK FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+def snow_grid_markup(session):
+    keyboard = types.InlineKeyboardMarkup()
+    row = []
+    for index, taken in enumerate(session.get("cells") or []):
+        if taken:
+            button = types.InlineKeyboardButton("✅", callback_data="snow:x")
+        else:
+            button = types.InlineKeyboardButton(
+                "❄️", callback_data="snow:c:{}".format(index))
+        row.append(button)
+        if len(row) == SNOW_COLS:
+            keyboard.row(*row)
+            row = []
+    if row:
+        keyboard.row(*row)
+    return keyboard
+
+
+def snow_session_text(session):
+    left = max(0, int(session.get("ends", 0)) - int(time.time()))
+    head = "🎮 <b>Матч: собираем снежинки!</b>" if session.get("mode") == "match" \
+        else "❄️ <b>Собирай снежинки!</b>"
+    return ("{}\n\n"
+            "Страница: <b>{}</b>\n"
+            "Осталось: <b>{} сек</b>\n"
+            "Собрано: <b>❄️ {}</b>".format(
+                head, int(session.get("page", 1)), left,
+                int(session.get("count", 0))))
+
+
+def snow_collect_start(chat_id, uid):
+    uid = int(uid)
+    if int(uid) in snow_sessions and snow_sessions[int(uid)].get("mode") == "match":
+        return "Ты уже в матче."
+    now = int(time.time())
+    session = snow_sessions.get(uid)
+    if session and now >= int(session.get("ends", 0)):
+        snow_finish(uid)
+        session = None
+    left = snow_cd_left(uid)
+    if left > 0:
+        return "⏳ Собирать можно через {}.".format(snow_fmt_left(left))
+    if session and now < int(session.get("ends", 0)):
+        text = snow_session_text(session)
+        markup = snow_grid_markup(session)
+        target = int(session.get("msg", 0) or 0)
+        if target:
+            try:
+                bot.edit_message_text(text, uid, target, parse_mode="HTML",
+                                      reply_markup=markup)
+                return None
+            except Exception:
+                pass
+        sent = bot.send_message(uid, text, parse_mode="HTML", reply_markup=markup)
+        session["msg"] = int(getattr(sent, "message_id", 0) or 0)
+        return None
+    session = {"ends": now + SNOW_COLLECT_SECONDS, "count": 0, "page": 1,
+               "cells": [False] * SNOW_GRID, "msg": 0, "mode": "solo"}
+    snow_sessions[uid] = session
+    sent = bot.send_message(uid, snow_session_text(session), parse_mode="HTML",
+                            reply_markup=snow_grid_markup(session))
+    session["msg"] = int(getattr(sent, "message_id", 0) or 0)
+    return None
+
+
+def snow_tap(uid, index):
+    uid = int(uid)
+    session = snow_sessions.get(uid)
+    if not session:
+        return None, "Сбор не запущен"
+    if int(time.time()) >= int(session.get("ends", 0)):
+        snow_finish(uid)
+        return None, "⏰ Время вышло"
+    cells = session.get("cells") or []
+    if index < 0 or index >= len(cells) or cells[index]:
+        return None, "Уже собрано"
+    cells[index] = True
+    session["count"] = int(session.get("count", 0)) + 1
+    if all(cells):
+        session["page"] = int(session.get("page", 1)) + 1
+        session["cells"] = [False] * SNOW_GRID
+    return session, None
+
+
+def snow_finish(uid):
+    uid = int(uid)
+    session = snow_sessions.pop(uid, None)
+    if not session:
+        return
+    gained = int(session.get("count", 0))
+    if session.get("mode") == "match":
+        lid = str(session.get("lid") or "")
+        match = snow_matches.get(lid)
+        if match:
+            match["scores"][str(uid)] = gained
+            match["done"].add(str(uid))
+        if session.get("msg"):
+            try:
+                bot.edit_message_text(
+                    "⏰ Время вышло!\n\nТы собрал ❄️ <b>{}</b>".format(gained),
+                    uid, int(session["msg"]), parse_mode="HTML",
+                    reply_markup=types.InlineKeyboardMarkup())
+            except Exception:
+                pass
+        if match:
+            snow_match_settle(lid)
+        return
+    snow_score[uid] = snow_total(uid) + gained
+    snow_cd[uid] = int(time.time()) + SNOW_COOLDOWN_SECONDS
+    save_data()
+    if session.get("msg"):
+        try:
+            bot.edit_message_text(
+                "⏰ Время вышло!\n\n"
+                "Собрано: ❄️ <b>{}</b>\n"
+                "Всего: ❄️ <b>{}</b>\n\n"
+                "Приходи снова через час.".format(gained, snow_total(uid)),
+                uid, int(session["msg"]), parse_mode="HTML",
+                reply_markup=types.InlineKeyboardMarkup())
+        except Exception:
+            pass
+
+
+def snow_top_text(uid):
+    rows = sorted(((int(k), int(v)) for k, v in snow_score.items()),
+                  key=lambda item: (-item[1], item[0]))
+    lines = ["🏆 <b>Топ по снежинкам</b>", ""]
+    if not rows:
+        lines.append("Пока никто не собирал снежинки.")
+    for place, (player, value) in enumerate(rows[:10], start=1):
+        lines.append("{}. {} — ❄️ <b>{}</b> шт".format(
+            place, name_soft_link(player), value))
+    uid = int(uid)
+    if uid in snow_score:
+        place = [p for p, _v in rows].index(uid) + 1 if uid in dict(rows) else "?"
+        lines.append("")
+        lines.append("Ты: ❄️ <b>{}</b> · место {}".format(snow_total(uid), place))
+    else:
+        lines.append("")
+        lines.append("Ты: ❄️ <b>0</b>")
+    return "\n".join(lines)
+
+
+def snow_top_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "⬅️ Назад", callback_data="snow:park"))
+    return keyboard
+
+
+def snow_play_prompt(chat_id, uid):
+    snow_bet_wait[int(uid)] = True
+    bot.send_message(chat_id,
+                     "🎮 Сколько ставишь?\n\n"
+                     "Напиши сумму, например: 10м\n"
+                     "/cancel — отмена.",
+                     reply_markup=snow_back_keyboard())
+
+
+def snow_bet_markup(uid):
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "➕ Создать лобби", callback_data="snow:create"),
+        types.InlineKeyboardButton(
+            "📋 Все лобби", callback_data="snow:lobbies"))
+    return keyboard
+
+
+def snow_bet_screen(chat_id, uid, message_id=None):
+    bet = int(snow_bet.get(int(uid), 0))
+    text = ("🎮 Ставка: <b>${}</b>\n\n"
+            "Создай своё лобби или присоединись к чужому.\n"
+            "До {} игроков.".format(dotted(bet), SNOW_MAX_PLAYERS))
+    markup = snow_bet_markup(uid)
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+                                  reply_markup=markup)
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+
+def snow_lobby_text(lid):
+    lobby = snow_lobbies.get(lid) or {}
+    players = lobby.get("players") or []
+    lines = ["🎮 <b>Лобби</b>", "",
+             "Ставка: <b>${}</b>".format(dotted(int(lobby.get("bet", 0)))),
+             "Игроки ({}/{}):".format(len(players), SNOW_MAX_PLAYERS)]
+    for player in players:
+        lines.append("• " + name_soft_link(int(player)))
+    if len(players) < 2:
+        lines.append("")
+        lines.append("Ждём ещё игроков…")
+    return "\n".join(lines)
+
+
+def snow_lobby_markup(lid, uid):
+    lobby = snow_lobbies.get(lid) or {}
+    keyboard = types.InlineKeyboardMarkup()
+    players = lobby.get("players") or []
+    if int(uid) == int(lobby.get("owner", 0)) and len(players) >= 2:
+        keyboard.row(types.InlineKeyboardButton(
+            "▶️ Начать", callback_data="snow:start:{}".format(lid)))
+    keyboard.row(types.InlineKeyboardButton(
+        "🚪 Выйти", callback_data="snow:leave:{}".format(lid)),
+        types.InlineKeyboardButton(
+            "📋 Все лобби", callback_data="snow:lobbies"))
+    return keyboard
+
+
+def snow_lobby_show(chat_id, uid, lid, message_id=None):
+    lobby = snow_lobbies.get(lid)
+    if not lobby:
+        bot.send_message(chat_id, "Это лобби уже закрыто.")
+        return
+    text = snow_lobby_text(lid)
+    markup = snow_lobby_markup(lid, uid)
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+                                  reply_markup=markup)
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+
+def snow_lobbies_text():
+    if not snow_lobbies:
+        return "📋 <b>Все лобби</b>\n\nПока пусто — создай своё."
+    lines = ["📋 <b>Все лобби</b>", ""]
+    for lid, lobby in snow_lobbies.items():
+        players = lobby.get("players") or []
+        lines.append("· ${} · {}/{} · {}".format(
+            dotted(int(lobby.get("bet", 0))), len(players),
+            SNOW_MAX_PLAYERS, name_soft_link(int(lobby.get("owner", 0)))))
+    return "\n".join(lines)
+
+
+def snow_lobbies_markup(uid):
+    keyboard = types.InlineKeyboardMarkup()
+    for lid, lobby in snow_lobbies.items():
+        players = lobby.get("players") or []
+        if len(players) >= SNOW_MAX_PLAYERS:
+            continue
+        keyboard.row(types.InlineKeyboardButton(
+            "Войти · ${} · {}/{}".format(
+                dotted(int(lobby.get("bet", 0))), len(players),
+                SNOW_MAX_PLAYERS),
+            callback_data="snow:join:{}".format(lid)))
+    keyboard.row(types.InlineKeyboardButton(
+        "⬅️ Назад", callback_data="snow:park"))
+    return keyboard
+
+
+def snow_lobby_create(uid):
+    uid = int(uid)
+    bet = int(snow_bet.get(uid, 0))
+    if bet <= 0:
+        return "Сначала укажи ставку."
+    if uid in snow_lobby_of:
+        return "Ты уже в лобби."
+    if bet > int(balances.get(uid, 0)):
+        return "Недостаточно денег для ставки ${}.".format(dotted(bet))
+    balances[uid] = int(balances.get(uid, 0)) - bet
+    snow_seq[0] += 1
+    lid = str(snow_seq[0])
+    snow_lobbies[lid] = {"id": lid, "bet": bet, "owner": uid,
+                         "players": [uid], "created": int(time.time())}
+    snow_lobby_of[uid] = lid
+    save_data()
+    return None
+
+
+def snow_lobby_join(uid, lid):
+    uid = int(uid)
+    lobby = snow_lobbies.get(lid)
+    if not lobby:
+        return "Лобби уже закрыто.", None
+    if uid in (lobby.get("players") or []):
+        return "Ты уже в этом лобби.", lid
+    if uid in snow_lobby_of:
+        return "Ты уже в другом лобби.", None
+    if len(lobby.get("players") or []) >= SNOW_MAX_PLAYERS:
+        return "Лобби заполнено.", None
+    bet = int(lobby.get("bet", 0))
+    if bet > int(balances.get(uid, 0)):
+        return "Недостаточно денег для ставки ${}.".format(dotted(bet)), None
+    balances[uid] = int(balances.get(uid, 0)) - bet
+    lobby["players"].append(uid)
+    snow_lobby_of[uid] = lid
+    save_data()
+    return None, lid
+
+
+def snow_lobby_leave(uid, lid):
+    uid = int(uid)
+    lobby = snow_lobbies.get(lid)
+    if not lobby or uid not in (lobby.get("players") or []):
+        return "Тебя нет в этом лобби."
+    bet = int(lobby.get("bet", 0))
+    lobby["players"].remove(uid)
+    snow_lobby_of.pop(uid, None)
+    balances[uid] = int(balances.get(uid, 0)) + bet
+    if not lobby["players"]:
+        snow_lobbies.pop(lid, None)
+    elif int(lobby.get("owner", 0)) == uid:
+        lobby["owner"] = int(lobby["players"][0])
+    save_data()
+    return None
+
+
+def snow_match_start(lid):
+    lobby = snow_lobbies.get(lid)
+    if not lobby:
+        return "Лобби уже закрыто."
+    players = list(lobby.get("players") or [])
+    if len(players) < 2:
+        return "Нужно хотя бы 2 игрока."
+    pot = int(lobby.get("bet", 0)) * len(players)
+    snow_lobbies.pop(lid, None)
+    for player in players:
+        snow_lobby_of.pop(int(player), None)
+    match = {"players": players, "scores": {}, "done": set(), "pot": pot,
+             "bet": int(lobby.get("bet", 0)), "created": int(time.time())}
+    snow_matches[lid] = match
+    now = int(time.time())
+    for player in players:
+        session = {"ends": now + SNOW_COLLECT_SECONDS, "count": 0, "page": 1,
+                   "cells": [False] * SNOW_GRID, "msg": 0, "mode": "match",
+                   "lid": lid}
+        snow_sessions[int(player)] = session
+        try:
+            sent = bot.send_message(
+                int(player),
+                "🎮 <b>Матч начался!</b>\n\nСтавка ${} · банк ${}\n"
+                "Собирай снежинки — у кого больше, тот и забирает банк.".format(
+                    dotted(int(lobby.get("bet", 0))), dotted(pot)),
+                parse_mode="HTML", reply_markup=snow_grid_markup(session))
+            session["msg"] = int(getattr(sent, "message_id", 0) or 0)
+        except Exception as err:
+            print("SNOW MATCH SEND FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    return None
+
+
+def snow_match_settle(lid):
+    match = snow_matches.get(lid)
+    if not match:
+        return
+    players = [int(p) for p in match.get("players") or []]
+    done = match.get("done") or set()
+    if any(str(player) not in done for player in players):
+        return
+    snow_matches.pop(lid, None)
+    scores = {int(k): int(v) for k, v in (match.get("scores") or {}).items()}
+    pot = int(match.get("pot", 0))
+    best = max([scores.get(player, 0) for player in players] or [0])
+    winners = [player for player in players if scores.get(player, 0) == best]
+    share = pot // max(1, len(winners))
+    for winner in winners:
+        balances[winner] = int(balances.get(winner, 0)) + share
+    save_data()
+    lines = ["🏁 <b>Матч окончен</b>", ""]
+    for player in players:
+        lines.append("{} — ❄️ {}".format(name_soft_link(player),
+                                         scores.get(player, 0)))
+    lines.append("")
+    if len(winners) == 1:
+        lines.append("Победил {} · +${}".format(
+            name_soft_link(winners[0]), dotted(share)))
+    else:
+        lines.append("Ничья: банк делится, каждому +${}".format(dotted(share)))
+    text = "\n".join(lines)
+    for player in players:
+        try:
+            bot.send_message(player, text, parse_mode="HTML",
+                             reply_markup=main_keyboard(player))
+        except Exception:
+            pass
+
+
+def snow_tick():
+    now = int(time.time())
+    for uid, session in list(snow_sessions.items()):
+        if now < int(session.get("ends", 0)):
+            continue
+        snow_finish(uid)
+    for lid, lobby in list(snow_lobbies.items()):
+        if now - int(lobby.get("created", now)) <= SNOW_LOBBY_TTL:
+            continue
+        bet = int(lobby.get("bet", 0))
+        for player in list(lobby.get("players") or []):
+            balances[int(player)] = int(balances.get(int(player), 0)) + bet
+            snow_lobby_of.pop(int(player), None)
+            try:
+                bot.send_message(int(player),
+                                 "⌛ Лобби закрыто по таймауту, ставка возвращена.")
+            except Exception:
+                pass
+        snow_lobbies.pop(lid, None)
+    for lid, match in list(snow_matches.items()):
+        if now - int(match.get("created", now)) <= SNOW_COLLECT_SECONDS * 4:
+            continue
+        for player in match.get("players") or []:
+            if str(player) in (match.get("done") or set()):
+                continue
+            snow_finish(int(player))
+
+
+def snow_loop():
+    while True:
+        try:
+            snow_tick()
+        except Exception as err:
+            print("SNOW LOOP FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        time.sleep(1)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and m.from_user.id in snow_bet_wait)
+def on_snow_bet(message):
+    uid = int(message.from_user.id)
+    chat_id = message.chat.id
+    text = (message.text or "").strip()
+    if text.lower() in ("/cancel", "отмена", "❌ отменить"):
+        snow_bet_wait.pop(uid, None)
+        bot.send_message(chat_id, "Ок, отменил.",
+                         reply_markup=main_keyboard(uid))
+        return
+    amount = parse_amount(text)
+    if amount is None or amount == "all":
+        bot.send_message(chat_id, "Не понял сумму. Напиши, например: 10м")
+        return
+    amount = int(amount)
+    if amount <= 0:
+        bot.send_message(chat_id, "Ставка должна быть больше нуля.")
+        return
+    if amount > int(balances.get(uid, 0)):
+        bot.send_message(chat_id, "Недостаточно денег: у тебя ${}.".format(
+            dotted(int(balances.get(uid, 0)))))
+        return
+    snow_bet_wait.pop(uid, None)
+    snow_bet[uid] = amount
+    snow_bet_screen(chat_id, uid)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("snow:"))
+def on_snow_callback(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    arg = parts[2] if len(parts) > 2 else ""
+    uid = int(call.from_user.id)
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+
+    if action == "c":
+        try:
+            index = int(arg)
+        except Exception:
+            bot.answer_callback_query(call.id)
+            return
+        session, error = snow_tap(uid, index)
+        bot.answer_callback_query(call.id, error or "")
+        if session is not None:
+            try:
+                bot.edit_message_text(
+                    snow_session_text(session), chat_id, message_id,
+                    parse_mode="HTML", reply_markup=snow_grid_markup(session))
+            except Exception:
+                pass
+        return
+
+    if action == "x":
+        bot.answer_callback_query(call.id, "Уже собрано")
+        return
+
+    if action == "park":
+        bot.answer_callback_query(call.id)
+        snow_park_screen(chat_id, uid, message_id)
+        return
+
+    if action == "collect":
+        if uid in snow_lobby_of:
+            bot.answer_callback_query(call.id, "Сначала выйди из лобби",
+                                      show_alert=True)
+            return
+        error = snow_collect_start(chat_id, uid)
+        bot.answer_callback_query(call.id, error or "",
+                                  show_alert=bool(error))
+        return
+
+    if action == "top":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(snow_top_text(uid), chat_id, message_id,
+                                  parse_mode="HTML",
+                                  reply_markup=snow_top_markup())
+        except Exception:
+            bot.send_message(chat_id, snow_top_text(uid), parse_mode="HTML",
+                             reply_markup=snow_top_markup())
+        return
+
+    if action == "play":
+        bot.answer_callback_query(call.id)
+        if uid in snow_lobby_of:
+            lid = snow_lobby_of.get(uid)
+            snow_lobby_show(chat_id, uid, lid, message_id)
+            return
+        snow_bet_wait[uid] = True
+        try:
+            bot.edit_message_text(
+                "🎮 Сколько ставишь?\n\nНапиши сумму, например: 10м\n"
+                "/cancel — отмена.", chat_id, message_id, parse_mode="HTML")
+        except Exception:
+            snow_play_prompt(chat_id, uid)
+        return
+
+    if action == "create":
+        error = snow_lobby_create(uid)
+        bot.answer_callback_query(call.id, error or "Лобби создано",
+                                  show_alert=bool(error))
+        if error:
+            return
+        lid = snow_lobby_of.get(uid)
+        snow_lobby_show(chat_id, uid, lid, message_id)
+        return
+
+    if action == "lobbies":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(snow_lobbies_text(), chat_id, message_id,
+                                  parse_mode="HTML",
+                                  reply_markup=snow_lobbies_markup(uid))
+        except Exception:
+            bot.send_message(chat_id, snow_lobbies_text(), parse_mode="HTML",
+                             reply_markup=snow_lobbies_markup(uid))
+        return
+
+    if action == "join":
+        error, lid = snow_lobby_join(uid, arg)
+        bot.answer_callback_query(call.id, error or "Ты в лобби",
+                                  show_alert=bool(error))
+        if error:
+            return
+        snow_lobby_show(chat_id, uid, lid, message_id)
+        lobby = snow_lobbies.get(lid) or {}
+        for player in lobby.get("players") or []:
+            if int(player) == uid:
+                continue
+            try:
+                bot.send_message(int(player),
+                                 "👤 В лобби зашёл {}".format(name_soft_link(uid)),
+                                 parse_mode="HTML")
+            except Exception:
+                pass
+        return
+
+    if action == "leave":
+        error = snow_lobby_leave(uid, arg)
+        bot.answer_callback_query(call.id, error or "Вышел",
+                                  show_alert=bool(error))
+        if error:
+            return
+        snow_park_screen(chat_id, uid, message_id)
+        return
+
+    if action == "start":
+        lobby = snow_lobbies.get(arg) or {}
+        if int(lobby.get("owner", 0)) != uid:
+            bot.answer_callback_query(call.id, "Начать может создатель",
+                                      show_alert=True)
+            return
+        error = snow_match_start(arg)
+        bot.answer_callback_query(call.id, error or "Матч начался",
+                                  show_alert=bool(error))
+        return
+
+    bot.answer_callback_query(call.id)
+
+
 @bot.message_handler(content_types=['text'])
 def on_text(message):
     if in_group(message):
@@ -31623,6 +32309,7 @@ if __name__ == "__main__":
     threading.Thread(target=gang_loop, daemon=True).start()
     threading.Thread(target=war_loop, daemon=True).start()
     threading.Thread(target=city_loop, daemon=True).start()
+    threading.Thread(target=snow_loop, daemon=True).start()
     if gh_enabled():
         threading.Thread(target=gh_loop, daemon=True).start()
         print("GH SYNC: включена синхронизация базы с {}".format(GH_REPO),
