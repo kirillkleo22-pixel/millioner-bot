@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1010"
+BUILD = "2026-12-08 war1011"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30112,33 +30112,23 @@ def snow_park_text(uid):
                 name_link(uid), snow_total(uid)))
 
 
-def snow_park_markup():
-    keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton(
-        "❄️ Собирать", callback_data="snow:collect"),
-        types.InlineKeyboardButton(
-            "🏆 Топ", callback_data="snow:top"))
+SNOW_BTN_COLLECT = "❄️ Собирать"
+SNOW_BTN_TOP = "🏆 Топ"
+
+
+def snow_park_keyboard():
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.row(types.KeyboardButton(SNOW_BTN_COLLECT),
+                 types.KeyboardButton(SNOW_BTN_TOP))
+    keyboard.row(types.KeyboardButton(CITY_BACK))
     return keyboard
 
 
 def snow_park_screen(chat_id, uid, message_id=None):
     city_screens.add(int(uid))
-    text = snow_park_text(uid)
-    markup = snow_park_markup()
-    if message_id:
-        try:
-            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
-                                  reply_markup=markup)
-            return
-        except Exception:
-            pass
     try:
-        bot.send_message(chat_id, "⬅️ Назад — выйти в меню.",
-                         reply_markup=snow_back_keyboard())
-    except Exception:
-        pass
-    try:
-        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+        bot.send_message(chat_id, snow_park_text(uid), parse_mode="HTML",
+                         reply_markup=snow_park_keyboard())
     except Exception as err:
         print("SNOW PARK FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
@@ -30788,6 +30778,27 @@ def on_snow_callback(call):
         return
 
     bot.answer_callback_query(call.id)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and (m.text or "").strip() in (SNOW_BTN_COLLECT,
+                                                    SNOW_BTN_TOP))
+def on_snow_park_button(message):
+    uid = int(message.from_user.id)
+    chat_id = message.chat.id
+    text = (message.text or "").strip()
+    city_screens.add(uid)
+    if text == SNOW_BTN_TOP:
+        try:
+            bot.send_message(chat_id, snow_top_text(uid), parse_mode="HTML",
+                             reply_markup=snow_park_keyboard())
+        except Exception as err:
+            print("SNOW TOP FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        return
+    error = snow_collect_start(chat_id, uid)
+    if error:
+        bot.send_message(chat_id, error, reply_markup=snow_park_keyboard())
 
 
 @bot.message_handler(content_types=['text'])
