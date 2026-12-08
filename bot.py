@@ -2229,7 +2229,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1004"
+BUILD = "2026-12-08 war1005"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2635,7 +2635,7 @@ HELP_BUTTON = "\u041f\u043e\u043c\u043e\u0449\u044c"
 SETTINGS_BUTTON = "\u2699\ufe0f"
 DONATE_BUTTON = "\U0001f48e \u0414\u043e\u043d\u0430\u0442"
 DONATE_BUTTON_NEW = "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757"
-GIFT_BUTTON = "\U0001f381 \u041f\u043e\u0434\u0430\u0440\u043a\u0438"
+GIFT_BUTTON = "\u041f\u043e\u0434\u0430\u0440\u043a\u0438"
 DONATE_RATE_DM = 500
 DONATE_RATE_RUB = 75
 DONATE_MIN_DM = 500
@@ -2663,13 +2663,13 @@ def main_keyboard(uid=None):
         except Exception:
             in_sochi = False
     if in_sochi:
-        keyboard.row(types.KeyboardButton("\U0001f504 \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c"),
-                     types.KeyboardButton(GIFT_BUTTON))
+        keyboard.row(types.KeyboardButton(GIFT_BUTTON))
         keyboard.row(types.KeyboardButton("\u0420\u0430\u0431\u043e\u0442\u0430"),
                      types.KeyboardButton("\U0001f3e0 \u0414\u043e\u043c"),
                      types.KeyboardButton(donat),
                      types.KeyboardButton("\U0001f5fa \u041a\u0430\u0440\u0442\u0430"))
-        keyboard.row(types.KeyboardButton(HELP_BUTTON),
+        keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
+                     types.KeyboardButton(HELP_BUTTON),
                      types.KeyboardButton("\U0001f3c6"),
                      types.KeyboardButton(SETTINGS_BUTTON))
         return keyboard
@@ -13252,14 +13252,14 @@ CITY_IMAGE_B64 = "/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQ
 CITY_COMMANDS = ("\u043a\u0430\u0440\u0442\u0430", "\u0433\u043e\u0440\u043e\u0434\u0430", "/map", "/\u043a\u0430\u0440\u0442\u0430",
                  "\U0001f5fa \u043a\u0430\u0440\u0442\u0430", "\U0001f5fa\ufe0f \u043a\u0430\u0440\u0442\u0430")
 CITY_ORDER = ("sochi", "moscow", "chelny", "saratov")
-CITY_TRAVEL_CITIES = ("chelny", "moscow")
+CITY_TRAVEL_CITIES = ("chelny", "moscow", "sochi")
 CITIES = {
     "sochi": {"name": "\u0421\u043e\u0447\u0438", "places": ""},
     "moscow": {"name": "\u041c\u043e\u0441\u043a\u0432\u0430", "places": "\u043a\u0430\u0437\u0438\u043d\u043e, \u0431\u0430\u043d\u043a, \u043c\u0430\u0433\u0430\u0437\u0438\u043d"},
     "chelny": {"name": "\u041d.\u0427\u0435\u043b\u043d\u044b", "places": "\u0431\u0430\u043d\u0434\u0430, \u0430\u0432\u0442\u043e\u0441\u0430\u043b\u043e\u043d"},
     "saratov": {"name": "\u0421\u0430\u0440\u0430\u0442\u043e\u0432", "places": ""},
 }
-CITY_MOVED = {"sochi": "chelny"}
+CITY_MOVED = {}
 
 CITY_GENITIVE = {"sochi": "\u0421\u043e\u0447\u0438", "moscow": "\u041c\u043e\u0441\u043a\u0432\u044b",
                   "chelny": "\u041d\u0430\u0431\u0435\u0440\u0435\u0436\u043d\u044b\u0445 \u0427\u0435\u043b\u043d\u043e\u0432",
@@ -15326,10 +15326,16 @@ def city_route_key(from_city, to_city):
     return pair
 
 
-CITY_RIDE_MIN = 30
+CITY_RIDE_MIN = 20
 CITY_RIDE_MAX = 78
 CAR_RIDE_SEC_MIN = 20
 CAR_RIDE_SEC_MAX = 40
+
+# (пара городов -> секунды): до Сочи едем быстрее
+CITY_ROUTE_SECONDS = {
+    ("sochi", "moscow"): (40, 60),
+    ("sochi", "chelny"): (20, 40),
+}
 
 
 def city_ride_clamp(seconds):
@@ -15337,7 +15343,9 @@ def city_ride_clamp(seconds):
 
 
 def city_ride_seconds(from_city, to_city):
-    return random.randint(CITY_RIDE_MIN, CITY_RIDE_MAX)
+    pair = city_route_key(from_city, to_city)
+    low, high = CITY_ROUTE_SECONDS.get(pair, (CITY_RIDE_MIN, CITY_RIDE_MAX))
+    return random.randint(int(low), int(high))
 
 
 def city_minutes_text(seconds):
@@ -16642,14 +16650,14 @@ def taxi_ride_tick(now_ts=None):
                 order = taxi_orders.get(puid) if puid else None
                 if order:
                     try:
-                        base = city_ride_seconds(
-                            city_of.get(puid, CITY_DEFAULT), order.get("to"))
+                        ride_sec = city_ride_clamp(city_ride_seconds(
+                            city_of.get(puid, CITY_DEFAULT), order.get("to")))
                     except Exception:
-                        base = int(order.get("ride", 120) or 120)
-                    boost = 1.5 + random.random() * 0.5
-                    ride_sec = city_ride_clamp(int(int(base) / boost))
+                        ride_sec = city_ride_clamp(
+                            int(order.get("ride", 120) or 120))
                 else:
-                    ride_sec = random.randint(*TAXI_RIDE_SECONDS)
+                    ride_sec = city_ride_clamp(city_ride_seconds(
+                        job.get("from"), job.get("to")))
                 ride["stage"] = "ride"
                 ride["ready_at"] = now_ts + ride_sec
                 if order:
