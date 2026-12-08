@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1016"
+BUILD = "2026-12-08 war1017"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30299,31 +30299,55 @@ def snow_top_photo():
     return io.BytesIO(base64.b64decode(SNOW_TOP_IMAGE_B64))
 
 
-def snow_top_text(uid):
-    rows = sorted(((int(k), int(v)) for k, v in
+SNOW_TOP_PER_PAGE = 5
+SNOW_TOP_PAGES = 5
+
+
+def snow_top_rows():
+    return sorted(((int(k), int(v)) for k, v in
                    (globals().get("snowflakes") or {}).items()),
                   key=lambda item: (-item[1], item[0]))
-    lines = ["🏆 <b>Топ по снежинкам</b>", ""]
-    if not rows:
-        lines.append("Пока никто не собирал снежинки.")
-    for place, (player, value) in enumerate(rows[:10], start=1):
+
+
+def snow_top_text(uid, page=1):
+    page = max(1, min(int(page), SNOW_TOP_PAGES))
+    rows = snow_top_rows()
+    start_at = (page - 1) * SNOW_TOP_PER_PAGE
+    chunk = rows[start_at:start_at + SNOW_TOP_PER_PAGE]
+    lines = ["🏆 <b>Топ по снежинкам</b> · стр. {}/{}".format(
+        page, SNOW_TOP_PAGES), ""]
+    if not chunk:
+        lines.append("На этой странице пока пусто.")
+    for place, (player, value) in enumerate(chunk, start=start_at + 1):
         lines.append("{}. {} — ❄️ <b>{}</b> шт".format(
             place, name_soft_link(player), value))
     uid = int(uid)
+    lines.append("")
     if snow_get(uid) > 0:
-        place = [p for p, _v in rows].index(uid) + 1 if uid in dict(rows) else "?"
-        lines.append("")
-        lines.append("Ты: ❄️ <b>{}</b> · место {}".format(snow_total(uid), place))
+        place = [p for p, _v in rows].index(uid) + 1
+        lines.append("Ты: ❄️ <b>{}</b> · место {}".format(
+            snow_get(uid), place))
     else:
-        lines.append("")
         lines.append("Ты: ❄️ <b>0</b>")
     return "\n".join(lines)
 
 
-def snow_top_markup():
+def snow_top_markup(page=1):
+    page = max(1, min(int(page), SNOW_TOP_PAGES))
     keyboard = types.InlineKeyboardMarkup()
+    nav = []
+    if page > 1:
+        nav.append(types.InlineKeyboardButton(
+            "◀️", callback_data="snow:top:{}".format(page - 1)))
+    nav.append(types.InlineKeyboardButton(
+        "стр. {}/{}".format(page, SNOW_TOP_PAGES),
+        callback_data="snow:top:{}".format(page)))
+    if page < SNOW_TOP_PAGES:
+        nav.append(types.InlineKeyboardButton(
+            "▶️", callback_data="snow:top:{}".format(page + 1)))
+    keyboard.row(*nav)
     keyboard.row(types.InlineKeyboardButton(
-        "⬅️ Назад", callback_data="snow:park"))
+        "⬅️ В лес", callback_data="snow:park"))
     return keyboard
 
 
@@ -30730,22 +30754,24 @@ def on_snow_callback(call):
         return
 
     if action == "top":
+        page = int(arg) if (arg or "").isdigit() else 1
         bot.answer_callback_query(call.id)
+        caption = snow_top_text(uid, page)
+        markup = snow_top_markup(page)
         try:
-            bot.edit_message_caption(caption=snow_top_text(uid), chat_id=chat_id,
+            bot.edit_message_caption(caption=caption, chat_id=chat_id,
                                      message_id=message_id, parse_mode="HTML",
-                                     reply_markup=snow_top_markup())
+                                     reply_markup=markup)
             return
         except Exception:
             pass
         try:
-            bot.send_photo(chat_id, snow_top_photo(),
-                           caption=snow_top_text(uid), parse_mode="HTML",
-                           reply_markup=snow_top_markup())
+            bot.send_photo(chat_id, snow_top_photo(), caption=caption,
+                           parse_mode="HTML", reply_markup=markup)
             return
         except Exception:
-            bot.send_message(chat_id, snow_top_text(uid), parse_mode="HTML",
-                             reply_markup=snow_top_markup())
+            bot.send_message(chat_id, caption, parse_mode="HTML",
+                             reply_markup=markup)
         return
 
     if action == "play":
@@ -30830,16 +30856,17 @@ def on_snow_park_button(message):
     text = (message.text or "").strip()
     city_screens.add(uid)
     if text == SNOW_BTN_TOP:
+        caption = snow_top_text(uid, 1)
+        markup = snow_top_markup(1)
         try:
-            bot.send_photo(chat_id, snow_top_photo(),
-                           caption=snow_top_text(uid), parse_mode="HTML",
-                           reply_markup=snow_park_keyboard())
+            bot.send_photo(chat_id, snow_top_photo(), caption=caption,
+                           parse_mode="HTML", reply_markup=markup)
             return
         except Exception:
             pass
         try:
-            bot.send_message(chat_id, snow_top_text(uid), parse_mode="HTML",
-                             reply_markup=snow_park_keyboard())
+            bot.send_message(chat_id, caption, parse_mode="HTML",
+                             reply_markup=markup)
         except Exception as err:
             print("SNOW TOP FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
