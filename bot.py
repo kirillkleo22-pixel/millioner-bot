@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1009"
+BUILD = "2026-12-08 war1010"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30115,9 +30115,7 @@ def snow_park_text(uid):
 def snow_park_markup():
     keyboard = types.InlineKeyboardMarkup()
     keyboard.row(types.InlineKeyboardButton(
-        "❄️ Собирать", callback_data="snow:collect"))
-    keyboard.row(types.InlineKeyboardButton(
-        "🎮 Сыграть", callback_data="snow:play"),
+        "❄️ Собирать", callback_data="snow:collect"),
         types.InlineKeyboardButton(
             "🏆 Топ", callback_data="snow:top"))
     return keyboard
