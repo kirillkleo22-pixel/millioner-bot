@@ -802,6 +802,7 @@ business_owned = {}
 biz_page = {}
 biz_step = set()
 biz_product = {}
+biz_product_msg = {}
 casino_slots_ok = set()
 wheel_day = {}
 wheel_jackpot = WHEEL_JACKPOT_START
@@ -28087,6 +28088,12 @@ def biz_delete(chat_id, message_id):
         pass
 
 
+def biz_products_purge(chat_id):
+    mid = biz_product_msg.pop(chat_id, None)
+    if mid:
+        biz_delete(chat_id, mid)
+
+
 def biz_send(chat_id, photo, caption, markup, parse_mode=None):
     if photo is not None:
         try:
@@ -28318,6 +28325,7 @@ def biz_keyboard(uid):
 
 
 def biz_catalog_screen(chat_id, uid, message_id=None):
+    biz_products_purge(chat_id)
     biz_delete(chat_id, message_id)
     owned = business_owned.get(uid, {})
     options = [biz for biz in BUSINESSES if biz["code"] not in owned]
@@ -28351,6 +28359,7 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
 
 
 def biz_screen(chat_id, uid, message_id=None):
+    biz_products_purge(chat_id)
     codes = biz_codes(uid)
     if not codes:
         biz_catalog_screen(chat_id, uid, message_id)
@@ -28414,8 +28423,15 @@ def biz_products_screen(chat_id, uid, message_id=None):
     keyboard.row(types.KeyboardButton(BIZ_BACK))
 
     biz_product[uid] = code
-    bot.send_message(chat_id, "\n".join(lines), reply_markup=keyboard,
-                     parse_mode="HTML")
+    biz_products_purge(chat_id)
+    try:
+        sent = bot.send_message(chat_id, "\n".join(lines), reply_markup=keyboard,
+                                parse_mode="HTML")
+        biz_product_msg[chat_id] = sent.message_id
+    except Exception as err:
+        print("BIZ PRODUCTS FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        biz_products_purge(chat_id)
 
 
 def biz_stock_text(uid, code):
