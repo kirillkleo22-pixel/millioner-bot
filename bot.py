@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1021"
+BUILD = "2026-12-08 war1022"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16906,6 +16906,11 @@ def on_city_command(message):
                      and (m.from_user.id in taxi_orders or m.from_user.id in city_screens))
 def on_city_back(message):
     uid = message.from_user.id
+    views = globals().get("snow_top_view")
+    if views and int(uid) in views:
+        views.discard(int(uid))
+        snow_park_screen(message.chat.id, uid)
+        return
     city_screens.discard(int(uid))
     order = taxi_orders.get(int(uid))
     if order and order.get("stage") == "ride":
@@ -30166,6 +30171,7 @@ def snow_send_photo(chat_id, kind, source, caption, markup):
 
 def snow_park_screen(chat_id, uid, message_id=None):
     city_screens.add(int(uid))
+    snow_top_view.discard(int(uid))
     caption = snow_park_text(uid)
     markup = snow_park_keyboard()
     if snow_send_photo(chat_id, "forest", snow_forest_photo, caption, markup):
@@ -30210,6 +30216,7 @@ def snow_session_text(session):
 
 def snow_collect_start(chat_id, uid, message_id=None):
     uid = int(uid)
+    snow_top_view.discard(uid)
     if int(uid) in snow_sessions and snow_sessions[int(uid)].get("mode") == "match":
         return "Ты уже в матче."
     now = int(time.time())
@@ -30333,6 +30340,7 @@ def snow_top_photo():
     return io.BytesIO(base64.b64decode(SNOW_TOP_IMAGE_B64))
 
 
+snow_top_view = set()
 SNOW_TOP_PER_PAGE = 5
 SNOW_TOP_PAGES = 5
 
@@ -30380,8 +30388,6 @@ def snow_top_markup(page=1):
         nav.append(types.InlineKeyboardButton(
             "▶️", callback_data="snow:top:{}".format(page + 1)))
     keyboard.row(*nav)
-    keyboard.row(types.InlineKeyboardButton(
-        "⬅️ В лес", callback_data="snow:park"))
     return keyboard
 
 
@@ -30786,6 +30792,7 @@ def on_snow_callback(call):
 
     if action == "top":
         page = int(arg) if (arg or "").isdigit() else 1
+        snow_top_view.add(uid)
         bot.answer_callback_query(call.id)
         caption = snow_top_text(uid, page)
         markup = snow_top_markup(page)
@@ -30887,6 +30894,7 @@ def on_snow_park_button(message):
     text = (message.text or "").strip()
     city_screens.add(uid)
     if text == SNOW_BTN_TOP:
+        snow_top_view.add(uid)
         caption = snow_top_text(uid, 1)
         markup = snow_top_markup(1)
         if snow_send_photo(chat_id, "top", snow_top_photo, caption, markup):
@@ -30938,6 +30946,7 @@ def snow_craft_keyboard():
 
 
 def snow_craft_screen(chat_id, uid, message_id=None, note=None):
+    snow_top_view.discard(int(uid))
     text = snow_craft_text(uid, note)
     markup = snow_craft_keyboard()
     target = int(message_id or snow_craft_msg.get(int(uid)) or 0)
