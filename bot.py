@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1032"
+BUILD = "2026-12-08 war1033"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3901,7 +3901,7 @@ def donate_shop_caption(page=0):
         body = ("💎 VIP на {} дней — {}₽\n"
                 "• бейдж 💎 рядом с ником\n"
                 "• бонус дня ×1,5\n"
-                "• бизнес приносит ×3\n"
+                "• бизнес приносит ×2 (в выходные ×3)\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
                 "• «выдать» до 50мк в день\n\n").format(
@@ -4535,7 +4535,7 @@ def on_donate_action(call):
                 "Что даёт:\n"
                 "• бейдж 💎 рядом с ником\n"
                 "• бонус дня ×1,5\n"
-                "• бизнес приносит ×3\n"
+                "• бизнес приносит ×2 (в выходные ×3)\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
                 "• «выдать» до 50мк в день\n\n"
@@ -6524,7 +6524,7 @@ def job_screen_text(uid):
     lo = level[2] * 10 ** 6
     hi = level[3] * 10 ** 6
     if wk and not vip_bonus:
-        lo, hi = int(lo * 2), int(hi * 2)
+        lo, hi = int(lo * 1.5), int(hi * 1.5)
     elif wk and vip_bonus:
         lo, hi = int(lo * 2.5), int(hi * 2.5)
     elif vip_bonus:
@@ -6576,7 +6576,7 @@ def settle_job(uid, chat_id=None, force=False):
         vip_bonus = vip_active(uid)
         wk = weekend_active()
         if wk and not vip_bonus:
-            amount = int(amount * 2)
+            amount = int(amount * 1.5)
         elif wk and vip_bonus:
             amount = int(amount * 2.5)
         elif vip_bonus:
@@ -28157,7 +28157,7 @@ def biz_accrue(uid, code, now=None):
         else:
             earned = int(earned * 2)
     elif vip_active(uid):
-        earned *= 3
+        earned = int(earned * 2)
     item["pending"] = int(item.get("pending", 0)) + earned
     item["stock"] = max(0.0, stock - hours * biz["per_hour"])
     biz_check_empty(uid, biz, item)
@@ -28247,15 +28247,15 @@ def biz_card_text(uid, code):
     lines.append("\U0001f4b5 у тебя: ${}".format(dotted(balances.get(uid, 0))))
     per30 = int(biz["income"])
     vip = vip_active(uid)
-    if weekend_active():
-        if vip:
-            per30 = int(per30 * 3)
-        else:
-            per30 = int(per30 * 2)
-    elif vip:
-        per30 = int(per30 * 3)
+    wk = weekend_active()
+    if wk:
+        mult = 3 if vip else 2
+    else:
+        mult = 2 if vip else 1
+    per30 = int(per30 * mult)
     lines.append("\U0001f4b8 доход: ${}/30 мин.{}".format(
-        dotted(per30), " \U0001f48e VIP: доход ×3" if vip else ""))
+        dotted(per30), " \U0001f48e VIP: доход ×{}".format(mult)
+        if vip else ""))
     lines.append("\U0001f4e6 склад: <b>{}/{}</b> штук".format(dotted(stock),
                                                    dotted(biz["cap"])))
     if stock > 0:
