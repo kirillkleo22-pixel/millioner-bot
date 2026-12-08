@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1024"
+BUILD = "2026-12-08 war1025"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30393,8 +30393,7 @@ def snow_top_markup(page=1):
         nav.append(types.InlineKeyboardButton(
             "◀️", callback_data="snow:top:{}".format(page - 1)))
     nav.append(types.InlineKeyboardButton(
-        "стр. {}/{}".format(page, pages),
-        callback_data="snow:top:{}".format(page)))
+        "стр. {}/{}".format(page, pages), callback_data="snow:noop"))
     if page < pages:
         nav.append(types.InlineKeyboardButton(
             "▶️", callback_data="snow:top:{}".format(page + 1)))
@@ -30775,6 +30774,10 @@ def on_snow_callback(call):
                     parse_mode="HTML", reply_markup=snow_grid_markup(session))
             except Exception:
                 pass
+        return
+
+    if action == "noop":
+        bot.answer_callback_query(call.id)
         return
 
     if action == "x":
