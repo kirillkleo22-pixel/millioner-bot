@@ -1344,6 +1344,11 @@ def load_data():
             snow_cd[int(uid)] = int(value)
         except Exception:
             continue
+    for uid, value in (snow_data.get("gifts") or {}).items():
+        try:
+            snow_gifts[int(uid)] = int(value)
+        except Exception:
+            continue
     for uid, key in (data.get("my_car") or {}).items():
         try:
             if str(key) in CAR_BY_KEY:
@@ -1803,7 +1808,9 @@ def _save_data_write():
             "snow": {"score": {str(uid): int(value)
                                for uid, value in snow_score.items()},
                      "cd": {str(uid): int(value)
-                            for uid, value in snow_cd.items()}},
+                            for uid, value in snow_cd.items()},
+                     "gifts": {str(uid): int(value)
+                               for uid, value in snow_gifts.items()}},
             "taxi": {str(uid): {"to": order.get("to", ""),
                                 "stage": order.get("stage", "wait"),
                                 "started": int(order.get("started", 0)),
@@ -2244,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1012"
+BUILD = "2026-12-08 war1013"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30120,6 +30127,7 @@ def snow_park_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(SNOW_BTN_COLLECT),
                  types.KeyboardButton(SNOW_BTN_TOP))
+    keyboard.row(types.KeyboardButton(SNOW_BTN_CRAFT))
     keyboard.row(types.KeyboardButton(CITY_BACK))
     return keyboard
 
@@ -30681,6 +30689,14 @@ def on_snow_callback(call):
         bot.answer_callback_query(call.id, "Уже собрано")
         return
 
+    if action == "craft":
+        error = snow_craft_make(uid)
+        bot.answer_callback_query(
+            call.id, error or "🎁 Готово! Подарок в сумке.",
+            show_alert=bool(error))
+        snow_craft_screen(chat_id, uid, message_id)
+        return
+
     if action == "park":
         bot.answer_callback_query(call.id)
         snow_park_screen(chat_id, uid, message_id)
@@ -30799,6 +30815,65 @@ def on_snow_park_button(message):
     error = snow_collect_start(chat_id, uid)
     if error:
         bot.send_message(chat_id, error, reply_markup=snow_park_keyboard())
+
+
+SNOW_CRAFT_PRICE = 100
+SNOW_BTN_CRAFT = "🎁 Крафт"
+
+snow_gifts = {}
+
+
+def snow_gift_total(uid):
+    return int(snow_gifts.get(int(uid), 0))
+
+
+def snow_craft_text(uid):
+    uid = int(uid)
+    return ("🎁 <b>Зимний подарок</b>\n\n"
+            "Крафт стоит ❄️ <b>{}</b>.\n"
+            "У тебя: ❄️ <b>{}</b>\n"
+            "Подарков в сумке: <b>{}</b>".format(
+                SNOW_CRAFT_PRICE, snow_total(uid), snow_gift_total(uid)))
+
+
+def snow_craft_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "🎁 Скрафтить · ❄️ {}".format(SNOW_CRAFT_PRICE),
+        callback_data="snow:craft"))
+    keyboard.row(types.InlineKeyboardButton(
+        "⬅️ В лес", callback_data="snow:park"))
+    return keyboard
+
+
+def snow_craft_screen(chat_id, uid, message_id=None):
+    text = snow_craft_text(uid)
+    markup = snow_craft_markup()
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+                                  reply_markup=markup)
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+
+def snow_craft_make(uid):
+    uid = int(uid)
+    if snow_total(uid) < SNOW_CRAFT_PRICE:
+        return "Не хватает снежинок: нужно ❄️ {}, у тебя ❄️ {}.".format(
+            SNOW_CRAFT_PRICE, snow_total(uid))
+    snow_score[uid] = snow_total(uid) - SNOW_CRAFT_PRICE
+    snow_gifts[uid] = snow_gift_total(uid) + 1
+    save_data()
+    return None
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and (m.text or "").strip() == SNOW_BTN_CRAFT)
+def on_snow_craft_button(message):
+    snow_craft_screen(message.chat.id, int(message.from_user.id))
 
 
 @bot.message_handler(content_types=['text'])
