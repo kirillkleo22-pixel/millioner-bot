@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1048"
+BUILD = "2026-12-08 war1049"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28262,10 +28262,8 @@ def biz_left_text(stock, per_hour):
     if m >= 60:
         h += 1
         m = 0
-    hour_word = biz_plural(h, "\u0447\u0430\u0441", "\u0447\u0430\u0441\u0430",
-                           "\u0447\u0430\u0441\u043e\u0432")
-    min_word = biz_plural(m, "\u043c\u0438\u043d\u0443\u0442\u0430",
-                          "\u043c\u0438\u043d\u0443\u0442\u044b", "\u043c\u0438\u043d\u0443\u0442")
+    hour_word = "\u0447\u0430\u0441" if h == 1 else "\u0447\u0430\u0441."
+    min_word = "\u043c\u0438\u043d."
     if h and m:
         return "{} {} {} {}".format(h, hour_word, m, min_word)
     if h:
