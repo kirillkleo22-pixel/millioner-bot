@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1044"
+BUILD = "2026-12-08 war1046"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28251,10 +28251,10 @@ def biz_left_text(stock, per_hour):
         h += 1
         m = 0
     if h and m:
-        return "{} \u0447 {} \u043c\u0438\u043d".format(h, m)
+        return "{} \u0447\u0430\u0441. {} \u043c\u0438\u043d.".format(h, m)
     if h:
-        return "{} \u0447".format(h)
-    return "{} \u043c\u0438\u043d".format(m)
+        return "{} \u0447\u0430\u0441.".format(h)
+    return "{} \u043c\u0438\u043d.".format(m)
 
 
 def biz_card_text(uid, code):
@@ -28287,9 +28287,12 @@ def biz_card_text(uid, code):
     lines.append("\U0001f4e6 склад: <b>{}/{}</b> штук".format(dotted(stock),
                                                    dotted(biz["cap"])))
     if stock > 0:
+        left = biz_left_text(stock, biz["per_hour"])
         lines.append("")
-        lines.append("⏳ Закончится ≈ через {}".format(
-            biz_left_text(stock, biz["per_hour"])))
+        if left == "меньше минуты":
+            lines.append("закончится через минуту")
+        else:
+            lines.append("закончится ≈ через {}".format(left))
     codes = biz_codes(uid)
     if len(codes) > 1 and code in codes:
         lines.append("")
