@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1008"
+BUILD = "2026-12-08 war1009"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30072,6 +30072,7 @@ snow_cd = {}
 snow_sessions = {}
 snow_bet_wait = {}
 snow_bet = {}
+snow_bet_mode = {}
 snow_lobbies = {}
 snow_lobby_of = {}
 snow_matches = {}
@@ -30106,8 +30107,8 @@ def snow_back_keyboard():
 def snow_park_text(uid):
     return ("❄️ <b>Зимний лес</b>\n\n"
             "{}, ты попал в зимний лес.\n"
-            "Выбери, что хочешь сделать.\n\n"
-            "У тебя снежинок: ❄️ <b>{}</b>".format(
+            "Снег хрустит под ногами, между ёлок мерцают снежинки.\n\n"
+            "Твои снежинки: ❄️ <b>{}</b>".format(
                 name_link(uid), snow_total(uid)))
 
 
@@ -30313,38 +30314,76 @@ def snow_top_markup():
     return keyboard
 
 
-def snow_play_prompt(chat_id, uid):
-    snow_bet_wait[int(uid)] = True
-    bot.send_message(chat_id,
-                     "🎮 Сколько снежинок ставишь?\n\n"
-                     "Напиши число, например: 5\n"
-                     "/cancel — отмена.",
-                     reply_markup=snow_back_keyboard())
-
-
-def snow_bet_markup(uid):
+def snow_play_menu(chat_id, uid, message_id=None):
+    text = ("🎮 <b>Сыграть</b>\n\n"
+            "Создай лобби или найди соперников по ставке.\n"
+            "До {} игроков.".format(SNOW_MAX_PLAYERS))
     keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton(
-        "➕ Создать лобби", callback_data="snow:create"),
-        types.InlineKeyboardButton(
-            "📋 Все лобби", callback_data="snow:lobbies"))
-    return keyboard
-
-
-def snow_bet_screen(chat_id, uid, message_id=None):
-    bet = int(snow_bet.get(int(uid), 0))
-    text = ("🎮 Ставка: ❄️ <b>{}</b>\n\n"
-            "Создай своё лобби или присоединись к чужому.\n"
-            "До {} игроков.".format(bet, SNOW_MAX_PLAYERS))
-    markup = snow_bet_markup(uid)
+    keyboard.row(
+        types.InlineKeyboardButton("➕ Создать", callback_data="snow:create_ask"),
+        types.InlineKeyboardButton("🔍 Поиск", callback_data="snow:search_ask"))
+    keyboard.row(types.InlineKeyboardButton("⬅️ Назад", callback_data="snow:park"))
     if message_id:
         try:
             bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
-                                  reply_markup=markup)
+                                  reply_markup=keyboard)
             return
         except Exception:
             pass
-    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=keyboard)
+
+
+def snow_ask_bet(chat_id, uid, mode, message_id=None):
+    snow_bet_mode[int(uid)] = mode
+    snow_bet_wait[int(uid)] = True
+    what = "создать лобби" if mode == "create" else "искать соперников"
+    text = ("🎮 Сколько снежинок ставишь?\n\n"
+            "Чтобы {}, напиши число, например: 5\n"
+            "/cancel — отмена.".format(what))
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, reply_markup=snow_back_keyboard())
+
+
+def snow_search_text(bet):
+    bet = int(bet)
+    found = 0
+    for lobby in snow_lobbies.values():
+        if int(lobby.get("bet", 0)) != bet:
+            continue
+        if len(lobby.get("players") or []) >= SNOW_MAX_PLAYERS:
+            continue
+        found += 1
+    lines = ["🔍 <b>Поиск</b>", "",
+             "Ставка: ❄️ <b>{}</b>".format(bet), ""]
+    if found:
+        lines.append("Найдено лобби: <b>{}</b>".format(found))
+    else:
+        lines.append("Пока никого со ставкой ❄️ {}.\n"
+                     "Создай своё лобби — тебя увидят в поиске.".format(bet))
+    return "\n".join(lines)
+
+
+def snow_search_markup(uid, bet):
+    bet = int(bet)
+    keyboard = types.InlineKeyboardMarkup()
+    for lid, lobby in snow_lobbies.items():
+        if int(lobby.get("bet", 0)) != bet:
+            continue
+        players = [int(p) for p in (lobby.get("players") or [])]
+        if len(players) >= SNOW_MAX_PLAYERS or int(uid) in players:
+            continue
+        keyboard.row(types.InlineKeyboardButton(
+            "Войти · ❄️ {} · {}/{}".format(bet, len(players), SNOW_MAX_PLAYERS),
+            callback_data="snow:join:{}".format(lid)))
+    keyboard.row(
+        types.InlineKeyboardButton("➕ Создать", callback_data="snow:create_ask"),
+        types.InlineKeyboardButton("⬅️ Назад", callback_data="snow:park"))
+    return keyboard
 
 
 def snow_lobby_text(lid):
@@ -30371,7 +30410,7 @@ def snow_lobby_markup(lid, uid):
     keyboard.row(types.InlineKeyboardButton(
         "🚪 Выйти", callback_data="snow:leave:{}".format(lid)),
         types.InlineKeyboardButton(
-            "📋 Все лобби", callback_data="snow:lobbies"))
+            "🔍 Поиск", callback_data="snow:search_ask"))
     return keyboard
 
 
@@ -30420,9 +30459,9 @@ def snow_lobbies_markup(uid):
     return keyboard
 
 
-def snow_lobby_create(uid):
+def snow_lobby_create(uid, bet=None):
     uid = int(uid)
-    bet = int(snow_bet.get(uid, 0))
+    bet = int(bet if bet is not None else snow_bet.get(uid, 0))
     if bet <= 0:
         return "Сначала укажи ставку."
     if uid in snow_lobby_of:
@@ -30611,7 +30650,17 @@ def on_snow_bet(message):
         return
     snow_bet_wait.pop(uid, None)
     snow_bet[uid] = amount
-    snow_bet_screen(chat_id, uid)
+    mode = snow_bet_mode.pop(uid, "create")
+    if mode == "search":
+        bot.send_message(chat_id, snow_search_text(amount), parse_mode="HTML",
+                         reply_markup=snow_search_markup(uid, amount))
+        return
+    error = snow_lobby_create(uid, amount)
+    if error:
+        bot.send_message(chat_id, error)
+        return
+    lid = snow_lobby_of.get(uid)
+    snow_lobby_show(chat_id, uid, lid)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("snow:"))
@@ -30676,34 +30725,29 @@ def on_snow_callback(call):
             lid = snow_lobby_of.get(uid)
             snow_lobby_show(chat_id, uid, lid, message_id)
             return
-        snow_bet_wait[uid] = True
-        try:
-            bot.edit_message_text(
-                "🎮 Сколько ставишь?\n\nНапиши сумму, например: 10м\n"
-                "/cancel — отмена.", chat_id, message_id, parse_mode="HTML")
-        except Exception:
-            snow_play_prompt(chat_id, uid)
+        snow_play_menu(chat_id, uid, message_id)
         return
 
-    if action == "create":
-        error = snow_lobby_create(uid)
-        bot.answer_callback_query(call.id, error or "Лобби создано",
-                                  show_alert=bool(error))
-        if error:
-            return
-        lid = snow_lobby_of.get(uid)
-        snow_lobby_show(chat_id, uid, lid, message_id)
-        return
-
-    if action == "lobbies":
+    if action == "create_ask":
         bot.answer_callback_query(call.id)
-        try:
-            bot.edit_message_text(snow_lobbies_text(), chat_id, message_id,
-                                  parse_mode="HTML",
-                                  reply_markup=snow_lobbies_markup(uid))
-        except Exception:
-            bot.send_message(chat_id, snow_lobbies_text(), parse_mode="HTML",
-                             reply_markup=snow_lobbies_markup(uid))
+        if uid in snow_lobby_of:
+            bot.send_message(chat_id, "Ты уже в лобби.")
+            return
+        snow_ask_bet(chat_id, uid, "create", message_id)
+        return
+
+    if action == "search_ask":
+        bot.answer_callback_query(call.id)
+        if uid in snow_lobby_of:
+            snow_lobby_show(chat_id, uid, snow_lobby_of.get(uid), message_id)
+            return
+        snow_ask_bet(chat_id, uid, "search", message_id)
+        return
+
+    if action in ("create", "lobbies"):
+        bot.answer_callback_query(call.id)
+        snow_ask_bet(chat_id, uid, "create" if action == "create" else "search",
+                     message_id)
         return
 
     if action == "join":
