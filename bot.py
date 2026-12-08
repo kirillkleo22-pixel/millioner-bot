@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1049"
+BUILD = "2026-12-08 war1050"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28397,10 +28397,11 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
 
 
 def biz_screen(chat_id, uid, message_id=None):
-    biz_products_purge(chat_id)
+    old_products = biz_product_msg.pop(chat_id, None)
     codes = biz_codes(uid)
     if not codes:
         biz_catalog_screen(chat_id, uid, message_id)
+        biz_delete(chat_id, old_products)
         return
     biz_delete(chat_id, message_id)
     code = codes[biz_page_of(uid)]
@@ -28408,12 +28409,14 @@ def biz_screen(chat_id, uid, message_id=None):
     item = business_owned.setdefault(uid, {}).get(code)
     if biz is None or item is None:
         biz_catalog_screen(chat_id, uid)
+        biz_delete(chat_id, old_products)
         return
 
     biz_accrue(uid, code)
     caption = biz_card_text(uid, code)
     biz_send(chat_id, biz_photo(code, "in"), caption, biz_keyboard(uid),
              parse_mode="HTML")
+    biz_delete(chat_id, old_products)
 
 
 BIZ_ALL_MONEY = "💰 На все деньги"
