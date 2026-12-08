@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1006"
+BUILD = "2026-12-08 war1007"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30298,8 +30298,8 @@ def snow_top_markup():
 def snow_play_prompt(chat_id, uid):
     snow_bet_wait[int(uid)] = True
     bot.send_message(chat_id,
-                     "🎮 Сколько ставишь?\n\n"
-                     "Напиши сумму, например: 10м\n"
+                     "🎮 Сколько снежинок ставишь?\n\n"
+                     "Напиши число, например: 5\n"
                      "/cancel — отмена.",
                      reply_markup=snow_back_keyboard())
 
@@ -30315,9 +30315,9 @@ def snow_bet_markup(uid):
 
 def snow_bet_screen(chat_id, uid, message_id=None):
     bet = int(snow_bet.get(int(uid), 0))
-    text = ("🎮 Ставка: <b>${}</b>\n\n"
+    text = ("🎮 Ставка: ❄️ <b>{}</b>\n\n"
             "Создай своё лобби или присоединись к чужому.\n"
-            "До {} игроков.".format(dotted(bet), SNOW_MAX_PLAYERS))
+            "До {} игроков.".format(bet, SNOW_MAX_PLAYERS))
     markup = snow_bet_markup(uid)
     if message_id:
         try:
@@ -30333,7 +30333,7 @@ def snow_lobby_text(lid):
     lobby = snow_lobbies.get(lid) or {}
     players = lobby.get("players") or []
     lines = ["🎮 <b>Лобби</b>", "",
-             "Ставка: <b>${}</b>".format(dotted(int(lobby.get("bet", 0)))),
+             "Ставка: ❄️ <b>{}</b>".format(int(lobby.get("bet", 0))),
              "Игроки ({}/{}):".format(len(players), SNOW_MAX_PLAYERS)]
     for player in players:
         lines.append("• " + name_soft_link(int(player)))
@@ -30380,8 +30380,8 @@ def snow_lobbies_text():
     lines = ["📋 <b>Все лобби</b>", ""]
     for lid, lobby in snow_lobbies.items():
         players = lobby.get("players") or []
-        lines.append("· ${} · {}/{} · {}".format(
-            dotted(int(lobby.get("bet", 0))), len(players),
+        lines.append("· ❄️ {} · {}/{} · {}".format(
+            int(lobby.get("bet", 0)), len(players),
             SNOW_MAX_PLAYERS, name_soft_link(int(lobby.get("owner", 0)))))
     return "\n".join(lines)
 
@@ -30393,8 +30393,8 @@ def snow_lobbies_markup(uid):
         if len(players) >= SNOW_MAX_PLAYERS:
             continue
         keyboard.row(types.InlineKeyboardButton(
-            "Войти · ${} · {}/{}".format(
-                dotted(int(lobby.get("bet", 0))), len(players),
+            "Войти · ❄️ {} · {}/{}".format(
+                int(lobby.get("bet", 0)), len(players),
                 SNOW_MAX_PLAYERS),
             callback_data="snow:join:{}".format(lid)))
     keyboard.row(types.InlineKeyboardButton(
@@ -30409,9 +30409,9 @@ def snow_lobby_create(uid):
         return "Сначала укажи ставку."
     if uid in snow_lobby_of:
         return "Ты уже в лобби."
-    if bet > int(balances.get(uid, 0)):
-        return "Недостаточно денег для ставки ${}.".format(dotted(bet))
-    balances[uid] = int(balances.get(uid, 0)) - bet
+    if bet > snow_total(uid):
+        return "Недостаточно снежинок: у тебя ❄️ {}.".format(snow_total(uid))
+    snow_score[uid] = snow_total(uid) - bet
     snow_seq[0] += 1
     lid = str(snow_seq[0])
     snow_lobbies[lid] = {"id": lid, "bet": bet, "owner": uid,
@@ -30433,9 +30433,9 @@ def snow_lobby_join(uid, lid):
     if len(lobby.get("players") or []) >= SNOW_MAX_PLAYERS:
         return "Лобби заполнено.", None
     bet = int(lobby.get("bet", 0))
-    if bet > int(balances.get(uid, 0)):
-        return "Недостаточно денег для ставки ${}.".format(dotted(bet)), None
-    balances[uid] = int(balances.get(uid, 0)) - bet
+    if bet > snow_total(uid):
+        return "Недостаточно снежинок: у тебя ❄️ {}.".format(snow_total(uid)), None
+    snow_score[uid] = snow_total(uid) - bet
     lobby["players"].append(uid)
     snow_lobby_of[uid] = lid
     save_data()
@@ -30450,7 +30450,7 @@ def snow_lobby_leave(uid, lid):
     bet = int(lobby.get("bet", 0))
     lobby["players"].remove(uid)
     snow_lobby_of.pop(uid, None)
-    balances[uid] = int(balances.get(uid, 0)) + bet
+    snow_score[uid] = snow_total(uid) + bet
     if not lobby["players"]:
         snow_lobbies.pop(lid, None)
     elif int(lobby.get("owner", 0)) == uid:
@@ -30482,9 +30482,9 @@ def snow_match_start(lid):
         try:
             sent = bot.send_message(
                 int(player),
-                "🎮 <b>Матч начался!</b>\n\nСтавка ${} · банк ${}\n"
+                "🎮 <b>Матч начался!</b>\n\nСтавка ❄️ {} · банк ❄️ {}\n"
                 "Собирай снежинки — у кого больше, тот и забирает банк.".format(
-                    dotted(int(lobby.get("bet", 0))), dotted(pot)),
+                    int(lobby.get("bet", 0)), pot),
                 parse_mode="HTML", reply_markup=snow_grid_markup(session))
             session["msg"] = int(getattr(sent, "message_id", 0) or 0)
         except Exception as err:
@@ -30508,7 +30508,7 @@ def snow_match_settle(lid):
     winners = [player for player in players if scores.get(player, 0) == best]
     share = pot // max(1, len(winners))
     for winner in winners:
-        balances[winner] = int(balances.get(winner, 0)) + share
+        snow_score[winner] = snow_total(winner) + share
     save_data()
     lines = ["🏁 <b>Матч окончен</b>", ""]
     for player in players:
@@ -30516,10 +30516,10 @@ def snow_match_settle(lid):
                                          scores.get(player, 0)))
     lines.append("")
     if len(winners) == 1:
-        lines.append("Победил {} · +${}".format(
-            name_soft_link(winners[0]), dotted(share)))
+        lines.append("Победил {} · +❄️ {}".format(
+            name_soft_link(winners[0]), share))
     else:
-        lines.append("Ничья: банк делится, каждому +${}".format(dotted(share)))
+        lines.append("Ничья: банк делится, каждому +❄️ {}".format(share))
     text = "\n".join(lines)
     for player in players:
         try:
@@ -30540,11 +30540,11 @@ def snow_tick():
             continue
         bet = int(lobby.get("bet", 0))
         for player in list(lobby.get("players") or []):
-            balances[int(player)] = int(balances.get(int(player), 0)) + bet
+            snow_score[int(player)] = snow_total(int(player)) + bet
             snow_lobby_of.pop(int(player), None)
             try:
                 bot.send_message(int(player),
-                                 "⌛ Лобби закрыто по таймауту, ставка возвращена.")
+                                 "⌛ Лобби закрыто по таймауту, снежинки возвращены.")
             except Exception:
                 pass
         snow_lobbies.pop(lid, None)
@@ -30578,17 +30578,18 @@ def on_snow_bet(message):
         bot.send_message(chat_id, "Ок, отменил.",
                          reply_markup=main_keyboard(uid))
         return
-    amount = parse_amount(text)
-    if amount is None or amount == "all":
-        bot.send_message(chat_id, "Не понял сумму. Напиши, например: 10м")
+    raw = text.replace(" ", "").replace("❄", "").replace("️", "")
+    if not raw.isdigit():
+        bot.send_message(chat_id,
+                         "Не понял. Напиши число снежинок, например: 5")
         return
-    amount = int(amount)
+    amount = int(raw)
     if amount <= 0:
         bot.send_message(chat_id, "Ставка должна быть больше нуля.")
         return
-    if amount > int(balances.get(uid, 0)):
-        bot.send_message(chat_id, "Недостаточно денег: у тебя ${}.".format(
-            dotted(int(balances.get(uid, 0)))))
+    if amount > snow_total(uid):
+        bot.send_message(chat_id, "Недостаточно снежинок: у тебя ❄️ {}.".format(
+            snow_total(uid)))
         return
     snow_bet_wait.pop(uid, None)
     snow_bet[uid] = amount
