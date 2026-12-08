@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1014"
+BUILD = "2026-12-08 war1015"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3719,7 +3719,7 @@ def _is_bonus_text(text):
     if not raw.startswith("\U0001f381"):
         return False
     # не путаем с кнопками админки «🎁 Выдать скин» и «🎁 Кейсы»
-    if "скин" in low or "кейс" in low or "case" in low:
+    if "скин" in low or "кейс" in low or "case" in low or "крафт" in low:
         return False
     return True
 
