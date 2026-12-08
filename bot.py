@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1034"
+BUILD = "2026-12-08 war1035"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28440,16 +28440,36 @@ def biz_group_markup(code):
     return markup
 
 
+def biz_edit(chat_id, message_id, text, markup):
+    try:
+        bot.edit_message_caption(text, chat_id, message_id,
+                                 reply_markup=markup, parse_mode="HTML")
+        return True
+    except Exception:
+        pass
+    try:
+        bot.edit_message_text(text, chat_id, message_id,
+                              reply_markup=markup, parse_mode="HTML")
+        return True
+    except Exception as err:
+        print("BIZ EDIT FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    return False
+
+
 def biz_stock_markup(code):
     biz = biz_by_code(code)
     markup = types.InlineKeyboardMarkup()
     if biz:
-        for count in (100, 500, 1000):
-            markup.row(types.InlineKeyboardButton(
-                biz_pack_label(biz, count),
-                callback_data="bizg:pack:{}:{}".format(code, count)))
+        price = int(biz["unit"]) * 1000
+        markup.row(types.InlineKeyboardButton(
+            "📦 1.000 шт — ${}".format(dotted(price)),
+            callback_data="bizg:pack:{}:1000".format(code)))
+        markup.row(types.InlineKeyboardButton(
+            "💰 На все деньги",
+            callback_data="bizg:all:{}".format(code)))
     markup.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="bizg:close:{}".format(code)))
+        "⬅️ Назад", callback_data="bizg:close:{}".format(code)))
     return markup
 
 
@@ -28793,42 +28813,48 @@ def on_biz_group_callback(call):
 
     if action == "stock":
         bot.answer_callback_query(call.id)
-        bot.send_message(chat_id, biz_stock_text(uid, code),
-                         reply_markup=biz_stock_markup(code),
-                         parse_mode="HTML", reply_to_message_id=message_id)
+        biz_edit(chat_id, message_id, biz_stock_text(uid, code),
+                 biz_stock_markup(code))
         return
 
-    if action == "pack":
-        if count not in (100, 500, 1000):
-            bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u0442\u0430\u043a\u043e\u0439 \u043f\u0430\u0447\u043a\u0438")
-            return
+    if action in ("pack", "all"):
         biz_accrue(uid, code)
         stock = int(item.get("stock", 0))
         free = max(0, int(biz["cap"] - stock))
-        if count > free:
-            bot.answer_callback_query(
-                call.id, "\u041d\u0430 \u0441\u043a\u043b\u0430\u0434\u0435 \u0442\u043e\u043b\u044c\u043a\u043e {} \u0448\u0442".format(dotted(free)))
+        unit = int(biz["unit"])
+        if free <= 0:
+            bot.answer_callback_query(call.id, "Склад полон")
             return
-        price = biz_pack_price(biz, count)
+        if action == "pack":
+            if count not in (100, 500, 1000):
+                bot.answer_callback_query(call.id, "Нет такой пачки")
+                return
+            take = min(count, free)
+            price = unit * take
+        else:
+            money = int(item.get("pending", 0)) + int(balances.get(uid, 0))
+            take = min(free, money // unit) if unit > 0 else 0
+            price = unit * take
+        if take <= 0:
+            bot.answer_callback_query(call.id, "Не хватает денег")
+            return
         if not biz_pay(uid, item, price):
-            bot.answer_callback_query(call.id, "\u041d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u0434\u0435\u043d\u0435\u0433")
+            bot.answer_callback_query(call.id, "Не хватает денег")
             return
-        item["stock"] = float(stock + count)
+        item["stock"] = float(stock + take)
         item.pop("empty_notified", None)
         save_data()
-        bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
-        try:
-            bot.edit_message_text(
-                biz_stock_text(uid, code), chat_id, message_id,
-                reply_markup=biz_stock_markup(code), parse_mode="HTML")
-        except Exception as err:
-            print("BIZ STOCK EDIT FAIL: {}: {}".format(type(err).__name__, err),
-                  flush=True)
+        bot.answer_callback_query(call.id, "Куплено {} шт за ${}".format(
+            dotted(take), dotted(price)))
+        biz_edit(chat_id, message_id, biz_stock_text(uid, code),
+                 biz_stock_markup(code))
         return
 
     if action == "close":
         bot.answer_callback_query(call.id)
-        biz_delete(chat_id, message_id)
+        biz_accrue(uid, code)
+        biz_edit(chat_id, message_id, biz_card_text(uid, code),
+                 biz_group_markup(code))
         return
 
 
