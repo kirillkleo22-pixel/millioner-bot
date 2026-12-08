@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1028"
+BUILD = "2026-12-08 war1032"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2650,7 +2650,7 @@ HELP_BUTTON = "\u041f\u043e\u043c\u043e\u0449\u044c"
 SETTINGS_BUTTON = "\u2699\ufe0f"
 DONATE_BUTTON = "\U0001f48e \u0414\u043e\u043d\u0430\u0442"
 DONATE_BUTTON_NEW = "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757"
-GIFT_BUTTON = "\u0417\u0438\u043c\u043d\u0438\u0439 \u043b\u0435\u0441"
+GIFT_BUTTON = "\u2744\ufe0f \u0417\u0438\u043c\u043d\u0438\u0439 \u043b\u0435\u0441"
 DONATE_RATE_DM = 500
 DONATE_RATE_RUB = 75
 DONATE_MIN_DM = 500
@@ -15192,7 +15192,7 @@ def city_map_raw():
 
 CITY_MAP_CARD_STALE = ("sochi",)
 CITY_MAP_PLACES = {
-    "sochi": "зимний лес",
+    "sochi": "❄ зимний лес",
     "moscow": "казино, банк, магазин",
     "chelny": "банда, автосалон",
     "saratov": "",
@@ -15287,23 +15287,23 @@ def city_map_build(city):
     px0, py0, pr0 = CITY_MAP_PINS[city]
     glowing = Image.new("RGBA", image.size, (0, 0, 0, 0))
     gd = ImageDraw.Draw(glowing)
-    for step, alpha in ((34, 16), (26, 26), (18, 40), (11, 60), (5, 90)):
+    for step, alpha in ((30, 12), (22, 20), (15, 30), (9, 45), (4, 70)):
         s = step * k
         gd.ellipse([px0 * k - pr0 * k - s, py0 * k - pr0 * k - s,
                     px0 * k + pr0 * k + s, py0 * k + pr0 * k + s],
-                   outline=(46, 204, 113, alpha), width=max(4, int(14 * k)))
+                   outline=(46, 204, 113, alpha), width=max(3, int(9 * k)))
     image = Image.alpha_composite(image, glowing)
     d = ImageDraw.Draw(image, "RGBA")
     for key, (cx0, cy0, cr0) in CITY_MAP_PINS.items():
         cx, cy, cr = cx0 * k, cy0 * k, cr0 * k
         if key == city:
-            d.ellipse([cx - cr - 6 * k, cy - cr - 6 * k,
-                       cx + cr + 6 * k, cy + cr + 6 * k],
-                      outline=CITY_COLOR_HERE + (255,), width=max(4, int(7 * k)))
+            d.ellipse([cx - cr - 3 * k, cy - cr - 3 * k,
+                       cx + cr + 3 * k, cy + cr + 3 * k],
+                      outline=CITY_COLOR_HERE + (255,), width=max(2, int(3.4 * k)))
         elif key in CITY_MAP_OPEN:
-            d.ellipse([cx - cr - 5 * k, cy - cr - 5 * k,
-                       cx + cr + 5 * k, cy + cr + 5 * k],
-                      outline=CITY_COLOR_OPEN + (235,), width=max(3, int(6 * k)))
+            d.ellipse([cx - cr - 3 * k, cy - cr - 3 * k,
+                       cx + cr + 3 * k, cy + cr + 3 * k],
+                      outline=CITY_COLOR_OPEN + (235,), width=max(2, int(3.4 * k)))
     for key, rect in CITY_MAP_CARDS.items():
         if key == city:
             label, color = "ты тут", CITY_COLOR_HERE
@@ -15326,17 +15326,9 @@ def city_map_build(city):
             color = CITY_COLOR_OPEN
         else:
             color = CITY_COLOR_CLOSED
-        if key == city:
-            for step, alpha in ((18, 22), (11, 34), (5, 50)):
-                s = step * k
-                d.rounded_rectangle([x1 * k - s, y1 * k - s,
-                                     x2 * k + s, y2 * k + s],
-                                    radius=max(8, int(24 * k)) + int(s),
-                                    outline=CITY_COLOR_HERE + (alpha,),
-                                    width=max(3, int(7 * k)))
         d.rounded_rectangle([x1 * k, y1 * k, x2 * k, y2 * k],
                             radius=max(8, int(24 * k)),
-                            outline=color + (235,), width=max(2, int(3 * k)))
+                            outline=color + (235,), width=max(1, int(2 * k)))
         d.rounded_rectangle([x1 * k + 14 * k, y1 * k + 14 * k,
                              x1 * k + 20 * k, y1 * k + 74 * k],
                             radius=max(2, int(3 * k)), fill=color + (255,))
