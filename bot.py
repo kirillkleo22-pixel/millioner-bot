@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1025"
+BUILD = "2026-12-08 war1026"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30388,16 +30388,15 @@ def snow_top_markup(page=1):
     pages = snow_top_pages()
     page = max(1, min(int(page), pages))
     keyboard = types.InlineKeyboardMarkup()
-    nav = []
-    if page > 1:
-        nav.append(types.InlineKeyboardButton(
-            "◀️", callback_data="snow:top:{}".format(page - 1)))
-    nav.append(types.InlineKeyboardButton(
-        "стр. {}/{}".format(page, pages), callback_data="snow:noop"))
-    if page < pages:
-        nav.append(types.InlineKeyboardButton(
-            "▶️", callback_data="snow:top:{}".format(page + 1)))
-    keyboard.row(*nav)
+    prev_page = page - 1 if page > 1 else pages
+    next_page = page + 1 if page < pages else 1
+    keyboard.row(
+        types.InlineKeyboardButton(
+            "◀️", callback_data="snow:top:{}".format(prev_page)),
+        types.InlineKeyboardButton(
+            "стр. {}/{}".format(page, pages), callback_data="snow:noop"),
+        types.InlineKeyboardButton(
+            "▶️", callback_data="snow:top:{}".format(next_page)))
     return keyboard
 
 
