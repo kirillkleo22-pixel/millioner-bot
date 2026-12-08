@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1038"
+BUILD = "2026-12-08 war1039"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28236,6 +28236,26 @@ def biz_hours_text(stock, per_hour):
     return "{:.1f}".format(hours).replace(".", ",")
 
 
+def biz_left_text(stock, per_hour):
+    if per_hour <= 0:
+        return "\u2014"
+    sec = int(float(stock) / float(per_hour) * 1800.0)
+    if sec <= 0:
+        return "\u2014"
+    if sec < 60:
+        return "\u043c\u0435\u043d\u044c\u0448\u0435 \u043c\u0438\u043d\u0443\u0442\u044b"
+    h = sec // 3600
+    m = int(round((sec % 3600) / 60.0))
+    if m >= 60:
+        h += 1
+        m = 0
+    if h and m:
+        return "{} \u0447 {} \u043c\u0438\u043d".format(h, m)
+    if h:
+        return "{} \u0447".format(h)
+    return "{} \u043c\u0438\u043d".format(m)
+
+
 def biz_card_text(uid, code):
     biz = biz_by_code(code)
     item = business_owned.get(uid, {}).get(code)
@@ -28412,6 +28432,9 @@ def biz_products_screen(chat_id, uid, message_id=None):
     lines.append("\u0441\u043a\u043b\u0430\u0434: <b>{}/{}</b> \u0448\u0442\u0443\u043a".format(dotted(stock),
                                                   dotted(biz["cap"])))
     lines.append("\u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e: <b>{}</b> \u0448\u0442".format(dotted(free)))
+    if stock > 0:
+        lines.append("\u23f3 \u0417\u0430\u043a\u043e\u043d\u0447\u0438\u0442\u0441\u044f \u2248 \u0447\u0435\u0440\u0435\u0437 {}".format(
+            biz_left_text(stock, biz["per_hour"])))
     lines.append("")
     lines.append("\u0412\u044b\u0431\u0435\u0440\u0438, \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0437\u0430\u043a\u0443\u043f\u0438\u0442\u044c:")
     lines.append("\u041f\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u044c \u0441\u0447\u0451\u0442: \u043f\u043e\u043b\u043e\u0436\u0438\u0442\u044c 5\u043c\u043a")
@@ -28448,6 +28471,9 @@ def biz_stock_text(uid, code):
     lines.append("\u0441\u043a\u043b\u0430\u0434: <b>{}/{}</b> \u0448\u0442\u0443\u043a".format(dotted(stock),
                                                   dotted(biz["cap"])))
     lines.append("\u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e: <b>{}</b> \u0448\u0442".format(dotted(free)))
+    if stock > 0:
+        lines.append("\u23f3 \u0417\u0430\u043a\u043e\u043d\u0447\u0438\u0442\u0441\u044f \u2248 \u0447\u0435\u0440\u0435\u0437 {}".format(
+            biz_left_text(stock, biz["per_hour"])))
     lines.append("")
     if stock <= 0:
         lines.append("\u2757 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u043d\u0435 \u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442.")
