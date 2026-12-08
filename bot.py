@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1026"
+BUILD = "2026-12-08 war1027"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15145,7 +15145,7 @@ CITY_MAP_CARDS = {
     "moscow": (969, 792, 1411, 1050),
     "chelny": (1429, 792, 1871, 1050),
 }
-CITY_MAP_OPEN = ("chelny", "moscow")
+CITY_MAP_OPEN = ("chelny", "moscow", "sochi")
 CITY_COLOR_HERE = (46, 204, 113)
 CITY_COLOR_OPEN = (52, 152, 219)
 CITY_COLOR_CLOSED = (120, 132, 144)
@@ -15157,6 +15157,44 @@ def city_map_raw():
     if _city_map_raw[0] is None:
         _city_map_raw[0] = base64.b64decode(CITY_MAP_B64)
     return _city_map_raw[0]
+
+
+CITY_MAP_CARD_STALE = ("sochi",)
+
+
+def _city_map_card_redraw(image, d, key, rect, k):
+    """Перерисовывает карточку города, если в картинке устаревший статус."""
+    x1, y1, x2, y2 = [v * k for v in rect]
+    try:
+        bg = image.getpixel((int(x1 + 40 * k), int(y2 - 40 * k)))[:3]
+    except Exception:
+        bg = (12, 21, 30)
+    d.rounded_rectangle([x1 + 6 * k, y1 + 6 * k, x2 - 6 * k, y2 - 6 * k],
+                        radius=max(8, int(18 * k)), fill=bg + (255,))
+    title_font = top_font(max(12, int(52 * k)))
+    body_font = top_font(max(10, int(30 * k)))
+    badge_font = top_font(max(9, int(24 * k)))
+    city = CITIES.get(key) or {}
+    name = str(city.get("name") or key).upper()
+    d.text((x1 + 62 * k, y1 + 28 * k), name, font=title_font,
+           fill=(245, 246, 248, 255))
+    places = str(city.get("places") or "").strip()
+    body = places if places else "город открыт"
+    d.text((x1 + 62 * k, y1 + 112 * k), body, font=body_font,
+           fill=(206, 212, 218, 255))
+    label = "открыт"
+    try:
+        label_w = d.textlength(label, font=badge_font)
+    except Exception:
+        label_w = d.textsize(label, font=badge_font)[0]
+    bx2 = x2 - 24 * k
+    bx1 = bx2 - max(label_w + 44 * k, 96 * k)
+    by1 = y1 + 26 * k
+    by2 = by1 + 40 * k
+    d.rounded_rectangle([bx1, by1, bx2, by2], radius=int((by2 - by1) / 2),
+                        outline=(52, 152, 219, 235), width=max(2, int(2 * k)))
+    d.text((bx1 + (bx2 - bx1 - label_w) / 2, by1 + (by2 - by1) * 0.2), label,
+           font=badge_font, fill=(190, 225, 245, 255))
 
 
 def city_map_build(city):
@@ -15186,6 +15224,13 @@ def city_map_build(city):
             d.ellipse([cx - cr - 5 * k, cy - cr - 5 * k,
                        cx + cr + 5 * k, cy + cr + 5 * k],
                       outline=CITY_COLOR_OPEN + (235,), width=max(3, int(6 * k)))
+    for key, (x1, y1, x2, y2) in CITY_MAP_CARDS.items():
+        if key in CITY_MAP_CARD_STALE and key in CITY_MAP_OPEN:
+            try:
+                _city_map_card_redraw(image, d, key, (x1, y1, x2, y2), k)
+            except Exception as err:
+                print("CITY MAP CARD FAIL {}: {}: {}".format(
+                    key, type(err).__name__, err), flush=True)
     for key, (x1, y1, x2, y2) in CITY_MAP_CARDS.items():
         if key == city:
             color = CITY_COLOR_HERE
