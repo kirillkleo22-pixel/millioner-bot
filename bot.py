@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1018"
+BUILD = "2026-12-08 war1019"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30731,11 +30731,8 @@ def on_snow_callback(call):
         return
 
     if action == "craft":
-        error = snow_craft_make(uid)
-        bot.answer_callback_query(
-            call.id, error or "🎁 Готово! Подарок в сумке.",
-            show_alert=bool(error))
-        snow_craft_screen(chat_id, uid, message_id)
+        bot.answer_callback_query(call.id)
+        snow_craft_run(chat_id, uid)
         return
 
     if action == "park":
@@ -30886,42 +30883,51 @@ def snow_gift_total(uid):
     return int(snow_gifts.get(int(uid), 0))
 
 
-def snow_craft_text(uid):
+snow_craft_msg = {}
+SNOW_BTN_FOREST = "⬅️ В лес"
+SNOW_BTN_CRAFT_DO = "🎁 Скрафтить"
+
+
+def snow_craft_text(uid, note=None):
     uid = int(uid)
-    return ("🎁 <b>Зимний подарок</b>\n\n"
-            "Крафт стоит ❄️ <b>{}</b>.\n"
-            "У тебя: ❄️ <b>{}</b>\n"
-            "Подарков в сумке: <b>{}</b>".format(
-                SNOW_CRAFT_PRICE, snow_total(uid), snow_gift_total(uid)))
+    lines = ["🎁 <b>Зимний подарок</b>", ""]
+    if note:
+        lines.append(note)
+        lines.append("")
+    lines.append("Крафт стоит ❄️ <b>{}</b>.".format(SNOW_CRAFT_PRICE))
+    lines.append("У тебя: ❄️ <b>{}</b>".format(snow_total(uid)))
+    lines.append("Подарков в сумке: <b>{}</b>".format(snow_gift_total(uid)))
+    return "\n".join(lines)
 
 
-def snow_craft_markup():
-    keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton(
-        "🎁 Скрафтить · ❄️ {}".format(SNOW_CRAFT_PRICE),
-        callback_data="snow:craft"))
-    keyboard.row(types.InlineKeyboardButton(
-        "⬅️ В лес", callback_data="snow:park"))
+def snow_craft_keyboard():
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.row(types.KeyboardButton(SNOW_BTN_CRAFT_DO))
+    keyboard.row(types.KeyboardButton(SNOW_BTN_FOREST))
     return keyboard
 
 
-def snow_craft_screen(chat_id, uid, message_id=None):
-    text = snow_craft_text(uid)
-    markup = snow_craft_markup()
-    if message_id:
+def snow_craft_screen(chat_id, uid, message_id=None, note=None):
+    text = snow_craft_text(uid, note)
+    markup = snow_craft_keyboard()
+    target = int(message_id or snow_craft_msg.get(int(uid)) or 0)
+    if target:
         try:
-            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+            bot.edit_message_text(text, chat_id, target, parse_mode="HTML",
                                   reply_markup=markup)
+            snow_craft_msg[int(uid)] = target
             return
         except Exception:
             pass
-    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+    sent = bot.send_message(chat_id, text, parse_mode="HTML",
+                            reply_markup=markup)
+    snow_craft_msg[int(uid)] = int(getattr(sent, "message_id", 0) or 0)
 
 
 def snow_craft_make(uid):
     uid = int(uid)
     if snow_total(uid) < SNOW_CRAFT_PRICE:
-        return "Не хватает снежинок: нужно ❄️ {}, у тебя ❄️ {}.".format(
+        return "❌ Не хватает снежинок: нужно ❄️ {}, у тебя ❄️ {}.".format(
             SNOW_CRAFT_PRICE, snow_total(uid))
     snowflakes[uid] = snow_total(uid) - SNOW_CRAFT_PRICE
     snow_gifts[uid] = snow_gift_total(uid) + 1
@@ -30929,10 +30935,31 @@ def snow_craft_make(uid):
     return None
 
 
+def snow_craft_run(chat_id, uid):
+    error = snow_craft_make(uid)
+    note = error or "✅ Готово! Подарок в сумке."
+    snow_craft_screen(chat_id, uid, note=note)
+
+
 @bot.message_handler(func=lambda m: not in_group(m)
                      and (m.text or "").strip() == SNOW_BTN_CRAFT)
 def on_snow_craft_button(message):
+    snow_craft_msg.pop(int(message.from_user.id), None)
     snow_craft_screen(message.chat.id, int(message.from_user.id))
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and (m.text or "").strip() in (SNOW_BTN_CRAFT_DO,
+                                                    SNOW_BTN_FOREST))
+def on_snow_craft_action(message):
+    uid = int(message.from_user.id)
+    chat_id = message.chat.id
+    text = (message.text or "").strip()
+    if text == SNOW_BTN_FOREST:
+        snow_craft_msg.pop(uid, None)
+        snow_park_screen(chat_id, uid)
+        return
+    snow_craft_run(chat_id, uid)
 
 
 @bot.message_handler(content_types=['text'])
