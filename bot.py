@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1039"
+BUILD = "2026-12-08 war1040"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28446,15 +28446,18 @@ def biz_products_screen(chat_id, uid, message_id=None):
     keyboard.row(types.KeyboardButton(BIZ_BACK))
 
     biz_product[uid] = code
-    biz_products_purge(chat_id)
+    old_id = biz_product_msg.pop(chat_id, None)
     try:
         sent = bot.send_message(chat_id, "\n".join(lines), reply_markup=keyboard,
                                 parse_mode="HTML")
         biz_product_msg[chat_id] = sent.message_id
+        if old_id:
+            biz_delete(chat_id, old_id)
     except Exception as err:
         print("BIZ PRODUCTS FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        biz_products_purge(chat_id)
+        if old_id:
+            biz_product_msg[chat_id] = old_id
 
 
 def biz_stock_text(uid, code):
