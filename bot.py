@@ -2229,7 +2229,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1000"
+BUILD = "2026-12-08 war1001"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8655,6 +8655,7 @@ GANG_BTN_RENAME = "✏️ Имя"
 GANG_BTN_COLOR = "🏷 Эмблема"
 GANG_BTN_SLOTS = "📈 Слоты"
 GANG_BTN_LEAVE = "🚪 Выйти"
+GANG_BTN_TERR_BACK = "⬅️ К бандам"
 
 
 def gang_gear(uid):
@@ -8829,10 +8830,14 @@ def gang_send_kb(chat_id, photo, caption, keyboard):
 
 def is_gang_button(text):
     low = (text or "").strip()
-    return low in (GANG_BTN_TERR, GANG_BTN_JOIN, GANG_BTN_MEMBERS, GANG_BTN_BANK,
-                   GANG_BTN_MANAGE, GANG_BTN_MENU, GANG_BTN_BACK,
-                   GANG_BTN_RENAME, GANG_BTN_COLOR, GANG_BTN_SLOTS,
-                   GANG_BTN_LEAVE)
+    if low in (GANG_BTN_TERR, GANG_BTN_JOIN, GANG_BTN_MEMBERS, GANG_BTN_BANK,
+               GANG_BTN_MANAGE, GANG_BTN_MENU, GANG_BTN_BACK,
+               GANG_BTN_RENAME, GANG_BTN_COLOR, GANG_BTN_SLOTS,
+               GANG_BTN_LEAVE, GANG_BTN_TERR_BACK):
+        return True
+    if gang_territory_by_button(low) is not None:
+        return True
+    return gang_key_by_button(low) is not None
 
 
 def gang_button_ready(message):
@@ -8864,6 +8869,17 @@ def on_gang_button(message):
         return
     if text == GANG_BTN_TERR:
         gang_territories_screen(chat_id, uid)
+        return
+    if text == GANG_BTN_TERR_BACK:
+        gang_territories_screen(chat_id, uid)
+        return
+    terr = gang_territory_by_button(text)
+    if terr is not None:
+        gang_territory_act(chat_id, uid, terr)
+        return
+    terr_key = gang_key_by_button(text)
+    if terr_key is not None:
+        gang_territories_group_screen(chat_id, uid, terr_key)
         return
     if text == GANG_BTN_JOIN:
         gid = gang_of.get(int(uid))
@@ -9662,86 +9678,101 @@ def _terr_groups():
     return groups
 
 
-def gang_territories_markup(uid):
-    """Первый уровень: по кнопке на каждую банду с территориями (+ свои + свободные)."""
-    keyboard = types.InlineKeyboardMarkup()
+def gang_terr_group_label(key, territories):
+    """Подпись кнопки банды (или свободных) в нижней клавиатуре."""
+    if key == "free":
+        return "🏳 Свободные ({})".format(len(territories))
+    owner_gang = gangs.get(key) or {}
+    name = str(owner_gang.get("name") or key)
+    if len(name) > 22:
+        name = name[:21] + "…"
+    return "{} {} ({})".format(gang_color(owner_gang)[1], name,
+                               len(territories))
+
+
+def gang_territories_keyboard(uid):
+    """Нижняя клавиатура: только чужие банды с территориями (+ свободные)."""
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     gang = gang_of_uid(uid)
     own_gid = gang_of.get(int(uid)) if gang else None
     groups = _terr_groups()
-    order = []
-    if own_gid and own_gid in groups:
-        order.append(own_gid)
     for key in groups:
-        if key != own_gid and key != "free":
-            order.append(key)
-    for key in order:
-        owner_gang = gangs.get(key) or {}
-        name = str(owner_gang.get("name") or key)
-        if len(name) > 22:
-            name = name[:21] + "…"
-        if key == own_gid:
-            label = "🛡 {} ({}) — свои".format(name, len(groups[key]))
-        else:
-            label = "{} {} ({})".format(gang_color(owner_gang)[1], name,
-                                        len(groups[key]))
-        keyboard.row(types.InlineKeyboardButton(
-            label, callback_data="gng:terr:{}".format(key)))
+        if key == "free" or key == own_gid:
+            continue
+        keyboard.row(types.KeyboardButton(
+            gang_terr_group_label(key, groups[key])))
     if "free" in groups:
-        keyboard.row(types.InlineKeyboardButton(
-            "🏳 Свободные ({})".format(len(groups["free"])),
-            callback_data="gng:terr:free"))
-    keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
+        keyboard.row(types.KeyboardButton(
+            gang_terr_group_label("free", groups["free"])))
+    keyboard.row(types.KeyboardButton(GANG_BTN_BACK))
     return keyboard
 
 
-def gang_territories_group_markup(uid, key):
-    """Второй уровень: территории одной банды (или свободные)."""
-    keyboard = types.InlineKeyboardMarkup()
-    gang = gang_of_uid(uid)
-    own_gid = gang_of.get(int(uid)) if gang else None
-    groups = _terr_groups()
-    territories = groups.get(key, [])
-    for territory in territories:
-        tid = territory["id"]
-        owner = territories_owner.get(tid) or {}
-        owner_gid = owner.get("gid")
-        battle = gang_battles.get(tid)
-        busy = bool(battle and battle.get("state") != "done")
-        if own_gid and owner_gid == own_gid:
-            keyboard.row(types.InlineKeyboardButton(
-                "🛡 «{}» — твоя".format(territory["name"]),
-                callback_data="gng:terr:{}".format(key)))
-        elif busy:
-            if battle.get("state") == "recruit":
-                label = "⏳ «{}» — идёт сбор".format(territory["name"])
-            else:
-                label = "⚔️ «{}» — бой идёт".format(territory["name"])
-            keyboard.row(types.InlineKeyboardButton(
-                label, callback_data="gng:terr:{}".format(key)))
-        elif int(owner.get("lock_until", 0) or 0) > war_ts():
-            until = datetime.fromtimestamp(
-                int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M")
-            keyboard.row(types.InlineKeyboardButton(
-                "🕊 «{}» — перемирие до {}".format(territory["name"], until),
-                callback_data="gng:terr:{}".format(key)))
-        elif owner_gid and war_declare_open():
-            keyboard.row(types.InlineKeyboardButton(
-                "\u2694\ufe0f \u041e\u0442\u0432\u043e\u0435\u0432\u0430\u0442\u044c \u00ab{}\u00bb".format(
-                    territory["name"]),
-                callback_data="war:atk:{}".format(tid)))
-        elif not owner_gid and war_declare_open():
-            keyboard.row(types.InlineKeyboardButton(
-                "\U0001f5fa \u0417\u0430\u0431\u0440\u0430\u0442\u044c \u00ab{}\u00bb".format(
-                    territory["name"]),
-                callback_data="war:take:{}".format(tid)))
-        else:
-            keyboard.row(types.InlineKeyboardButton(
-                "🔒 «{}» — атаки закрыты".format(territory["name"]),
-                callback_data="gng:terr:{}".format(key)))
-    keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:map"))
+def gang_key_by_button(text):
+    """Какая банда соответствует нажатой кнопке списка (_terr_groups-ключ)."""
+    low = (text or "").strip()
+    for key, territories in _terr_groups().items():
+        if gang_terr_group_label(key, territories) == low:
+            return key
+    match = re.match(r"^\S+\s+(.+?)\s+\(\d+\)$", low)
+    if not match:
+        return None
+    name = match.group(1)
+    for key in _terr_groups():
+        if key == "free":
+            if name == "Свободные":
+                return "free"
+        elif str((gangs.get(key) or {}).get("name") or "") == name:
+            return key
+    return None
+
+
+TERR_BTN_PREFIXES = ("⚔️", "🗺", "⏳", "🔥", "🕊", "🔒", "🛡")
+
+
+def gang_terr_label(territory):
+    """Подпись кнопки территории в нижней клавиатуре."""
+    tid = territory["id"]
+    owner = territories_owner.get(tid) or {}
+    owner_gid = owner.get("gid")
+    battle = gang_battles.get(tid)
+    if battle and battle.get("state") != "done":
+        if battle.get("state") == "recruit":
+            return "⏳ «{}» — сбор".format(territory["name"])
+        return "🔥 «{}» — бой".format(territory["name"])
+    if int(owner.get("lock_until", 0) or 0) > war_ts():
+        until = datetime.fromtimestamp(
+            int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M")
+        return "🕊 «{}» — до {}".format(territory["name"], until)
+    if owner_gid and war_declare_open():
+        return "⚔️ «{}»".format(territory["name"])
+    if not owner_gid and war_declare_open():
+        return "🗺 «{}»".format(territory["name"])
+    return "🔒 «{}»".format(territory["name"])
+
+
+def gang_terr_keyboard(uid, key):
+    """Нижняя клавиатура с территориями выбранной банды."""
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    for territory in _terr_groups().get(key, []):
+        keyboard.row(types.KeyboardButton(gang_terr_label(territory)))
+    keyboard.row(types.KeyboardButton(GANG_BTN_TERR_BACK))
     return keyboard
+
+
+def gang_territory_by_button(text):
+    """Территория по тексту кнопки вида «⚔️ «Центр»»."""
+    low = (text or "").strip()
+    if not low.startswith(TERR_BTN_PREFIXES):
+        return None
+    match = re.match(r"^\S+\s+«(.+?)»", low)
+    if not match:
+        return None
+    name = match.group(1)
+    for territory in TERRITORIES:
+        if territory["name"] == name:
+            return territory
+    return None
 
 
 def gang_territories_screen(chat_id, uid, message_id=None):
@@ -9749,20 +9780,59 @@ def gang_territories_screen(chat_id, uid, message_id=None):
     gid = gang_of.get(int(uid))
     photo = gang_map_photo() or gang_photo()
     text = gang_territories_text(gid, uid)
-    markup = gang_territories_markup(uid) if gang_can_manage(uid) else None
-    if markup is None:
-        markup = types.InlineKeyboardMarkup()
-        markup.row(types.InlineKeyboardButton(
-            "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
-    gang_send(chat_id, photo, text, markup, message_id)
+    if gang and gang_can_manage(uid):
+        gang_send_kb(chat_id, photo, text, gang_territories_keyboard(uid))
+        return
+    gang_send(chat_id, photo, text, None, message_id)
 
 
 def gang_territories_group_screen(chat_id, uid, key, message_id=None):
     gid = gang_of.get(int(uid))
     photo = gang_map_photo() or gang_photo()
     text = gang_territories_text(gid, uid)
-    markup = gang_territories_group_markup(uid, key)
-    gang_send(chat_id, photo, text, markup, message_id)
+    gang_send_kb(chat_id, photo, text, gang_terr_keyboard(uid, key))
+
+
+def gang_territory_act(chat_id, uid, territory):
+    """Нажатие кнопки территории в нижней клавиатуре."""
+    if not gang_of_uid(uid) or not gang_can_manage(uid):
+        bot.send_message(chat_id, "Территориями управляет глава и зам.",
+                         reply_markup=gang_card_keyboard(uid))
+        return
+    tid = territory["id"]
+    owner = territories_owner.get(tid) or {}
+    owner_gid = owner.get("gid")
+    key = owner_gid if owner_gid else "free"
+    battle = gang_battles.get(tid)
+    if battle and battle.get("state") != "done":
+        word = "сбор" if battle.get("state") == "recruit" else "бой"
+        bot.send_message(
+            chat_id,
+            "⏳ На «{}» уже идёт {}.".format(territory["name"], word),
+            reply_markup=gang_terr_keyboard(uid, key))
+        return
+    if int(owner.get("lock_until", 0) or 0) > war_ts():
+        until = datetime.fromtimestamp(
+            int(owner.get("lock_until", 0)), MSK).strftime("%d.%m %H:%M")
+        bot.send_message(
+            chat_id,
+            "🕊 «{}» под перемирием до {}.".format(territory["name"], until),
+            reply_markup=gang_terr_keyboard(uid, key))
+        return
+    if not war_declare_open():
+        bot.send_message(chat_id, war_window_text(),
+                         reply_markup=gang_terr_keyboard(uid, key),
+                         parse_mode="HTML")
+        return
+    if owner_gid:
+        error = war_declare(uid, tid)
+        msg = error or "⚔️ Нападение на «{}» объявлено.".format(territory["name"])
+    else:
+        error = war_take(uid, tid)
+        msg = error or "🗺 «{}» теперь твоя.".format(territory["name"])
+    bot.send_message(chat_id, msg,
+                     reply_markup=gang_terr_keyboard(uid, key),
+                     parse_mode="HTML")
 
 
 def gang_top_text(viewer=None):
