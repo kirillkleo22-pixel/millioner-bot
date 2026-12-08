@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1022"
+BUILD = "2026-12-08 war1023"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30932,7 +30932,7 @@ def snow_craft_text(uid, note=None):
     if note:
         lines.append(note)
         lines.append("")
-    lines.append("Крафт стоит ❄️ <b>{}</b>.".format(SNOW_CRAFT_PRICE))
+    lines.append("Крафт стоит: ❄️ <b>{}</b>.".format(SNOW_CRAFT_PRICE))
     lines.append("У тебя: ❄️ <b>{}</b>".format(snow_total(uid)))
     lines.append("Подарков в сумке: <b>{}</b>".format(snow_gift_total(uid)))
     return "\n".join(lines)
@@ -30966,8 +30966,7 @@ def snow_craft_screen(chat_id, uid, message_id=None, note=None):
 def snow_craft_make(uid):
     uid = int(uid)
     if snow_total(uid) < SNOW_CRAFT_PRICE:
-        return "❌ Не хватает снежинок: нужно ❄️ {}, у тебя ❄️ {}.".format(
-            SNOW_CRAFT_PRICE, snow_total(uid))
+        return "❌ Не хватает снежинок"
     snowflakes[uid] = snow_total(uid) - SNOW_CRAFT_PRICE
     snow_gifts[uid] = snow_gift_total(uid) + 1
     save_data()
