@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1007"
+BUILD = "2026-12-08 war1008"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30175,7 +30175,7 @@ def snow_session_text(session):
                 int(session.get("count", 0))))
 
 
-def snow_collect_start(chat_id, uid):
+def snow_collect_start(chat_id, uid, message_id=None):
     uid = int(uid)
     if int(uid) in snow_sessions and snow_sessions[int(uid)].get("mode") == "match":
         return "Ты уже в матче."
@@ -30190,22 +30190,33 @@ def snow_collect_start(chat_id, uid):
     if session and now < int(session.get("ends", 0)):
         text = snow_session_text(session)
         markup = snow_grid_markup(session)
-        target = int(session.get("msg", 0) or 0)
+        target = int(message_id or session.get("msg", 0) or 0)
         if target:
             try:
-                bot.edit_message_text(text, uid, target, parse_mode="HTML",
+                bot.edit_message_text(text, chat_id, target, parse_mode="HTML",
                                       reply_markup=markup)
+                session["msg"] = target
                 return None
             except Exception:
                 pass
-        sent = bot.send_message(uid, text, parse_mode="HTML", reply_markup=markup)
+        sent = bot.send_message(chat_id, text, parse_mode="HTML",
+                                reply_markup=markup)
         session["msg"] = int(getattr(sent, "message_id", 0) or 0)
         return None
     session = {"ends": now + SNOW_COLLECT_SECONDS, "count": 0, "page": 1,
                "cells": [False] * SNOW_GRID, "msg": 0, "mode": "solo"}
     snow_sessions[uid] = session
-    sent = bot.send_message(uid, snow_session_text(session), parse_mode="HTML",
-                            reply_markup=snow_grid_markup(session))
+    text = snow_session_text(session)
+    markup = snow_grid_markup(session)
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML",
+                                  reply_markup=markup)
+            session["msg"] = int(message_id)
+            return None
+        except Exception:
+            pass
+    sent = bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
     session["msg"] = int(getattr(sent, "message_id", 0) or 0)
     return None
 
@@ -30263,9 +30274,16 @@ def snow_finish(uid):
                 "Всего: ❄️ <b>{}</b>\n\n"
                 "Приходи снова через час.".format(gained, snow_total(uid)),
                 uid, int(session["msg"]), parse_mode="HTML",
-                reply_markup=types.InlineKeyboardMarkup())
+                reply_markup=snow_back_to_park_markup())
         except Exception:
             pass
+
+
+def snow_back_to_park_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "⬅️ В парк", callback_data="snow:park"))
+    return keyboard
 
 
 def snow_top_text(uid):
@@ -30636,7 +30654,7 @@ def on_snow_callback(call):
             bot.answer_callback_query(call.id, "Сначала выйди из лобби",
                                       show_alert=True)
             return
-        error = snow_collect_start(chat_id, uid)
+        error = snow_collect_start(chat_id, uid, message_id)
         bot.answer_callback_query(call.id, error or "",
                                   show_alert=bool(error))
         return
