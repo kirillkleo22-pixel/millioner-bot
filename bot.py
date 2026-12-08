@@ -2229,7 +2229,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1003"
+BUILD = "2026-12-08 war1004"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2635,6 +2635,7 @@ HELP_BUTTON = "\u041f\u043e\u043c\u043e\u0449\u044c"
 SETTINGS_BUTTON = "\u2699\ufe0f"
 DONATE_BUTTON = "\U0001f48e \u0414\u043e\u043d\u0430\u0442"
 DONATE_BUTTON_NEW = "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757"
+GIFT_BUTTON = "\U0001f381 \u041f\u043e\u0434\u0430\u0440\u043a\u0438"
 DONATE_RATE_DM = 500
 DONATE_RATE_RUB = 75
 DONATE_MIN_DM = 500
@@ -2655,6 +2656,23 @@ def main_keyboard(uid=None):
             in_war_city = city_of.get(int(uid), CITY_DEFAULT) == WAR_CITY
         except Exception:
             in_war_city = False
+    in_sochi = False
+    if uid is not None:
+        try:
+            in_sochi = city_of.get(int(uid), CITY_DEFAULT) == "sochi"
+        except Exception:
+            in_sochi = False
+    if in_sochi:
+        keyboard.row(types.KeyboardButton("\U0001f504 \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c"),
+                     types.KeyboardButton(GIFT_BUTTON))
+        keyboard.row(types.KeyboardButton("\u0420\u0430\u0431\u043e\u0442\u0430"),
+                     types.KeyboardButton("\U0001f3e0 \u0414\u043e\u043c"),
+                     types.KeyboardButton(donat),
+                     types.KeyboardButton("\U0001f5fa \u041a\u0430\u0440\u0442\u0430"))
+        keyboard.row(types.KeyboardButton(HELP_BUTTON),
+                     types.KeyboardButton("\U0001f3c6"),
+                     types.KeyboardButton(SETTINGS_BUTTON))
+        return keyboard
     if in_war_city:
         keyboard.row(types.KeyboardButton("\U0001f3e2 \u0411\u0438\u0437\u043d\u0435\u0441"),
                      types.KeyboardButton("\U0001f3e0 \u0414\u043e\u043c"),
@@ -5697,6 +5715,12 @@ def cmd_case(message):
 
 
 CASE_WORDS = ("кейс", "кейсы", "case", "cases")
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.text or "").strip() == GIFT_BUTTON)
+def on_gift_button(message):
+    cmd_case(message)
 
 
 @bot.message_handler(func=lambda m: not (m.text or "").strip().startswith("/")
