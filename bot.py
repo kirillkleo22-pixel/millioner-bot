@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1023"
+BUILD = "2026-12-08 war1024"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30341,23 +30341,31 @@ def snow_top_photo():
 
 
 snow_top_view = set()
-SNOW_TOP_PER_PAGE = 5
-SNOW_TOP_PAGES = 5
+SNOW_TOP_PER_PAGE = 10
 
 
-def snow_top_rows():
+def snow_top_all():
     return sorted(((int(k), int(v)) for k, v in
                    (globals().get("snowflakes") or {}).items()),
                   key=lambda item: (-item[1], item[0]))
 
 
+def snow_top_rows():
+    return [row for row in snow_top_all() if int(row[1]) > 0]
+
+
+def snow_top_pages():
+    count = len(snow_top_rows())
+    return max(1, (count + SNOW_TOP_PER_PAGE - 1) // SNOW_TOP_PER_PAGE)
+
+
 def snow_top_text(uid, page=1):
-    page = max(1, min(int(page), SNOW_TOP_PAGES))
+    pages = snow_top_pages()
+    page = max(1, min(int(page), pages))
     rows = snow_top_rows()
     start_at = (page - 1) * SNOW_TOP_PER_PAGE
     chunk = rows[start_at:start_at + SNOW_TOP_PER_PAGE]
-    lines = ["🏆 <b>Топ по снежинкам</b> · стр. {}/{}".format(
-        page, SNOW_TOP_PAGES), ""]
+    lines = ["🏆 <b>Топ по снежинкам</b> · стр. {}/{}".format(page, pages), ""]
     if not chunk:
         lines.append("На этой странице пока пусто.")
     for place, (player, value) in enumerate(chunk, start=start_at + 1):
@@ -30365,26 +30373,29 @@ def snow_top_text(uid, page=1):
             place, name_soft_link(player), value))
     uid = int(uid)
     lines.append("")
-    if snow_get(uid) > 0:
-        place = [p for p, _v in rows].index(uid) + 1
-        lines.append("Ты: ❄️ <b>{}</b> · место {}".format(
-            snow_get(uid), place))
+    every = snow_top_all()
+    place = [p for p, _v in every].index(uid) + 1 if uid in dict(every) else None
+    total = snow_get(uid)
+    if place:
+        lines.append("Ты: ❄️ <b>{}</b> · место {}".format(total, place))
     else:
-        lines.append("Ты: ❄️ <b>0</b>")
+        place = len(every) + 1
+        lines.append("Ты: ❄️ <b>{}</b> · место {}".format(total, place))
     return "\n".join(lines)
 
 
 def snow_top_markup(page=1):
-    page = max(1, min(int(page), SNOW_TOP_PAGES))
+    pages = snow_top_pages()
+    page = max(1, min(int(page), pages))
     keyboard = types.InlineKeyboardMarkup()
     nav = []
     if page > 1:
         nav.append(types.InlineKeyboardButton(
             "◀️", callback_data="snow:top:{}".format(page - 1)))
     nav.append(types.InlineKeyboardButton(
-        "стр. {}/{}".format(page, SNOW_TOP_PAGES),
+        "стр. {}/{}".format(page, pages),
         callback_data="snow:top:{}".format(page)))
-    if page < SNOW_TOP_PAGES:
+    if page < pages:
         nav.append(types.InlineKeyboardButton(
             "▶️", callback_data="snow:top:{}".format(page + 1)))
     keyboard.row(*nav)
