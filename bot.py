@@ -2245,7 +2245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1040"
+BUILD = "2026-12-08 war1041"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26782,7 +26782,8 @@ def on_house_settings_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and (m.text or "").strip() == HOUSE_BACK)
+                    and (m.text or "").strip() == HOUSE_BACK
+                    and m.from_user.id not in biz_step)
 def on_house_back_button(message):
     uid = message.from_user.id
     house_step.discard(uid)
