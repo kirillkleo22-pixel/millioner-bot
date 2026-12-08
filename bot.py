@@ -2244,7 +2244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1017"
+BUILD = "2026-12-08 war1018"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30105,15 +30105,15 @@ def snow_back_keyboard():
 
 
 def snow_park_text(uid):
-    return ("❄️ <b>Зимний лес</b>\n\n"
+    return ("❄️ <b>Зимний лес</b>\n"
+            "\n"
             "{}, ты попал в зимний лес.\n"
-            "Снег хрустит под ногами, между ёлок мерцают снежинки.\n\n"
-            "Твои снежинки: ❄️ <b>{}</b>".format(
+            "\n"
+            "Снег хрустит под ногами,\n"
+            "между ёлок мерцают снежинки.\n"
+            "\n"
+            "❄️ Твои снежинки: <b>{}</b>".format(
                 name_link(uid), snow_total(uid)))
-
-
-SNOW_BTN_COLLECT = "❄️ Собирать"
-SNOW_BTN_TOP = "🏆 Топ"
 
 
 def snow_park_keyboard():
