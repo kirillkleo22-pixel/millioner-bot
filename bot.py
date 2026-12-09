@@ -864,6 +864,11 @@ def load_data():
         job_ban[int(uid)] = float(value)
     for uid, value in data.get("notify_bonus", {}).items():
         notify_bonus[int(uid)] = bool(value)
+    for uid, item in (data.get("bonus_sent") or {}).items():
+        try:
+            bonus_sent[int(uid)] = dict(item or {})
+        except Exception:
+            continue
     for key, duel in data.get("duels", {}).items():
         try:
             creator = int(duel["creator"])
@@ -1622,6 +1627,7 @@ def _save_data_write():
             "job_chat": {str(k): v for k, v in job_chat.items()},
             "job_ban": {str(k): v for k, v in job_ban.items()},
             "notify_bonus": {str(k): v for k, v in notify_bonus.items()},
+            "bonus_sent": {str(k): v for k, v in bonus_sent.items()},
             "referrals": {str(k): v for k, v in referrals.items()},
             "ref_wait": {str(k): v for k, v in ref_wait.items()},
             "ref_pending": {str(k): {"inviter": int(v["inviter"]),
@@ -2245,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1050"
+BUILD = "2026-12-08 war1051"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19031,37 +19037,59 @@ def expire_duel(chat_id, message_id):
 
 # ---------- \u043d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f \u043e \u0431\u043e\u043d\u0443\u0441\u0435 ----------
 
+bonus_sent = {}
 noon_sent = {}
 midnight_sent = {}
+
+
+def bonus_sent_day(uid, kind):
+    item = bonus_sent.get(int(uid)) or {}
+    return str(item.get(kind) or "")
+
+
+def bonus_sent_mark(uid, kind, day):
+    uid = int(uid)
+    item = bonus_sent.get(uid)
+    if not isinstance(item, dict):
+        item = {}
+        bonus_sent[uid] = item
+    item[kind] = day
 
 
 def send_bonus_reminders():
     now = datetime.now(MSK)
     today = now.date().isoformat()
     yesterday = (now.date() - timedelta(days=1)).isoformat()
+    changed = False
 
     if now.hour == 12:
         for uid in list(names):
-            if noon_sent.get(uid) == today or not bonus_enabled(uid):
+            if bonus_sent_day(uid, "noon") == today or not bonus_enabled(uid):
                 continue
             if not bonus_ready(uid, now):
                 continue
+            bonus_sent_mark(uid, "noon", today)
             noon_sent[uid] = today
+            changed = True
             try:
                 bot.send_message(
                     uid,
-                    "\U0001f514 \u0411\u043e\u043d\u0443\u0441 \u0441\u043d\u043e\u0432\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d\n\n/m > \u0411\u043e\u043d\u0443\u0441 > \u041f\u043e\u043b\u0443\u0447\u0438\u0442\u044c",
+                    "\U0001f514 \u0411\u043e\u043d\u0443\u0441 \u0441\u043d\u043e\u0432\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d!\n"
+                    "\n"
+                    "/m > \u0411\u043e\u043d\u0443\u0441 > \u041f\u043e\u043b\u0443\u0447\u0438\u0442\u044c",
                 )
             except Exception:
                 pass
 
     if now.hour == 0:
         for uid in list(names):
-            if midnight_sent.get(uid) == today or not bonus_enabled(uid):
+            if bonus_sent_day(uid, "midnight") == today or not bonus_enabled(uid):
                 continue
             if last_bonus.get(uid) == yesterday:
                 continue
+            bonus_sent_mark(uid, "midnight", today)
             midnight_sent[uid] = today
+            changed = True
             try:
                 bot.send_message(
                     uid,
@@ -19069,6 +19097,12 @@ def send_bonus_reminders():
                 )
             except Exception:
                 pass
+
+    if changed:
+        try:
+            save_data()
+        except Exception:
+            pass
 
 
 def bonus_notify_loop():
