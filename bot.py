@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1061"
+BUILD = "2026-12-08 war1062"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2589,21 +2589,23 @@ def top_text(page, viewer=None):
 
 
 def top_markup(page):
-    page = max(0, min(page, top_pages() - 1))
-    buttons = []
-    if page > 0:
-        buttons.append(types.InlineKeyboardButton(
-            "\u2b05\ufe0f", callback_data="top:{}".format(page - 1)))
-    if page + 1 < top_pages():
-        buttons.append(types.InlineKeyboardButton(
-            "\u27a1\ufe0f", callback_data="top:{}".format(page + 1)))
+    pages = top_pages()
+    page = max(0, min(int(page), pages - 1))
+    prev_page = page - 1 if page > 0 else pages - 1
+    next_page = page + 1 if page + 1 < pages else 0
     keyboard = types.InlineKeyboardMarkup()
-    if buttons:
-        keyboard.row(*buttons)
-    keyboard.row(types.InlineKeyboardButton(
-        "\U0001f91d \u0422\u043e\u043f \u0440\u0435\u0444\u043e\u0432", callback_data="top:refs"),
+    keyboard.row(
         types.InlineKeyboardButton(
-        "\U0001f465 \u0422\u043e\u043f \u0431\u0430\u043d\u0434", callback_data="top:gangs"))
+            "◀️", callback_data="top:{}".format(prev_page)),
+        types.InlineKeyboardButton(
+            "стр. {}/{}".format(page + 1, pages),
+            callback_data="top:noop"),
+        types.InlineKeyboardButton(
+            "▶️", callback_data="top:{}".format(next_page)))
+    keyboard.row(types.InlineKeyboardButton(
+        "🤝 Топ рефов", callback_data="top:refs"),
+        types.InlineKeyboardButton(
+        "👥 Топ банд", callback_data="top:gangs"))
     return keyboard
 
 
@@ -18449,6 +18451,9 @@ def on_top(call):
                 pass
         return
 
+    if (call.data or "") == "top:noop":
+        bot.answer_callback_query(call.id)
+        return
     try:
         page = int(call.data.split(":")[1])
     except Exception:
