@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1055"
+BUILD = "2026-12-08 war1056"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19153,6 +19153,18 @@ def bonus_sent_mark(uid, kind, day):
     item[kind] = day
 
 
+BONUS_MIDNIGHT_WINDOW_MIN = 120
+
+
+def bonus_midnight_moment(uid, now):
+    """Случайный момент в 00:00–02:00, свой для игрока и дня."""
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    key = "{}:{}".format(int(uid), now.date().isoformat())
+    offset = int(hashlib.md5(key.encode("utf-8")).hexdigest()[:8], 16)
+    offset %= BONUS_MIDNIGHT_WINDOW_MIN * 60
+    return start + timedelta(seconds=offset)
+
+
 def send_bonus_reminders():
     now = datetime.now(MSK)
     today = now.date().isoformat()
@@ -19178,11 +19190,13 @@ def send_bonus_reminders():
             except Exception:
                 pass
 
-    if now.hour == 0:
+    if now.hour < 2:
         for uid in list(names):
             if bonus_sent_day(uid, "midnight") == today or not bonus_enabled(uid):
                 continue
-            if last_bonus.get(uid) == yesterday:
+            if last_bonus.get(uid) == today:
+                continue
+            if now < bonus_midnight_moment(uid, now):
                 continue
             bonus_sent_mark(uid, "midnight", today)
             midnight_sent[uid] = today
@@ -19190,7 +19204,10 @@ def send_bonus_reminders():
             try:
                 bot.send_message(
                     uid,
-                    "\U0001f514 \u041d\u0435 \u0437\u0430\u0431\u044b\u0432\u0430\u0439 \u043f\u0440\u043e \u0431\u043e\u043d\u0443\u0441, \u0430 \u0442\u043e \u0432\u0435\u0441\u044c \u043f\u0440\u043e\u0433\u0440\u0435\u0441\u0441 \u0441\u0431\u0440\u043e\u0441\u0438\u0442\u0441\u044f.",
+                    "сегодняшний ежедневный бонус ещё не получен.\n"
+                    "\n"
+                    "🎁 бонус в главном меню.\n"
+                    "/m → донат → собрать бонус.",
                 )
             except Exception:
                 pass
