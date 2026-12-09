@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1058"
+BUILD = "2026-12-08 war1059"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5643,7 +5643,8 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
         first = first_photo.getvalue()
         caption = "<b>\u041e\u0442\u043a\u0440\u044b\u0432\u0430\u0435\u043c \xab{}\xbb\u2026</b>".format(
             CASE_KINDS_SHOW[kind])
-        mid = 0 if chat_is_group(chat_id) else int(message_id or 0)
+        # экран кейсов свой у каждого игрока и в личке, и в беседе — правим это же сообщение
+        mid = int(message_id or 0)
         if mid:
             try:
                 media_edit_photo(chat_id, mid, io.BytesIO(first), caption,
@@ -5652,7 +5653,7 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
                 print("CASE FIRST FRAME FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
                 mid = 0
-        if not mid:
+        else:
             try:
                 sent = media_send_photo(chat_id, io.BytesIO(first), caption,
                                         parse_mode="HTML")
