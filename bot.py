@@ -4215,9 +4215,9 @@ def donate_screen(message):
     if bonus_ready(uid, now):
         day_now = bonus_next_day(uid, now.date())
         photo = bonus_card_photo(max(0, day_now - 1))
-        caption = ("🎁 День {} из {} · {}\n\n"
+        caption = ("🎁 {}, бонус ждет тебя.\n\n"
                    "Жми «Собрать бонус»").format(
-                       day_now, BONUS_LEN, bonus_gift_short(day_now))
+                       name_soft_link(uid))
         markup = donate_bonus_markup()
     else:
         done = bonus_day.get(uid, 0) or 1
