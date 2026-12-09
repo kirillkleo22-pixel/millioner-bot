@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1057"
+BUILD = "2026-12-08 war1058"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19181,17 +19181,16 @@ def send_bonus_reminders():
             noon_sent[uid] = today
             changed = True
             day_now = bonus_next_day(uid, now.date())
-            gift = bonus_gift_short(day_now)
             who = names.get(uid, "Игрок")
             try:
                 bot.send_message(
                     uid,
                     "🔔 {}, бонус снова доступен!\n"
                     "\n"
-                    "🎁 Сегодня: {}\n"
                     "🔥 Серия: день {} из {}\n"
                     "\n"
-                    "Не забудь забрать — /m → донат → собрать бонус".format(who, gift, day_now, BONUS_LEN),
+                    "Не забудь забрать:\n"
+                    "/m → донат → собрать бонус".format(who, day_now, BONUS_LEN),
                 )
             except Exception:
                 pass
