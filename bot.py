@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1052"
+BUILD = "2026-12-08 war1053"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6078,7 +6078,7 @@ def roul_prize_pick():
 roul_lock = threading.Lock()
 roul_busy = set()
 roul_playing = {}
-ROUL_PLAY_GUARD = 8
+ROUL_PLAY_GUARD = 3
 
 
 def roul_is_playing(uid):
@@ -6217,6 +6217,14 @@ def send_roul_top(chat_id, message_id, page=1):
 
 
 def roul_play(chat_id, uid, message_id, text, icon, jackpot):
+    try:
+        _roul_play(chat_id, uid, message_id, text, icon, jackpot)
+    finally:
+        with roul_lock:
+            roul_playing.pop(int(uid), None)
+
+
+def _roul_play(chat_id, uid, message_id, text, icon, jackpot):
     frame = types.InputMediaPhoto(
         io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
         caption="🎡 Крутится…", parse_mode="HTML")
@@ -6275,8 +6283,18 @@ def roul_play(chat_id, uid, message_id, text, icon, jackpot):
                                      message_id=message_id,
                                      reply_markup=roul_after_markup(),
                                      parse_mode="HTML")
+            sent = True
         except Exception:
             pass
+    if not sent:
+        try:
+            bot.send_message(chat_id, caption,
+                             reply_markup=roul_after_markup(),
+                             parse_mode="HTML")
+            sent = True
+        except Exception as err:
+            print("ROUL TEXT FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
     if jackpot:
         try:
             bot.send_message(chat_id,
