@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1059"
+BUILD = "2026-12-08 war1060"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6296,7 +6296,8 @@ def roul_play(chat_id, uid, message_id, text, icon, jackpot):
 def _roul_play(chat_id, uid, message_id, text, icon, jackpot):
     chat_id = int(chat_id)
     uid = int(uid)
-    mid = 0 if chat_is_group(chat_id) else int(message_id or 0)
+    # крутим в том же сообщении, чтобы кнопки прокрутки не оставались висеть
+    mid = int(message_id or 0)
     wheel = base64.b64decode(ROULETTE_PHOTO_B64)
     spin_cap = "\U0001f3a1 \u041a\u0440\u0443\u0442\u0438\u0442\u0441\u044f\u2026"
     shown = False
@@ -6312,17 +6313,12 @@ def _roul_play(chat_id, uid, message_id, text, icon, jackpot):
                     attempt, type(err).__name__, err), flush=True)
                 time.sleep(0.6)
     if not shown:
-        for attempt in range(2):
+        if message_id:
+            # старое сообщение с кнопками убираем, чтобы нельзя было крутить дважды
             try:
-                sent = media_send_photo(chat_id, io.BytesIO(wheel), spin_cap,
-                                        parse_mode="HTML")
-                mid = int(getattr(sent, "message_id", 0) or 0)
-                shown = True
-                break
-            except Exception as err:
-                print("ROUL SPIN SEND FAIL {}: {}: {}".format(
-                    attempt, type(err).__name__, err), flush=True)
-                time.sleep(0.6)
+                bot.delete_message(chat_id, int(message_id))
+            except Exception:
+                pass
     time.sleep(1.4)
     card = case_drop_card("snow", text, icon_key=icon, bottom=
                           "\u0414\u0436\u0435\u043a\u043f\u043e\u0442: {}".format(
