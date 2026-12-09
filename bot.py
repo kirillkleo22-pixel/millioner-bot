@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1054"
+BUILD = "2026-12-08 war1055"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5240,6 +5240,14 @@ CASE_KINDS_SHOW = {"usual": "обычный", "snow": "новогодний"}
 case_bag = {}
 case_lock = threading.RLock()
 case_anim = set()
+case_busy = {}
+CASE_BUSY_GUARD = 20
+
+
+def case_user_busy(uid):
+    started = case_busy.get(int(uid))
+    return bool(started) and (time.time() - started) < CASE_BUSY_GUARD
+
 
 
 def case_count(uid, kind):
@@ -5734,6 +5742,7 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
     finally:
         with case_lock:
             case_anim.discard(key)
+            case_busy.pop(uid, None)
 
 
 CASE_GIVE_ALIASES = {"обыч": "usual", "обычный": "usual", "usual": "usual",
@@ -5912,18 +5921,29 @@ def on_case_callback(call):
         bot.answer_callback_query(call.id, "\u0423 тебя нет такого кейса", show_alert=True)
         return
     with case_lock:
-        if (int(chat_id), kind) in case_anim:
-            busy = True
-        else:
-            busy = False
+        busy = case_user_busy(uid)
+        if not busy:
+            case_busy[int(uid)] = time.time()
     if busy:
-        bot.answer_callback_query(call.id, "Ты уже открываешь кейс", show_alert=True)
+        bot.answer_callback_query(
+            call.id,
+            "Ты уже открываешь кейс — дождись конца",
+            show_alert=True)
         return
     if not case_take(uid, kind):
+        with case_lock:
+            case_busy.pop(int(uid), None)
         bot.answer_callback_query(call.id)
         return
     bot.answer_callback_query(call.id, "Открываем…")
-    reward_text, icon_bytes = case_open(uid, kind)
+    try:
+        reward_text, icon_bytes = case_open(uid, kind)
+    except Exception as err:
+        print("CASE OPEN FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        with case_lock:
+            case_busy.pop(int(uid), None)
+        return
     save_data()
     threading.Thread(
         target=case_play,
