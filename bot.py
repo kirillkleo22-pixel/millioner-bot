@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1053"
+BUILD = "2026-12-08 war1054"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5576,9 +5576,51 @@ def case_open(uid, kind):
     return "${}".format(dotted(value)), None
 
 
+MEDIA_LOCK = threading.RLock()
+
+
+def chat_is_group(chat_id):
+    try:
+        return int(chat_id) < 0
+    except Exception:
+        return False
+
+
+def media_send_photo(chat_id, photo, caption=None, reply_markup=None,
+                     parse_mode=None):
+    with MEDIA_LOCK:
+        return bot.send_photo(chat_id, photo, caption=caption,
+                              reply_markup=reply_markup,
+                              parse_mode=parse_mode)
+
+
+def media_edit_photo(chat_id, message_id, photo, caption=None,
+                     reply_markup=None, parse_mode=None):
+    with MEDIA_LOCK:
+        return bot.edit_message_media(
+            media=types.InputMediaPhoto(photo, caption=caption,
+                                        parse_mode=parse_mode),
+            chat_id=chat_id, message_id=message_id,
+            reply_markup=reply_markup)
+
+
+def media_edit_caption(chat_id, message_id, caption, reply_markup=None,
+                       parse_mode=None):
+    with MEDIA_LOCK:
+        return bot.edit_message_caption(caption=caption, chat_id=chat_id,
+                                        message_id=message_id,
+                                        reply_markup=reply_markup,
+                                        parse_mode=parse_mode)
+
+
 def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
-    """Анимация: 5 кадров по 0.7 с, затем картинка награды."""
-    key = (int(chat_id), kind)
+    """\u0410\u043d\u0438\u043c\u0430\u0446\u0438\u044f: 5 \u043a\u0430\u0434\u0440\u043e\u0432, \u0437\u0430\u0442\u0435\u043c \u043a\u0430\u0440\u0442\u0438\u043d\u043a\u0430 \u043d\u0430\u0433\u0440\u0430\u0434\u044b."""
+    uid = int(uid)
+    chat_id = int(chat_id)
+    if message_id:
+        key = (chat_id, int(message_id), kind)
+    else:
+        key = (chat_id, uid, kind)
     with case_lock:
         if key in case_anim:
             return False
@@ -5591,40 +5633,41 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
         if first_photo is None:
             return False
         first = first_photo.getvalue()
-        caption = "<b>Открываем «{}»…</b>".format(CASE_KINDS_SHOW[kind])
-        mid = int(message_id or 0)
+        caption = "<b>\u041e\u0442\u043a\u0440\u044b\u0432\u0430\u0435\u043c \xab{}\xbb\u2026</b>".format(
+            CASE_KINDS_SHOW[kind])
+        mid = 0 if chat_is_group(chat_id) else int(message_id or 0)
         if mid:
             try:
-                bot.edit_message_media(
-                    media=types.InputMediaPhoto(io.BytesIO(first),
-                                                caption=caption,
-                                                parse_mode="HTML"),
-                    chat_id=chat_id, message_id=mid)
+                media_edit_photo(chat_id, mid, io.BytesIO(first), caption,
+                                 parse_mode="HTML")
             except Exception as err:
                 print("CASE FIRST FRAME FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
                 mid = 0
         if not mid:
-            sent = bot.send_photo(chat_id, io.BytesIO(first),
-                                  caption=caption, parse_mode="HTML")
-            mid = int(getattr(sent, "message_id", 0) or 0)
-            if not mid:
-                return False
+            try:
+                sent = media_send_photo(chat_id, io.BytesIO(first), caption,
+                                        parse_mode="HTML")
+                mid = int(getattr(sent, "message_id", 0) or 0)
+            except Exception as err:
+                print("CASE FIRST SEND FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                mid = 0
         left = case_count(uid, kind)
         card_box = {}
 
         def _make_drop_card():
             try:
-                if "снежин" in reward_text:
+                if "\u0441\u043d\u0435\u0436\u0438\u043d" in reward_text:
                     drop_icon = "snow"
-                elif "облом" in reward_text:
+                elif "\u043e\u0431\u043b\u043e\u043c" in reward_text:
                     drop_icon = "frag"
-                elif "кейс" in reward_text or "VIP" in reward_text:
+                elif "\u043a\u0435\u0439\u0441" in reward_text or "VIP" in reward_text:
                     drop_icon = "gift"
                 else:
                     drop_icon = "money"
                 card_box["card"] = case_drop_card(
-                    kind, reward_text.replace("🎅 ", ""),
+                    kind, reward_text.replace("\U0001f385 ", ""),
                     icon_key=drop_icon, icon_bytes=icon_bytes,
                     left=left)
             except Exception as err:
@@ -5638,12 +5681,11 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
             if index >= len(frames):
                 continue
             time.sleep(0.8)
+            if not mid:
+                continue
             try:
-                bot.edit_message_media(
-                    media=types.InputMediaPhoto(
-                        case_frame_photo(kind, index),
-                        caption=caption, parse_mode="HTML"),
-                    chat_id=chat_id, message_id=mid)
+                media_edit_photo(chat_id, mid, case_frame_photo(kind, index),
+                                 caption, parse_mode="HTML")
             except Exception as err:
                 print("CASE FRAME FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
@@ -5653,16 +5695,18 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
         except Exception:
             pass
         card = card_box.get("card")
-        caption = "{}, тебе выпало\n{}".format(
+        caption = "{}, \u0442\u0435\u0431\u0435 \u0432\u044b\u043f\u0430\u043b\u043e: {}".format(
             name_link_quiet(uid), reward_text)
         if card is not None:
             for attempt in range(2):
                 try:
                     card.seek(0)
-                    bot.edit_message_media(
-                        media=types.InputMediaPhoto(card, caption=caption,
-                                                    parse_mode="HTML"),
-                        chat_id=chat_id, message_id=mid)
+                    if mid:
+                        media_edit_photo(chat_id, mid, card, caption,
+                                         parse_mode="HTML")
+                    else:
+                        media_send_photo(chat_id, card, caption,
+                                         parse_mode="HTML")
                     return True
                 except Exception as err:
                     print("CASE DROP FAIL {}: {}: {}".format(
@@ -5670,18 +5714,22 @@ def case_play(chat_id, uid, kind, reward_text, icon_bytes, message_id=None):
                     time.sleep(0.6)
             try:
                 card.seek(0)
-                bot.send_photo(chat_id, card, caption=caption,
-                               parse_mode="HTML")
+                media_send_photo(chat_id, card, caption, parse_mode="HTML")
                 return True
             except Exception as err:
                 print("CASE DROP SEND FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
+        if mid:
+            try:
+                media_edit_caption(chat_id, mid, caption, parse_mode="HTML")
+                return True
+            except Exception:
+                pass
         try:
-            bot.edit_message_caption(caption="{}".format(caption),
-                                     chat_id=chat_id, message_id=mid,
-                                     parse_mode="HTML")
-        except Exception:
-            pass
+            bot.send_message(chat_id, caption, parse_mode="HTML")
+        except Exception as err:
+            print("CASE TEXT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
         return True
     finally:
         with case_lock:
@@ -6225,84 +6273,95 @@ def roul_play(chat_id, uid, message_id, text, icon, jackpot):
 
 
 def _roul_play(chat_id, uid, message_id, text, icon, jackpot):
-    frame = types.InputMediaPhoto(
-        io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
-        caption="🎡 Крутится…", parse_mode="HTML")
+    chat_id = int(chat_id)
+    uid = int(uid)
+    mid = 0 if chat_is_group(chat_id) else int(message_id or 0)
+    wheel = base64.b64decode(ROULETTE_PHOTO_B64)
+    spin_cap = "\U0001f3a1 \u041a\u0440\u0443\u0442\u0438\u0442\u0441\u044f\u2026"
     shown = False
-    for attempt in range(2):
-        try:
-            bot.edit_message_media(media=frame, chat_id=chat_id,
-                                   message_id=message_id)
-            shown = True
-            break
-        except Exception as err:
-            print("ROUL SPIN FRAME FAIL {}: {}: {}".format(
-                attempt, type(err).__name__, err), flush=True)
-            time.sleep(0.6)
+    if mid:
+        for attempt in range(2):
+            try:
+                media_edit_photo(chat_id, mid, io.BytesIO(wheel), spin_cap,
+                                 parse_mode="HTML")
+                shown = True
+                break
+            except Exception as err:
+                print("ROUL SPIN FRAME FAIL {}: {}: {}".format(
+                    attempt, type(err).__name__, err), flush=True)
+                time.sleep(0.6)
     if not shown:
-        try:
-            bot.edit_message_caption(caption="🎡 Крутится…",
-                                     chat_id=chat_id,
-                                     message_id=message_id,
-                                     parse_mode="HTML")
-        except Exception:
-            pass
+        for attempt in range(2):
+            try:
+                sent = media_send_photo(chat_id, io.BytesIO(wheel), spin_cap,
+                                        parse_mode="HTML")
+                mid = int(getattr(sent, "message_id", 0) or 0)
+                shown = True
+                break
+            except Exception as err:
+                print("ROUL SPIN SEND FAIL {}: {}: {}".format(
+                    attempt, type(err).__name__, err), flush=True)
+                time.sleep(0.6)
     time.sleep(1.4)
     card = case_drop_card("snow", text, icon_key=icon, bottom=
-                          "Джекпот: {}".format(roul_mk(roul_jackpot())))
-    caption = "{}, тебе выпало\n{}".format(name_link_quiet(uid), text)
-    sent = False
+                          "\u0414\u0436\u0435\u043a\u043f\u043e\u0442: {}".format(
+                              roul_mk(roul_jackpot())))
+    caption = "{}, \u0442\u0435\u0431\u0435 \u0432\u044b\u043f\u0430\u043b\u043e: {}".format(
+        name_link_quiet(uid), text)
+    sent_ok = False
     if card is not None:
         for attempt in range(2):
             try:
                 card.seek(0)
-                bot.edit_message_media(
-                    media=types.InputMediaPhoto(
-                        card, caption=caption, parse_mode="HTML"),
-                    chat_id=chat_id, message_id=message_id,
-                    reply_markup=roul_after_markup())
-                sent = True
+                if mid:
+                    media_edit_photo(chat_id, mid, card, caption,
+                                     reply_markup=roul_after_markup(),
+                                     parse_mode="HTML")
+                else:
+                    media_send_photo(chat_id, card, caption,
+                                     reply_markup=roul_after_markup(),
+                                     parse_mode="HTML")
+                sent_ok = True
                 break
             except Exception as err:
                 print("ROUL DROP FAIL {}: {}: {}".format(
                     attempt, type(err).__name__, err), flush=True)
                 time.sleep(0.6)
-        if not sent:
+        if not sent_ok:
             try:
                 card.seek(0)
-                bot.send_photo(chat_id, card, caption=caption,
-                               reply_markup=roul_after_markup(),
-                               parse_mode="HTML")
-                sent = True
+                media_send_photo(chat_id, card, caption,
+                                 reply_markup=roul_after_markup(),
+                                 parse_mode="HTML")
+                sent_ok = True
             except Exception as err:
                 print("ROUL DROP SEND FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
-    if not sent:
+    if not sent_ok and mid:
         try:
-            bot.edit_message_caption(caption=caption, chat_id=chat_id,
-                                     message_id=message_id,
-                                     reply_markup=roul_after_markup(),
-                                     parse_mode="HTML")
-            sent = True
+            media_edit_caption(chat_id, mid, caption,
+                               reply_markup=roul_after_markup(),
+                               parse_mode="HTML")
+            sent_ok = True
         except Exception:
             pass
-    if not sent:
+    if not sent_ok:
         try:
             bot.send_message(chat_id, caption,
                              reply_markup=roul_after_markup(),
                              parse_mode="HTML")
-            sent = True
         except Exception as err:
-            print("ROUL TEXT FAIL: {}: {}".format(type(err).__name__, err),
-                  flush=True)
+            print("ROUL TEXT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
     if jackpot:
         try:
             bot.send_message(chat_id,
-                             "🎉 {} сорвал джекпот — <b>{}</b>!".format(
+                             "\U0001f389 {} \u0441\u043e\u0440\u0432\u0430\u043b \u0434\u0436\u0435\u043a\u043f\u043e\u0442 \u2014 <b>{}</b>!".format(
                                  name_link_quiet(uid), roul_mk(jackpot)),
                              parse_mode="HTML")
         except Exception:
             pass
+
 
 @bot.message_handler(commands=['top'])
 def cmd_top(message):
