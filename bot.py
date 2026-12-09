@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1060"
+BUILD = "2026-12-08 war1061"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6254,17 +6254,16 @@ def roul_top_markup(page=1):
     kb = types.InlineKeyboardMarkup()
     max_p = roul_top_pages()
     page = max(1, min(int(page), max_p))
-    if max_p > 1:
-        left = ("⬅️", "roul:top:page:{}".format(page - 1)) \
-            if page > 1 else ("⬅️", "roul:top:none")
-        right = ("➡️", "roul:top:page:{}".format(page + 1)) \
-            if page < max_p else ("➡️", "roul:top:none")
-        kb.row(
-            types.InlineKeyboardButton(left[0], callback_data=left[1]),
-            types.InlineKeyboardButton(
-                "{}/{}".format(page, max_p),
-                callback_data="roul:top:none"),
-            types.InlineKeyboardButton(right[0], callback_data=right[1]))
+    prev_page = page - 1 if page > 1 else max_p
+    next_page = page + 1 if page < max_p else 1
+    kb.row(
+        types.InlineKeyboardButton(
+            "◀️", callback_data="roul:top:page:{}".format(prev_page)),
+        types.InlineKeyboardButton(
+            "стр. {}/{}".format(page, max_p),
+            callback_data="roul:top:none"),
+        types.InlineKeyboardButton(
+            "▶️", callback_data="roul:top:page:{}".format(next_page)))
     kb.row(types.InlineKeyboardButton(
         "◀️ К колесу", callback_data="roul:menu"))
     return kb
