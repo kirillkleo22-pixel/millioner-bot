@@ -750,7 +750,7 @@ ROULETTE_PRIZES = [
 ROULETTE_TOP_PAGE = 10
 ROULETTE_TOP_MAX = 50
 
-CASE_SNOW_PRICE = 25
+CASE_SNOW_PRICE = 100
 SNOW_PER_DAMAGE = 1000
 
 boss_state = {"hp": BOSS_HP_MAX, "max": BOSS_HP_MAX,
@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1051"
+BUILD = "2026-12-08 war1052"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31195,7 +31195,7 @@ def on_snow_park_button(message):
         bot.send_message(chat_id, error, reply_markup=snow_park_keyboard())
 
 
-SNOW_CRAFT_PRICE = 100
+SNOW_CRAFT_PRICE = CASE_SNOW_PRICE
 SNOW_BTN_CRAFT = "🎁 Крафт"
 
 snow_gifts = {}
@@ -31216,15 +31216,17 @@ def snow_craft_text(uid, note=None):
     if note:
         lines.append(note)
         lines.append("")
-    lines.append("Крафт стоит: ❄️ <b>{}</b>.".format(SNOW_CRAFT_PRICE))
+    lines.append("🎁 НГ-кейс за ❄️ <b>{}</b>.".format(SNOW_CRAFT_PRICE))
     lines.append("У тебя: ❄️ <b>{}</b>".format(snow_total(uid)))
-    lines.append("Подарков в сумке: <b>{}</b>".format(snow_gift_total(uid)))
+    lines.append("")
+    lines.append("Кейс появится в инвентаре.")
     return "\n".join(lines)
 
 
-def snow_craft_keyboard():
+def snow_craft_keyboard(uid=None):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    keyboard.row(types.KeyboardButton(SNOW_BTN_CRAFT_DO))
+    if uid is None or snow_total(int(uid)) >= SNOW_CRAFT_PRICE:
+        keyboard.row(types.KeyboardButton(SNOW_BTN_CRAFT_DO))
     keyboard.row(types.KeyboardButton(SNOW_BTN_FOREST))
     return keyboard
 
@@ -31232,7 +31234,7 @@ def snow_craft_keyboard():
 def snow_craft_screen(chat_id, uid, message_id=None, note=None):
     snow_top_view.discard(int(uid))
     text = snow_craft_text(uid, note)
-    markup = snow_craft_keyboard()
+    markup = snow_craft_keyboard(uid)
     target = int(message_id or snow_craft_msg.get(int(uid)) or 0)
     if target:
         try:
@@ -31252,14 +31254,14 @@ def snow_craft_make(uid):
     if snow_total(uid) < SNOW_CRAFT_PRICE:
         return "❌ Не хватает снежинок"
     snowflakes[uid] = snow_total(uid) - SNOW_CRAFT_PRICE
-    snow_gifts[uid] = snow_gift_total(uid) + 1
+    case_add(uid, "snow", 1)
     save_data()
     return None
 
 
 def snow_craft_run(chat_id, uid):
     error = snow_craft_make(uid)
-    note = error or "✅ Готово! Подарок в сумке."
+    note = error or "✅ Готово! НГ-кейс в инвентаре."
     snow_craft_screen(chat_id, uid, note=note)
 
 
