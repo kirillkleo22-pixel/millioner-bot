@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1063"
+BUILD = "2026-12-10 war1064"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19194,6 +19194,8 @@ def send_bonus_reminders():
             bonus_sent_mark(uid, "midnight", today)
             midnight_sent[uid] = today
             changed = True
+            print("BONUS REMINDER {}: {}".format(
+                uid, now.strftime("%H:%M:%S")), flush=True)
             try:
                 bot.send_message(
                     uid,
