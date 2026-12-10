@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-10 war1069"
+BUILD = "2026-12-10 war1070"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3837,8 +3837,93 @@ def bonus_banner_photo(claimed=False):
         return io.BytesIO(raw)
 
 
+def bonus_days_photo(done=0):
+    """Сетка дней 1–5 с галочками — показываем после сбора."""
+    if not GANG_PIL or Image is None:
+        return io.BytesIO(base64.b64decode(NY_BONUS_IMAGE_B64))
+    try:
+        done = int(done or 0)
+    except Exception:
+        done = 0
+    done = max(0, min(BONUS_LEN, done))
+    if done in _BONUS_CARD_CACHE:
+        return io.BytesIO(_BONUS_CARD_CACHE[done])
+    try:
+        img = _bonus_card_bg()
+        dr = ImageDraw.Draw(img)
+        f_title = _bonus_font(33)
+        f_sub = _bonus_font(16)
+        f_day = _bonus_font(15)
+        f_val = _bonus_font(24)
+        f_note = _bonus_font(14)
+
+        def center(cx, cy, text, font, fill):
+            b = dr.textbbox((0, 0), text, font=font)
+            dr.text((cx - (b[2] - b[0]) / 2.0 - b[0],
+                     cy - (b[3] - b[1]) / 2.0 - b[1]),
+                    text, font=font, fill=fill)
+
+        center(500, 30, "НОВОГОДНИЙ БОНУС", f_title, (255, 226, 150))
+        center(500, 66, "5 дней подряд · заходи каждый день", f_sub,
+               (215, 228, 250))
+
+        cards = [
+            ("ДЕНЬ 1", "$1 млрд", "деньги", False),
+            ("ДЕНЬ 2", "$2 млрд", "деньги", False),
+            ("ДЕНЬ 3", "$4 млрд", "деньги", False),
+            ("ДЕНЬ 4", "$7 млрд", "деньги", False),
+            ("ДЕНЬ 5", "КЕЙС", "обычный", True),
+        ]
+        cw, ch, gap = 172, 204, 13
+        total = len(cards) * cw + (len(cards) - 1) * gap
+        x0 = (1000 - total) // 2
+        top = 100
+        for idx, (day, val, note, hot) in enumerate(cards):
+            x = x0 + idx * (cw + gap)
+            box = [x, top, x + cw, top + ch]
+            layer = Image.new("RGBA", (1000, 461), (0, 0, 0, 0))
+            ld = ImageDraw.Draw(layer)
+            if hot:
+                ld.rounded_rectangle(box, radius=16, fill=(124, 20, 20, 232),
+                                     outline=(255, 214, 130, 255), width=3)
+            else:
+                ld.rounded_rectangle(box, radius=16, fill=(9, 16, 36, 215),
+                                     outline=(120, 160, 220, 150), width=2)
+            if idx < done:
+                ld.rounded_rectangle(box, radius=16, fill=(6, 10, 24, 150))
+            img.alpha_composite(layer)
+            cx = x + cw / 2.0
+            center(cx, top + 30, day, f_day,
+                   (255, 214, 130) if hot else (160, 196, 240))
+            center(cx, top + 84, val, f_val,
+                   (255, 236, 190) if hot else (250, 244, 226))
+            center(cx, top + 156, note, f_note, (214, 228, 248))
+            if idx < done:
+                bx, by = x + cw - 26, top + 22
+                dr.ellipse([bx - 13, by - 13, bx + 13, by + 13],
+                           fill=(38, 160, 74))
+                dr.line([(bx - 6, by), (bx - 2, by + 5), (bx + 6, by - 5)],
+                        fill=(255, 255, 255), width=3)
+
+        center(500, 334, "заходи каждый день и забирай", f_sub, (236, 244, 255))
+        center(500, 360, "пропустишь день — серия начнётся с 1-го", f_note,
+               (176, 196, 226))
+
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=90)
+        data = buf.getvalue()
+        _BONUS_CARD_CACHE[done] = data
+        return io.BytesIO(data)
+    except Exception as err:
+        print("BONUS CARD FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        return io.BytesIO(base64.b64decode(NY_BONUS_IMAGE_B64))
+
+
 def bonus_card_photo(done=0, claimed=False):
-    return bonus_banner_photo(claimed)
+    if claimed:
+        return bonus_days_photo(done)
+    return bonus_banner_photo(False)
 
 
 def donate_bonus_photo():
