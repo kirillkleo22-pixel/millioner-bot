@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-10 war1073"
+BUILD = "2026-12-11 war1074"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5351,6 +5351,29 @@ CASE_KINDS_SHOW = {"usual": "обычный", "snow": "новогодний"}
 case_bag = {}
 case_lock = threading.RLock()
 case_anim = set()
+SCREEN_OWNER = {}
+
+
+def screen_owner_set(chat_id, message_id, uid):
+    try:
+        key = (int(chat_id), int(message_id or 0))
+    except Exception:
+        return
+    if not key[1]:
+        return
+    if len(SCREEN_OWNER) > 4000:
+        SCREEN_OWNER.clear()
+    SCREEN_OWNER[key] = int(uid)
+
+
+def screen_owner_foreign(chat_id, message_id, uid):
+    try:
+        key = (int(chat_id), int(message_id or 0))
+    except Exception:
+        return False
+    owner = SCREEN_OWNER.get(key)
+    return owner is not None and int(owner) != int(uid)
+
 case_busy = {}
 CASE_BUSY_GUARD = 20
 
@@ -5901,8 +5924,10 @@ def cmd_case(message):
     if case_total(uid) <= 0:
         bot.send_message(chat_id, "\u274c у тебя нету кейсов.")
         return
-    bot.send_message(chat_id, case_menu_text(uid),
-                     reply_markup=case_menu_markup(uid), parse_mode="HTML")
+    sent = bot.send_message(chat_id, case_menu_text(uid),
+                           reply_markup=case_menu_markup(uid),
+                           parse_mode="HTML")
+    screen_owner_set(chat_id, getattr(sent, "message_id", 0), uid)
 
 
 CASE_WORDS = ("кейс", "кейсы", "case", "cases")
@@ -5999,8 +6024,10 @@ def on_inv_cb(call):
         bot.answer_callback_query(call.id, "🎁 Собрал обычный кейс")
     elif action == "cases":
         bot.answer_callback_query(call.id)
-        bot.send_message(chat_id, case_menu_text(uid),
-                         reply_markup=case_menu_markup(uid), parse_mode="HTML")
+        sent = bot.send_message(chat_id, case_menu_text(uid),
+                               reply_markup=case_menu_markup(uid),
+                               parse_mode="HTML")
+        screen_owner_set(chat_id, getattr(sent, "message_id", 0), uid)
         return
     elif action == "sell":
         bot.answer_callback_query(call.id)
@@ -6026,6 +6053,10 @@ def on_case_callback(call):
     kind = parts[2] if len(parts) > 2 else ""
     uid = call.from_user.id
     chat_id = call.message.chat.id
+    if action == "o" and screen_owner_foreign(
+            chat_id, getattr(call.message, "message_id", 0), uid):
+        bot.answer_callback_query(call.id, "Это не твои кнопки", show_alert=True)
+        return
     if action != "o" or kind not in CASE_KINDS:
         bot.answer_callback_query(call.id)
         return
@@ -6109,6 +6140,10 @@ def on_roul_callback(call):
     message_id = getattr(call.message, "message_id", 0)
     parts = (call.data or "").split(":")
     action = parts[1] if len(parts) > 1 else ""
+    if action in ("spin", "menu") and screen_owner_foreign(
+            chat_id, message_id, uid):
+        bot.answer_callback_query(call.id, "Это не твои кнопки", show_alert=True)
+        return
     if uid not in names:
         bot.answer_callback_query(call.id, "Сначала напиши имя в личку боту")
         return
@@ -6228,20 +6263,24 @@ def send_roul_screen(chat_id, uid, message_id=None):
                     caption=text, parse_mode="HTML"),
                 chat_id=chat_id, message_id=message_id,
                 reply_markup=markup)
+            screen_owner_set(chat_id, message_id, uid)
             return
         except Exception as err:
             print("ROUL SCREEN EDIT FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
     try:
-        bot.send_photo(chat_id,
-                       io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
-                       caption=text, reply_markup=markup,
-                       parse_mode="HTML")
+        sent = bot.send_photo(
+            chat_id,
+            io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
+            caption=text, reply_markup=markup,
+            parse_mode="HTML")
+        screen_owner_set(chat_id, getattr(sent, "message_id", 0), uid)
     except Exception as err:
         print("ROUL SCREEN FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
-        bot.send_message(chat_id, text, reply_markup=markup,
-                         parse_mode="HTML")
+        sent = bot.send_message(chat_id, text, reply_markup=markup,
+                                parse_mode="HTML")
+        screen_owner_set(chat_id, getattr(sent, "message_id", 0), uid)
 
 
 def roul_prize_pick():
@@ -6288,7 +6327,9 @@ def roul_spin(uid, paid=False):
                 return None, "Нужно {} ❄️, а у тебя {}.".format(
                     ROULETTE_PAY_COST, snow_get(uid)), 0
             snowflakes[uid] = snow_get(uid) - ROULETTE_PAY_COST
-        roulette.setdefault("last", {})[uid] = int(time.time())
+        if left <= 0:
+            # бесплатное вращение — только оно запускает отсчёт 2 часа
+            roulette.setdefault("last", {})[uid] = int(time.time())
         roul_busy.add(uid)
     try:
         title, _w, kind, value = roul_prize_pick()
