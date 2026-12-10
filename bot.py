@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-10 war1064"
+BUILD = "2026-12-10 war1065"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19183,11 +19183,39 @@ def send_bonus_reminders():
     yesterday = (now.date() - timedelta(days=1)).isoformat()
     changed = False
 
+    if now.hour == 12:
+        for uid in list(names):
+            if bonus_sent_day(uid, "noon") == today or not bonus_enabled(uid):
+                continue
+            if last_bonus.get(uid) != yesterday:
+                # пропустил прошлый бонус — серия сброшена, не пишем
+                continue
+            if not bonus_ready(uid, now):
+                continue
+            bonus_sent_mark(uid, "noon", today)
+            noon_sent[uid] = today
+            changed = True
+            day_now = bonus_next_day(uid, now.date())
+            who = names.get(uid, "Игрок")
+            try:
+                bot.send_message(
+                    uid,
+                    "🔔 {}, бонус снова доступен!\n"
+                    "\n"
+                    "🔥 Серия: день {} из {}\n"
+                    "\n"
+                    "Не забудь забрать:\n"
+                    "/m → донат → собрать бонус".format(who, day_now, BONUS_LEN),
+                )
+            except Exception:
+                pass
+
+
     if now.hour < 2:
         for uid in list(names):
             if bonus_sent_day(uid, "midnight") == today or not bonus_enabled(uid):
                 continue
-            if last_bonus.get(uid) == today:
+            if last_bonus.get(uid) in (today, yesterday):
                 continue
             if now < bonus_midnight_moment(uid, now):
                 continue
