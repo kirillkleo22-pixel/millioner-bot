@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-08 war1062"
+BUILD = "2026-12-08 war1063"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3517,6 +3517,13 @@ def bonus_claimed_caption(uid, now):
             "⏳ Новый через {}.").format(name_link_quiet(uid), tl)
 
 
+def bonus_wait_caption(uid, now):
+    """Бонус ещё не открылся — не путать с «уже получил»."""
+    tl = bonus_time_left(now)
+    return ("⏰ {}, бонус за сегодня ещё закрыт.\n\n"
+            "Откроется через {}.").format(name_link_quiet(uid), tl)
+
+
 def apply_bonus(uid, now=None):
     """\u041d\u0430\u0447\u0438\u0441\u043b\u044f\u0435\u0442 \u0431\u043e\u043d\u0443\u0441. \u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 (\u043f\u043e\u043b\u0443\u0447\u0438\u043b_\u043b\u0438, \u0442\u0435\u043a\u0441\u0442, \u0434\u0435\u043d\u044c_\u0434\u043b\u044f_\u0444\u043e\u0442\u043e)."""
     now = now or datetime.now(MSK)
@@ -3529,7 +3536,7 @@ def apply_bonus(uid, now=None):
 
     if now.hour < BONUS_HOUR:
         day = bonus_next_day(uid, today)
-        text = bonus_claimed_caption(uid, now)
+        text = bonus_wait_caption(uid, now)
         return False, text, day - 1
 
     day = bonus_next_day(uid, today)
@@ -4224,7 +4231,11 @@ def donate_screen(message):
     else:
         done = bonus_day.get(uid, 0) or 1
         photo = bonus_photo(done)
-        caption = bonus_claimed_caption(uid, now)
+        if (now.hour < BONUS_HOUR
+                and last_bonus.get(uid) != now.date().isoformat()):
+            caption = bonus_wait_caption(uid, now)
+        else:
+            caption = bonus_claimed_caption(uid, now)
         markup = None
 
     sent_bonus = None
@@ -19171,30 +19182,6 @@ def send_bonus_reminders():
     today = now.date().isoformat()
     yesterday = (now.date() - timedelta(days=1)).isoformat()
     changed = False
-
-    if now.hour == 12:
-        for uid in list(names):
-            if bonus_sent_day(uid, "noon") == today or not bonus_enabled(uid):
-                continue
-            if not bonus_ready(uid, now):
-                continue
-            bonus_sent_mark(uid, "noon", today)
-            noon_sent[uid] = today
-            changed = True
-            day_now = bonus_next_day(uid, now.date())
-            who = names.get(uid, "Игрок")
-            try:
-                bot.send_message(
-                    uid,
-                    "🔔 {}, бонус снова доступен!\n"
-                    "\n"
-                    "🔥 Серия: день {} из {}\n"
-                    "\n"
-                    "Не забудь забрать:\n"
-                    "/m → донат → собрать бонус".format(who, day_now, BONUS_LEN),
-                )
-            except Exception:
-                pass
 
     if now.hour < 2:
         for uid in list(names):
