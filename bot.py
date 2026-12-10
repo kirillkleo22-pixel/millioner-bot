@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-11 war1074"
+BUILD = "2026-12-11 war1075"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6140,7 +6140,7 @@ def on_roul_callback(call):
     message_id = getattr(call.message, "message_id", 0)
     parts = (call.data or "").split(":")
     action = parts[1] if len(parts) > 1 else ""
-    if action in ("spin", "menu") and screen_owner_foreign(
+    if action in ("spin", "menu", "top") and screen_owner_foreign(
             chat_id, message_id, uid):
         bot.answer_callback_query(call.id, "Это не твои кнопки", show_alert=True)
         return
