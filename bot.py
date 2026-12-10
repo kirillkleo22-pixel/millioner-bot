@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-10 war1066"
+BUILD = "2026-12-10 war1067"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4430,8 +4430,19 @@ def on_donate_action(call):
         return
 
     if call.data == "don:bonus":
-        ok, caption, _ = apply_bonus(uid)
+        ok, caption, day = apply_bonus(uid)
         bot.answer_callback_query(call.id, "\u0411\u043e\u043d\u0443\u0441 \u043f\u043e\u043b\u0443\u0447\u0435\u043d" if ok else "\u0411\u043e\u043d\u0443\u0441 \u0443\u0436\u0435 \u0441\u043e\u0431\u0440\u0430\u043d")
+        # \u043c\u0435\u043d\u044f\u0435\u043c \u0438 \u043a\u0430\u0440\u0442\u0438\u043d\u043a\u0443 (\u0433\u0430\u043b\u043e\u0447\u043a\u0438 \u043d\u0430 \u0437\u0430\u0431\u0440\u0430\u043d\u043d\u044b\u0445 \u0434\u043d\u044f\u0445), \u0438 \u0442\u0435\u043a\u0441\u0442
+        try:
+            bot.edit_message_media(
+                types.InputMediaPhoto(
+                    bonus_card_photo(int(day or 0)),
+                    caption=caption, parse_mode="HTML"),
+                chat_id, message_id, reply_markup=None)
+            return
+        except Exception as err:
+            print("DONATE BONUS MEDIA FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
         try:
             bot.edit_message_caption(caption, chat_id, message_id,
                                      parse_mode="HTML", reply_markup=None)
