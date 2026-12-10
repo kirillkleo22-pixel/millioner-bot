@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-10 war1065"
+BUILD = "2026-12-10 war1066"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19177,6 +19177,20 @@ def bonus_midnight_moment(uid, now):
     return start + timedelta(seconds=offset)
 
 
+def bonus_reminder_send(uid, caption):
+    """Напоминание картинкой, текстом — если фото не ушло."""
+    try:
+        bot.send_photo(uid, menu_photo(), caption=caption)
+        return
+    except Exception as err:
+        print("BONUS REMINDER PHOTO FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    try:
+        bot.send_message(uid, caption)
+    except Exception:
+        pass
+
+
 def send_bonus_reminders():
     now = datetime.now(MSK)
     today = now.date().isoformat()
@@ -19197,18 +19211,14 @@ def send_bonus_reminders():
             changed = True
             day_now = bonus_next_day(uid, now.date())
             who = names.get(uid, "Игрок")
-            try:
-                bot.send_message(
-                    uid,
-                    "🔔 {}, бонус снова доступен!\n"
-                    "\n"
-                    "🔥 Серия: день {} из {}\n"
-                    "\n"
-                    "Не забудь забрать:\n"
-                    "/m → донат → собрать бонус".format(who, day_now, BONUS_LEN),
-                )
-            except Exception:
-                pass
+            bonus_reminder_send(
+                uid,
+                "🔔 {}, бонус снова доступен!\n"
+                "\n"
+                "🔥 Серия: день {} из {}\n"
+                "\n"
+                "Не забудь забрать:\n"
+                "/m → донат → собрать бонус".format(who, day_now, BONUS_LEN))
 
 
     if now.hour < 2:
@@ -19224,16 +19234,12 @@ def send_bonus_reminders():
             changed = True
             print("BONUS REMINDER {}: {}".format(
                 uid, now.strftime("%H:%M:%S")), flush=True)
-            try:
-                bot.send_message(
-                    uid,
-                    "сегодняшний ежедневный бонус ещё не получен.\n"
-                    "\n"
-                    "🎁 бонус в главном меню.\n"
-                    "/m → донат → собрать бонус.",
-                )
-            except Exception:
-                pass
+            bonus_reminder_send(
+                uid,
+                "сегодняшний ежедневный бонус ещё не получен.\n"
+                "\n"
+                "🎁 бонус в главном меню.\n"
+                "/m → донат → собрать бонус.")
 
     if changed:
         try:
