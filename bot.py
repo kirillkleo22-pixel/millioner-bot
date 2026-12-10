@@ -2251,7 +2251,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-10 war1072"
+BUILD = "2026-12-10 war1073"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3570,6 +3570,39 @@ def apply_bonus(uid, now=None):
     return True, caption, day
 
 
+def send_bonus_screen(message, now=None):
+    """Показывает карточку бонуса, а не забирает его молча."""
+    uid = message.from_user.id
+    chat_id = message.chat.id
+    now = now or datetime.now(MSK)
+    today = now.date().isoformat()
+    claimed = last_bonus.get(uid) == today
+    if claimed:
+        caption = bonus_claimed_caption(uid, now)
+        photo = bonus_card_photo(bonus_day.get(uid, 0) or 1, claimed=True)
+        markup = None
+    elif not bonus_ready(uid, now):
+        caption = bonus_wait_caption(uid, now)
+        photo = bonus_card_photo(0)
+        markup = None
+    else:
+        caption = ("🎁 {}, бонус ждет тебя.\n\n"
+                   "Жми «Собрать бонус»").format(name_soft_link(uid))
+        photo = bonus_card_photo(0)
+        markup = donate_bonus_markup()
+    try:
+        bot.send_photo(chat_id, photo, caption=caption,
+                       parse_mode="HTML", reply_markup=markup)
+    except Exception as err:
+        print("BONUS SCREEN FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        try:
+            bot.send_message(chat_id, caption, parse_mode="HTML",
+                             reply_markup=markup)
+        except Exception:
+            pass
+
+
 def grant_bonus(message, now=None):
     uid = message.from_user.id
     now = now or datetime.now(MSK)
@@ -3582,8 +3615,7 @@ def grant_bonus(message, now=None):
         reply_no_kb(message, go_to_dm())
         return
 
-    ok, caption, day = apply_bonus(uid, now)
-    send_bonus_photo(message, caption, day, claimed=ok)
+    send_bonus_screen(message, now)
 
 
 DAILY_DM = 50
