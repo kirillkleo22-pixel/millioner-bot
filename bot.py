@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1091"
+BUILD = "2026-12-13 war1092"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3677,10 +3677,6 @@ def send_bonus_screen(message, now=None):
         caption = bonus_claimed_caption(uid, now)
         photo = bonus_card_photo(bonus_day.get(uid, 0) or 1, claimed=True)
         markup = None
-    elif not bonus_ready(uid, now):
-        caption = bonus_wait_caption(uid, now)
-        photo = bonus_card_photo(0)
-        markup = None
     else:
         caption = ("🎁 {}, бонус ждет тебя.\n\n"
                    "Жми «Собрать бонус»").format(name_soft_link(uid))
@@ -4414,11 +4410,7 @@ def donate_screen(message):
         photo = bonus_photo(
             done, claimed=(last_bonus.get(uid)
                            == bonus_window_date(now).isoformat()))
-        if (now.hour < BONUS_HOUR
-                and last_bonus.get(uid) != now.date().isoformat()):
-            caption = bonus_wait_caption(uid, now)
-        else:
-            caption = bonus_claimed_caption(uid, now)
+        caption = bonus_claimed_caption(uid, now)
         markup = None
 
     sent_bonus = None
