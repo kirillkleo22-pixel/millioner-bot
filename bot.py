@@ -2271,7 +2271,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1077"
+BUILD = "2026-12-13 war1078"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6786,7 +6786,7 @@ def on_chat_rules_word(message):
             "может задать их "
             "через /settings.")
         return
-    bot.reply_to(message, "Правила чата:" + chr(10) + chr(10) + rules)
+    bot.reply_to(message, "📜 Правила чата:" + chr(10) + chr(10) + rules)
 
 
 @bot.message_handler(commands=['top'])
