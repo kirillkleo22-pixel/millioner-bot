@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1092"
+BUILD = "2026-12-14 war1093"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3096,11 +3096,9 @@ def settings_back_keyboard():
 def settings_root_markup():
     keyboard = types.InlineKeyboardMarkup()
     keyboard.row(types.InlineKeyboardButton(
-        "👋 Приветствие", callback_data="st:greet"))
-    keyboard.row(types.InlineKeyboardButton(
         "\u2699\ufe0f \u041e\u0441\u043d\u043e\u0432\u043d\u044b\u0435", callback_data="st:main"))
     keyboard.row(types.InlineKeyboardButton(
-        "🔔 Уведомления", callback_data="st:notify"))
+        "\U0001f514 \u0423\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u044f", callback_data="st:notify"))
     return keyboard
 
 
