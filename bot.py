@@ -832,6 +832,18 @@ def load_data():
         MAINTENANCE["on"] = bool(data.get("maintenance"))
     except Exception:
         pass
+    try:
+        CHAT_SETTINGS.clear()
+        for cid, item in (data.get("chat_settings") or {}).items():
+            if not isinstance(item, dict):
+                continue
+            CHAT_SETTINGS[int(cid)] = {
+                "owner": int(item.get("owner", 0) or 0),
+                "rules": str(item.get("rules") or ""),
+                "casino": bool(item.get("casino", True))}
+    except Exception as err:
+        print("CHAT SETTINGS LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
     for uid, name in data.get("names", {}).items():
         names[int(uid)] = name
     since_store = globals().setdefault("player_since", {})
@@ -1881,6 +1893,14 @@ def _save_data_write():
                                   "updated": int(b["duel"].get("updated", 0))}}
                         for tid, b in gang_battles.items()},
         }
+        try:
+            payload["chat_settings"] = {
+                str(cid): {"owner": int(item.get("owner", 0) or 0),
+                           "rules": str(item.get("rules") or ""),
+                           "casino": bool(item.get("casino", True))}
+                for cid, item in list(CHAT_SETTINGS.items())}
+        except Exception:
+            pass
         tmp = DATA_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False)
@@ -2251,7 +2271,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-11 war1075"
+BUILD = "2026-12-13 war1076"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5352,6 +5372,55 @@ case_bag = {}
 case_lock = threading.RLock()
 case_anim = set()
 SCREEN_OWNER = {}
+CHAT_SETTINGS = {}
+RULES_WAIT = {}
+
+
+def chat_cfg(chat_id):
+    try:
+        cid = int(chat_id)
+    except Exception:
+        return {}
+    item = CHAT_SETTINGS.get(cid)
+    if not isinstance(item, dict):
+        item = {"owner": 0, "rules": "", "casino": True}
+        CHAT_SETTINGS[cid] = item
+    item.setdefault("owner", 0)
+    item.setdefault("rules", "")
+    item.setdefault("casino", True)
+    return item
+
+
+def chat_rules_text(chat_id):
+    return str(chat_cfg(chat_id).get("rules") or "").strip()
+
+
+def chat_casino_on(chat_id):
+    return bool(chat_cfg(chat_id).get("casino", True))
+
+
+def chat_casino_blocked(chat_id):
+    try:
+        return int(chat_id) < 0 and not chat_casino_on(chat_id)
+    except Exception:
+        return False
+
+
+def chat_owner_id(chat_id):
+    cfg = chat_cfg(chat_id)
+    if cfg.get("owner"):
+        return int(cfg["owner"])
+    try:
+        for member in bot.get_chat_administrators(int(chat_id)):
+            if getattr(member, "status", "") == "creator":
+                owner = int(member.user.id)
+                cfg["owner"] = owner
+                save_data()
+                return owner
+    except Exception as err:
+        print("CHAT OWNER FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    return 0
 
 
 def screen_owner_set(chat_id, message_id, uid):
@@ -6529,6 +6598,198 @@ def _roul_play(chat_id, uid, message_id, text, icon, jackpot):
                              parse_mode="HTML")
         except Exception:
             pass
+
+
+CHAT_SETTINGS_WORDS = ("/settings", "/setings", "/setting", "/seting")
+
+
+def chat_settings_text(chat_id):
+    rules = "✅" if chat_rules_text(chat_id) else "❌"
+    casino = "✅" if chat_casino_on(chat_id) else "🚫"
+    return ("⚙️ <b>Настройки чата</b>\n"
+            "\n"
+            "📜 Правила — {}\n"
+            "🎰 Казино — {}\n"
+            "\n"
+            "Доступно только владельцу чата.").format(
+                rules, casino)
+
+
+def chat_settings_markup(chat_id):
+    rules = "✅" if chat_rules_text(chat_id) else "❌"
+    casino = "✅" if chat_casino_on(chat_id) else "🚫"
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "📜 Правила {}".format(rules),
+        callback_data="chset:rules"),
+        types.InlineKeyboardButton(
+            "🎰 Казино {}".format(casino),
+            callback_data="chset:casino"))
+    kb.row(types.InlineKeyboardButton(
+        "✖️ Закрыть",
+        callback_data="chset:close"))
+    return kb
+
+
+def chat_rules_markup():
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "✏️ Поменять",
+        callback_data="chset:edit"),
+        types.InlineKeyboardButton(
+            "⬅️ Выйти",
+            callback_data="chset:back"))
+    return kb
+
+
+def chat_rules_screen_text(chat_id):
+    rules = chat_rules_text(chat_id)
+    if rules:
+        return "📜 Правила чата:\n\n{}".format(rules)
+    return ("📜 Правила чата:\n\n"
+            "правила пока не заданы.")
+
+
+@bot.message_handler(func=lambda m: in_group(m)
+                     and (m.text or "").strip().lower().split("@")[0]
+                     in CHAT_SETTINGS_WORDS)
+def cmd_chat_settings(message):
+    chat_id = message.chat.id
+    uid = message.from_user.id
+    owner = chat_owner_id(chat_id)
+    if not owner:
+        bot.reply_to(
+            message,
+            "Не могу определить "
+            "владельца чата — "
+            "добавь меня администратором.")
+        return
+    if int(uid) != int(owner):
+        bot.reply_to(message,
+                     "Настройки чата "
+                     "доступны только "
+                     "владельцу.")
+        return
+    sent = bot.send_message(chat_id, chat_settings_text(chat_id),
+                            reply_markup=chat_settings_markup(chat_id),
+                            parse_mode="HTML")
+    screen_owner_set(chat_id, getattr(sent, "message_id", 0), uid)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("chset:"))
+def on_chat_settings_cb(call):
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+    uid = call.from_user.id
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    owner = chat_owner_id(chat_id)
+    if not owner:
+        bot.answer_callback_query(call.id, "Нет доступа",
+                                  show_alert=True)
+        return
+    if int(uid) != int(owner):
+        bot.answer_callback_query(call.id,
+                                  "Это не твои кнопки",
+                                  show_alert=True)
+        return
+    if action == "close":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
+        return
+    if action == "casino":
+        cfg = chat_cfg(chat_id)
+        cfg["casino"] = not bool(cfg.get("casino", True))
+        save_data()
+        bot.answer_callback_query(
+            call.id,
+            "Казино включено"
+            if cfg["casino"] else
+            "Казино выключено")
+        try:
+            bot.edit_message_text(chat_settings_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_settings_markup(chat_id),
+                                  parse_mode="HTML")
+        except Exception:
+            pass
+        return
+    if action == "rules":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(chat_rules_screen_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_rules_markup())
+        except Exception:
+            pass
+        return
+    if action == "back":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(chat_settings_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_settings_markup(chat_id),
+                                  parse_mode="HTML")
+        except Exception:
+            pass
+        return
+    if action == "edit":
+        bot.answer_callback_query(
+            call.id,
+            "Напиши правила "
+            "в личку боту")
+        title = getattr(call.message.chat, "title", "") or "этот чат"
+        RULES_WAIT[int(uid)] = int(chat_id)
+        try:
+            bot.send_message(
+                uid,
+                "Напиши новые "
+                "правила для чата "
+                "«{}» одним сообщением.".format(title))
+        except Exception as err:
+            print("CHAT RULES DM FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        return
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and m.from_user.id in RULES_WAIT
+                     and not (m.text or "").startswith("/"))
+def on_chat_rules_input(message):
+    uid = message.from_user.id
+    chat_id = RULES_WAIT.pop(uid, None)
+    if not chat_id:
+        return
+    text = (message.text or "").strip()
+    if not text:
+        bot.send_message(uid,
+                         "Пустые правила "
+                         "не сохранил.")
+        return
+    chat_cfg(chat_id)["rules"] = text[:1500]
+    save_data()
+    bot.send_message(uid,
+                     "✅ Правила чата "
+                     "обновлены.")
+
+
+@bot.message_handler(func=lambda m: in_group(m)
+                     and (m.text or "").strip().lower().split("@")[0] == "правила")
+def on_chat_rules_word(message):
+    chat_id = message.chat.id
+    rules = chat_rules_text(chat_id)
+    if not rules:
+        bot.reply_to(
+            message,
+            "Правила чата ещё "
+            "не заданы. Владелец "
+            "может задать их "
+            "через /settings.")
+        return
+    bot.reply_to(message, "Правила чата:" + chr(10) + chr(10) + rules)
 
 
 @bot.message_handler(commands=['top'])
@@ -8029,6 +8290,9 @@ def mn_timeout(chat_id, uid):
 
 @bot.message_handler(func=lambda m: is_mines_command(m.text))
 def on_mines_bet(message):
+    if chat_casino_blocked(message.chat.id):
+        bot.reply_to(message, "Владелец чата выключил казино.")
+        return
     error = bet_text_error(message.text)
     if error:
         bot.reply_to(message, error)
@@ -17971,6 +18235,9 @@ def on_gamble_typo(message):
 
 @bot.message_handler(func=lambda m: is_roulette_command(m.text))
 def on_roulette_bet(message):
+    if chat_casino_blocked(message.chat.id):
+        bot.reply_to(message, "Владелец чата выключил казино.")
+        return
     error = bet_text_error(message.text
             ,
             set(ROULETTE_RED_WORDS) | set(ROULETTE_BLACK_WORDS) |
@@ -18166,6 +18433,9 @@ def duel_offer_text(uid, bet):
 
 @bot.message_handler(func=lambda m: is_dice_command(m.text))
 def on_dice_offer(message):
+    if chat_casino_blocked(message.chat.id):
+        bot.reply_to(message, "Владелец чата выключил казино.")
+        return
     error = bet_text_error(message.text)
     if error:
         bot.reply_to(message, error)
@@ -18438,6 +18708,9 @@ def cube_rules_text(mode, number):
 
 @bot.message_handler(func=lambda m: is_cube_command(m.text))
 def on_cube_bet(message):
+    if chat_casino_blocked(message.chat.id):
+        bot.reply_to(message, "Владелец чата выключил казино.")
+        return
     if is_forwarded(message):
         return
 
