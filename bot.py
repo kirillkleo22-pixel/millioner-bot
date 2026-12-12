@@ -630,7 +630,7 @@ def weekend_active(now=None):
 
 
 weekend_state = {"sent": "", "over": ""}
-BONUS_HOUR = 12
+BONUS_HOUR = 0
 BONUS_DAYS = [10 ** 9, 2 * 10 ** 9, 4 * 10 ** 9, 7 * 10 ** 9, None]
 BONUS_SNOW = [0, 0, 0, 0, 0]
 BONUS_CASE_MIN = 10 * 10 ** 9
@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1088"
+BUILD = "2026-12-13 war1089"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3656,7 +3656,9 @@ def apply_bonus(uid, now=None):
     save_data()
 
     caption = ("🎉 {}, ты получил ежедневный бонус.\n\n"
-               "Следующая попытка в 12:00 (МСК).").format(name_link_quiet(uid))
+               "Следующая попытка в "
+               "{:02d}:00 (МСК).").format(name_link_quiet(uid),
+                                     BONUS_HOUR)
     if snow_gain:
         caption += "\n❄️ +{}".format(snow_gain)
 
@@ -3939,7 +3941,7 @@ def bonus_banner_photo(claimed=False):
             veil = Image.new("RGB", img.size, (248, 248, 248))
             img = Image.blend(img, veil, 0.72)
             dr = ImageDraw.Draw(img)
-            txt = "БОНУС ЗАБРАН · ЖДИ 12:00"
+            txt = "БОНУС ЗАБРАН · ЖДИ {:02d}:00".format(BONUS_HOUR)
             f = _bonus_font(42)
             b = dr.textbbox((0, 0), txt, font=f)
             tw, th = b[2] - b[0], b[3] - b[1]
@@ -19912,7 +19914,7 @@ def send_bonus_reminders():
             who = names.get(uid, "Игрок")
             bonus_reminder_send(
                 uid,
-                "🔔 {}, бонус снова доступен!\n"
+                "🔔 {}, бонус за сегодня ещё не забран!\n"
                 "\n"
                 "🔥 Серия: день {} из {}\n"
                 "\n"
