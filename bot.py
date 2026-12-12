@@ -2271,7 +2271,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1076"
+BUILD = "2026-12-13 war1077"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3148,10 +3148,7 @@ def on_settings_button(message):
 @bot.message_handler(commands=['settings'])
 def cmd_settings(message):
     if in_group(message):
-        bot.send_message(
-            message.chat.id,
-            "\u0417\u0430\u0439\u0442\u0438 \u0432 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0442\u044b \u043c\u043e\u0436\u0435\u0448\u044c \u0442\u043e\u043b\u044c\u043a\u043e \u0432 \u043b\u0441 \u0431\u043e\u0442\u0430.",
-        )
+        cmd_chat_settings(message)
         return
     on_settings_button(message)
 
