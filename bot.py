@@ -841,9 +841,23 @@ def load_data():
                 "owner": int(item.get("owner", 0) or 0),
                 "rules": str(item.get("rules") or ""),
                 "casino": bool(item.get("casino", True)),
+                "greet": str(item.get("greet") or ""),
                 "msg": int(item.get("msg", 0) or 0)}
     except Exception as err:
         print("CHAT SETTINGS LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    try:
+        PLAYER_GREET.clear()
+        for uid, text in (data.get("player_greet") or {}).items():
+            PLAYER_GREET[int(uid)] = str(text or "")
+        GREET_SENT.clear()
+        for uid in (data.get("greet_sent") or []):
+            try:
+                GREET_SENT.add(int(uid))
+            except Exception:
+                continue
+    except Exception as err:
+        print("GREET LOAD FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
     for uid, name in data.get("names", {}).items():
         names[int(uid)] = name
@@ -1895,10 +1909,14 @@ def _save_data_write():
                         for tid, b in gang_battles.items()},
         }
         try:
+            payload["player_greet"] = {str(k): str(v)
+                                       for k, v in list(PLAYER_GREET.items())}
+            payload["greet_sent"] = list(GREET_SENT)
             payload["chat_settings"] = {
                 str(cid): {"owner": int(item.get("owner", 0) or 0),
                            "rules": str(item.get("rules") or ""),
                            "casino": bool(item.get("casino", True)),
+                           "greet": str(item.get("greet") or ""),
                            "msg": int(item.get("msg", 0) or 0)}
                 for cid, item in list(CHAT_SETTINGS.items())}
         except Exception:
@@ -2273,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1081"
+BUILD = "2026-12-13 war1082"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3072,9 +3090,11 @@ def settings_back_keyboard():
 def settings_root_markup():
     keyboard = types.InlineKeyboardMarkup()
     keyboard.row(types.InlineKeyboardButton(
+        "👋 Приветствие", callback_data="st:greet"))
+    keyboard.row(types.InlineKeyboardButton(
         "\u2699\ufe0f \u041e\u0441\u043d\u043e\u0432\u043d\u044b\u0435", callback_data="st:main"))
     keyboard.row(types.InlineKeyboardButton(
-        "\U0001f514 \u0423\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u044f", callback_data="st:notify"))
+        "🔔 Уведомления", callback_data="st:notify"))
     return keyboard
 
 
@@ -3106,6 +3126,32 @@ def settings_bonus_markup(uid):
         label = "\u274c \u0411\u043e\u043d\u0443\u0441 (\u0432\u044b\u043a\u043b\u044e\u0447\u0435\u043d)"
     keyboard.row(types.InlineKeyboardButton(label, callback_data="st:bonus_toggle"))
     return keyboard
+
+
+def player_greet_text(uid):
+    return str(PLAYER_GREET.get(int(uid)) or "").strip()
+
+
+def player_greet_screen_text(uid):
+    greet = player_greet_text(uid)
+    if greet:
+        return "👋 Приветствие в лс:\n\n{}".format(greet)
+    return ("👋 Приветствие в лс:\n\n"
+            "приветствие пока не задано.")
+
+
+def player_greet_markup():
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "✏️ Поменять",
+        callback_data="st:greet_edit"),
+        types.InlineKeyboardButton(
+            "🗑 Убрать",
+            callback_data="st:greet_clear"))
+    kb.row(types.InlineKeyboardButton(
+        "⬅️ Выйти",
+        callback_data="st:greet_back"))
+    return kb
 
 
 def settings_root_screen(chat_id, uid):
@@ -3167,6 +3213,34 @@ def on_settings_callback(call):
 
     bot.answer_callback_query(call.id)
 
+    if action == "greet":
+        try:
+            bot.edit_message_text(player_greet_screen_text(uid), chat_id,
+                                  call.message.message_id,
+                                  reply_markup=player_greet_markup())
+        except Exception:
+            bot.send_message(chat_id, player_greet_screen_text(uid),
+                             reply_markup=player_greet_markup())
+        return
+    if action == "greet_back":
+        settings_root_screen(chat_id, uid)
+        return
+    if action == "greet_clear":
+        PLAYER_GREET.pop(int(uid), None)
+        GREET_SENT.discard(int(uid))
+        save_data()
+        try:
+            bot.edit_message_text(player_greet_screen_text(uid), chat_id,
+                                  call.message.message_id,
+                                  reply_markup=player_greet_markup())
+        except Exception:
+            pass
+        return
+    if action == "greet_edit":
+        DM_GREET_WAIT.add(int(uid))
+        bot.send_message(chat_id,
+                         "Напиши новое приветствие для лички одним сообщением.")
+        return
     if action == "main":
         settings_main_screen(chat_id, uid)
     elif action == "nick":
@@ -5373,6 +5447,10 @@ case_anim = set()
 SCREEN_OWNER = {}
 CHAT_SETTINGS = {}
 RULES_WAIT = {}
+CHAT_GREET_WAIT = {}
+DM_GREET_WAIT = set()
+PLAYER_GREET = {}
+GREET_SENT = set()
 
 
 def chat_cfg(chat_id):
@@ -5382,10 +5460,11 @@ def chat_cfg(chat_id):
         return {}
     item = CHAT_SETTINGS.get(cid)
     if not isinstance(item, dict):
-        item = {"owner": 0, "rules": "", "casino": True}
+        item = {"owner": 0, "rules": "", "casino": True, "greet": ""}
         CHAT_SETTINGS[cid] = item
     item.setdefault("owner", 0)
     item.setdefault("rules", "")
+    item.setdefault("greet", "")
     item.setdefault("casino", True)
     return item
 
@@ -6605,19 +6684,25 @@ CHAT_SETTINGS_WORDS = ("/settings", "/setings", "/setting", "/seting")
 def chat_settings_text(chat_id):
     rules = "✅" if chat_rules_text(chat_id) else "❌"
     casino = "✅" if chat_casino_on(chat_id) else "🚫"
+    greet = "✅" if chat_greet_text(chat_id) else "❌"
     return ("⚙️ <b>Настройки чата</b>\n"
             "\n"
+            "👋 Приветствие — {}\n"
             "📜 Правила — {}\n"
             "🎰 Казино — {}\n"
             "\n"
             "Доступно только владельцу чата.").format(
-                rules, casino)
+                greet, rules, casino)
 
 
 def chat_settings_markup(chat_id):
     rules = "✅" if chat_rules_text(chat_id) else "❌"
     casino = "✅" if chat_casino_on(chat_id) else "🚫"
+    greet = "✅" if chat_greet_text(chat_id) else "❌"
     kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "👋 Приветствие {}".format(greet),
+        callback_data="chset:greet"))
     kb.row(types.InlineKeyboardButton(
         "📜 Правила {}".format(rules),
         callback_data="chset:rules"),
@@ -6627,6 +6712,32 @@ def chat_settings_markup(chat_id):
     kb.row(types.InlineKeyboardButton(
         "✖️ Закрыть",
         callback_data="chset:close"))
+    return kb
+
+
+def chat_greet_text(chat_id):
+    return str(chat_cfg(chat_id).get("greet") or "").strip()
+
+
+def chat_greet_screen_text(chat_id):
+    greet = chat_greet_text(chat_id)
+    if greet:
+        return "👋 Приветствие чата:\n\n{}".format(greet)
+    return ("👋 Приветствие чата:\n\n"
+            "приветствие пока не задано.")
+
+
+def chat_greet_markup():
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "✏️ Поменять",
+        callback_data="chset:greet_edit"),
+        types.InlineKeyboardButton(
+            "🗑 Убрать",
+            callback_data="chset:greet_clear"))
+    kb.row(types.InlineKeyboardButton(
+        "⬅️ Выйти",
+        callback_data="chset:back"))
     return kb
 
 
@@ -6727,6 +6838,40 @@ def on_chat_settings_cb(call):
         except Exception:
             pass
         return
+    if action == "greet":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(chat_greet_screen_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_greet_markup())
+        except Exception:
+            pass
+        return
+    if action == "greet_clear":
+        chat_cfg(chat_id)["greet"] = ""
+        save_data()
+        bot.answer_callback_query(call.id, "Приветствие убрано")
+        try:
+            bot.edit_message_text(chat_greet_screen_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_greet_markup())
+        except Exception:
+            pass
+        return
+    if action == "greet_edit":
+        bot.answer_callback_query(
+            call.id,
+            "Напиши приветствие в личку боту")
+        title = getattr(call.message.chat, "title", "") or "этот чат"
+        CHAT_GREET_WAIT[int(uid)] = int(chat_id)
+        try:
+            bot.send_message(
+                uid,
+                "Напиши новое приветствие для чата «{}» одним сообщением.".format(title))
+        except Exception as err:
+            print("CHAT GREET DM FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        return
     if action == "clear":
         chat_cfg(chat_id)["rules"] = ""
         save_data()
@@ -6779,6 +6924,40 @@ def on_chat_settings_cb(call):
 @bot.message_handler(func=lambda m: not in_group(m)
                      and m.from_user.id in RULES_WAIT
                      and not (m.text or "").startswith("/"))
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and m.from_user.id in DM_GREET_WAIT
+                     and not (m.text or "").startswith("/"))
+def on_dm_greet_input(message):
+    uid = message.from_user.id
+    if uid not in DM_GREET_WAIT:
+        return
+    DM_GREET_WAIT.discard(uid)
+    text = (message.text or "").strip()
+    if not text:
+        bot.send_message(uid, "Пустое приветствие не сохранил.")
+        return
+    PLAYER_GREET[int(uid)] = text[:1000]
+    GREET_SENT.discard(int(uid))
+    save_data()
+    bot.send_message(uid, "✅ Приветствие в лс обновлено.")
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and m.from_user.id not in GREET_SENT
+                     and player_greet_text(m.from_user.id)
+                     and not (m.text or "").startswith("/"))
+def on_player_greet(message):
+    uid = message.from_user.id
+    if uid in GREET_SENT:
+        return
+    GREET_SENT.add(int(uid))
+    save_data()
+    try:
+        bot.send_message(message.chat.id, player_greet_text(uid))
+    except Exception:
+        pass
+
+
 def on_chat_rules_input(message):
     uid = message.from_user.id
     chat_id = RULES_WAIT.pop(uid, None)
@@ -6805,6 +6984,54 @@ def on_chat_rules_input(message):
         except Exception as err:
             print("CHAT RULES CARD EDIT FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and m.from_user.id in CHAT_GREET_WAIT
+                     and not (m.text or "").startswith("/"))
+def on_chat_greet_input(message):
+    uid = message.from_user.id
+    chat_id = CHAT_GREET_WAIT.pop(uid, None)
+    if not chat_id:
+        return
+    text = (message.text or "").strip()
+    if not text:
+        bot.send_message(uid, "Пустое приветствие не сохранил.")
+        return
+    cfg = chat_cfg(chat_id)
+    cfg["greet"] = text[:1000]
+    save_data()
+    bot.send_message(uid, "✅ Приветствие чата обновлено.")
+    mid = int(cfg.get("msg") or 0)
+    if mid:
+        try:
+            bot.edit_message_text(chat_greet_screen_text(chat_id), chat_id,
+                                  mid, reply_markup=chat_greet_markup())
+        except Exception:
+            pass
+
+
+@bot.message_handler(content_types=["new_chat_members"])
+def on_new_members(message):
+    chat_id = message.chat.id
+    greet = chat_greet_text(chat_id)
+    if not greet:
+        return
+    people = []
+    for member in (message.new_chat_members or []):
+        if getattr(member, "is_bot", False):
+            continue
+        people.append(html.escape(str(getattr(member, "first_name", "") or "").strip()
+                                  or "гость", quote=False))
+    if not people:
+        return
+    try:
+        bot.send_message(
+            chat_id,
+            "👋 {}, добро пожаловать!\n\n{}".format(", ".join(people), greet))
+    except Exception as err:
+        print("NEW MEMBER GREET FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
 
 
 @bot.message_handler(func=lambda m: in_group(m)
