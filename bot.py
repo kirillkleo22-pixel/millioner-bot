@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1087"
+BUILD = "2026-12-13 war1088"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17939,7 +17939,19 @@ def slot_win_multiplier(value):
 
 DICE_COMMANDS = ("\u043a\u043e\u0441\u0442\u0438", "/dice", "/\u043a\u043e\u0441\u0442\u0438")
 duels = {}
-slot_spinning = set()
+slot_spinning = {}
+
+
+def slot_is_spinning(chat_id, uid):
+    """Занят ли автомат у этого игрока в этом чате."""
+    key = (int(chat_id), int(uid))
+    started = slot_spinning.get(key)
+    if not started:
+        return False
+    if time.time() - started > SLOT_ANIMATION_SECONDS + 3:
+        slot_spinning.pop(key, None)
+        return False
+    return True
 
 
 def is_slot_command(text):
@@ -17995,7 +18007,7 @@ def on_slot_bet(message):
         roulette_say(message, go_to_dm())
         return
 
-    if (chat_id, uid) in slot_spinning:
+    if slot_is_spinning(chat_id, uid):
         bot.reply_to(message, "\u274c {}, \u0434\u043e\u0436\u0434\u0438\u0441\u044c \u043f\u043e\u043a\u0430 \u0430\u0432\u0442\u043e\u043c\u0430\u0442 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u0441\u044f.".format(
             names.get(uid, "\u0418\u0433\u0440\u043e\u043a")))
         return
@@ -18017,7 +18029,7 @@ def on_slot_bet(message):
         return
 
     value = None
-    slot_spinning.add((chat_id, uid))
+    slot_spinning[(chat_id, uid)] = time.time()
     started = time.time()
     try:
         dice_message = bot.send_dice(chat_id, emoji=SLOT_EMOJI,
