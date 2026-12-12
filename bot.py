@@ -840,7 +840,8 @@ def load_data():
             CHAT_SETTINGS[int(cid)] = {
                 "owner": int(item.get("owner", 0) or 0),
                 "rules": str(item.get("rules") or ""),
-                "casino": bool(item.get("casino", True))}
+                "casino": bool(item.get("casino", True)),
+                "msg": int(item.get("msg", 0) or 0)}
     except Exception as err:
         print("CHAT SETTINGS LOAD FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -1897,7 +1898,8 @@ def _save_data_write():
             payload["chat_settings"] = {
                 str(cid): {"owner": int(item.get("owner", 0) or 0),
                            "rules": str(item.get("rules") or ""),
-                           "casino": bool(item.get("casino", True))}
+                           "casino": bool(item.get("casino", True)),
+                           "msg": int(item.get("msg", 0) or 0)}
                 for cid, item in list(CHAT_SETTINGS.items())}
         except Exception:
             pass
@@ -2271,7 +2273,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1078"
+BUILD = "2026-12-13 war1079"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6671,6 +6673,8 @@ def cmd_chat_settings(message):
                             reply_markup=chat_settings_markup(chat_id),
                             parse_mode="HTML")
     screen_owner_set(chat_id, getattr(sent, "message_id", 0), uid)
+    chat_cfg(chat_id)["msg"] = int(getattr(sent, "message_id", 0) or 0)
+    save_data()
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("chset:"))
@@ -6766,11 +6770,21 @@ def on_chat_rules_input(message):
                          "Пустые правила "
                          "не сохранил.")
         return
-    chat_cfg(chat_id)["rules"] = text[:1500]
+    cfg = chat_cfg(chat_id)
+    cfg["rules"] = text[:1500]
     save_data()
     bot.send_message(uid,
                      "✅ Правила чата "
                      "обновлены.")
+    mid = int(cfg.get("msg") or 0)
+    if mid:
+        try:
+            bot.edit_message_text(chat_rules_screen_text(chat_id),
+                                  chat_id, mid,
+                                  reply_markup=chat_rules_markup())
+        except Exception as err:
+            print("CHAT RULES CARD EDIT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
 
 
 @bot.message_handler(func=lambda m: in_group(m)
