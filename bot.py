@@ -2273,7 +2273,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1080"
+BUILD = "2026-12-13 war1081"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6636,8 +6636,11 @@ def chat_rules_markup():
         "✏️ Поменять",
         callback_data="chset:edit"),
         types.InlineKeyboardButton(
-            "⬅️ Выйти",
-            callback_data="chset:back"))
+            "🗑 Убрать",
+            callback_data="chset:clear"))
+    kb.row(types.InlineKeyboardButton(
+        "⬅️ Выйти",
+        callback_data="chset:back"))
     return kb
 
 
@@ -6721,6 +6724,17 @@ def on_chat_settings_cb(call):
                                   message_id,
                                   reply_markup=chat_settings_markup(chat_id),
                                   parse_mode="HTML")
+        except Exception:
+            pass
+        return
+    if action == "clear":
+        chat_cfg(chat_id)["rules"] = ""
+        save_data()
+        bot.answer_callback_query(call.id, "Правила убраны")
+        try:
+            bot.edit_message_text(chat_rules_screen_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_rules_markup())
         except Exception:
             pass
         return
