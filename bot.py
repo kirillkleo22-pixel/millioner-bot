@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1083"
+BUILD = "2026-12-13 war1084"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18079,10 +18079,13 @@ ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005, "range": 1 / 3,
-                    "row": 1 / 3, "color": 0.48, "parity": 0.48, "half": 0.48}
+ROULETTE_RANGE_HIT = 0.36
+ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005,
+                    "range": ROULETTE_RANGE_HIT, "row": ROULETTE_RANGE_HIT,
+                    "color": 0.48, "parity": 0.48, "half": 0.48}
 # шанс отдельно по каждой дюжине
-ROULETTE_RANGE_CHANCES = {1: 1 / 3, 13: 1 / 3, 25: 1 / 3}
+ROULETTE_RANGE_CHANCES = {1: ROULETTE_RANGE_HIT, 13: ROULETTE_RANGE_HIT,
+                          25: ROULETTE_RANGE_HIT}
 ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
 
 
@@ -18392,6 +18395,20 @@ def roulette_even_numbers(bet):
     return set()
 
 
+def roulette_range_numbers(bet):
+    """Какие числа выигрывают у дюжины и ряда."""
+    kind, value = bet
+    if kind == "range":
+        return set(range(int(value[0]), int(value[1]) + 1))
+    if kind == "row":
+        if int(value) == 1:
+            return set(n for n in range(1, 37) if n % 3 == 1)
+        if int(value) == 2:
+            return set(n for n in range(1, 37) if n % 3 == 2)
+        return set(n for n in range(1, 37) if n % 3 == 0)
+    return set()
+
+
 def roulette_spin(bet, uid=None):
     """Колесо 0–36, но шансы задаются заранее.
 
@@ -18405,6 +18422,13 @@ def roulette_spin(bet, uid=None):
             number = value
         else:
             number = random.choice([n for n in range(37) if n != value])
+    elif kind in ("range", "row"):
+        winners = roulette_range_numbers(bet)
+        if random.random() < ROULETTE_RANGE_HIT:
+            pool = sorted(winners)
+        else:
+            pool = [n for n in range(37) if n not in winners]
+        number = random.choice(pool)
     elif kind in ("color", "parity", "half"):
         winners = roulette_even_numbers(bet)
         if random.random() < ROULETTE_EVEN_CHANCE:
