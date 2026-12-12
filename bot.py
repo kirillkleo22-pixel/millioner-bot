@@ -2273,7 +2273,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1079"
+BUILD = "2026-12-13 war1080"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6649,9 +6649,15 @@ def chat_rules_screen_text(chat_id):
             "правила пока не заданы.")
 
 
+def is_chat_settings_command(text):
+    token = (text or "").strip().lower().split("@")[0]
+    if not token.startswith("/set"):
+        return False
+    return len(token) <= 12
+
+
 @bot.message_handler(func=lambda m: in_group(m)
-                     and (m.text or "").strip().lower().split("@")[0]
-                     in CHAT_SETTINGS_WORDS)
+                     and is_chat_settings_command(m.text))
 def cmd_chat_settings(message):
     chat_id = message.chat.id
     uid = message.from_user.id
