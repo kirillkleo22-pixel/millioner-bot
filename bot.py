@@ -630,7 +630,7 @@ def weekend_active(now=None):
 
 
 weekend_state = {"sent": "", "over": ""}
-BONUS_HOUR = 0
+BONUS_HOUR = 12
 BONUS_DAYS = [10 ** 9, 2 * 10 ** 9, 4 * 10 ** 9, 7 * 10 ** 9, None]
 BONUS_SNOW = [0, 0, 0, 0, 0]
 BONUS_CASE_MIN = 10 * 10 ** 9
@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1090"
+BUILD = "2026-12-13 war1091"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2686,11 +2686,17 @@ def refs_top_markup():
     return keyboard
 
 
+def bonus_window_date(now=None):
+    """Окно бонуса: с 12:00 до 11:59 следующего дня — это одно окно."""
+    now = now or datetime.now(MSK)
+    if now.hour >= BONUS_HOUR:
+        return now.date()
+    return now.date() - timedelta(days=1)
+
+
 def bonus_ready(uid, now=None):
     now = now or datetime.now(MSK)
-    if now.hour < BONUS_HOUR:
-        return False
-    return last_bonus.get(uid) != now.date().isoformat()
+    return last_bonus.get(uid) != bonus_window_date(now).isoformat()
 
 
 REFRESH_BUTTON = "\U0001f504"
@@ -3620,17 +3626,12 @@ def bonus_wait_caption(uid, now):
 def apply_bonus(uid, now=None):
     """\u041d\u0430\u0447\u0438\u0441\u043b\u044f\u0435\u0442 \u0431\u043e\u043d\u0443\u0441. \u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 (\u043f\u043e\u043b\u0443\u0447\u0438\u043b_\u043b\u0438, \u0442\u0435\u043a\u0441\u0442, \u0434\u0435\u043d\u044c_\u0434\u043b\u044f_\u0444\u043e\u0442\u043e)."""
     now = now or datetime.now(MSK)
-    today = now.date()
+    today = bonus_window_date(now)
     claimed = last_bonus.get(uid)
 
     if claimed == today.isoformat():
         done = bonus_day.get(uid, 0) or 1
         return False, bonus_claimed_caption(uid, now), done
-
-    if now.hour < BONUS_HOUR:
-        day = bonus_next_day(uid, today)
-        text = bonus_wait_caption(uid, now)
-        return False, text, day - 1
 
     day = bonus_next_day(uid, today)
     reward = bonus_day_reward(day)
@@ -3670,7 +3671,7 @@ def send_bonus_screen(message, now=None):
     uid = message.from_user.id
     chat_id = message.chat.id
     now = now or datetime.now(MSK)
-    today = now.date().isoformat()
+    today = bonus_window_date(now).isoformat()
     claimed = last_bonus.get(uid) == today
     if claimed:
         caption = bonus_claimed_caption(uid, now)
@@ -4412,7 +4413,7 @@ def donate_screen(message):
         done = bonus_day.get(uid, 0) or 1
         photo = bonus_photo(
             done, claimed=(last_bonus.get(uid)
-                           == now.date().isoformat()))
+                           == bonus_window_date(now).isoformat()))
         if (now.hour < BONUS_HOUR
                 and last_bonus.get(uid) != now.date().isoformat()):
             caption = bonus_wait_caption(uid, now)
