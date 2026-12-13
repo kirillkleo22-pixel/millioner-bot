@@ -2291,11 +2291,26 @@ def menu_photo():
     return io.BytesIO(base64.b64decode(MENU_IMAGE_B64))
 
 
+def market_self_photo(uid=None):
+    """Фон магазина и рынка: свой дом, свой скин, свои петы."""
+    if uid is not None:
+        try:
+            photo = (house_profile_photo(uid)
+                     or menu_scene_photo(uid)
+                     or set_photo(skin_now.get(int(uid))))
+            if photo is not None:
+                return photo
+        except Exception as err:
+            print("MARKET SELF PHOTO FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    return menu_photo()
+
+
 def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1117"
+BUILD = "2026-12-14 war1118"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23459,7 +23474,7 @@ SHOP_MENU_TEXT = ("\U0001f6d2 {}, \u0442\u044b \u043f\u043e\u043f\u0430\u043b \u
 def send_shop_menu(chat_id, uid=None):
     name = names.get(uid, "\u0418\u0433\u0440\u043e\u043a")
     text = SHOP_MENU_TEXT.format(name)
-    photo = menu_photo()
+    photo = market_self_photo(uid)
     mid = None
     try:
         if photo is not None:
@@ -25064,7 +25079,8 @@ def send_resale_menu(chat_id, uid, message_id=None):
     text = RESALE_MENU_TEXT
     mid = None
     try:
-        mid = market_edit(chat_id, message_id, text, resale_menu_markup())
+        mid = market_edit(chat_id, message_id, text, resale_menu_markup(),
+                          market_self_photo(uid))
         mid = getattr(mid, "message_id", None) or message_id
     except Exception as err:
         print("RESALE MENU SEND FAIL: {}: {}".format(
@@ -25246,7 +25262,7 @@ def on_resale_shop(call):
 
     if action == "menu":
         market_edit(chat_id, message_id, RESALE_MENU_TEXT,
-                    resale_menu_markup())
+                    resale_menu_markup(), market_self_photo(uid))
         return
 
     if action == "custom":
@@ -25263,7 +25279,7 @@ def on_resale_shop(call):
         kind = "normal"
     resale_view_ctx[uid] = (kind, 0)
     market_edit(chat_id, message_id, resale_list_text(0, kind, uid),
-                resale_list_markup(0, kind, uid))
+                resale_list_markup(0, kind, uid), market_self_photo(uid))
 
 
 def resale_confirm_markup(lot):
@@ -25350,7 +25366,8 @@ def on_resale_buy(call):
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
         market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
-                    resale_list_markup(page, kind, uid))
+                    resale_list_markup(page, kind, uid),
+                    market_self_photo(uid))
         return
 
     if action == "page":
@@ -25369,12 +25386,8 @@ def on_resale_buy(call):
         shop_screen[uid] = "resale"
         resale_view_ctx[uid] = (kind, page)
         bot.answer_callback_query(call.id)
-        try:
-            bot.edit_message_text(resale_list_text(page, kind, uid), chat_id, message_id,
-                                  reply_markup=resale_list_markup(page, kind, uid))
-        except Exception:
-            market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
-                        resale_list_markup(page, kind, uid))
+        market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
+                    resale_list_markup(page, kind, uid), market_self_photo(uid))
         return
 
     try:
