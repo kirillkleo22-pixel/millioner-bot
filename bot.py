@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1097"
+BUILD = "2026-12-14 war1098"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18074,7 +18074,7 @@ SLOT_EMOJI = "\U0001f3b0"
 SLOT_ANIMATION_SECONDS = 1.7
 SLOT_COMMANDS = ("\u0430\u0432\u0442\u043e\u043c\u0430\u0442", "/slot", "/\u0430\u0432\u0442\u043e\u043c\u0430\u0442")
 SLOT_SYMBOLS = ["BAR", "\U0001f347", "\U0001f34b", "7\ufe0f\u20e3"]
-SLOT_MULTIPLIERS = {3: 10, 0: 10, 1: 10, 2: 10}
+SLOT_MULTIPLIERS = {3: 15, 0: 15, 1: 15, 2: 15}
 
 
 def slot_reels(value):
