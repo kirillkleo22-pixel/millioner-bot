@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1127"
+BUILD = "2026-12-14 war1128"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16341,9 +16341,9 @@ def city_map_photo(uid=None):
         except Exception:
             city = None
     if city not in CITY_MAP_PINS or not GANG_PIL:
-        return io.BytesIO(city_map_with_countdown(raw))
+        return io.BytesIO(raw)
     try:
-        return io.BytesIO(city_map_with_countdown(city_map_build(city)))
+        return io.BytesIO(city_map_build(city))
     except Exception as err:
         print("CITY MAP HIGHLIGHT FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -32926,7 +32926,33 @@ SNOW_TOP_IMAGE_B64 = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDA
 
 
 def snow_forest_photo():
-    return io.BytesIO(base64.b64decode(SNOW_FOREST_IMAGE_B64))
+    """Фото зимнего леса со счётчиком до НГ внизу по центру."""
+    raw = base64.b64decode(SNOW_FOREST_IMAGE_B64)
+    text = xmas_countdown_text()
+    if not text or not GANG_PIL:
+        return io.BytesIO(raw)
+    try:
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        try:
+            font = top_font(max(22, int(img.size[0] * 0.055)))
+        except Exception:
+            font = ImageFont.load_default()
+        layer = ImageDraw.Draw(img)
+        try:
+            width = layer.textlength(text, font=font)
+        except Exception:
+            width = img.size[0] * 0.5
+        x = int((img.size[0] - width) / 2)
+        y = int(img.size[1] - img.size[0] * 0.11)
+        layer.text((x, y), text, font=font, fill=(28, 44, 86),
+                   stroke_width=4, stroke_fill=(255, 255, 255))
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=90)
+        return io.BytesIO(out.getvalue())
+    except Exception as err:
+        print("SNOW COUNTDOWN FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return io.BytesIO(raw)
 
 
 def snow_top_photo():
