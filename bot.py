@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1109"
+BUILD = "2026-12-14 war1110"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25157,11 +25157,10 @@ def resale_view_markup(lot, uid=None, trying=False):
         "\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u0438\u0442\u044c",
         callback_data=("rsb:view:{}".format(lot["id"]) if trying
                        else "rsb:try:{}".format(lot["id"]))))
-    markup.row(types.InlineKeyboardButton(
-        "\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="rsb:buy:{}".format(lot["id"])))
     back = "rsb:back" if uid is not None and int(uid) in resale_view_ctx else "rsb:page:0:normal"
     markup.row(types.InlineKeyboardButton(
-        "\u041d\u0430\u0437\u0430\u0434", callback_data=back))
+        "\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="rsb:buy:{}".format(lot["id"])),
+        types.InlineKeyboardButton("\u041d\u0430\u0437\u0430\u0434", callback_data=back))
     return markup
 
 
