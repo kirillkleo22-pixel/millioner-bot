@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1096"
+BUILD = "2026-12-14 war1097"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32559,6 +32559,18 @@ def mod_plural(n, forms):
     return forms[2]
 
 
+def mod_time_label_acc(seconds):
+    """Срок в винительном: «на 1 минуту»."""
+    seconds = int(seconds)
+    for size, forms in ((86400, ("день", "дня", "дней")),
+                        (3600, ("час", "часа", "часов")),
+                        (60, ("минуту", "минуты", "минут"))):
+        if seconds >= size and seconds % size == 0:
+            n = seconds // size
+            return "{} {}".format(n, mod_plural(n, forms))
+    return mod_time_label(seconds)
+
+
 def mod_time_label(seconds):
     seconds = int(seconds)
     for size, forms in ((86400, ("\u0434\u0435\u043d\u044c",
@@ -32579,9 +32591,7 @@ def mod_time_label(seconds):
                                                "\u0441\u0435\u043a\u0443\u043d\u0434")))
 
 
-def mod_duration(text):
-    text = (text or "").lower()
-    pattern = (r"(\d+)\s*(\u0441\u0435\u043a[\u0430-\u044f\u0451]*|"
+MOD_DURATION_RE = (r"(\d+)\s*(\u0441\u0435\u043a[\u0430-\u044f\u0451]*|"
                r"\u043c\u0438\u043d[\u0430-\u044f\u0451]*|"
                r"\u0447(?:\u0430\u0441[\u0430-\u044f\u0451]*)?|"
                r"\u0434(?:\u0435\u043d\u044c|\u043d\u044f|\u043d\u0435\u0439|"
@@ -32591,8 +32601,36 @@ def mod_duration(text):
                r"\u0441)(?![\u0430-\u044f\u0451])|"
                r"(\d+)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|"
                r"days?|d|weeks?|w)(?![a-z])")
+
+
+def mod_reason(text, target_user=None, target=None):
+    """Текст после срока — причина наказания."""
+    rest = (text or "").strip()
+    if not rest:
+        return ""
+    rest = re.sub(MOD_DURATION_RE, " ", rest, flags=re.I)
+    uname = getattr(target_user, "username", None) if target_user else None
+    if not uname and target:
+        uname = usernames.get(int(target))
+    if uname:
+        rest = re.sub(r"@?" + re.escape(uname), " ", rest, flags=re.I)
+    if target:
+        rest = re.sub(r"(?<!\d){}(?!\d)".format(int(target)), " ", rest)
+    commands = set(MOD_WORDS) | set(MOD_ALIASES) | set(MOD_ALIASES.values())
+    commands |= {"мьют", "мьютик"}
+    words = []
+    for word in rest.split():
+        low = word.lower().lstrip("/").split("@")[0]
+        if low in commands:
+            continue
+        words.append(word)
+    return " ".join(" ".join(words).split())[:120]
+
+
+def mod_duration(text):
+    text = (text or "").lower()
     total = 0
-    for ru_num, ru_unit, en_num, en_unit in re.findall(pattern, text):
+    for ru_num, ru_unit, en_num, en_unit in re.findall(MOD_DURATION_RE, text):
         if ru_num:
             mult = MOD_UNITS.get(ru_unit) or MOD_UNITS.get(ru_unit[:3]) \
                 or MOD_UNITS.get(ru_unit[:1])
@@ -33012,13 +33050,15 @@ def on_mod_command(message):
             return
         chat_mutes[(chat_id, target)] = until
         save_data()
-        bot.send_message(
-            chat_id,
-            "\U0001f507 {} \u043b\u0438\u0448\u0430\u0435\u0442\u0441\u044f "
-            "\u043f\u0440\u0430\u0432\u0430 \u0441\u043b\u043e\u0432\u0430 \u043d\u0430 {}\n\n"
-            "\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(
-                who, mod_time_label(seconds), mod),
-            parse_mode="HTML")
+        reason = mod_reason(text, target_user, target)
+        mute_text = "\U0001f507 {} \u043b\u0438\u0448\u0430\u0435\u0442\u0441\u044f "
+        mute_text += "\u043f\u0440\u0430\u0432\u0430 \u0441\u043b\u043e\u0432\u0430 \u043d\u0430 {}"
+        mute_text = mute_text.format(who, mod_time_label_acc(seconds))
+        if reason:
+            mute_text += "\n\u043f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+                html.escape(reason, quote=False))
+        mute_text += "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(mod)
+        bot.send_message(chat_id, mute_text, parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u043c\u0443\u0442":
