@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1095"
+BUILD = "2026-12-14 war1096"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7073,9 +7073,6 @@ def on_chat_settings_cb(call):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                     and m.from_user.id in RULES_WAIT
-                     and not (m.text or "").startswith("/"))
-@bot.message_handler(func=lambda m: not in_group(m)
                      and m.from_user.id in DM_GREET_WAIT
                      and not (m.text or "").startswith("/"))
 def on_dm_greet_input(message):
@@ -7109,6 +7106,9 @@ def on_player_greet(message):
         pass
 
 
+@bot.message_handler(func=lambda m: not in_group(m)
+                     and m.from_user.id in RULES_WAIT
+                     and not (m.text or "").startswith("/"))
 def on_chat_rules_input(message):
     uid = message.from_user.id
     chat_id = RULES_WAIT.pop(uid, None)
