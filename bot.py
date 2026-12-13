@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1116"
+BUILD = "2026-12-14 war1117"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24970,10 +24970,7 @@ def resale_list_text(page, kind="normal", uid=None):
     lines = ["\u267b\ufe0f \u0422\u044b \u0437\u0430\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a", "", "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043a\u0443\u043f\u0438\u0442\u044c", ""]
     if not chunk:
         lines.append("\u041f\u043e\u043a\u0430 \u043d\u0438\u043a\u0442\u043e \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u043b\u043e\u0436\u0438\u043b.")
-    for index, lot in enumerate(chunk, start=page * RESALE_PAGE_SIZE + 1):
-        lines.append("{}. {} \u2014 ${}".format(index, lot_name(lot),
-                                          dotted(lot["price"])))
-    lines.append("")
+        lines.append("")
     lines.append("\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(page + 1, resale_pages(kind)))
     return "\n".join(lines)
 
