@@ -2343,7 +2343,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1137"
+BUILD = "2026-12-14 war1138"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34595,8 +34595,8 @@ def on_mod_command(message):
                                 usernames.get(int(target)) or ""),
             "since": int(time.time())}
         save_data()
-        mute_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u043c\u0443\u0447\u0435\u043d \u043d\u0430 {}.\n"
-        mute_text += "\U0001f552 \u0414\u043e {}".format(
+        mute_text = ("\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u043c\u0443\u0447\u0435\u043d \u043d\u0430 {}.\n"
+                     "\U0001f552 \u0414\u043e {}").format(
             mod_blue(target), mod_time_label_acc(seconds),
             mod_stamp_dt(until))
         if reason:
@@ -34663,8 +34663,8 @@ def on_mod_command(message):
                                 usernames.get(int(target)) or ""),
             "since": int(time.time())}
         save_data()
-        ban_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u0431\u0430\u043d\u0435\u043d.\n"
-        ban_text += "\U0001f552 \u0437\u0430\u0431\u0430\u043d\u0435\u043d {}".format(
+        ban_text = ("\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u0431\u0430\u043d\u0435\u043d.\n"
+                    "\U0001f552 \u0437\u0430\u0431\u0430\u043d\u0435\u043d {}").format(
             mod_blue(target), mod_stamp_date(time.time()))
         if reason:
             ban_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
