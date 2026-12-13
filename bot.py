@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1099"
+BUILD = "2026-12-13 war1100"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18227,7 +18227,7 @@ def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance):
             print("SLOT RESULT FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
     finally:
-        slot_spinning.discard((chat_id, uid))
+        slot_spinning.pop((int(chat_id), int(uid)), None)
 
 
 # ---------- \u0440\u0443\u043b\u0435\u0442\u043a\u0430 ----------
