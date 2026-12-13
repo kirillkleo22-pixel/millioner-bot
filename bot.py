@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1129"
+BUILD = "2026-12-14 war1130"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2728,6 +2728,7 @@ GIFT_BUTTON = "\u2744\ufe0f \u0417\u0438\u043c\u043d\u0438\u0439 \u043b\u0435\u0
 DONATE_RATE_DM = 500
 DONATE_RATE_RUB = 75
 DONATE_MIN_DM = 500
+DONATE_MAX_RUB = 15000
 DONATE_STARS_PER_100DM = 10
 DONATE_CARD = "2202209207164996"
 
@@ -4715,6 +4716,13 @@ def on_donate_amount(message):
             "\u043d\u0430\u043f\u0438\u0448\u0438 \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440:\n\n"
             "500\u043c\u043a \u0438\u043b\u0438 75\u20bd\n"
             "50\u0440 - 50 \u0440\u0443\u0431(\u043b\u0435\u0439).")
+        return
+    if int(donate_rubles(dm)) > DONATE_MAX_RUB:
+        bot.send_message(
+            message.chat.id,
+            "\u274c \u0414\u043e\u043d\u0430\u0442 \u043f\u0440\u0435\u0432\u044b\u0441\u0438\u043b "
+            "15.000\u20bd.\n\n\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 "
+            "\u043f\u043e\u043c\u0435\u043d\u044c\u0448\u0435.")
         return
     if dm < DONATE_MIN_DM:
         bot.send_message(
