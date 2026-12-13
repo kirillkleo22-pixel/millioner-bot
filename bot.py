@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1112"
+BUILD = "2026-12-14 war1113"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23429,12 +23429,47 @@ def clothes_markup(uid=None):
     return markup
 
 
+shop_menu_msgs = {}
+resale_menu_msgs = {}
+
+
+def messages_drop(chat_id, ids):
+    for mid in ids or []:
+        try:
+            bot.delete_message(int(chat_id), int(mid))
+        except Exception:
+            pass
+
+
+def shop_menu_drop(chat_id, uid):
+    """Убираем «ты попал в ТЦ» и «выбери куда пойдёшь»."""
+    messages_drop(chat_id, shop_menu_msgs.pop((int(chat_id), int(uid)), None))
+
+
+def resale_menu_drop(chat_id, uid):
+    """Убираем «ты зашёл на рынок» и «выбери магазин рынка»."""
+    messages_drop(chat_id, resale_menu_msgs.pop((int(chat_id), int(uid)), None))
+
+
 def send_shop_menu(chat_id, uid=None):
     name = names.get(uid, "\u0418\u0433\u0440\u043e\u043a")
-    bot.send_message(chat_id, "\U0001f6d2 {}, \u0442\u044b \u043f\u043e\u043f\u0430\u043b \u0432 \u0422\u0426".format(name),
-                     reply_markup=shop_back_keyboard())
-    bot.send_message(chat_id, "\u0412\u044b\u0431\u0435\u0440\u0438 \u043a\u0443\u0434\u0430 \u043f\u043e\u0439\u0434\u0451\u0448\u044c",
-                     reply_markup=shop_menu_markup())
+    ids = []
+    for text, markup in (
+            ("\U0001f6d2 {}, \u0442\u044b \u043f\u043e\u043f\u0430\u043b \u0432 \u0422\u0426".format(name),
+             shop_back_keyboard()),
+            ("\u0412\u044b\u0431\u0435\u0440\u0438 \u043a\u0443\u0434\u0430 \u043f\u043e\u0439\u0434\u0451\u0448\u044c",
+             shop_menu_markup())):
+        try:
+            res = bot.send_message(chat_id, text, reply_markup=markup)
+            if res is not None and getattr(res, "message_id", None):
+                ids.append(res.message_id)
+        except Exception as err:
+            print("SHOP MENU SEND FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if uid is not None:
+        old = shop_menu_msgs.pop((int(chat_id), int(uid)), None)
+        messages_drop(chat_id, old)
+        shop_menu_msgs[(int(chat_id), int(uid))] = ids
 
 def clothes_photo(code):
     photo = set_photo(code)
@@ -23809,6 +23844,8 @@ def on_shop_callback(call):
         return
 
     shop_active[uid] = True
+    if action in ("petsdev", "pets", "resale", "clothes", "barber", "chouse"):
+        shop_menu_drop(chat_id, uid)
 
     if action in ("petsdev", "pets"):
         bot.answer_callback_query(call.id)
@@ -25009,14 +25046,22 @@ def resale_menu_markup():
 
 
 def send_resale_menu(chat_id, uid):
-    bot.send_message(
-        chat_id,
-        "\u267b\ufe0f \u0422\u044b \u0437\u0430\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
-        reply_markup=shop_back_keyboard())
-    bot.send_message(
-        chat_id,
-        "\u0412\u044b\u0431\u0435\u0440\u0438 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u0440\u044b\u043d\u043a\u0430",
-        reply_markup=resale_menu_markup())
+    ids = []
+    for text, markup in (
+            ("\u267b\ufe0f \u0422\u044b \u0437\u0430\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
+             shop_back_keyboard()),
+            ("\u0412\u044b\u0431\u0435\u0440\u0438 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u0440\u044b\u043d\u043a\u0430",
+             resale_menu_markup())):
+        try:
+            res = bot.send_message(chat_id, text, reply_markup=markup)
+            if res is not None and getattr(res, "message_id", None):
+                ids.append(res.message_id)
+        except Exception as err:
+            print("RESALE MENU SEND FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    old = resale_menu_msgs.pop((int(chat_id), int(uid)), None)
+    messages_drop(chat_id, old)
+    resale_menu_msgs[(int(chat_id), int(uid))] = ids
 
 
 def resale_search(query):
@@ -25187,6 +25232,8 @@ def on_resale_shop(call):
 
     shop_active[uid] = True
     shop_screen[uid] = "resale"
+    if action != "menu":
+        resale_menu_drop(chat_id, uid)
     if action in ("normal", "npet", "custom", "pets", "houses", "house", "trade"):
         resale_kind[uid] = {"houses": "house", "pets": "pet"}.get(action, action)
     bot.answer_callback_query(call.id)
