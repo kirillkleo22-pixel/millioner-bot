@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1115"
+BUILD = "2026-12-14 war1116"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -18120,7 +18120,7 @@ def slot_is_spinning(chat_id, uid):
     started = slot_spinning.get(key)
     if not started:
         return False
-    if time.time() - started > SLOT_ANIMATION_SECONDS + 3:
+    if time.time() - started > SLOT_ANIMATION_SECONDS + 0.4:
         slot_spinning.pop(key, None)
         return False
     return True
@@ -18249,6 +18249,7 @@ def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance):
                   flush=True)
     finally:
         slot_spinning.pop((int(chat_id), int(uid)), None)
+        print("SLOT FREE {}: {}".format(chat_id, uid), flush=True)
 
 
 # ---------- \u0440\u0443\u043b\u0435\u0442\u043a\u0430 ----------
