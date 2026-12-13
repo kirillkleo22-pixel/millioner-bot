@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1110"
+BUILD = "2026-12-14 war1111"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28126,7 +28126,7 @@ CUSTOM_HOUSES = [
     {"code": "drgn", "name": "дом дракона",
      "price": 650_000_000_000, "shop": True, "market_only": True},
     {"code": "bh", "name": "\u0434\u043e\u043c \u0447\u0451\u0440\u043d\u043e\u0439 \u0434\u044b\u0440\u044b",
-     "price": 550_000_000_000, "shop": True,
+     "price": 500_000_000_000, "shop": True,
      "market_only": True},
 ]
 
@@ -34449,6 +34449,11 @@ def seed_custom_lots():
                     resale.remove(lot)
                     added = True
             if taken or any(lot["code"] == house["code"] for lot in resale):
+                for lot in resale:
+                    if (lot["code"] == house["code"] and not lot["seller"]
+                            and int(lot["price"]) != int(house["price"])):
+                        lot["price"] = int(house["price"])
+                        added = True
                 continue
             lot_id += 1
             resale.append({"seller": 0, "code": house["code"],
