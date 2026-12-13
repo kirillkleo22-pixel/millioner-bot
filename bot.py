@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1121"
+BUILD = "2026-12-14 war1122"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22874,10 +22874,10 @@ PETS = [
 PETS += [
     {"code": "sngl", "name": "\u0421\u043d\u0435\u0433\u043e\u0432\u0438\u043a",
      "price": 750 * 10 ** 9, "attack": 450, "emoji": "\u26c4",
-     "side": "left", "shop": True, "scale": 0.95, "custom_resale": True},
+     "side": "left", "shop": True, "scale": 0.7, "custom_resale": True},
     {"code": "sngv", "name": "\u0421\u043d\u0435\u0433\u043e\u0432\u0438\u043a",
      "price": 750 * 10 ** 9, "attack": 450, "emoji": "\u26c4",
-     "side": "right", "shop": True, "scale": 0.95, "custom_resale": True},
+     "side": "right", "shop": True, "scale": 0.7, "custom_resale": True},
     {"code": "gojo", "name": "Satoru Gojo",
      "price": 750 * 10 ** 9, "attack": 350, "emoji": "\U0001f576",
      "side": "right", "shop": True, "scale": 1.0, "custom_resale": True,
