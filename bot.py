@@ -2343,7 +2343,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1138"
+BUILD = "2026-12-14 war1139"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20296,7 +20296,7 @@ def on_rob(message):
         return
 
     if not rob_window_open():
-        bot.reply_to(message, "\U0001f52b Грабить можно только с 00:00 до 04:00.")
+        bot.reply_to(message, "\U0001f52b Грабить можно только с 00:00 до 04:00. (По МСК).")
         return
 
     today = datetime.now(MSK).date().isoformat()
