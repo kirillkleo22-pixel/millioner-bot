@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1100"
+BUILD = "2026-12-13 war1103"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23946,6 +23946,9 @@ def chouse_get(code=None):
     for house in CUSTOM_HOUSES:
         if code and house["code"] == str(code):
             return house
+    for house in CUSTOM_HOUSES:
+        if not house.get("market_only"):
+            return house
     return CUSTOM_HOUSES[0]
 
 
@@ -23988,8 +23991,13 @@ def chouse_text(uid, code=None):
     return "\n".join(lines)
 
 
+def chouse_shop_codes():
+    """Дома, которые показываем в каталоге магазина."""
+    return [h["code"] for h in CUSTOM_HOUSES if not h.get("market_only")]
+
+
 def chouse_nav(code, step):
-    codes = [h["code"] for h in CUSTOM_HOUSES]
+    codes = chouse_shop_codes()
     if not codes:
         return code
     if code not in codes:
@@ -24013,10 +24021,10 @@ def chouse_markup(uid, code=None):
             "\U0001f3db Сдать за ${}".format(
                 dotted(int(house["price"]) * CHouse_SELL_PERCENT // 100)),
             callback_data="chs:sell:{}".format(code)))
-        if lot:
+        if lot and int(lot.get("seller") or 0) == uid:
             markup.row(types.InlineKeyboardButton(
                 "Снять лот", callback_data="chs:take:{}".format(code)))
-        else:
+        elif not lot:
             markup.row(types.InlineKeyboardButton(
                 "\U0001f4b0 Выставить на рынок",
                 callback_data="chs:list:{}".format(code)))
@@ -24035,8 +24043,8 @@ def chouse_markup(uid, code=None):
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(house["price"])),
             callback_data="chs:buy:{}".format(code)))
-    codes = [h["code"] for h in CUSTOM_HOUSES]
-    if len(codes) > 1:
+    codes = chouse_shop_codes()
+    if code in codes and len(codes) > 1:
         markup.row(types.InlineKeyboardButton(
             "\u2b05\ufe0f", callback_data="chs:nav:{}".format(
                 chouse_nav(code, -1))),
@@ -24046,12 +24054,20 @@ def chouse_markup(uid, code=None):
             types.InlineKeyboardButton(
                 "\u27a1\ufe0f", callback_data="chs:nav:{}".format(
                     chouse_nav(code, 1))))
+    elif codes and code not in codes:
+        markup.row(types.InlineKeyboardButton(
+            "\U0001f3e0 \u041a \u0434\u043e\u043c\u0430\u043c",
+            callback_data="chs:nav:{}".format(codes[0])))
     markup.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f Назад", callback_data="shop:menu"))
     return markup
 
 
 def send_chouse(chat_id, uid, code=None):
+    if not code:
+        own = house_owned.get(int(uid))
+        if own and chouse_shop_codes() and str(own) not in chouse_shop_codes():
+            code = own
     house = chouse_get(code)
     photo = house_photo(house["code"], house_costume(uid), uid)
     try:
@@ -27976,7 +27992,8 @@ CUSTOM_HOUSES = [
     {"code": "drgn", "name": "дом дракона",
      "price": 650_000_000_000, "shop": True},
     {"code": "bh", "name": "\u0434\u043e\u043c \u0447\u0451\u0440\u043d\u043e\u0439 \u0434\u044b\u0440\u044b",
-     "price": 550_000_000_000, "shop": True},
+     "price": 550_000_000_000, "shop": True,
+     "market_only": True},
 ]
 
 
