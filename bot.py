@@ -2336,7 +2336,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1133"
+BUILD = "2026-12-14 war1134"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34568,9 +34568,6 @@ def on_mod_command(message):
         mute_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
             mod_blue(uid))
         bot.send_message(chat_id, mute_text, parse_mode="HTML")
-        bot.send_message(chat_id, mute_list_text(chat_id, 0),
-                         reply_markup=mod_list_markup(chat_id, "m", 0),
-                         parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u043c\u0443\u0442":
@@ -34630,9 +34627,6 @@ def on_mod_command(message):
         ban_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
             mod_blue(uid))
         bot.send_message(chat_id, ban_text, parse_mode="HTML")
-        bot.send_message(chat_id, ban_list_text(chat_id, 0),
-                         reply_markup=mod_list_markup(chat_id, "b", 0),
-                         parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u0431\u0430\u043d":
