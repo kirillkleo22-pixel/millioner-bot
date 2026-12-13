@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1124"
+BUILD = "2026-12-14 war1125"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28246,6 +28246,31 @@ def menu_scene_photo(uid):
     return house_compose("menu", house_costume(uid), uid)
 
 
+NEW_YEAR_DATE = (2027, 1, 1)
+MSK_TZ = timezone(timedelta(hours=3))
+
+
+def xmas_countdown_text(now_ts=None):
+    """«до НГ 20 д. 20 ч. 20 с.» — после 00:00 мск 1 января пусто."""
+    try:
+        left = int(datetime(*NEW_YEAR_DATE, tzinfo=MSK_TZ).timestamp()
+                   - (time.time() if now_ts is None else now_ts))
+    except Exception:
+        return ""
+    if left <= 0:
+        return ""
+    days, rem = divmod(left, 86400)
+    hours, rem = divmod(rem, 3600)
+    secs = rem % 60
+    parts = []
+    if days:
+        parts.append("{} \u0434.".format(days))
+    if hours:
+        parts.append("{} \u0447.".format(hours))
+    parts.append("{} \u0441.".format(secs))
+    return "\u0434\u043e \u041d\u0413 " + " ".join(parts)
+
+
 def house_compose(code, variant, uid=None, show_guests=False):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     guests_now = []
@@ -28408,8 +28433,21 @@ def house_compose(code, variant, uid=None, show_guests=False):
         for is_behind, pet_im, pos in prepared:
             if not is_behind:
                 photo.paste(pet_im, pos, pet_im)
+        countdown = xmas_countdown_text() if bg_key == "menu|xmas" else ""
+        if countdown:
+            try:
+                font = top_font(max(24, int(photo.size[0] * 0.026)))
+            except Exception:
+                font = ImageFont.load_default()
+            layer = ImageDraw.Draw(photo)
+            layer.text((int(photo.size[0] * 0.018), int(photo.size[1] * 0.025)),
+                       countdown, font=font, fill=(255, 255, 255),
+                       stroke_width=3, stroke_fill=(16, 26, 54))
         out = io.BytesIO()
         photo.save(out, "JPEG", quality=90)
+        if countdown:
+            # время идёт — кэш не используем
+            return io.BytesIO(out.getvalue())
         house_photo_cache[key] = out.getvalue()
         return io.BytesIO(house_photo_cache[key])
     except Exception as err:
