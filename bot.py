@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1128"
+BUILD = "2026-12-14 war1129"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32735,7 +32735,9 @@ def snow_send_photo(chat_id, kind, source, caption, markup):
     """Шлёт картинку: первый раз загружает, дальше по file_id (без загрузки)."""
     if int(time.time()) < int(snow_photo_off.get(kind, 0) or 0):
         return False
-    file_id = snow_file_ids.get(kind) or ""
+    # пока тикает счётчик до НГ, картинку собираем заново, а не по file_id
+    live = bool(xmas_countdown_text())
+    file_id = "" if live else (snow_file_ids.get(kind) or "")
     if file_id:
         try:
             bot.send_photo(chat_id, file_id, caption=caption, parse_mode="HTML",
@@ -32755,7 +32757,7 @@ def snow_send_photo(chat_id, kind, source, caption, markup):
         return False
     try:
         photos = getattr(sent, "photo", None) or []
-        if photos:
+        if photos and not live:
             snow_file_ids[kind] = photos[-1].file_id
     except Exception:
         pass
