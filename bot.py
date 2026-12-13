@@ -1071,11 +1071,18 @@ def load_data():
         except Exception:
             continue
         store = chat_bans.setdefault(cid, {})
-        for user_id in users or []:
-            try:
-                store[int(user_id)] = 0
-            except Exception:
-                continue
+        if isinstance(users, dict):
+            for user_id, stamp in users.items():
+                try:
+                    store[int(user_id)] = int(stamp or 0)
+                except Exception:
+                    continue
+        else:
+            for user_id in users or []:
+                try:
+                    store[int(user_id)] = 0
+                except Exception:
+                    continue
     for chat_id, users in data.get("chat_stats", {}).items():
         try:
             cid = int(chat_id)
@@ -1700,7 +1707,7 @@ def _save_data_write():
                                for (c, u), v in chat_mute_info.items()},
             "chat_ban_info": {"{}:{}".format(c, u): dict(v)
                               for (c, u), v in chat_ban_info.items()},
-            "chat_bans": {str(c): [str(u) for u in users]
+            "chat_bans": {str(c): {str(u): int(t) for u, t in users.items()}
                           for c, users in chat_bans.items()},
             "chat_mods": {str(c): {str(u): int(r) for u, r in users.items()}
                           for c, users in chat_mods.items()},
@@ -2336,7 +2343,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1134"
+BUILD = "2026-12-14 war1135"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34032,10 +34039,26 @@ MOD_LIST_PAGE = 5
 
 
 def mod_stamp_date(ts):
+    """Дата жирным. Без метки времени — «дата неизвестна»."""
     try:
-        return datetime.fromtimestamp(int(ts), MSK_TZ).strftime("%d.%m.%Y")
+        if int(ts) <= 0:
+            return "<b>\u0434\u0430\u0442\u0430 \u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u0430</b>"
+        return "<b>{}</b>".format(
+            datetime.fromtimestamp(int(ts), MSK_TZ).strftime("%d.%m.%Y"))
     except Exception:
-        return "-"
+        return "<b>-</b>"
+
+
+def mod_stamp_dt(ts):
+    """Дата и время жирным."""
+    try:
+        if int(ts) <= 0:
+            return "<b>\u0434\u0430\u0442\u0430 \u043d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u0430</b>"
+        return "<b>{}</b>".format(
+            datetime.fromtimestamp(int(ts), MSK_TZ).strftime(
+                "%d.%m.%Y %H:%M:%S"))
+    except Exception:
+        return "<b>-</b>"
 
 
 def _mod_list_rows(chat_id, kind):
@@ -34085,7 +34108,7 @@ def mute_list_text(chat_id, page=0):
                                             page * MOD_LIST_PAGE + 1):
         info = chat_mute_info.get((int(chat_id), int(target))) or {}
         block = "{}. {}\n\U0001f552 \u0414\u043e {}".format(
-            index, mod_blue(target), mod_stamp(until))
+            index, mod_blue(target), mod_stamp_dt(until))
         if info.get("reason"):
             block += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
                 html.escape(str(info["reason"]), quote=False))
@@ -34560,8 +34583,10 @@ def on_mod_command(message):
             "mod_uid": int(uid),
             "since": int(time.time())}
         save_data()
-        mute_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u043c\u0443\u0447\u0435\u043d \u043d\u0430 {}.".format(
-            mod_blue(target), mod_time_label_acc(seconds))
+        mute_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u043c\u0443\u0447\u0435\u043d \u043d\u0430 {}.\n"
+        mute_text += "\U0001f552 \u0414\u043e {}".format(
+            mod_blue(target), mod_time_label_acc(seconds),
+            mod_stamp_dt(until))
         if reason:
             mute_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
                 html.escape(reason, quote=False))
@@ -34619,8 +34644,9 @@ def on_mod_command(message):
             "mod_uid": int(uid),
             "since": int(time.time())}
         save_data()
-        ban_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u0431\u0430\u043d\u0435\u043d.".format(
-            mod_blue(target))
+        ban_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u0431\u0430\u043d\u0435\u043d.\n"
+        ban_text += "\U0001f552 \u0437\u0430\u0431\u0430\u043d\u0435\u043d {}".format(
+            mod_blue(target), mod_stamp_date(time.time()))
         if reason:
             ban_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
                 html.escape(reason, quote=False))
