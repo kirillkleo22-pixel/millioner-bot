@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-13 war1103"
+BUILD = "2026-12-14 war1104"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3010,7 +3010,19 @@ def send_menu(message, text=None):
                        parse_mode="HTML", **extra)
     except Exception as err:
         print("MENU HTML FAIL: {}: {}".format(type(err).__name__, err), flush=True)
-        bot.send_photo(chat_id, photo, caption=caption, **extra)
+        plain = (caption.replace("<b>", "").replace("</b>", "")
+                 .replace("&lt;", "<").replace("&gt;", ">")
+                 .replace("&quot;", '"').replace("&amp;", "&"))
+        try:
+            bot.send_photo(chat_id, photo, caption=plain, **extra)
+        except Exception as err2:
+            print("MENU PLAIN FAIL: {}: {}".format(
+                type(err2).__name__, err2), flush=True)
+            try:
+                bot.send_message(chat_id, plain, **extra)
+            except Exception as err3:
+                print("MENU TEXT FAIL: {}: {}".format(
+                    type(err3).__name__, err3), flush=True)
 
 
 TRANSFER_DICTS = (
@@ -16613,11 +16625,16 @@ def city_finish(uid, chat_id=None):
     except Exception as err:
         print("CITY ARRIVE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+        plain = caption.replace("<b>", "").replace("</b>", "")
         try:
-            bot.send_message(int(chat_id or uid), caption,
+            bot.send_message(int(chat_id or uid), caption, parse_mode="HTML",
                              reply_markup=main_keyboard(int(uid)))
         except Exception:
-            pass
+            try:
+                bot.send_message(int(chat_id or uid), plain,
+                                 reply_markup=main_keyboard(int(uid)))
+            except Exception:
+                pass
     return True
 def city_arrival_car_text(uid):
     city = city_name(uid)
