@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1111"
+BUILD = "2026-12-14 war1112"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21183,7 +21183,7 @@ def adm_money_text(target):
     house = house_by_code(house_owned.get(target))
     if house:
         if any(house["code"] == item["code"] for item in CUSTOM_HOUSES):
-            refund = int(house["price"]) * CHouse_SELL_PERCENT // 100
+            refund = int(house["price"]) * chouse_sell_percent(house) // 100
         else:
             refund = house_refund(house)
         lines.append("")
@@ -23952,6 +23952,14 @@ def on_shop_callback(call):
 CHouse_SELL_PERCENT = 50
 
 
+def chouse_sell_percent(house):
+    """Сколько процентов цены даёт госс за этот дом."""
+    try:
+        return int((house or {}).get("sell_percent", CHouse_SELL_PERCENT))
+    except Exception:
+        return CHouse_SELL_PERCENT
+
+
 def resale_house(code):
     """Дом для рынка: кастомные и новогодний фон."""
     code = str(code)
@@ -24000,8 +24008,9 @@ def chouse_text(uid, code=None):
         lines.append("Продаёт: {}".format(name_link(lot["seller"])))
     else:
         lines.append("Цена: ${}".format(dotted(house["price"])))
+    _sell = chouse_sell_percent(house)
     lines.append("\U0001f3db Госс даст: ${} ({}%)".format(
-        dotted(int(house["price"]) * CHouse_SELL_PERCENT // 100), CHouse_SELL_PERCENT))
+        dotted(int(house["price"]) * _sell // 100), _sell))
     lines.append("")
     if owned:
         lines.append("Этот дом уже твой.")
@@ -24040,7 +24049,7 @@ def chouse_markup(uid, code=None):
     if owned:
         markup.row(types.InlineKeyboardButton(
             "\U0001f3db Сдать за ${}".format(
-                dotted(int(house["price"]) * CHouse_SELL_PERCENT // 100)),
+                dotted(int(house["price"]) * chouse_sell_percent(house) // 100)),
             callback_data="chs:sell:{}".format(code)))
         if lot and int(lot.get("seller") or 0) == uid:
             markup.row(types.InlineKeyboardButton(
@@ -24275,7 +24284,7 @@ def on_chouse(call):
         if house_owned.get(uid) != code:
             bot.answer_callback_query(call.id, "Этот дом не у тебя")
             return
-        refund = int(house["price"]) * CHouse_SELL_PERCENT // 100
+        refund = int(house["price"]) * chouse_sell_percent(house) // 100
         markup = types.InlineKeyboardMarkup()
         markup.row(types.InlineKeyboardButton(
                        "\u2705 Да", callback_data="chs:sellok:{}".format(code)),
@@ -24285,7 +24294,8 @@ def on_chouse(call):
         bot.send_message(chat_id,
                          ("\U0001f3db Сдать {} государству?\n\n"
                           "Ты получишь ${} — {}% от цены.").format(
-                                 house["name"], dotted(refund), CHouse_SELL_PERCENT),
+                                 house["name"], dotted(refund),
+                                 chouse_sell_percent(house)),
                          reply_markup=markup)
         return
 
@@ -24293,7 +24303,7 @@ def on_chouse(call):
         if str(code) not in [str(c) for c in house_list(uid)]:
             bot.answer_callback_query(call.id, "Этот дом не у тебя")
             return
-        refund = int(house["price"]) * CHouse_SELL_PERCENT // 100
+        refund = int(house["price"]) * chouse_sell_percent(house) // 100
         burn_custom(code)
         house_owned_remove(uid, code)
         house_hide.discard(uid)
@@ -28127,7 +28137,7 @@ CUSTOM_HOUSES = [
      "price": 650_000_000_000, "shop": True, "market_only": True},
     {"code": "bh", "name": "\u0434\u043e\u043c \u0447\u0451\u0440\u043d\u043e\u0439 \u0434\u044b\u0440\u044b",
      "price": 500_000_000_000, "shop": True,
-     "market_only": True},
+     "market_only": True, "sell_percent": 100},
 ]
 
 
