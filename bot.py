@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1093"
+BUILD = "2026-12-14 war1094"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3011,6 +3011,157 @@ def send_menu(message, text=None):
     except Exception as err:
         print("MENU HTML FAIL: {}: {}".format(type(err).__name__, err), flush=True)
         bot.send_photo(chat_id, photo, caption=caption, **extra)
+
+
+TRANSFER_DICTS = (
+    "names", "balances", "accounts", "mlk", "usernames", "player_since",
+    "city_of", "last_bonus", "bonus_day", "bonus_sent", "case_bag",
+    "snowflakes", "skin_now", "skins_owned", "wardrobe", "wardrobe_slots",
+    "pet_of", "my_car", "house_owned", "business_owned", "gang_of",
+    "job_shifts", "job_ban", "notify_bonus", "notify_wheel", "ref_earned",
+    "ref_wait", "referrals", "vip_until", "rob_last", "rob_victim_last",
+    "last_chat", "PLAYER_GREET", "taxi_driver", "taxi_jobs",
+)
+
+
+def account_transfer(src, dst):
+    """Переносит весь профиль игрока src на аккаунт dst."""
+    src = int(src)
+    dst = int(dst)
+    if src == dst:
+        return False
+    # снимаем dst из банды, чтобы не осталось двух записей
+    gid_old = gang_of.pop(dst, None)
+    if gid_old and gid_old in gangs:
+        gangs[gid_old].get("members", {}).pop(dst, None)
+        if gangs[gid_old].get("chief") == dst:
+            gangs[gid_old]["chief"] = 0
+    for name in TRANSFER_DICTS:
+        data = globals().get(name)
+        if not isinstance(data, dict):
+            continue
+        if src in data:
+            data[dst] = data.pop(src)
+        else:
+            data.pop(dst, None)
+    for name in ("banned", "moderators", "house_hide"):
+        bucket = globals().get(name)
+        if isinstance(bucket, set) and src in bucket:
+            bucket.discard(src)
+            bucket.add(dst)
+    for gang in gangs.values():
+        if not isinstance(gang, dict):
+            continue
+        members = gang.get("members")
+        if isinstance(members, dict):
+            rank = members.pop(src, None)
+            if rank is not None:
+                members[dst] = int(rank or 4)
+        if int(gang.get("chief") or 0) == src:
+            gang["chief"] = dst
+    save_data()
+    return True
+
+
+def adm_transfer_lookup(raw):
+    raw = (raw or "").strip().lstrip("@").lower()
+    if not raw:
+        return None
+    if raw.isdigit():
+        return int(raw)
+    return uid_by_username(raw)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and (m.text or "").strip() == ADM_TRANSFER)
+def on_adm_transfer(message):
+    uid = message.from_user.id
+    adm_pending[uid] = {}
+    adm_step[uid] = "tr_src"
+    bot.send_message(
+        message.chat.id,
+        "🔄 Перенос аккаунта\n\n"
+        "Напиши @ник или ID аккаунта, КОТОРЫЙ переносим.",
+        reply_markup=types.ReplyKeyboardRemove())
+
+
+@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
+                    and adm_step.get(m.from_user.id) in ("tr_src", "tr_dst"))
+def on_adm_transfer_input(message):
+    uid = message.from_user.id
+    step = adm_step.get(uid)
+    data = adm_pending.setdefault(uid, {})
+    got = adm_transfer_lookup(message.text)
+
+    if got is None or got not in names:
+        bot.send_message(message.chat.id,
+                         "❌ Не нашёл такого игрока. Напиши @ник или ID ещё раз.")
+        return
+
+    if step == "tr_src":
+        data["src"] = int(got)
+        adm_step[uid] = "tr_dst"
+        bot.send_message(
+            message.chat.id,
+            "✅ Переносим: {} ({}).\n\n"
+            "Теперь напиши @ник или ID аккаунта, КОМУ переносим.".format(
+                name_soft_link(got), got),
+            parse_mode="HTML")
+        return
+
+    if step == "tr_dst":
+        src = int(data.get("src") or 0)
+        if int(got) == src:
+            bot.send_message(message.chat.id, "❌ Это тот же аккаунт.")
+            return
+        data["dst"] = int(got)
+        adm_step[uid] = "panel"
+        kb = types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton("✅ Да", callback_data="admtr:yes"),
+               types.InlineKeyboardButton("❌ Нет", callback_data="admtr:no"))
+        bot.send_message(
+            message.chat.id,
+            "Ты переносишь аккаунт {} на аккаунт {}.\n\nВсё имущество, "
+            "деньги и прогресс перейдут на второй аккаунт, первый станет "
+            "пустым.".format(name_soft_link(src), name_soft_link(got)),
+            reply_markup=kb, parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admtr:"))
+def on_adm_transfer_cb(call):
+    uid = call.from_user.id
+    if uid not in admins and not is_owner(uid):
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    action = (call.data or "").split(":")[1] if ":" in (call.data or "") else ""
+    data = adm_pending.get(uid) or {}
+    src = int(data.get("src") or 0)
+    dst = int(data.get("dst") or 0)
+    if action != "yes" or not src or not dst:
+        bot.answer_callback_query(call.id, "Отменено")
+        adm_pending.pop(uid, None)
+        try:
+            bot.edit_message_reply_markup(call.message.chat.id,
+                                          call.message.message_id,
+                                          reply_markup=None)
+        except Exception:
+            pass
+        return
+    ok = account_transfer(src, dst)
+    adm_pending.pop(uid, None)
+    bot.answer_callback_query(call.id, "Готово" if ok else "Не получилось")
+    try:
+        bot.edit_message_reply_markup(call.message.chat.id,
+                                      call.message.message_id,
+                                      reply_markup=None)
+    except Exception:
+        pass
+    bot.send_message(
+        call.message.chat.id,
+        "✅ Аккаунт {} перенесён на {}.".format(src, dst)
+        if ok else "❌ Перенос не выполнен.",
+        reply_markup=adm_keyboard())
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -20909,6 +21060,7 @@ ADM_GIVESKIN = "🎁 Выдать скин"
 ADM_VIP = "💎 VIP"
 ADM_CASES = "🎁 Кейсы"
 ADM_PROMO = "🎟 Промокод"
+ADM_TRANSFER = "🔄 Перенос аккаунта"
 ADM_EXIT = "Выйти"
 
 
@@ -20958,7 +21110,8 @@ def adm_keyboard():
                  types.KeyboardButton(ADM_BAN),
                  types.KeyboardButton(ADM_RESET))
     keyboard.row(types.KeyboardButton(ADM_PROMO),
-                 types.KeyboardButton(ADM_EXIT))
+                 types.KeyboardButton(ADM_TRANSFER))
+    keyboard.row(types.KeyboardButton(ADM_EXIT))
     return keyboard
 
 
