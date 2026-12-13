@@ -2343,7 +2343,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1140"
+BUILD = "2026-12-14 war1141"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24076,6 +24076,7 @@ def on_shop_callback(call):
         return
 
 
+RESALE_MAX_PRICE = 50 * 10 ** 12
 CHouse_SELL_PERCENT = 50
 
 
@@ -24811,6 +24812,16 @@ def on_resale_price(message):
     trade = market_item(code)
     if trade is not None:
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
+        try:
+            _too_much = int(amount) > RESALE_MAX_PRICE
+        except Exception:
+            _too_much = False
+        if _too_much:
+            _say("\u274c \u0426\u0435\u043d\u0430 \u0431\u043e\u043b\u044c\u0448\u0435 50\u043c\u043c \u2014 "
+                 "\u0441\u0442\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f.\n"
+                 "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u043f\u043e\u043c\u0435\u043d\u044c\u0448\u0435.",
+                 reply_markup=shop_back_keyboard())
+            return
         if amount is None or amount == "all" or amount < 1:
             _say(
                              "Напиши цену цифрой, например 500мк.",
@@ -24849,6 +24860,16 @@ def on_resale_price(message):
                              reply_markup=shop_back_keyboard())
             return
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
+        try:
+            _too_much = int(amount) > RESALE_MAX_PRICE
+        except Exception:
+            _too_much = False
+        if _too_much:
+            _say("\u274c \u0426\u0435\u043d\u0430 \u0431\u043e\u043b\u044c\u0448\u0435 50\u043c\u043c \u2014 "
+                 "\u0441\u0442\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f.\n"
+                 "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u043f\u043e\u043c\u0435\u043d\u044c\u0448\u0435.",
+                 reply_markup=shop_back_keyboard())
+            return
         if amount is None or amount == "all" or amount < 1:
             _say(
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 500\u043c\u043a.",
@@ -24882,6 +24903,16 @@ def on_resale_price(message):
                              reply_markup=shop_back_keyboard())
             return
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
+        try:
+            _too_much = int(amount) > RESALE_MAX_PRICE
+        except Exception:
+            _too_much = False
+        if _too_much:
+            _say("\u274c \u0426\u0435\u043d\u0430 \u0431\u043e\u043b\u044c\u0448\u0435 50\u043c\u043c \u2014 "
+                 "\u0441\u0442\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f.\n"
+                 "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u043f\u043e\u043c\u0435\u043d\u044c\u0448\u0435.",
+                 reply_markup=shop_back_keyboard())
+            return
         if amount is None or amount == "all" or amount < 1:
             _say(
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.",
@@ -24910,6 +24941,16 @@ def on_resale_price(message):
         return
 
     amount = parse_amount((message.text or "").strip().replace(" ", ""))
+    try:
+        _too_much = int(amount) > RESALE_MAX_PRICE
+    except Exception:
+        _too_much = False
+    if _too_much:
+        _say("\u274c \u0426\u0435\u043d\u0430 \u0431\u043e\u043b\u044c\u0448\u0435 50\u043c\u043c \u2014 "
+             "\u0441\u0442\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u043d\u0435\u043b\u044c\u0437\u044f.\n"
+             "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u043f\u043e\u043c\u0435\u043d\u044c\u0448\u0435.",
+             reply_markup=shop_back_keyboard())
+        return
     if amount is None or amount == "all" or amount < 1:
         _say(
                          "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1.000.000.000.",
