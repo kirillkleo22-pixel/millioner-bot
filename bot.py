@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1119"
+BUILD = "2026-12-14 war1120"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24994,7 +24994,7 @@ def resale_list_markup(page, kind="normal", uid=None):
     markup = types.InlineKeyboardMarkup()
     for lot in chunk:
         markup.row(types.InlineKeyboardButton(
-            "{} \u2014 ${}".format(lot_name(lot), dotted(lot["price"])),
+            "{}".format(lot_name(lot)),
             callback_data="rsb:view:{}".format(lot["id"])))
     nav = []
     if page > 0:
