@@ -699,6 +699,8 @@ banned = set()
 bot_warns = {}
 chat_mutes = {}
 chat_bans = {}
+chat_mute_info = {}
+chat_ban_info = {}
 chat_mods = {}
 adm_step = {}
 adm_action = {}
@@ -1043,6 +1045,26 @@ def load_data():
                 store[int(user_id)] = max(1, min(5, int(rank)))
             except Exception:
                 continue
+    for key, info in (data.get("chat_mute_info") or {}).items():
+        try:
+            cid, uid_ = str(key).split(":")
+            if isinstance(info, dict):
+                chat_mute_info[(int(cid), int(uid_))] = {
+                    "reason": str(info.get("reason") or ""),
+                    "mod": str(info.get("mod") or ""),
+                    "since": int(info.get("since") or 0)}
+        except Exception:
+            continue
+    for key, info in (data.get("chat_ban_info") or {}).items():
+        try:
+            cid, uid_ = str(key).split(":")
+            if isinstance(info, dict):
+                chat_ban_info[(int(cid), int(uid_))] = {
+                    "reason": str(info.get("reason") or ""),
+                    "mod": str(info.get("mod") or ""),
+                    "since": int(info.get("since") or 0)}
+        except Exception:
+            continue
     for chat_id, users in (data.get("chat_bans") or {}).items():
         try:
             cid = int(chat_id)
@@ -1674,6 +1696,10 @@ def _save_data_write():
                           (globals().get("bot_warns") or {}).items()},
             "chat_mutes": {"{}:{}".format(c, u): int(t)
                            for (c, u), t in chat_mutes.items()},
+            "chat_mute_info": {"{}:{}".format(c, u): dict(v)
+                               for (c, u), v in chat_mute_info.items()},
+            "chat_ban_info": {"{}:{}".format(c, u): dict(v)
+                              for (c, u), v in chat_ban_info.items()},
             "chat_bans": {str(c): [str(u) for u in users]
                           for c, users in chat_bans.items()},
             "chat_mods": {str(c): {str(u): int(r) for u, r in users.items()}
@@ -2310,7 +2336,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1130"
+BUILD = "2026-12-14 war1131"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33977,6 +34003,69 @@ def mod_duration(text):
     return max(30, min(total, 365 * 86400))
 
 
+def mod_stamp(ts):
+    try:
+        return datetime.fromtimestamp(int(ts), MSK_TZ).strftime(
+            "%d.%m.%Y %H:%M:%S")
+    except Exception:
+        return "-"
+
+
+def mod_plain_name(user_id):
+    """Имя без ссылок — для списков."""
+    return names.get(int(user_id)) or "игрок"
+
+
+def mute_list_text(chat_id):
+    now = int(time.time())
+    rows = sorted((until, target) for (cid, target), until
+                  in chat_mutes.items() if cid == chat_id and until > now)
+    if not rows:
+        return ("\u26aa\ufe0f \u0421\u043f\u0438\u0441\u043e\u043a "
+                "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u0435\u0439.\n"
+                "\u041a\u043e\u0442\u043e\u0440\u044b\u043c \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u043e "
+                "\u043f\u0438\u0441\u0430\u0442\u044c:\n\n\u041d\u0438\u043a\u043e\u0433\u043e \u043d\u0435\u0442.")
+    parts = []
+    for index, (until, target) in enumerate(rows, 1):
+        info = chat_mute_info.get((int(chat_id), int(target))) or {}
+        block = "{}. {}\n\U0001f552 \u0414\u043e {}\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+            index, mod_plain_name(target), mod_stamp(until),
+            info.get("reason") or "\u043d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d\u0430")
+        block += "\n\n\u0417\u0430\u0433\u043b\u0443\u0448\u0438\u043b: {}.".format(
+            info.get("mod") or "\u0431\u043e\u0442")
+        parts.append(block)
+    head = ("\u26aa\ufe0f \u0421\u043f\u0438\u0441\u043e\u043a "
+            "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u0435\u0439.\n"
+            "\u041a\u043e\u0442\u043e\u0440\u044b\u043c \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u043e "
+            "\u043f\u0438\u0441\u0430\u0442\u044c:\n\n")
+    sep = "\n------------------------------\n"
+    return head + sep.join(parts)
+
+
+def ban_list_text(chat_id):
+    bans = chat_bans.get(int(chat_id), {})
+    rows = sorted(bans.items(), key=lambda kv: kv[1])
+    if not rows:
+        return ("\u26aa\ufe0f \u0421\u043f\u0438\u0441\u043e\u043a "
+                "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u0435\u0439.\n"
+                "\u041a\u043e\u0442\u043e\u0440\u044b\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b:\n\n"
+                "\u0411\u0430\u043d\u043e\u0432 \u043d\u0435\u0442.")
+    parts = []
+    for index, (target, since) in enumerate(rows, 1):
+        info = chat_ban_info.get((int(chat_id), int(target))) or {}
+        block = "{}. {}\n\U0001f552 \u0437\u0430\u0431\u0430\u043d\u0435\u043d {}\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+            index, mod_plain_name(target), mod_stamp(since),
+            info.get("reason") or "\u043d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d\u0430")
+        block += "\n\n\u0417\u0430\u0431\u0430\u043d\u0438\u043b: {}.".format(
+            info.get("mod") or "\u0431\u043e\u0442")
+        parts.append(block)
+    head = ("\u26aa\ufe0f \u0421\u043f\u0438\u0441\u043e\u043a "
+            "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u0435\u0439.\n"
+            "\u041a\u043e\u0442\u043e\u0440\u044b\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b:\n\n")
+    sep = "\n------------------------------\n"
+    return head + sep.join(parts)
+
+
 def mod_name(user_id, user=None):
     if user_id in names:
         return name_link(user_id)
@@ -34321,27 +34410,13 @@ def on_mod_command(message):
         return
 
     if action == "\u043c\u0443\u0442\u043b\u0438\u0441\u0442":
-        now = int(time.time())
-        rows = sorted((until, target) for (cid, target), until
-                      in chat_mutes.items() if cid == chat_id and until > now)
-        lines = ["\U0001f507 \u041c\u0443\u0442\u043b\u0438\u0441\u0442", ""]
-        if not rows:
-            lines.append("\u041d\u0438\u043a\u043e\u0433\u043e \u043d\u0435\u0442 "
-                         "\u0432 \u043c\u0443\u0442\u0435.")
-        for index, (until, target) in enumerate(rows, 1):
-            lines.append("{}. {} \u2014 \u0435\u0449\u0451 {}".format(
-                index, mod_name(target), mod_time_label(until - now)))
-        bot.send_message(chat_id, "\n".join(lines), parse_mode="HTML")
+        bot.send_message(chat_id, mute_list_text(chat_id),
+                         parse_mode="HTML")
         return
 
     if action == "\u0431\u0430\u043d\u043b\u0438\u0441\u0442":
-        rows = sorted(chat_bans.get(chat_id, {}))
-        lines = ["\U0001f534 \u0411\u0430\u043d\u043b\u0438\u0441\u0442", ""]
-        if not rows:
-            lines.append("\u0411\u0430\u043d\u043e\u0432 \u043d\u0435\u0442.")
-        for index, target in enumerate(rows, 1):
-            lines.append("{}. {}".format(index, mod_name(target)))
-        bot.send_message(chat_id, "\n".join(lines), parse_mode="HTML")
+        bot.send_message(chat_id, ban_list_text(chat_id),
+                         parse_mode="HTML")
         return
     target, target_user = mod_target(message, chat_id)
     if target is None:
@@ -34383,16 +34458,21 @@ def on_mod_command(message):
                          parse_mode="HTML")
             return
         chat_mutes[(chat_id, target)] = until
-        save_data()
         reason = mod_reason(text, target_user, target)
-        mute_text = "\U0001f507 {} \u043b\u0438\u0448\u0430\u0435\u0442\u0441\u044f "
-        mute_text += "\u043f\u0440\u0430\u0432\u0430 \u0441\u043b\u043e\u0432\u0430 \u043d\u0430 {}"
-        mute_text = mute_text.format(who, mod_time_label_acc(seconds))
+        chat_mute_info[(chat_id, target)] = {
+            "reason": reason or "",
+            "mod": mod_plain_name(uid),
+            "since": int(time.time())}
+        save_data()
+        mute_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u043c\u0443\u0447\u0435\u043d \u043d\u0430 {}.".format(
+            mod_plain_name(target), mod_time_label_acc(seconds))
         if reason:
-            mute_text += "\n\u043f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+            mute_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
                 html.escape(reason, quote=False))
-        mute_text += "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(mod)
+        mute_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
+            mod_plain_name(uid))
         bot.send_message(chat_id, mute_text, parse_mode="HTML")
+        bot.send_message(chat_id, mute_list_text(chat_id), parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u043c\u0443\u0442":
@@ -34436,13 +34516,22 @@ def on_mod_command(message):
             return
         chat_bans.setdefault(chat_id, {})[target] = int(time.time())
         chat_mutes.pop((chat_id, target), None)
+        chat_mute_info.pop((chat_id, target), None)
+        reason = mod_reason(text, target_user, target)
+        chat_ban_info[(chat_id, target)] = {
+            "reason": reason or "",
+            "mod": mod_plain_name(uid),
+            "since": int(time.time())}
         save_data()
-        bot.send_message(
-            chat_id,
-            "\U0001f534 {} \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442 \u0431\u0430\u043d "
-            "\u043d\u0430\u0432\u0441\u0435\u0433\u0434\u0430\n\n"
-            "\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(who, mod),
-            parse_mode="HTML")
+        ban_text = "\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u0431\u0430\u043d\u0435\u043d.".format(
+            mod_plain_name(target))
+        if reason:
+            ban_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+                html.escape(reason, quote=False))
+        ban_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
+            mod_plain_name(uid))
+        bot.send_message(chat_id, ban_text, parse_mode="HTML")
+        bot.send_message(chat_id, ban_list_text(chat_id), parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u0431\u0430\u043d":
