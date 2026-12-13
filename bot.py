@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1125"
+BUILD = "2026-12-14 war1127"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16304,6 +16304,34 @@ def city_map_warm():
                   flush=True)
 
 
+def city_map_with_countdown(raw):
+    """Карта городов со счётчиком до НГ в правом верхнем углу."""
+    if not GANG_PIL or not xmas_countdown_text():
+        return raw
+    try:
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        text = xmas_countdown_text()
+        rect = CITY_MAP_CARDS.get("sochi")
+        if text and rect:
+            k = img.size[0] / 1920.0
+            x1, y1, x2, y2 = rect
+            try:
+                font = top_font(max(18, int(img.size[0] * 0.017)))
+            except Exception:
+                font = ImageFont.load_default()
+            layer = ImageDraw.Draw(img)
+            layer.text((int(x1 * k) + int(24 * k), int(y2 * k) - int(54 * k)),
+                       text, font=font, fill=(255, 255, 255),
+                       stroke_width=3, stroke_fill=(16, 26, 54))
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=90)
+        return out.getvalue()
+    except Exception as err:
+        print("CITY COUNTDOWN FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return raw
+
+
 def city_map_photo(uid=None):
     raw = city_map_raw()
     city = None
@@ -16313,9 +16341,9 @@ def city_map_photo(uid=None):
         except Exception:
             city = None
     if city not in CITY_MAP_PINS or not GANG_PIL:
-        return io.BytesIO(raw)
+        return io.BytesIO(city_map_with_countdown(raw))
     try:
-        return io.BytesIO(city_map_build(city))
+        return io.BytesIO(city_map_with_countdown(city_map_build(city)))
     except Exception as err:
         print("CITY MAP HIGHLIGHT FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -28271,6 +28299,28 @@ def xmas_countdown_text(now_ts=None):
     return "\u0434\u043e \u041d\u0413 " + " ".join(parts)
 
 
+def xmas_countdown_draw(img, pos, right=False, scale=0.026):
+    """Пишет «до НГ …» на картинке. right=True — прижать к правому краю."""
+    text = xmas_countdown_text()
+    if not text:
+        return img
+    try:
+        font = top_font(max(20, int(img.size[0] * scale)))
+    except Exception:
+        font = ImageFont.load_default()
+    layer = ImageDraw.Draw(img)
+    x, y = pos
+    if right:
+        try:
+            width = layer.textlength(text, font=font)
+        except Exception:
+            width = len(text) * scale * img.size[0] * 0.55
+        x = max(8, int(img.size[0] - width - x))
+    layer.text((x, y), text, font=font, fill=(255, 255, 255),
+               stroke_width=3, stroke_fill=(16, 26, 54))
+    return img
+
+
 def house_compose(code, variant, uid=None, show_guests=False):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
     guests_now = []
@@ -28433,16 +28483,11 @@ def house_compose(code, variant, uid=None, show_guests=False):
         for is_behind, pet_im, pos in prepared:
             if not is_behind:
                 photo.paste(pet_im, pos, pet_im)
-        countdown = xmas_countdown_text() if bg_key == "menu|xmas" else ""
+        countdown = xmas_countdown_text()
         if countdown:
-            try:
-                font = top_font(max(24, int(photo.size[0] * 0.026)))
-            except Exception:
-                font = ImageFont.load_default()
-            layer = ImageDraw.Draw(photo)
-            layer.text((int(photo.size[0] * 0.018), int(photo.size[1] * 0.025)),
-                       countdown, font=font, fill=(255, 255, 255),
-                       stroke_width=3, stroke_fill=(16, 26, 54))
+            xmas_countdown_draw(photo,
+                                (int(photo.size[0] * 0.018),
+                                 int(photo.size[1] * 0.025)))
         out = io.BytesIO()
         photo.save(out, "JPEG", quality=90)
         if countdown:
