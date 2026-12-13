@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1105"
+BUILD = "2026-12-14 war1107"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23988,7 +23988,7 @@ def chouse_lot(code=None):
 
 def chouse_text(uid, code=None):
     house = chouse_get(code)
-    owned = house_owned.get(int(uid)) == house["code"]
+    owned = str(house["code"]) in [str(c) for c in house_list(int(uid))]
     lot = chouse_lot(house["code"])
     lines = ["\U0001f3e0 {}".format(house["name"]), ""]
     if is_burned(house["code"]) and not owned:
@@ -24030,7 +24030,7 @@ def chouse_markup(uid, code=None):
     house = chouse_get(code)
     uid = int(uid)
     code = house["code"]
-    owned = house_owned.get(uid) == code
+    owned = str(code) in [str(c) for c in house_list(uid)]
     lot = chouse_lot(code)
     markup = types.InlineKeyboardMarkup()
     if is_burned(code) and not owned:
@@ -24056,10 +24056,6 @@ def chouse_markup(uid, code=None):
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(int(lot["price"]))),
             callback_data="chs:buy:{}".format(code)))
-    elif house_owned.get(uid):
-        markup.row(types.InlineKeyboardButton(
-            "Сначала продай свой дом",
-            callback_data="chs:owned:{}".format(code)))
     else:
         markup.row(types.InlineKeyboardButton(
             "Купить за ${}".format(dotted(house["price"])),
@@ -24164,8 +24160,9 @@ def on_chouse(call):
         return
 
     if action == "buy":
-        if house_owned.get(uid):
-            bot.answer_callback_query(call.id, "У тебя уже есть дом", show_alert=True)
+        if str(code) in [str(c) for c in house_list(uid)]:
+            bot.answer_callback_query(call.id, "Этот дом у тебя уже есть",
+                                      show_alert=True)
             return
         lot = chouse_lot(code)
         owner_now = next((k for k, v in house_owned.items() if v == code), None)
@@ -24195,8 +24192,9 @@ def on_chouse(call):
         return
 
     if action == "buyok":
-        if house_owned.get(uid):
-            bot.answer_callback_query(call.id, "У тебя уже есть дом", show_alert=True)
+        if str(code) in [str(c) for c in house_list(uid)]:
+            bot.answer_callback_query(call.id, "Этот дом у тебя уже есть",
+                                      show_alert=True)
             return
         lot = chouse_lot(code)
         owner_now = next((k for k, v in house_owned.items() if v == code), None)
@@ -24219,9 +24217,8 @@ def on_chouse(call):
             resale.remove(lot)
         if lot and lot.get("seller") and house_owned.get(lot["seller"]) == code:
             house_owned.pop(lot["seller"], None)
-        house_owned[uid] = code
+        house_owned_add(uid, code)
         chouse_sold.add(str(code))
-        house_hide.discard(uid)
         house_step.add(uid)
         save_data()
         bot.answer_callback_query(call.id, "Куплено")
@@ -24268,7 +24265,7 @@ def on_chouse(call):
             bot.answer_callback_query(call.id, "Это не твой лот")
             return
         resale.remove(lot)
-        house_owned[uid] = code
+        house_owned_add(uid, code)
         save_data()
         bot.answer_callback_query(call.id, "Снято")
         send_chouse(chat_id, uid, code)
@@ -24293,12 +24290,12 @@ def on_chouse(call):
         return
 
     if action == "sellok":
-        if house_owned.get(uid) != code:
+        if str(code) not in [str(c) for c in house_list(uid)]:
             bot.answer_callback_query(call.id, "Этот дом не у тебя")
             return
         refund = int(house["price"]) * CHouse_SELL_PERCENT // 100
         burn_custom(code)
-        house_owned.pop(uid, None)
+        house_owned_remove(uid, code)
         house_hide.discard(uid)
         balances[uid] = balances.get(uid, 0) + refund
         save_data()
@@ -25347,9 +25344,8 @@ def on_resale_buy(call):
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
                 if house_owned.get(lot["seller"]) == chouse["code"]:
                     house_owned.pop(lot["seller"], None)
-            house_owned[uid] = chouse["code"]
+            house_owned_add(uid, chouse["code"])
             chouse_sold.add(str(chouse["code"]))
-            house_hide.discard(uid)
             resale.remove(lot)
             save_data()
             bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
@@ -27837,6 +27833,37 @@ def house_wardrobe_keyboard(uid, page=None):
     return keyboard
 
 
+def house_owned_add(uid, code):
+    """Добавляет дом игроку и делает его текущим."""
+    uid = int(uid)
+    code = str(code)
+    lst = house_many.setdefault(uid, [])
+    if code not in lst:
+        lst.append(code)
+    house_owned[uid] = code
+    house_view[uid] = lst.index(code)
+    house_hide.discard(uid)
+    return lst
+
+
+def house_owned_remove(uid, code):
+    """Убирает дом у игрока, переключая на другой, если он есть."""
+    uid = int(uid)
+    code = str(code)
+    lst = house_many.setdefault(uid, [])
+    if code in lst:
+        lst.remove(code)
+    if house_owned.get(uid) == code:
+        if lst:
+            house_owned[uid] = lst[0]
+        else:
+            house_owned.pop(uid, None)
+    house_view[uid] = 0
+    if not house_list(uid):
+        house_clear(uid)
+    return lst
+
+
 def house_list(uid):
     """Все дома игрока: купленные и новогодний фон."""
     uid = int(uid)
@@ -29839,10 +29866,10 @@ def on_house_callback(call):
         return
 
     if action == "buy":
-        if house_owned.get(uid):
-            bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c")
-            return
         house = HOUSES[house_index_of(uid)]
+        if house["code"] in house_list(uid):
+            bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c")
+            return
         if balances.get(uid, 0) < house["price"]:
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
             return
@@ -29866,12 +29893,7 @@ def on_house_callback(call):
             bot.send_message(chat_id, no_money_text(uid, house["price"]), parse_mode="HTML")
             return
         balances[uid] = max(0, balances.get(uid, 0) - house["price"])
-        house_owned[uid] = house["code"]
-        lst = house_many.setdefault(uid, [])
-        if house["code"] not in lst:
-            lst.append(house["code"])
-        house_view[uid] = lst.index(house["code"]) if house["code"] in lst else 0
-        house_hide.discard(uid)
+        house_owned_add(uid, house["code"])
         house_step.add(uid)
         save_data()
         bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
@@ -29908,6 +29930,7 @@ def on_house_callback(call):
             return
         step = -1 if action == "prev" else 1
         house_view[uid] = (house_view_index(uid) + step) % len(houses)
+        house_owned[uid] = houses[house_view[uid]]
         save_data()
         bot.answer_callback_query(call.id)
         house_settings_screen(chat_id, uid, message_id)
