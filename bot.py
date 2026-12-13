@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1108"
+BUILD = "2026-12-14 war1109"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25415,10 +25415,8 @@ def on_resale_buy(call):
                     "\U0001f3e0 {}".format(chouse["name"]), dotted(price)),
                     reply_markup=house_keyboard())
                 return
-            if house_owned.get(uid):
-                bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c")
-                bot.send_message(chat_id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c \u2014 \u0441\u043d\u0430\u0447\u0430\u043b\u0430 \u043f\u0440\u043e\u0434\u0430\u0439 \u0435\u0433\u043e.",
-                             reply_markup=shop_back_keyboard())
+            if str(lot["code"]) in [str(c) for c in house_list(uid)]:
+                bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c")
                 return
             if balances.get(uid, 0) < price:
                 bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
@@ -25428,8 +25426,8 @@ def on_resale_buy(call):
             balances[uid] = max(0, balances.get(uid, 0) - price)
             if lot["seller"]:
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
-                if house_owned.get(lot["seller"]) == chouse["code"]:
-                    house_owned.pop(lot["seller"], None)
+                if str(chouse["code"]) in [str(c) for c in house_list(lot["seller"])]:
+                    house_owned_remove(lot["seller"], chouse["code"])
             house_owned_add(uid, chouse["code"])
             chouse_sold.add(str(chouse["code"]))
             resale.remove(lot)
