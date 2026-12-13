@@ -2291,7 +2291,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1094"
+BUILD = "2026-12-14 war1095"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3021,6 +3021,7 @@ TRANSFER_DICTS = (
     "job_shifts", "job_ban", "notify_bonus", "notify_wheel", "ref_earned",
     "ref_wait", "referrals", "vip_until", "rob_last", "rob_victim_last",
     "last_chat", "PLAYER_GREET", "taxi_driver", "taxi_jobs",
+    "daily_claim", "resale_kind", "resale_origin",
 )
 
 
@@ -3044,6 +3045,12 @@ def account_transfer(src, dst):
             data[dst] = data.pop(src)
         else:
             data.pop(dst, None)
+    try:
+        for lot in resale:
+            if isinstance(lot, dict) and int(lot.get("seller") or 0) == src:
+                lot["seller"] = dst
+    except Exception:
+        pass
     for name in ("banned", "moderators", "house_hide"):
         bucket = globals().get(name)
         if isinstance(bucket, set) and src in bucket:
@@ -21082,9 +21089,17 @@ def adm_wipe_everything(target):
         floating = 0
     biz_lost = False
     try:
-        if target in business_owned:
-            business_owned.pop(target, None)
+        mine = business_owned.get(target) or {}
+        if mine:
             biz_lost = True
+        for _code, item in mine.items():
+            if not isinstance(item, dict):
+                continue
+            taken += int(item.get("pending", 0) or 0)
+            item["pending"] = 0
+            item["stock"] = 0
+            item["empty_notified"] = False
+            item["ts"] = time.time()
     except Exception:
         pass
     save_data()
@@ -22640,7 +22655,7 @@ def on_adm_target(message):
             summary += " \u0438 <b>{}</b> \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432".format(
                 floating)
         if biz_lost:
-            summary += ", \u0431\u0438\u0437\u043d\u0435\u0441 \u0441\u043d\u044f\u0442"
+            summary += ", \u0431\u0438\u0437\u043d\u0435\u0441 \u043e\u043f\u0443\u0441\u0442\u043e\u0448\u0451\u043d"
         summary += "."
         bot.send_message(message.chat.id, summary,
                          reply_markup=adm_keyboard(), parse_mode="HTML")
