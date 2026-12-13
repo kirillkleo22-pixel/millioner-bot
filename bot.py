@@ -2343,7 +2343,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1139"
+BUILD = "2026-12-14 war1140"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28320,23 +28320,27 @@ MSK_TZ = timezone(timedelta(hours=3))
 
 
 def xmas_countdown_text(now_ts=None):
-    """«до НГ 20 д. 20 ч. 20 с.» — после 00:00 мск 1 января пусто."""
+    """«до НГ 18 д. 1 ч. 1 м.», а в 00:00–00:05 мск 1 января — «С НОВЫМ ГОДОМ»."""
+    now = time.time() if now_ts is None else float(now_ts)
     try:
-        left = int(datetime(*NEW_YEAR_DATE, tzinfo=MSK_TZ).timestamp()
-                   - (time.time() if now_ts is None else now_ts))
+        start = datetime(*NEW_YEAR_DATE, tzinfo=MSK_TZ).timestamp()
     except Exception:
         return ""
+    if start <= now < start + 300:
+        return "\u0421 \u041d\u041e\u0412\u042b\u041c \u0413\u041e\u0414\u041e\u041c"
+    left = int(start - now)
     if left <= 0:
         return ""
-    days, rem = divmod(left, 86400)
-    hours, rem = divmod(rem, 3600)
-    secs = rem % 60
+    total_min = -(-left // 60)
+    days, rem = divmod(total_min, 1440)
+    hours, mins = divmod(rem, 60)
     parts = []
     if days:
         parts.append("{} \u0434.".format(days))
     if hours:
         parts.append("{} \u0447.".format(hours))
-    parts.append("{} \u0441.".format(secs))
+    if mins or not parts:
+        parts.append("{} \u043c.".format(mins))
     return "\u0434\u043e \u041d\u0413 " + " ".join(parts)
 
 
