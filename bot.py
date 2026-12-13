@@ -2295,7 +2295,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1107"
+BUILD = "2026-12-14 war1108"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25070,6 +25070,75 @@ def on_resale_search(message):
         pass
 
 
+def market_try_photo(code, uid):
+    """Примерка на белом фоне: игрок в центре, пет — с его стороны."""
+    if not GANG_PIL:
+        return None
+    code = str(code)
+    uid = int(uid)
+    try:
+        W, H = 800, 600
+        img = Image.new("RGB", (W, H), (255, 255, 255))
+        pet = pet_by_code(code)
+        if pet is not None:
+            own_skin = skin_now.get(uid)
+            cut_data = SKIN_CUT_B64.get(str(own_skin)) if own_skin else None
+        else:
+            cut_data = SKIN_CUT_B64.get(code) or SKIN_CUT_B64.get(
+                str(skin_now.get(uid) or ""))
+        if not cut_data:
+            return market_photo(code)
+        person = Image.open(io.BytesIO(base64.b64decode(cut_data))).convert("RGBA")
+        h = int(H * 0.82)
+        w = max(1, int(person.width * h / float(person.height)))
+        if w > W - 160:
+            w = W - 160
+            h = max(1, int(person.height * w / float(person.width)))
+        person = person.resize((w, h), Image.LANCZOS)
+        img.paste(person, ((W - w) // 2, H - h - 40), person)
+        if pet is not None:
+            pdata = PET_CUT_B64.get(pet_cut_code(code))
+            if pdata:
+                mate = Image.open(io.BytesIO(
+                    base64.b64decode(pdata))).convert("RGBA")
+                ph = int(H * 0.52)
+                pw = max(1, int(mate.width * ph / float(mate.height)))
+                mate = mate.resize((pw, ph), Image.LANCZOS)
+                if str(pet.get("side") or "right") == "left":
+                    x = 30
+                else:
+                    x = W - pw - 30
+                img.paste(mate, (x, H - ph - 40), mate)
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=90)
+        return io.BytesIO(out.getvalue())
+    except Exception as err:
+        print("MARKET TRY FAIL {}: {}: {}".format(
+            code, type(err).__name__, err), flush=True)
+        return market_photo(code)
+
+
+def lot_photo(code, uid=None, try_on=False):
+    """Фото лота: дом — фон целиком, скин/пет — белая карточка."""
+    code = str(code)
+    if resale_house(code) is not None:
+        if try_on and uid is not None:
+            try:
+                return house_photo(code, house_costume(int(uid)), int(uid))
+            except Exception as err:
+                print("LOT TRY HOUSE FAIL {}: {}".format(
+                    code, type(err).__name__), flush=True)
+        data = HOUSE_IMAGES.get("{}|empty".format(code))
+        if not data and code == "xmas":
+            data = HOUSE_IMAGES.get("menu|xmas")
+        if data:
+            return io.BytesIO(base64.b64decode(data))
+        return None
+    if try_on and uid is not None:
+        return market_try_photo(code, uid)
+    return market_photo(code)
+
+
 def resale_view_text(lot):
     return "\n".join([
         lot_name(lot),
@@ -25080,8 +25149,14 @@ def resale_view_text(lot):
     ])
 
 
-def resale_view_markup(lot, uid=None):
+def resale_view_markup(lot, uid=None, trying=False):
     markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "\U0001f464 \u0421\u043d\u044f\u0442\u044c \u043f\u0440\u0438\u043c\u0435\u0440\u043a\u0443"
+        if trying else
+        "\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u0438\u0442\u044c",
+        callback_data=("rsb:view:{}".format(lot["id"]) if trying
+                       else "rsb:try:{}".format(lot["id"]))))
     markup.row(types.InlineKeyboardButton(
         "\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="rsb:buy:{}".format(lot["id"])))
     back = "rsb:back" if uid is not None and int(uid) in resale_view_ctx else "rsb:page:0:normal"
@@ -25260,9 +25335,19 @@ def on_resale_buy(call):
     if action == "view":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "view"
-        photo = market_photo(lot["code"]) or set_photo(lot["code"])
+        photo = lot_photo(lot["code"]) or set_photo(lot["code"])
         market_edit(chat_id, message_id, resale_view_text(lot),
                     resale_view_markup(lot, uid), photo)
+        return
+
+    if action == "try":
+        bot.answer_callback_query(call.id)
+        shop_screen[uid] = "view"
+        photo = lot_photo(lot["code"], uid, try_on=True)
+        text = resale_view_text(lot) + "\n\n\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u043a\u0430"
+        market_edit(chat_id, message_id, text,
+                    resale_view_markup(lot, uid, trying=True),
+                    photo or (lot_photo(lot["code"]) or set_photo(lot["code"])))
         return
 
     if action == "buy":
@@ -25273,7 +25358,8 @@ def on_resale_buy(call):
         shop_screen[uid] = "view"
         market_edit(chat_id, message_id, resale_confirm_text(uid, lot),
                     resale_confirm_markup(lot),
-                    market_photo(lot["code"]) or set_photo(lot["code"]))
+                    lot_photo(lot["code"], uid, try_on=True)
+                    or set_photo(lot["code"]))
         return
 
     if action == "buyok":
