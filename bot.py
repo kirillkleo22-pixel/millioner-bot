@@ -2336,7 +2336,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1132"
+BUILD = "2026-12-14 war1133"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34028,17 +34028,61 @@ def mod_blue(uid, fallback=""):
     return "<b>{}</b>".format(escape_html(name))
 
 
-def mute_list_text(chat_id):
+MOD_LIST_PAGE = 5
+
+
+def mod_stamp_date(ts):
+    try:
+        return datetime.fromtimestamp(int(ts), MSK_TZ).strftime("%d.%m.%Y")
+    except Exception:
+        return "-"
+
+
+def _mod_list_rows(chat_id, kind):
+    chat_id = int(chat_id)
+    if kind == "b":
+        return sorted(chat_bans.get(chat_id, {}).items(), key=lambda kv: kv[1])
     now = int(time.time())
     rows = sorted((until, target) for (cid, target), until
                   in chat_mutes.items() if cid == chat_id and until > now)
+    return rows
+
+
+def mod_list_pages(chat_id, kind):
+    total = len(_mod_list_rows(chat_id, kind))
+    return max(1, (total + MOD_LIST_PAGE - 1) // MOD_LIST_PAGE)
+
+
+def mod_list_markup(chat_id, kind, page):
+    pages = mod_list_pages(chat_id, kind)
+    markup = types.InlineKeyboardMarkup()
+    if pages > 1:
+        markup.row(
+            types.InlineKeyboardButton(
+                "\u2b05\ufe0f",
+                callback_data="mdl:{}:{}".format(kind, (page - 1) % pages)),
+            types.InlineKeyboardButton(
+                "{}/{}".format(page + 1, pages),
+                callback_data="mdl:no:0"),
+            types.InlineKeyboardButton(
+                "\u27a1\ufe0f",
+                callback_data="mdl:{}:{}".format(kind, (page + 1) % pages)))
+    return markup
+
+
+def mute_list_text(chat_id, page=0):
+    rows = _mod_list_rows(chat_id, "m")
     if not rows:
         return ("\u26aa\ufe0f \u0421\u043f\u0438\u0441\u043e\u043a "
                 "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u0435\u0439.\n"
                 "\u041a\u043e\u0442\u043e\u0440\u044b\u043c \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u043e "
                 "\u043f\u0438\u0441\u0430\u0442\u044c:\n\n\u041d\u0438\u043a\u043e\u0433\u043e \u043d\u0435\u0442.")
+    pages = mod_list_pages(chat_id, "m")
+    page = max(0, min(int(page), pages - 1))
+    chunk = rows[page * MOD_LIST_PAGE:(page + 1) * MOD_LIST_PAGE]
     parts = []
-    for index, (until, target) in enumerate(rows, 1):
+    for index, (until, target) in enumerate(chunk,
+                                            page * MOD_LIST_PAGE + 1):
         info = chat_mute_info.get((int(chat_id), int(target))) or {}
         block = "{}. {}\n\U0001f552 \u0414\u043e {}".format(
             index, mod_blue(target), mod_stamp(until))
@@ -34056,19 +34100,22 @@ def mute_list_text(chat_id):
     return head + sep.join(parts)
 
 
-def ban_list_text(chat_id):
-    bans = chat_bans.get(int(chat_id), {})
-    rows = sorted(bans.items(), key=lambda kv: kv[1])
+def ban_list_text(chat_id, page=0):
+    rows = _mod_list_rows(chat_id, "b")
     if not rows:
         return ("\u26aa\ufe0f \u0421\u043f\u0438\u0441\u043e\u043a "
                 "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u0435\u0439.\n"
                 "\u041a\u043e\u0442\u043e\u0440\u044b\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b:\n\n"
                 "\u0411\u0430\u043d\u043e\u0432 \u043d\u0435\u0442.")
+    pages = mod_list_pages(chat_id, "b")
+    page = max(0, min(int(page), pages - 1))
+    chunk = rows[page * MOD_LIST_PAGE:(page + 1) * MOD_LIST_PAGE]
     parts = []
-    for index, (target, since) in enumerate(rows, 1):
+    for index, (target, since) in enumerate(chunk,
+                                            page * MOD_LIST_PAGE + 1):
         info = chat_ban_info.get((int(chat_id), int(target))) or {}
         block = "{}. {}\n\U0001f552 \u0437\u0430\u0431\u0430\u043d\u0435\u043d {}".format(
-            index, mod_blue(target), mod_stamp(since))
+            index, mod_blue(target), mod_stamp_date(since))
         if info.get("reason"):
             block += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
                 html.escape(str(info["reason"]), quote=False))
@@ -34080,6 +34127,36 @@ def ban_list_text(chat_id):
             "\u041a\u043e\u0442\u043e\u0440\u044b\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u044b:\n\n")
     sep = "\n------------------------------\n"
     return head + sep.join(parts)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("mdl:"))
+def on_mod_list_page(call):
+    uid = call.from_user.id
+    chat_id = call.message.chat.id
+    parts = (call.data or "").split(":")
+    kind = parts[1] if len(parts) > 1 else "m"
+    if kind == "no":
+        bot.answer_callback_query(call.id)
+        return
+    try:
+        page = int(parts[2])
+    except Exception:
+        page = 0
+    if mod_rank(chat_id, uid) < 1:
+        bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u043f\u0440\u0430\u0432",
+                                  show_alert=True)
+        return
+    bot.answer_callback_query(call.id)
+    if kind == "b":
+        text = ban_list_text(chat_id, page)
+    else:
+        text = mute_list_text(chat_id, page)
+    try:
+        bot.edit_message_text(text, chat_id, call.message.message_id,
+                              reply_markup=mod_list_markup(chat_id, kind, page),
+                              parse_mode="HTML")
+    except Exception:
+        pass
 
 
 def mod_name(user_id, user=None):
@@ -34426,12 +34503,14 @@ def on_mod_command(message):
         return
 
     if action == "\u043c\u0443\u0442\u043b\u0438\u0441\u0442":
-        bot.send_message(chat_id, mute_list_text(chat_id),
+        bot.send_message(chat_id, mute_list_text(chat_id, 0),
+                         reply_markup=mod_list_markup(chat_id, "m", 0),
                          parse_mode="HTML")
         return
 
     if action == "\u0431\u0430\u043d\u043b\u0438\u0441\u0442":
-        bot.send_message(chat_id, ban_list_text(chat_id),
+        bot.send_message(chat_id, ban_list_text(chat_id, 0),
+                         reply_markup=mod_list_markup(chat_id, "b", 0),
                          parse_mode="HTML")
         return
     target, target_user = mod_target(message, chat_id)
@@ -34489,7 +34568,9 @@ def on_mod_command(message):
         mute_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
             mod_blue(uid))
         bot.send_message(chat_id, mute_text, parse_mode="HTML")
-        bot.send_message(chat_id, mute_list_text(chat_id), parse_mode="HTML")
+        bot.send_message(chat_id, mute_list_text(chat_id, 0),
+                         reply_markup=mod_list_markup(chat_id, "m", 0),
+                         parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u043c\u0443\u0442":
@@ -34549,7 +34630,9 @@ def on_mod_command(message):
         ban_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
             mod_blue(uid))
         bot.send_message(chat_id, ban_text, parse_mode="HTML")
-        bot.send_message(chat_id, ban_list_text(chat_id), parse_mode="HTML")
+        bot.send_message(chat_id, ban_list_text(chat_id, 0),
+                         reply_markup=mod_list_markup(chat_id, "b", 0),
+                         parse_mode="HTML")
         return
 
     if action == "\u0440\u0430\u0437\u0431\u0430\u043d":
