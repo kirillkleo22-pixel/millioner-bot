@@ -2310,7 +2310,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1118"
+BUILD = "2026-12-14 war1119"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23441,7 +23441,6 @@ def clothes_markup(uid=None):
         types.InlineKeyboardButton(SHOP_BUY, callback_data="shop:buy"),
         types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="shop:next"),
     )
-    markup.row(types.InlineKeyboardButton(SHOP_SELL, callback_data="shop:sell"))
     return markup
 
 
@@ -23635,7 +23634,6 @@ def pets_markup():
         types.InlineKeyboardButton(SHOP_BUY, callback_data="pshop:buy"),
         types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="pshop:next"),
     )
-    markup.row(types.InlineKeyboardButton(SHOP_SELL, callback_data="shop:sell"))
     return markup
 
 
