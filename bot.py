@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1145"
+BUILD = "2026-12-14 war1146"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7006,11 +7006,9 @@ def chat_links_policy(chat_id):
     return raw
 
 
-def chat_links_summary(chat_id):
+def chat_links_mark(chat_id):
     policy = chat_links_policy(chat_id)
-    parts = [LINK_ACTION_NAMES[key] for key, _label in LINK_ACTIONS
-             if policy.get(key)]
-    return ", ".join(parts) if parts else "ничего"
+    return "✅" if any(policy.get(key) for key in LINK_DEFAULT) else "❌"
 
 
 def chat_links_screen_text(chat_id):
@@ -7021,11 +7019,11 @@ def chat_links_screen_text(chat_id):
             "ссылки?\n"
             "\n"
             "Можно включить "
-            "несколько \u0432ариантов "
+            "несколько вариантов "
             "сразу.\n"
             "\n"
             "Сейчас: {}").format(
-        chat_links_summary(chat_id))
+        chat_links_mark(chat_id))
 
 
 def chat_links_markup(chat_id):
@@ -7390,7 +7388,7 @@ def chat_settings_text(chat_id):
             "\n"
             "Доступно только "
             "владельцу чата.").format(
-                greet, rules, casino, chat_links_summary(chat_id), antibot)
+                greet, rules, casino, chat_links_mark(chat_id), antibot)
 
 
 def chat_settings_markup(chat_id):
@@ -7409,7 +7407,8 @@ def chat_settings_markup(chat_id):
             "🎰 Казино {}".format(casino),
             callback_data="chset:casino"))
     kb.row(types.InlineKeyboardButton(
-        "🔗 Ссылки", callback_data="chset:links"),
+        "🔗 Ссылки {}".format(chat_links_mark(chat_id)),
+        callback_data="chset:links"),
         types.InlineKeyboardButton(
             "🤖 Антибот {}".format(antibot),
             callback_data="chset:antibot"))
