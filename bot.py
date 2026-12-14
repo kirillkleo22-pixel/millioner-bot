@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1157"
+BUILD = "2026-12-14 war1158"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3557,9 +3557,7 @@ def settings_markup(uid, mode="root"):
         return kb
     kb = types.InlineKeyboardMarkup()
     kb.row(types.InlineKeyboardButton(
-        "✏️ Ник", callback_data="st:nick"),
-        types.InlineKeyboardButton(
-            "👋 Приветствие", callback_data="st:greet"))
+        "✏️ Ник", callback_data="st:nick"))
     kb.row(types.InlineKeyboardButton(
         "🎁 Бонус {}".format(
             "✅" if notify_flag(notify_bonus, uid) else "❌"),
