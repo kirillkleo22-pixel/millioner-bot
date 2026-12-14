@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1163"
+BUILD = "2026-12-14 war1164"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26394,10 +26394,104 @@ def trial_find_uid(message, raw):
     return None
 
 
+def trial_reply_target(message):
+    """Игрок, на чьё сообщение ответили (или чьё пересланное)."""
+    uid = int(message.from_user.id)
+    replied = getattr(message, "reply_to_message", None)
+    if replied is None:
+        return None
+    author = getattr(replied, "from_user", None)
+    if author is not None and not getattr(author, "is_bot", False):
+        found = int(getattr(author, "id", 0) or 0)
+        if found and found != uid:
+            return found
+    origin = getattr(replied, "forward_origin", None)
+    user = None
+    if isinstance(origin, dict):
+        user = origin.get("sender_user") or origin.get("from_user")
+    elif origin is not None:
+        user = (getattr(origin, "sender_user", None) or
+                getattr(origin, "from_user", None))
+    if user is None:
+        user = getattr(replied, "forward_from", None)
+    if user is not None:
+        is_bot = user.get("is_bot") if isinstance(user, dict) else getattr(
+            user, "is_bot", False)
+        found = user.get("id") if isinstance(user, dict) else getattr(
+            user, "id", 0)
+        if not is_bot and found and int(found) != uid:
+            return int(found)
+    return None
+
+
+def trial_start(message, uid, target, amount=0):
+    """Отправляет вызов на трай в личку сопернику."""
+    chat_id = message.chat.id
+    target = int(target)
+    if target == uid:
+        bot.reply_to(message, "Себе трай нельзя.")
+        return
+    if target not in names:
+        bot.reply_to(message, "Этот игрок ещё не в игре.")
+        return
+    if uid in trade_of or target in trade_of:
+        bot.reply_to(message, "У кого-то уже есть активный трейд или трай.")
+        return
+    amount = max(0, min(int(amount or 0), 10 ** 12))
+    if amount and balances.get(uid, 0) < amount:
+        bot.reply_to(message, "У тебя нет ${} на ставку.".format(dotted(amount)))
+        return
+    trade = {"id": trade_code(), "chat_id": chat_id,
+             "a": uid, "b": target, "stage": "invite",
+             "a_skin": None, "a_money": amount, "a_house": None,
+             "b_skin": None, "b_money": 0, "b_house": None,
+             "a_pets": [], "b_pets": [], "a_ok": False, "b_ok": False,
+             "dm": {}, "chat_ref": None, "timer": None,
+             "view": {}, "page": {}, "trial": True}
+    trades[trade["id"]] = trade
+    trade_of[uid] = trade["id"]
+    trade_of[target] = trade["id"]
+    offer = threading.Timer(TRADE_OFFER_SECONDS, trade_offer_expire,
+                            args=(trade["id"],))
+    offer.daemon = True
+    trade["offer_timer"] = offer
+    offer.start()
+    trade_send_fresh(trade)
+    if in_group(message):
+        try:
+            bot.send_message(
+                chat_id,
+                "⚔️ {} вызвал {} на трай. Вызов ушёл в личку.".format(
+                    name_link(uid), name_link(target)),
+                parse_mode="HTML")
+        except Exception:
+            pass
+    else:
+        bot.reply_to(message, "⚔️ Вызов на трай отправлен. Ждём ответа.")
+
+
 @bot.message_handler(func=is_trial_text)
 def on_trial_text(message):
     parts = (message.text or "").split()
     try:
+        uid = int(message.from_user.id)
+        amount = 0
+        raw_target = ""
+        for word in parts[1:]:
+            clean = word.strip(".,!").replace(" ", "")
+            digits = clean.replace("$", "")
+            if digits.isdigit():
+                amount = int(digits)
+            elif clean.startswith("@"):
+                raw_target = clean
+        target = trial_reply_target(message)
+        if target is None and raw_target:
+            target = trial_find_uid(message, raw_target)
+        if target is not None:
+            if in_group(message):
+                amount = 0
+            trial_start(message, uid, target, amount)
+            return
         if in_group(message):
             if len(parts) == 1:
                 win = random.random() < 0.5
@@ -26412,58 +26506,9 @@ def on_trial_text(message):
                         mod_blue_link(message.from_user.id), roll, limit),
                     parse_mode="HTML")
             return
-        uid = int(message.from_user.id)
-        if uid not in names:
-            bot.reply_to(message, "Сначала напиши своё имя.")
-            return
-        amount = 0
-        raw_target = ""
-        for word in parts[1:]:
-            clean = word.strip(".,!").replace(" ", "")
-            digits = clean.replace("$", "")
-            if digits.isdigit():
-                amount = int(digits)
-            elif clean.startswith("@"):
-                raw_target = clean
-        target = trial_find_uid(message, raw_target)
-        if target is None:
-            bot.reply_to(
-                message,
-                "Кому трай? Напиши «трай @ник» или ответь на пересланное "
-                "сообщение игрока.")
-            return
-        if target == uid:
-            bot.reply_to(message, "Себе трай нельзя.")
-            return
-        if target not in names:
-            bot.reply_to(message, "Этот игрок ещё не в игре.")
-            return
-        if uid in trade_of or target in trade_of:
-            bot.reply_to(message,
-                         "У кого-то уже есть активный трейд или трай.")
-            return
-        amount = max(0, min(amount, 10 ** 12))
-        if amount and balances.get(uid, 0) < amount:
-            bot.reply_to(message, "У тебя нет ${} на ставку.".format(
-                dotted(amount)))
-            return
-        trade = {"id": trade_code(), "chat_id": message.chat.id,
-                 "a": uid, "b": int(target), "stage": "invite",
-                 "a_skin": None, "a_money": amount, "a_house": None,
-                 "b_skin": None, "b_money": 0, "b_house": None,
-                 "a_pets": [], "b_pets": [], "a_ok": False, "b_ok": False,
-                 "dm": {}, "chat_ref": None, "timer": None,
-                 "view": {}, "page": {}, "trial": True}
-        trades[trade["id"]] = trade
-        trade_of[uid] = trade["id"]
-        trade_of[int(target)] = trade["id"]
-        offer = threading.Timer(TRADE_OFFER_SECONDS, trade_offer_expire,
-                                args=(trade["id"],))
-        offer.daemon = True
-        trade["offer_timer"] = offer
-        offer.start()
-        trade_send_fresh(trade)
-        bot.reply_to(message, "⚔️ Вызов на трай отправлен. Ждём ответа.")
+        bot.reply_to(
+            message,
+            "Кому трай? Ответь на сообщение игрока или напиши «трай @ник».")
     except Exception as err:
         print("TRIAL FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
