@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1165"
+BUILD = "2026-12-14 war1166"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26469,7 +26469,7 @@ def trial_start(message, uid, target, amount=0):
         try:
             bot.send_message(
                 chat_id,
-                "⚔️ {} вызвал {} на трай. Вызов ушёл в личку.".format(
+                "⚔️ {} вызвал игрока {} на трай. Вызов ушёл в личку.".format(
                     name_link(uid), name_link(target)),
                 parse_mode="HTML")
         except Exception:
@@ -26697,7 +26697,7 @@ def trade_text(trade, viewer):
                         "{} вызывает тебя на трай.\n\n"
                         "Принять вызов?").format(name_link(a))
             return ("⚔️ Трай\n\n"
-                    "Ты вызвал {} на трай.\n\n"
+                    "Ты вызвал игрока {} на трай.\n\n"
                     "Ждём ответа.").format(name_link(b))
         if stage == "final":
             return ("⚔️ Трай\n\n"
@@ -26739,12 +26739,12 @@ def trade_text(trade, viewer):
         return trade_part(skin, money, house, pet, pets, skins,
                           snow, cusual, csnow) or "\u043f\u0443\u0441\u0442\u043e"
 
-    lines = ["\U0001f91d \u041e\u0431\u043c\u0435\u043d \u0441 {}".format(name_link(other)), ""]
+    lines = ["{} {}".format("⚔️ Трай —" if trade.get("trial") else "🤝 Обмен с", name_link(other)), ""]
     if stage == "final":
         lines.append("\u23f3 \u0416\u0434\u0451\u043c {} \u0441\u0435\u043a\u0443\u043d\u0434 \u2014 \u043c\u043e\u0436\u043d\u043e \u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0432\u0435\u0449\u0438".format(
             TRADE_WAIT_SECONDS))
         lines.append("")
-    lines.append("\U0001f440 \u0412\u044b\u0431\u0435\u0440\u0438, \u0447\u0442\u043e \u0436\u0435\u043b\u0430\u0435\u0448\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c:")
+    lines.append("🎲 Что ставишь на кон?" if trade.get("trial") else "\U0001f440 \u0412\u044b\u0431\u0435\u0440\u0438, \u0447\u0442\u043e \u0436\u0435\u043b\u0430\u0435\u0448\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c:")
     lines.append("")
     lines.append("{} {}".format("\u2705" if my_ok else "\u274c", name_link(viewer)))
     lines.append(side(*mine))
@@ -26807,7 +26807,7 @@ def trade_other_skins(trade, viewer):
 def trade_markup(trade, viewer):
     tid = trade["id"]
     markup = types.InlineKeyboardMarkup()
-    exit_button = trade_button("\U0001f6aa \u0412\u044b\u0439\u0442\u0438 \u0438\u0437 \u0442\u0440\u0435\u0439\u0434\u0430", "trd:no:{}".format(tid))
+    exit_button = trade_button("🚪 Выйти из трая" if trade.get("trial") else "\U0001f6aa \u0412\u044b\u0439\u0442\u0438 \u0438\u0437 \u0442\u0440\u0435\u0439\u0434\u0430", "trd:no:{}".format(tid))
 
     if trade["stage"] == "invite":
         if viewer == trade["b"]:
@@ -27522,9 +27522,18 @@ def on_trade_callback(call):
         return
 
     if action == "no":
-        bot.answer_callback_query(call.id, "\u0412\u044b\u0448\u0435\u043b \u0438\u0437 \u0442\u0440\u0435\u0439\u0434\u0430")
-        trade_close(trade, "\u274c \u0422\u0440\u0435\u0439\u0434 \u043e\u0442\u043c\u0435\u043d\u0451\u043d",
-                    "{} \u0432\u044b\u0448\u0435\u043b \u0438\u0437 \u0442\u0440\u0435\u0439\u0434\u0430.".format(name_link(uid)))
+        trial_now = bool(trade.get("trial"))
+        bot.answer_callback_query(
+            call.id,
+            "Вышел из трая" if trial_now
+            else "\u0412\u044b\u0448\u0435\u043b \u0438\u0437 \u0442\u0440\u0435\u0439\u0434\u0430")
+        trade_close(
+            trade,
+            "❌ Трай отменён" if trial_now
+            else "\u274c \u0422\u0440\u0435\u0439\u0434 \u043e\u0442\u043c\u0435\u043d\u0451\u043d",
+            "{} вышел из трая.".format(name_link(uid))
+            if trial_now else
+            "{} \u0432\u044b\u0448\u0435\u043b \u0438\u0437 \u0442\u0440\u0435\u0439\u0434\u0430.".format(name_link(uid)))
         return
 
     if action == "acc":
