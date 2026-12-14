@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1182"
+BUILD = "2026-12-14 war1183"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35754,7 +35754,6 @@ TG_ADMIN_RIGHTS = (
     ("inv", "\u0418\u043d\u0432\u0430\u0439\u0442\u044b", "can_invite_users", True),
     ("pin", "\u0417\u0430\u043a\u0440\u0435\u043f\u044b", "can_pin_messages", True),
     ("video", "\u0422\u0440\u0430\u043d\u0441\u043b\u044f\u0446\u0438\u0438", "can_manage_video_chats", False),
-    ("anon", "\u0410\u043d\u043e\u043d\u0438\u043c\u043d\u043e\u0441\u0442\u044c", "can_manage_chat", False),
     ("tags", "\u0422\u0435\u0433\u0438", "can_promote_members", False),
 )
 TG_ADMIN_FIELDS = dict((key, field) for key, _label, field, _dflt
