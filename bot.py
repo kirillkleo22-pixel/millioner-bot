@@ -814,6 +814,8 @@ wheel_jackpot = WHEEL_JACKPOT_START
 wheel_jackpot_day = ""
 wheel_boost = {}
 notify_wheel = {}
+notify_biz = {}
+SETTINGS_MSG = {}
 chat_titles = {}
 last_chat = {}
 chat_day_msgs = {}
@@ -1253,6 +1255,8 @@ def load_data():
     wheel_jackpot_day = str(data.get("wheel_jackpot_day", "") or "")
     for uid, value in data.get("notify_wheel", {}).items():
         notify_wheel[int(uid)] = bool(value)
+    for uid, value in (data.get("notify_biz") or {}).items():
+        notify_biz[int(uid)] = bool(value)
     for uid, value in data.get("wheel_boost", {}).items():
         try:
             until = float(value)
@@ -1831,6 +1835,7 @@ def _save_data_write():
             "wheel_jackpot_day": wheel_jackpot_day,
             "wheel_boost": {str(k): v for k, v in wheel_boost.items()},
             "notify_wheel": {str(k): v for k, v in notify_wheel.items()},
+            "notify_biz": {str(k): v for k, v in notify_biz.items()},
             "chat_titles": {str(k): v for k, v in chat_titles.items()},
             "last_chat": {str(k): v for k, v in last_chat.items()},
             "chat_day_msgs": {str(k): {"date": v.get("date", ""),
@@ -2399,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1156"
+BUILD = "2026-12-14 war1157"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3473,7 +3478,8 @@ def on_settings_button(message):
     settings_step[uid] = "start"
     bot.send_message(message.chat.id, "{}, \u0442\u044b \u043f\u043e\u043f\u0430\u043b \u0432 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438".format(names[uid]),
                      reply_markup=settings_back_keyboard())
-    settings_root_screen(message.chat.id, uid)
+    SETTINGS_MSG.pop(uid, None)
+    settings_show(message.chat.id, uid)
 
 
 @bot.message_handler(commands=['settings'])
@@ -3484,67 +3490,174 @@ def cmd_settings(message):
     on_settings_button(message)
 
 
+# ---------- меню настроек в личке ----------
+SETTINGS_FUN = [
+    "💡 Не трать последний миллион на шляпу — шляпа не приносит дохода.",
+    "🎩 Богатым быть просто: надо всего лишь получать больше, чем тратишь.",
+    "🏦 Банк не грабят — банк открывают. Хотя...",
+    "💎 VIP не делает тебя умнее, но делает тебя заметнее.",
+    "🕵️ Лучшая инвестиция — в себя. Хотя бы в новый ник.",
+    "🎰 Казино всегда в плюсе. Ты уверен, что хочешь спорить с математикой?",
+    "🐷 Копилка работает лучше, чем «в следующий раз повезёт».",
+    "🚕 Таксист знает этот город лучше, чем ты свой баланс.",
+    "🏠 Дом нужен не для статуса, а чтобы было куда пригласить гостей.",
+    "📈 Твой доход сегодня — это чей-то чужой убыток. Так устроен рынок.",
+]
+
+
+def notify_flag(store, uid):
+    return bool(store.get(int(uid), True))
+
+
+def settings_text(uid, mode="root"):
+    uid = int(uid)
+    if mode == "greet":
+        greet = player_greet_text(uid)
+        body = greet if greet else "пока не задано."
+        return ("👋 <b>Приветствие в личке</b>\n"
+                "\n"
+                "{}\n"
+                "\n"
+                "<i>Это сообщение бот присылает тебе первым,"
+                " когда ты пишешь ему в личку.</i>").format(body)
+    name = names.get(uid, "Игрок")
+    try:
+        city = CITIES.get(city_of.get(uid, CITY_DEFAULT), {}).get(
+            "name", "Москва")
+    except Exception:
+        city = "Москва"
+    money = dotted(balances.get(uid, 0))
+    vip = "💎 активен" if vip_active(uid) else "нет"
+    return ("⚙️ <b>Настройки</b>\n"
+            "\n"
+            "👤 Ник: <b>{}</b>\n"
+            "🏙 Город: <b>{}</b>\n"
+            "💰 В кармане: <b>${}</b>\n"
+            "💎 VIP: {}\n"
+            "\n"
+            "🔔 <b>Уведомления</b>\n"
+            "🎁 Бонус — {}\n"
+            "🎡 Колесо — {}\n"
+            "💼 Бизнес — {}").format(
+        escape_html(str(name)), escape_html(str(city)), money, vip,
+        "✅" if notify_flag(notify_bonus, uid) else "❌",
+        "✅" if notify_flag(notify_wheel, uid) else "❌",
+        "✅" if notify_flag(notify_biz, uid) else "❌")
+
+
+def settings_markup(uid, mode="root"):
+    if mode == "greet":
+        kb = types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton(
+            "✏️ Поменять", callback_data="st:greet_edit"),
+            types.InlineKeyboardButton(
+                "🗑 Убрать", callback_data="st:greet_clear"))
+        kb.row(types.InlineKeyboardButton(
+            "⬅️ Назад", callback_data="st:open"))
+        return kb
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "✏️ Ник", callback_data="st:nick"),
+        types.InlineKeyboardButton(
+            "👋 Приветствие", callback_data="st:greet"))
+    kb.row(types.InlineKeyboardButton(
+        "🎁 Бонус {}".format(
+            "✅" if notify_flag(notify_bonus, uid) else "❌"),
+        callback_data="st:bonus_toggle"),
+        types.InlineKeyboardButton(
+            "🎡 Колесо {}".format(
+                "✅" if notify_flag(notify_wheel, uid) else "❌"),
+            callback_data="st:wheel_toggle"))
+    kb.row(types.InlineKeyboardButton(
+        "💼 Бизнес {}".format(
+            "✅" if notify_flag(notify_biz, uid) else "❌"),
+        callback_data="st:biz_toggle"))
+    kb.row(types.InlineKeyboardButton(
+        "🎲 Фраза дня", callback_data="st:fun"),
+        types.InlineKeyboardButton(
+            "🏠 В меню", callback_data="st:close"))
+    return kb
+
+
+def settings_show(chat_id, uid, mode="root", message_id=None):
+    text = settings_text(uid, mode)
+    markup = settings_markup(uid, mode)
+    mid = int(message_id or SETTINGS_MSG.get(int(uid)) or 0)
+    if mid:
+        try:
+            bot.edit_message_text(text, chat_id, mid,
+                                  reply_markup=markup, parse_mode="HTML")
+            return mid
+        except Exception:
+            pass
+    sent = bot.send_message(chat_id, text, reply_markup=markup,
+                            parse_mode="HTML")
+    mid = int(getattr(sent, "message_id", 0) or 0)
+    if mid:
+        SETTINGS_MSG[int(uid)] = mid
+    return mid
+
+
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("st:"))
 def on_settings_callback(call):
     action = (call.data or "").split(":", 1)[1]
     chat_id = call.message.chat.id
-    uid = call.from_user.id
-
+    uid = int(call.from_user.id)
+    message_id = getattr(call.message, "message_id", 0)
     if uid not in names:
-        bot.answer_callback_query(call.id, "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u0438\u043c\u044f")
+        bot.answer_callback_query(call.id, "Сначала напиши имя")
         return
-
-    bot.answer_callback_query(call.id)
-
-    if action == "greet":
+    if action == "fun":
+        bot.answer_callback_query(call.id, random.choice(SETTINGS_FUN),
+                                  show_alert=True)
+        return
+    if action == "close":
+        bot.answer_callback_query(call.id)
         try:
-            bot.edit_message_text(player_greet_screen_text(uid), chat_id,
-                                  call.message.message_id,
-                                  reply_markup=player_greet_markup())
-        except Exception:
-            bot.send_message(chat_id, player_greet_screen_text(uid),
-                             reply_markup=player_greet_markup())
-        return
-    if action == "greet_back":
-        settings_root_screen(chat_id, uid)
-        return
-    if action == "greet_clear":
-        PLAYER_GREET.pop(int(uid), None)
-        GREET_SENT.discard(int(uid))
-        save_data()
-        try:
-            bot.edit_message_text(player_greet_screen_text(uid), chat_id,
-                                  call.message.message_id,
-                                  reply_markup=player_greet_markup())
+            bot.delete_message(chat_id, message_id)
         except Exception:
             pass
+        SETTINGS_MSG.pop(uid, None)
+        bot.send_message(chat_id, "Ок, вышли из настроек ⚙️",
+                         reply_markup=main_keyboard(uid))
+        return
+    if action == "nick":
+        bot.answer_callback_query(call.id)
+        nick_wait.add(uid)
+        bot.send_message(chat_id, "✏️ Напиши новый ник одним сообщением.")
+        return
+    if action == "greet":
+        bot.answer_callback_query(call.id)
+        settings_show(chat_id, uid, "greet", message_id)
         return
     if action == "greet_edit":
-        DM_GREET_WAIT.add(int(uid))
+        bot.answer_callback_query(call.id)
+        DM_GREET_WAIT.add(uid)
         bot.send_message(chat_id,
                          "Напиши новое приветствие для лички одним сообщением.")
         return
-    if action == "main":
-        settings_main_screen(chat_id, uid)
-    elif action == "nick":
-        nick_wait.add(uid)
-        bot.send_message(chat_id, "\u041d\u0430\u043f\u0438\u0448\u0438 \u043d\u043e\u0432\u044b\u0439 \u043d\u0438\u043a")
-    elif action == "notify":
-        settings_notify_screen(chat_id, uid)
-    elif action == "bonus":
-        settings_step[uid] = "notify_bonus"
-        bot.send_message(chat_id, "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u0441\u0434\u0435\u043b\u0430\u0442\u044c",
-                         reply_markup=settings_bonus_markup(uid))
-    elif action == "bonus_toggle":
-        notify_bonus[uid] = not bonus_enabled(uid)
+    if action == "greet_clear":
+        PLAYER_GREET.pop(uid, None)
+        GREET_SENT.discard(uid)
         save_data()
-        try:
-            bot.edit_message_reply_markup(chat_id, call.message.message_id,
-                                          reply_markup=settings_bonus_markup(uid))
-        except Exception:
-            pass
-    elif action == "biz":
-        bot.send_message(chat_id, "\u0411\u0438\u0437\u043d\u0435\u0441 \u043f\u043e\u043a\u0430 \u0432 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0435.")
+        bot.answer_callback_query(call.id, "Приветствие убрано")
+        settings_show(chat_id, uid, "greet", message_id)
+        return
+    store = {"bonus_toggle": notify_bonus,
+             "wheel_toggle": notify_wheel,
+             "biz_toggle": notify_biz}.get(action)
+    if store is not None:
+        store[uid] = not notify_flag(store, uid)
+        save_data()
+        bot.answer_callback_query(
+            call.id, "Включено" if store[uid] else "Выключено")
+        settings_show(chat_id, uid, "root", message_id)
+        return
+    if action == "open":
+        bot.answer_callback_query(call.id)
+        settings_show(chat_id, uid, "root", message_id)
+        return
+    bot.answer_callback_query(call.id)
 
 
 NAME_LINK_WORDS = ("http", "www.", "t.me/", "telegram.me/", "tg://", "://")
@@ -3599,15 +3712,15 @@ def on_settings_back(message):
     promo_input_drop(uid)
 
     if step == "main":
-        settings_root_screen(chat_id, uid)
+        settings_show(chat_id, uid)
         return
 
     if step == "notify":
-        settings_root_screen(chat_id, uid)
+        settings_show(chat_id, uid)
         return
 
     if step == "notify_bonus":
-        settings_notify_screen(chat_id, uid)
+        settings_show(chat_id, uid)
         return
 
     settings_step.pop(uid, None)
