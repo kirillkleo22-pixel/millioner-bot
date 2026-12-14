@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1186"
+BUILD = "2026-12-14 war1187"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35828,9 +35828,9 @@ def tg_admin_apply(chat_id, target, perms):
 
 
 def tg_admin_panel_text(who, note=None):
-    text = "\U0001f451 \u041d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u0430\u0434\u043c\u0438\u043d\u043e\u0432\n\n{}".format(who)
+    text = "\U0001f451 \u041d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u0430\u0434\u043c\u0438\u043d\u043e\u0432"
     if note:
-        text += "\n" + note
+        text += "\n\n" + note
     return text
 
 
@@ -35977,11 +35977,13 @@ def on_tg_admin_command(message):
                     bot.set_chat_administrator_custom_title(chat_id, target, tag)
                 except Exception:
                     pass
+            chat_title = escape_html(
+                str(getattr(message.chat, "title", "") or ""))
             bot.send_message(
                 chat_id,
                 tg_admin_panel_text(
                     who,
-                    "\u2705 {} \u0443\u0441\u043f\u0435\u0448\u043d\u043e \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d \u0437\u0435\u043b\u0451\u043d\u044b\u043c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u043c".format(who)),
+                    "\u2705 {} \u0442\u0435\u043f\u0435\u0440\u044c \u0442\u0433 - \u0430\u0434\u043c\u0438\u043d \u0447\u0430\u0442\u0430:\n{}".format(who, chat_title)),
                 reply_markup=tg_admin_panel_markup(chat_id, target),
                 parse_mode="HTML")
         else:
