@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1154"
+BUILD = "2026-12-14 war1155"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6972,6 +6972,7 @@ LINK_MUTE_SECONDS = 3600
 LINK_REASON = "ссылки на ресурсы ТГ запрещены"
 FORWARD_REASON = "пересылки из каналов запрещены"
 BOT_FORWARD_REASON = "пересылки от ботов запрещены"
+USER_FORWARD_REASON = "пересылки запрещены"
 WARN_LIMIT = 3
 WARN_TTL = 7 * 86400
 WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
@@ -35430,6 +35431,17 @@ def message_is_foreign_bot_forward(message):
     return not message_is_our_bot_forward(message)
 
 
+def message_is_any_forward(message):
+    """Любая пересылка (кроме нашего бота)."""
+    if getattr(message, "forward_origin", None) is not None:
+        return True
+    for attr in ("forward_from", "forward_from_chat", "forward_date",
+                 "forward_sender_name"):
+        if getattr(message, attr, None):
+            return True
+    return False
+
+
 def message_is_forward_from_chat(message):
     """Пересылка из канала или чужого чата (пересылки от ботов — можно)."""
     origin = getattr(message, "forward_origin", None)
@@ -35451,8 +35463,7 @@ def message_is_forward_from_chat(message):
                      and not getattr(getattr(m, "from_user", None), "is_bot", False)
                      and not message_is_our_bot_forward(m)
                      and (message_has_link(m)
-                          or message_is_foreign_bot_forward(m)
-                          or message_is_forward_from_chat(m)))
+                          or message_is_any_forward(m)))
 def on_chat_link_guard(message):
     """Посторонние ссылки и пересылки из каналов: удалить/мут/бан/варн."""
     try:
@@ -35474,14 +35485,17 @@ def on_chat_link_guard(message):
         has_link = message_has_link(message)
         foreign_bot = message_is_foreign_bot_forward(message)
         from_chat = message_is_forward_from_chat(message)
-        if not (has_link or foreign_bot or from_chat):
+        forward = message_is_any_forward(message)
+        if not (has_link or forward):
             return
         if has_link:
             reason = LINK_REASON
         elif foreign_bot:
             reason = BOT_FORWARD_REASON
-        else:
+        elif from_chat:
             reason = FORWARD_REASON
+        else:
+            reason = USER_FORWARD_REASON
         policy = chat_links_policy(chat_id)
         if not any(policy.get(key) for key in LINK_DEFAULT):
             return
