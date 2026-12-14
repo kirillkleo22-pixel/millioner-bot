@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1175"
+BUILD = "2026-12-14 war1176"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36209,12 +36209,22 @@ def on_chat_link_guard(message):
                         pass
                     if not any(policy.get(key) for key in LINK_DEFAULT):
                         return
+                    if has_link:
+                        short = "TG \u0441\u0441\u044b\u043b\u043a\u0438"
+                    elif message_is_foreign_bot_forward(message):
+                        short = ("\u043f\u0435\u0440\u0435\u0441\u044b\u043b\u043a\u0438 "
+                                 "\u043e\u0442 \u0431\u043e\u0442\u043e\u0432")
+                    elif message_is_forward_from_chat(message):
+                        short = ("\u043f\u0435\u0440\u0435\u0441\u044b\u043b\u043a\u0438 "
+                                 "\u0438\u0437 \u043a\u0430\u043d\u0430\u043b\u043e\u0432")
+                    else:
+                        short = "\u043f\u0435\u0440\u0435\u0441\u044b\u043b\u043a\u0438"
                     try:
                         bot.send_message(
                             chat_id,
-                            "\U0001f6ab {} \u2014 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 \u0447\u0430\u0442\u0430, "
-                            "\u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c \u0435\u0433\u043e \u043d\u0435\u043b\u044c\u0437\u044f \u2014 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u0443\u0434\u0430\u043b\u0435\u043d\u043e.".format(
-                                chat_user_who(uid, user)),
+                            "\U0001f6ab {} \u2014 {} \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 "
+                            "\u0443\u0434\u0430\u043b\u0435\u043d\u043e.".format(
+                                chat_user_who(uid, user), short),
                             parse_mode="HTML")
                     except Exception:
                         pass
