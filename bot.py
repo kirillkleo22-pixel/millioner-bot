@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1166"
+BUILD = "2026-12-14 war1167"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27784,7 +27784,8 @@ def on_trade_snow_amount(message):
     trade[key + "_snow"] = int(amount)
     trade["a_ok" if uid == trade["a"] else "b_ok"] = False
     try:
-        bot.send_message(uid, "❄️ Ты поставил {} снежинок.".format(amount))
+        bot.send_message(uid, "❄️ Ты поставил {}.".format(
+            ru_count(int(amount), "снежинку", "снежинки", "снежинок")))
     except Exception:
         pass
     trade_send_fresh_one(trade, uid)
@@ -27799,10 +27800,15 @@ def on_trade_money(message):
     if trade is None:
         return
 
-    amount = parse_amount((message.text or "").strip().replace(" ", ""))
+    raw = (message.text or "").strip().replace(" ", "").lower()
+    amount = parse_amount(raw)
     if amount == "all":
         # «все»/«всё» — ставим весь баланс в кармане
         amount = int(balances.get(uid, 0))
+        if amount < 1:
+            bot.send_message(message.chat.id,
+                             "У тебя в кармане нет денег.")
+            return
     if amount is None or amount < 1:
         bot.send_message(message.chat.id,
                          "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0447\u0438\u0441\u043b\u043e\u043c, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a \u0438\u043b\u0438 \u0432\u0441\u0435.")
