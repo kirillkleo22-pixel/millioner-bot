@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1149"
+BUILD = "2026-12-14 war1150"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6979,19 +6979,17 @@ WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
 def chat_warn_text(who, count, mod_uid=0):
     """Сообщение о варне или бане по 3 варнам."""
     if int(count) >= WARN_LIMIT:
-        text = ("\u2757\ufe0f {} \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442 \u0431\u0430\u043d "
-                "({}/{}).\n\u23f1 \u0411\u0443\u0434\u0435\u0442 \u0441\u043d\u044f\u0442\u043e "
-                "\u0447\u0435\u0440\u0435\u0437 3 \u043d\u0435\u0434\u0435\u043b\u0438.").format(
+        text = "❗️ {} получает бан ({}/{}).".format(
             who, int(count), WARN_LIMIT)
     else:
-        text = ("\u2757\ufe0f {} \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442 \u0432\u0430\u0440\u043d "
-                "({}/{}).\n\u23f1 \u0411\u0443\u0434\u0435\u0442 \u0441\u043d\u044f\u0442\u043e "
-                "\u0447\u0435\u0440\u0435\u0437 1 \u043d\u0435\u0434\u0435\u043b\u044e.").format(
+        text = "❗️ {} получает варн ({}/{}).".format(
             who, int(count), WARN_LIMIT)
     if mod_uid:
-        text += "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
+        text += "\n\n🦸 Модератор: {}.".format(
             mod_blue(mod_uid))
     return text
+
+
 LINK_RE = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|telegram\.dog/|tg://)",
                      re.I)
 LINK_DOMAIN_RE = re.compile(
@@ -34626,6 +34624,26 @@ def mod_blue(uid, fallback="", uname=None):
     return "<b>{}</b>".format(escape_html(name))
 
 
+def mod_mention(uid, user=None):
+    """Упоминание игрока (с отметкой)."""
+    uid = int(uid)
+    base = names.get(uid)
+    if not base and user is not None:
+        base = getattr(user, "first_name", None)
+        uname = getattr(user, "username", None)
+        if uname:
+            try:
+                usernames.setdefault(uid, str(uname).lstrip("@"))
+            except Exception:
+                pass
+    if not base:
+        base = "игрок"
+    if vip_active(uid):
+        base = "💎 " + str(base)
+    return '<a href="tg://user?id={}">{}</a>'.format(
+        uid, escape_html(str(base)))
+
+
 def mod_blue_link(uid, user=None):
     """Синяя ссылка на профиль без отметки."""
     uname = (getattr(user, "username", None) or usernames.get(int(uid)) or "").strip().lstrip("@")
@@ -35274,13 +35292,11 @@ def on_mod_command(message):
         save_data()
         bot.send_message(
             chat_id,
-            "\u2705 \u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e "
-            "{} \u0432\u0435\u0440\u043d\u0443\u043b\u0438 \u043f\u0440\u0430\u0432\u043e "
-            "\u0441\u043b\u043e\u0432\u0430.\n"
-            "\u041c\u043e\u0436\u0435\u0442\u0435 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e "
-            "\u043e\u0431\u0449\u0430\u0442\u044c\u0441\u044f! \u041d\u043e \u043b\u0443\u0447\u0448\u0435 "
-            "\u0441\u043b\u0435\u0434\u0438\u0442\u0435 \u0437\u0430 \u044f\u0437\u044b\u043a\u043e\u043c...\n\n"
-            "\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(who, mod),
+            ("\u2705 \u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e "
+             "{} \u0432\u0435\u0440\u043d\u0443\u043b\u0438 \u043f\u0440\u0430\u0432\u043e "
+             "\u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c.\n\n"
+             "\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}").format(
+                mod_mention(target, target_user), mod_blue_link(uid)),
             parse_mode="HTML")
         return
 
@@ -35429,7 +35445,7 @@ def on_chat_link_guard(message):
             chat_link_kick(chat_id, uid, who, reason=reason,
                            from_warns=bool(warns))
             return
-        notes = []
+        notes = [reason[0].upper() + reason[1:] + ".", ""]
         if muted:
             notes.append("🔇 {} замучен "
                          "на 1 час.".format(who))
@@ -35437,8 +35453,8 @@ def on_chat_link_guard(message):
             notes.append(chat_warn_text(who, warns))
         save_data()
         if notes:
-            notes.append("")
-            notes.append(reason[0].upper() + reason[1:] + ".")
+            while notes and notes[-1] == "":
+                notes.pop()
             try:
                 bot.send_message(chat_id, "\n".join(notes), parse_mode="HTML")
             except Exception:
@@ -35491,10 +35507,10 @@ def mute_watch_loop():
                 try:
                     _inner_send_message(
                         cid,
-                        "\U0001f50a {} \u0441\u043d\u043e\u0432\u0430 "
-                        "\u043c\u043e\u0436\u0435\u0442 "
-                        "\u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c.".format(
-                            mod_name(target)),
+                        "\u2705 \u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e "
+                        "{} \u0432\u0435\u0440\u043d\u0443\u043b\u0438 "
+                        "\u043f\u0440\u0430\u0432\u043e \u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c.".format(
+                            mod_mention(target)),
                         parse_mode="HTML")
                 except Exception as err:
                     print("MUTE WATCH SEND FAIL: {}: {}".format(
