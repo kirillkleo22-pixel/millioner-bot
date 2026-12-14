@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1183"
+BUILD = "2026-12-14 war1184"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35807,23 +35807,21 @@ def tg_admin_panel_text(who, note=None):
 
 
 def tg_admin_panel_markup(chat_id, target):
-    perms = tg_admin_perms(chat_id, target)
     kb = types.InlineKeyboardMarkup()
-    row = []
-    for key, label, field, _default in TG_ADMIN_RIGHTS:
-        mark = "\u2705" if perms.get(field) else "\u2014"
-        row.append(types.InlineKeyboardButton(
-            "{} {}".format(mark, label),
-            callback_data="tgadm:t:{}:{}".format(target, key)))
-        if len(row) == 2:
-            kb.row(*row)
-            row = []
-    if row:
-        kb.row(*row)
     kb.row(types.InlineKeyboardButton(
         "\u0420\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c",
         callback_data="tgadm:off:{}".format(target)))
     return kb
+
+
+def tg_admin_full_perms():
+    perms = {}
+    for _key, _label, field, _default in TG_ADMIN_RIGHTS:
+        perms[field] = False
+    perms["can_promote_members"] = False
+    perms["can_manage_chat"] = False
+    perms["can_manage_video_chats"] = False
+    return perms
 
 
 @bot.callback_query_handler(func=lambda c: (c.data or "").startswith("tgadm:"))
@@ -35910,9 +35908,16 @@ def on_tg_admin_command(message):
         who = chat_user_who(target, target_user)
         try:
             if give:
-                start_perms = dict((field, default) for _key, _label, field, default
-                                   in TG_ADMIN_RIGHTS)
+                start_perms = tg_admin_full_perms()
                 tg_admin_apply(chat_id, target, start_perms)
+                try:
+                    st_now = str(getattr(bot.get_chat_member(chat_id, target),
+                                         "status", "") or "").lower()
+                except Exception:
+                    st_now = ""
+                if st_now not in ("administrator", "creator"):
+                    start_perms["can_manage_chat"] = True
+                    tg_admin_apply(chat_id, target, start_perms)
             else:
                 tg_admin_apply(chat_id, target,
                                dict((field, False) for _key, _label, field, _default
