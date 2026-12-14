@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1187"
+BUILD = "2026-12-14 war1188"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35644,8 +35644,20 @@ def mod_rank_arg(text):
     return None
 
 
-def moder_list_text(chat_id):
-    """Владелец, админы чата и назначенные модеры — одним списком."""
+MODER_LIST_PAGE = 10
+
+
+def chat_member_present(chat_id, uid):
+    """Есть ли участник сейчас в чате (left/kicked — нет)."""
+    try:
+        member = bot.get_chat_member(chat_id, uid)
+    except Exception:
+        return True
+    status = str(getattr(member, "status", "") or "").lower()
+    return status in ("creator", "administrator", "member", "restricted")
+
+
+def moder_list_rows(chat_id):
     rows = []
     seen = set()
     try:
@@ -35658,25 +35670,99 @@ def moder_list_text(chat_id):
             continue
         seen.add(int(user.id))
         if getattr(member, "status", "") == "creator":
-            rows.append((0, "{} \u2014 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446".format(
+            rows.append((0, 0, "{} \u2014 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446".format(
                 mod_name(int(user.id), user))))
         else:
-            rows.append((1, "{} \u2014 \u0430\u0434\u043c\u0438\u043d".format(
+            rows.append((1, 0, "{} \u2014 \u0430\u0434\u043c\u0438\u043d".format(
                 mod_name(int(user.id), user))))
-    for mod_uid, rank_now in sorted(chat_mods.get(chat_id, {}).items(),
-                                    key=lambda item: -item[1]):
-        if mod_uid in seen:
-            continue
-        rows.append((2, "{} \u2014 ({}) {}".format(
-            mod_name(mod_uid), rank_now, mod_rank_title(rank_now))))
-    rows.sort(key=lambda item: item[0])
+    store = chat_mods.get(chat_id)
+    if store:
+        changed = False
+        for mod_uid in list(store.keys()):
+            if mod_uid in seen:
+                continue
+            if not chat_member_present(chat_id, mod_uid):
+                store.pop(mod_uid, None)
+                changed = True
+                continue
+            rank_now = int(store.get(mod_uid, 0) or 0)
+            rows.append((2, -rank_now, "{} \u2014 ({}) {}".format(
+                mod_name(mod_uid), rank_now, mod_rank_title(rank_now))))
+        if changed:
+            save_data()
+    rows.sort(key=lambda item: (item[0], item[1]))
+    return [row for _key, _rank, row in rows]
+
+
+def moder_list_pages(chat_id):
+    rows = moder_list_rows(chat_id)
+    return max(1, (len(rows) + MODER_LIST_PAGE - 1) // MODER_LIST_PAGE)
+
+
+def moder_list_text(chat_id, page=0):
+    rows = moder_list_rows(chat_id)
+    pages = max(1, (len(rows) + MODER_LIST_PAGE - 1) // MODER_LIST_PAGE)
+    page = max(0, min(int(page), pages - 1))
     lines = ["\U0001f6e1 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u044b \u0447\u0430\u0442\u0430", ""]
     if not rows:
         lines.append("\u0410\u0434\u043c\u0438\u043d\u043e\u0432 \u0438 "
                      "\u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u043e\u0432 \u043d\u0435\u0442.")
-    for index, (_key, row) in enumerate(rows, 1):
+    start = page * MODER_LIST_PAGE
+    for index, row in enumerate(rows[start:start + MODER_LIST_PAGE], start + 1):
         lines.append("{}. {}".format(index, row))
+    if pages > 1:
+        lines.append("")
+        lines.append("\u0441\u0442\u0440. {}/{}".format(page + 1, pages))
     return "\n".join(lines)
+
+
+def moder_list_markup(chat_id, page=0):
+    pages = moder_list_pages(chat_id)
+    page = max(0, min(int(page), pages - 1))
+    kb = types.InlineKeyboardMarkup()
+    if pages > 1:
+        prev_page = page - 1 if page > 0 else pages - 1
+        next_page = page + 1 if page + 1 < pages else 0
+        kb.row(
+            types.InlineKeyboardButton("\u25c0\ufe0f",
+                                       callback_data="modl:{}".format(prev_page)),
+            types.InlineKeyboardButton("\u0441\u0442\u0440. {}/{}".format(page + 1, pages),
+                                       callback_data="modl:noop"),
+            types.InlineKeyboardButton("\u25b6\ufe0f",
+                                       callback_data="modl:{}".format(next_page)))
+    return kb
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "").startswith("modl:"))
+def on_moder_list_page(call):
+    try:
+        chat_id = call.message.chat.id
+        uid = int(call.from_user.id)
+        if call.data == "modl:noop":
+            bot.answer_callback_query(call.id)
+            return
+        if mod_rank(chat_id, uid) < 4:
+            bot.answer_callback_query(
+                call.id,
+                "\U0001f6ab \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0441 4 \u0440\u0430\u043d\u0433\u0430.",
+                show_alert=True)
+            return
+        try:
+            page = int(call.data.split(":")[1])
+        except Exception:
+            page = 0
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(
+                moder_list_text(chat_id, page), chat_id,
+                call.message.message_id,
+                reply_markup=moder_list_markup(chat_id, page),
+                parse_mode="HTML")
+        except Exception:
+            pass
+    except Exception as err:
+        print("MODER LIST PAGE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
 
 
 def tg_admin_words(text):
@@ -36055,7 +36141,9 @@ def on_mod_command(message):
 
     # ---- список админов чата ----
     if action in ("\u0430\u0434\u043c\u0438\u043d\u044b", "admins"):
-        bot.send_message(chat_id, moder_list_text(chat_id), parse_mode="HTML")
+        bot.send_message(chat_id, moder_list_text(chat_id, 0),
+                         reply_markup=moder_list_markup(chat_id, 0),
+                         parse_mode="HTML")
         return
 
     # ---- повысить / понизить ----
