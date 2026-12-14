@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1161"
+BUILD = "2026-12-14 war1162"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26346,6 +26346,214 @@ def on_resale_buy(call):
 
 
 # ---------- \u0442\u0440\u0435\u0439\u0434 ----------
+
+# ---------- трай ----------
+TRIAL_WORDS = ("трай", "try")
+trials = {}
+trial_seq = [0]
+
+
+def trial_next_id():
+    trial_seq[0] += 1
+    return trial_seq[0]
+
+
+def is_trial_text(m):
+    text = (m.text or "").strip().lower()
+    if not text:
+        return False
+    return text.split()[0].split("@")[0] in TRIAL_WORDS
+
+
+def trial_find_uid(message, raw):
+    uid = int(message.from_user.id)
+    replied = getattr(message, "reply_to_message", None)
+    if not raw and replied is not None:
+        origin = getattr(replied, "forward_origin", None)
+        user = None
+        if isinstance(origin, dict):
+            user = origin.get("sender_user") or origin.get("from_user")
+        elif origin is not None:
+            user = getattr(origin, "sender_user", None) or getattr(
+                origin, "from_user", None)
+        if user is None:
+            user = getattr(replied, "forward_from", None)
+        if user is not None:
+            found = user.get("id") if isinstance(user, dict) else getattr(
+                user, "id", None)
+            if found and int(found) != uid:
+                return int(found)
+    nick = (raw or "").strip().lstrip("@").lower()
+    if nick:
+        for player_id, name in list(usernames.items()):
+            if str(name).strip().lstrip("@").lower() == nick:
+                return int(player_id)
+        for player_id, name in list(names.items()):
+            if str(name).strip().lower() == nick:
+                return int(player_id)
+    return None
+
+
+@bot.message_handler(func=is_trial_text)
+def on_trial_text(message):
+    parts = (message.text or "").split()
+    try:
+        if in_group(message):
+            if len(parts) == 1:
+                win = random.random() < 0.5
+                bot.reply_to(message, "✅ WIN ✅" if win else "❌ LOSER ❌")
+                return
+            if parts[1].isdigit():
+                limit = max(1, min(100, int(parts[1])))
+                roll = random.randint(0, limit)
+                bot.reply_to(
+                    message,
+                    "{} - {}/{}".format(
+                        mod_blue_link(message.from_user.id), roll, limit),
+                    parse_mode="HTML")
+            return
+        uid = int(message.from_user.id)
+        if uid not in names:
+            bot.reply_to(message, "Сначала напиши своё имя.")
+            return
+        amount = 0
+        raw_target = ""
+        for word in parts[1:]:
+            clean = word.strip(".,!").replace(" ", "")
+            digits = clean.replace("$", "").replace("к", "000")
+            if digits.isdigit():
+                amount = int(digits)
+            elif clean.startswith("@"):
+                raw_target = clean
+        target = trial_find_uid(message, raw_target)
+        if target is None:
+            bot.reply_to(
+                message,
+                "Кому трай? Напиши «трай @ник» или ответь на пересланное "
+                "сообщение игрока.")
+            return
+        if target == uid:
+            bot.reply_to(message, "Себе трай нельзя.")
+            return
+        if target not in names:
+            bot.reply_to(message, "Этот игрок ещё не в игре.")
+            return
+        amount = max(0, min(amount, 10 ** 12))
+        if amount:
+            if balances.get(uid, 0) < amount:
+                bot.reply_to(message, "У тебя нет ${} на ставку.".format(
+                    dotted(amount)))
+                return
+        trial_id = trial_next_id()
+        trials[trial_id] = {"a": uid, "b": int(target), "amount": amount}
+        kb = types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton(
+            "✅ Принять", callback_data="trial:yes:{}".format(trial_id)),
+            types.InlineKeyboardButton(
+                "❌ Отказ", callback_data="trial:no:{}".format(trial_id)))
+        text = ("⚔️ {} вызывает тебя на трай\n"
+                "\n"
+                "Ставка: ${}\n"
+                "\n"
+                "Принять вызов?").format(
+            mod_blue_link(uid),
+            dotted(amount) if amount else "0")
+        try:
+            bot.send_message(int(target), text, reply_markup=kb,
+                             parse_mode="HTML")
+        except Exception:
+            bot.reply_to(message,
+                         "Не смог написать этому игроку в личку — пусть "
+                         "напишет боту /start.")
+            trials.pop(trial_id, None)
+            return
+        bot.reply_to(message, "⚔️ Вызов отправлен. Ждём ответа.")
+    except Exception as err:
+        print("TRIAL FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+
+
+def trial_result_text(winner, loser, rw, rl):
+    return ("🏁 <b>Трай завершен.</b>\n"
+            "Весь трай забрал {}\n"
+            "\n"
+            "{} {}/100\n"
+            "\n"
+            "{} {}/100").format(
+        mod_blue_link(winner), mod_blue_link(winner), rw,
+        mod_blue_link(loser), rl)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("trial:"))
+def on_trial_cb(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    try:
+        trial_id = int(parts[2])
+    except Exception:
+        bot.answer_callback_query(call.id)
+        return
+    trial = trials.get(trial_id)
+    uid = int(call.from_user.id)
+    if not trial:
+        bot.answer_callback_query(call.id, "Вызов уже неактуален",
+                                  show_alert=True)
+        return
+    if uid != int(trial["b"]):
+        bot.answer_callback_query(call.id, "Это не твой вызов",
+                                  show_alert=True)
+        return
+    if action == "no":
+        trials.pop(trial_id, None)
+        bot.answer_callback_query(call.id, "Отказ")
+        try:
+            bot.edit_message_text("❌ Вызов отклонён.", call.message.chat.id,
+                                  call.message.message_id)
+        except Exception:
+            pass
+        try:
+            bot.send_message(int(trial["a"]),
+                             "❌ {} отклонил трай.".format(
+                                 mod_blue_link(uid)),
+                             parse_mode="HTML")
+        except Exception:
+            pass
+        return
+    amount = int(trial.get("amount", 0) or 0)
+    a, b = int(trial["a"]), int(trial["b"])
+    if amount and (balances.get(a, 0) < amount or balances.get(b, 0) < amount):
+        trials.pop(trial_id, None)
+        bot.answer_callback_query(call.id, "У кого-то не хватает денег",
+                                  show_alert=True)
+        return
+    trials.pop(trial_id, None)
+    ra, rb = random.randint(1, 100), random.randint(1, 100)
+    bot.answer_callback_query(call.id, "Трай!")
+    if ra == rb:
+        text = ("🏁 <b>Трай завершен.</b>\n"
+                "Ничья.\n"
+                "\n"
+                "{} {}/100\n"
+                "\n"
+                "{} {}/100").format(
+            mod_blue_link(a), ra, mod_blue_link(b), rb)
+    else:
+        winner, loser = (a, b) if ra > rb else (b, a)
+        if amount:
+            balances[winner] = balances.get(winner, 0) + amount
+            balances[loser] = balances.get(loser, 0) - amount
+        save_data()
+        text = trial_result_text(winner, loser, max(ra, rb), min(ra, rb))
+    try:
+        bot.edit_message_text(text, call.message.chat.id,
+                              call.message.message_id, parse_mode="HTML")
+    except Exception:
+        pass
+    for player in (a, b):
+        try:
+            bot.send_message(player, text, parse_mode="HTML")
+        except Exception:
+            pass
+
 
 TRADE_COMMANDS = ("/trade", "/\u0442\u0440\u0435\u0439\u0434", "\u0442\u0440\u0435\u0439\u0434")
 TRADE_WAIT_SECONDS = 5
