@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1148"
+BUILD = "2026-12-14 war1149"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35371,7 +35371,9 @@ def message_is_forward_from_chat(message):
 
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
                      func=lambda m: in_group(m)
-                     and not getattr(getattr(m, "from_user", None), "is_bot", False))
+                     and not getattr(getattr(m, "from_user", None), "is_bot", False)
+                     and (message_has_link(m)
+                          or message_is_forward_from_chat(m)))
 def on_chat_link_guard(message):
     """Посторонние ссылки и пересылки из каналов: удалить/мут/бан/варн."""
     try:
