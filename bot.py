@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1167"
+BUILD = "2026-12-14 war1168"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27540,6 +27540,20 @@ def on_trade_callback(call):
         if uid != trade["b"]:
             bot.answer_callback_query(call.id, "\u041f\u0440\u0438\u043d\u044f\u0442\u044c \u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u0442, \u043a\u043e\u043c\u0443 \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u043b\u0438")
             return
+        tid_now = trade["id"]
+        if trade_of.get(uid) != tid_now or trade_of.get(trade["a"]) != tid_now:
+            bot.answer_callback_query(
+                call.id,
+                "\u0423 \u043a\u043e\u0433\u043e-\u0442\u043e \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u0440\u0443\u0433\u043e\u0439 \u0442\u0440\u0435\u0439\u0434 \u0438\u043b\u0438 \u0442\u0440\u0430\u0439",
+                show_alert=True)
+            return
+        timer = trade.get("offer_timer")
+        if timer is not None:
+            try:
+                timer.cancel()
+            except Exception:
+                pass
+            trade["offer_timer"] = None
         trade["stage"] = "choose"
         bot.answer_callback_query(call.id, "\u041f\u0440\u0438\u043d\u044f\u0442\u043e")
         trade_send_fresh(trade)
