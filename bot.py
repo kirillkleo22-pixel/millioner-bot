@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1173"
+BUILD = "2026-12-14 war1174"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36083,6 +36083,66 @@ def message_is_forward_from_chat(message):
     return getattr(message, "forward_from_chat", None) is not None
 
 
+_OWN_CHAT_LINKED = {}
+
+
+def _fwd_origin_chat(message):
+    origin = getattr(message, "forward_origin", None)
+    chat = None
+    if isinstance(origin, dict):
+        chat = origin.get("chat") or origin.get("sender_chat")
+    elif origin is not None:
+        chat = getattr(origin, "chat", None) or getattr(
+            origin, "sender_chat", None)
+    if chat is None:
+        chat = getattr(message, "forward_from_chat", None)
+    return chat
+
+
+def _chat_field(chat, *names):
+    for name in names:
+        if isinstance(chat, dict):
+            value = chat.get(name)
+        else:
+            value = getattr(chat, name, None)
+        if value:
+            return value
+    return None
+
+
+def message_forward_from_own_chat(message):
+    """Пересылка из этого же чата или его канала."""
+    chat = _fwd_origin_chat(message)
+    if chat is None:
+        return False
+    here = getattr(message, "chat", None)
+    origin_id = _chat_field(chat, "id")
+    here_id = getattr(here, "id", None)
+    if origin_id and here_id and int(origin_id) == int(here_id):
+        return True
+    linked = None
+    if here_id is not None:
+        now = int(time.time())
+        row = _OWN_CHAT_LINKED.get(here_id)
+        if row is None or now - row[0] > 600:
+            try:
+                full = bot.get_chat(here_id)
+                linked = getattr(full, "linked_chat_id", None)
+            except Exception:
+                linked = None
+            if linked:
+                _OWN_CHAT_LINKED[here_id] = (now, linked)
+        else:
+            linked = row[1]
+    if origin_id and linked and int(origin_id) == int(linked):
+        return True
+    origin_uname = str(_chat_field(chat, "username") or "").lower().lstrip("@")
+    here_uname = str(getattr(here, "username", "") or "").lower().lstrip("@")
+    if origin_uname and here_uname and origin_uname == here_uname:
+        return True
+    return False
+
+
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
                      func=lambda m: in_group(m)
                      and not getattr(getattr(m, "from_user", None), "is_bot", False)
@@ -36107,11 +36167,16 @@ def on_chat_link_guard(message):
             return
         if message_is_our_bot_forward(message):
             return
+        if message_forward_from_own_chat(message):
+            return
         has_link = message_has_link(message)
         foreign_bot = message_is_foreign_bot_forward(message)
         from_chat = message_is_forward_from_chat(message)
         forward = message_is_any_forward(message)
         if not (has_link or forward):
+            return
+        if forward and not has_link and not foreign_bot and not from_chat:
+            # user forward without links passes silently
             return
         if has_link:
             reason = LINK_REASON
