@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1184"
+BUILD = "2026-12-14 war1185"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35916,7 +35916,7 @@ def on_tg_admin_command(message):
                 except Exception:
                     st_now = ""
                 if st_now not in ("administrator", "creator"):
-                    start_perms["can_manage_chat"] = True
+                    start_perms["can_manage_video_chats"] = True
                     tg_admin_apply(chat_id, target, start_perms)
             else:
                 tg_admin_apply(chat_id, target,
