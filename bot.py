@@ -848,7 +848,8 @@ def load_data():
                 "casino": bool(item.get("casino", True)),
                 "greet": str(item.get("greet") or ""),
                 "msg": int(item.get("msg", 0) or 0),
-                "links": {str(k): bool(v) for k, v in (item.get("links") or {}).items()}}
+                "antibot": bool(item.get("antibot", False)),
+ "links": {str(k): bool(v) for k, v in (item.get("links") or {}).items()}}
     except Exception as err:
         print("CHAT SETTINGS LOAD FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -1114,6 +1115,18 @@ def load_data():
                 chat_warn_bans.setdefault(cid, {})[int(user_id)] = int(stamp or 0)
             except Exception:
                 continue
+    chat_captcha.clear()
+    for raw_key, item in (data.get("chat_captcha") or {}).items():
+        try:
+            cid, user_id = str(raw_key).split(":")
+            chat_captcha[(int(cid), int(user_id))] = {
+                "chat": int(item.get("chat", cid)),
+                "uid": int(item.get("uid", user_id)),
+                "msg": int(item.get("msg", 0)),
+                "until": int(item.get("until", 0)),
+                "next": int(item.get("next", 0))}
+        except Exception:
+            continue
     for chat_id, users in data.get("chat_stats", {}).items():
         try:
             cid = int(chat_id)
@@ -1745,6 +1758,11 @@ def _save_data_write():
                            for c, users in chat_warns.items()},
             "chat_warn_bans": {str(c): {str(u): int(t) for u, t in users.items()}
                                for c, users in chat_warn_bans.items()},
+            "chat_captcha": {"{}:{}".format(k[0], k[1]): {
+                "chat": int(v.get("chat", k[0])), "uid": int(v.get("uid", k[1])),
+                "msg": int(v.get("msg", 0)), "until": int(v.get("until", 0)),
+                "next": int(v.get("next", 0))}
+                for k, v in chat_captcha.items()},
             "chat_mods": {str(c): {str(u): int(r) for u, r in users.items()}
                           for c, users in chat_mods.items()},
             "admins": [str(uid) for uid in admins],
@@ -1991,7 +2009,8 @@ def _save_data_write():
                            "casino": bool(item.get("casino", True)),
                            "greet": str(item.get("greet") or ""),
                            "msg": int(item.get("msg", 0) or 0),
-                "links": {str(k): bool(v) for k, v in (item.get("links") or {}).items()}}
+                "antibot": bool(item.get("antibot", False)),
+ "links": {str(k): bool(v) for k, v in (item.get("links") or {}).items()}}
                 for cid, item in list(CHAT_SETTINGS.items())}
         except Exception:
             pass
@@ -2380,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1144"
+BUILD = "2026-12-14 war1145"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5726,6 +5745,7 @@ def chat_cfg(chat_id):
     item.setdefault("rules", "")
     item.setdefault("greet", "")
     item.setdefault("casino", True)
+    item.setdefault("antibot", False)
     return item
 
 
@@ -7208,26 +7228,176 @@ def on_mod_return_cb(call):
 CHAT_SETTINGS_WORDS = ("/settings", "/setings", "/setting", "/seting")
 
 
+# ---------- антибот ----------
+CAPTCHA_PING = 120
+CAPTCHA_TTL = 600
+chat_captcha = {}
+
+
+def chat_antibot_on(chat_id):
+    return bool(chat_cfg(chat_id).get("antibot", False))
+
+
+def captcha_mention(uid, user=None):
+    uid = int(uid)
+    name = names.get(uid)
+    if not name and user is not None:
+        name = getattr(user, "first_name", None)
+        uname = getattr(user, "username", None)
+        if uname:
+            try:
+                usernames.setdefault(uid, str(uname).lstrip("@"))
+            except Exception:
+                pass
+    if not name:
+        name = "Игрок"
+    return '<a href="tg://user?id={}">{}</a>'.format(
+        uid, escape_html(str(name)))
+
+
+def captcha_markup(uid):
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "Я не бот", callback_data="cap:{}".format(int(uid))))
+    return kb
+
+
+def captcha_text(chat_id, uid, user=None, greet=None):
+    mention = captcha_mention(uid, user)
+    if greet is None:
+        greet = chat_greet_text(chat_id)
+    if greet:
+        return "👋 {}, добро пожаловать!\n\n{}".format(mention, greet)
+    return "❗️ {}, пройди проверку".format(mention)
+
+
+def captcha_send(chat_id, uid, user=None, greet=None, old_msg=0):
+    if old_msg:
+        try:
+            bot.delete_message(chat_id, int(old_msg))
+        except Exception:
+            pass
+    text = captcha_text(chat_id, uid, user, greet)
+    sent = bot.send_message(chat_id, text, reply_markup=captcha_markup(uid),
+                            parse_mode="HTML")
+    return int(getattr(sent, "message_id", 0) or 0)
+
+
+def captcha_start(chat_id, user, greet=None):
+    uid = int(user.id)
+    now = int(time.time())
+    key = (int(chat_id), uid)
+    old = (chat_captcha.get(key) or {}).get("msg", 0)
+    try:
+        bot.restrict_chat_member(chat_id, uid,
+                                 permissions=mod_permissions(False))
+    except Exception as err:
+        print("CAPTCHA MUTE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    msg = captcha_send(chat_id, uid, user, greet, old)
+    chat_captcha[key] = {"chat": int(chat_id), "uid": uid, "msg": msg,
+                         "until": now + CAPTCHA_TTL,
+                         "next": now + CAPTCHA_PING}
+    save_data()
+
+
+def captcha_watch_once():
+    now = int(time.time())
+    changed = False
+    for key in list(chat_captcha.keys()):
+        item = chat_captcha.get(key) or {}
+        chat_id = int(item.get("chat", key[0]))
+        uid = int(item.get("uid", key[1]))
+        if now >= int(item.get("until", 0)):
+            try:
+                bot.delete_message(chat_id, int(item.get("msg") or 0))
+            except Exception:
+                pass
+            try:
+                bot.ban_chat_member(chat_id, uid)
+                bot.unban_chat_member(chat_id, uid)
+            except Exception as err:
+                print("CAPTCHA KICK FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+            chat_captcha.pop(key, None)
+            changed = True
+            continue
+        if now >= int(item.get("next", 0)):
+            try:
+                item["msg"] = captcha_send(chat_id, uid, None, None,
+                                           int(item.get("msg") or 0))
+            except Exception as err:
+                print("CAPTCHA RESEND FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+            item["next"] = now + CAPTCHA_PING
+            chat_captcha[key] = item
+            changed = True
+    if changed:
+        save_data()
+
+
+def captcha_loop():
+    while True:
+        try:
+            captcha_watch_once()
+        except Exception as err:
+            print("CAPTCHA WATCH FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        time.sleep(15)
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("cap:"))
+def on_captcha_cb(call):
+    chat_id = call.message.chat.id if getattr(call, "message", None) else 0
+    uid = int(call.from_user.id)
+    try:
+        target = int((call.data or "").split(":")[1])
+    except Exception:
+        target = 0
+    if target != uid:
+        bot.answer_callback_query(call.id, "Это не твоя проверка",
+                                  show_alert=True)
+        return
+    key = (int(chat_id), uid)
+    item = chat_captcha.pop(key, None)
+    try:
+        bot.restrict_chat_member(chat_id, uid,
+                                 permissions=mod_permissions(True))
+    except Exception as err:
+        print("CAPTCHA UNMUTE FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    if item:
+        try:
+            bot.delete_message(chat_id, int(item.get("msg") or 0))
+        except Exception:
+            pass
+    save_data()
+    bot.answer_callback_query(call.id, "Проверка пройдена")
+
+
 def chat_settings_text(chat_id):
     rules = "✅" if chat_rules_text(chat_id) else "❌"
     casino = "✅" if chat_casino_on(chat_id) else "🚫"
     greet = "✅" if chat_greet_text(chat_id) else "❌"
+    antibot = "✅" if chat_antibot_on(chat_id) else "❌"
     return ("⚙️ <b>Настройки чата</b>\n"
             "\n"
             "👋 Приветствие — {}\n"
             "📜 Правила — {}\n"
             "🎰 Казино — {}\n"
             "🔗 Ссылки — {}\n"
+            "🤖 Антибот — {}\n"
             "\n"
             "Доступно только "
             "владельцу чата.").format(
-                greet, rules, casino, chat_links_summary(chat_id))
+                greet, rules, casino, chat_links_summary(chat_id), antibot)
 
 
 def chat_settings_markup(chat_id):
     rules = "✅" if chat_rules_text(chat_id) else "❌"
     casino = "✅" if chat_casino_on(chat_id) else "🚫"
     greet = "✅" if chat_greet_text(chat_id) else "❌"
+    antibot = "✅" if chat_antibot_on(chat_id) else "❌"
     kb = types.InlineKeyboardMarkup()
     kb.row(types.InlineKeyboardButton(
         "👋 Приветствие {}".format(greet),
@@ -7239,7 +7409,10 @@ def chat_settings_markup(chat_id):
             "🎰 Казино {}".format(casino),
             callback_data="chset:casino"))
     kb.row(types.InlineKeyboardButton(
-        "🔗 Ссылки", callback_data="chset:links"))
+        "🔗 Ссылки", callback_data="chset:links"),
+        types.InlineKeyboardButton(
+            "🤖 Антибот {}".format(antibot),
+            callback_data="chset:antibot"))
     kb.row(types.InlineKeyboardButton(
         "✖️ Закрыть",
         callback_data="chset:close"))
@@ -7344,6 +7517,21 @@ def on_chat_settings_cb(call):
         bot.answer_callback_query(call.id,
                                   "Это не твои кнопки",
                                   show_alert=True)
+        return
+    if action == "antibot":
+        cfg = chat_cfg(chat_id)
+        cfg["antibot"] = not bool(cfg.get("antibot", False))
+        save_data()
+        bot.answer_callback_query(
+            call.id,
+            "Антибот включён" if cfg["antibot"] else "Антибот выключен")
+        try:
+            bot.edit_message_text(chat_settings_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_settings_markup(chat_id),
+                                  parse_mode="HTML")
+        except Exception:
+            pass
         return
     if action == "links":
         if len(parts) > 2 and parts[2] in LINK_DEFAULT:
@@ -7569,15 +7757,25 @@ def on_chat_greet_input(message):
 def on_new_members(message):
     chat_id = message.chat.id
     greet = chat_greet_text(chat_id)
-    if not greet:
-        return
+    members = []
     people = []
     for member in (message.new_chat_members or []):
         if getattr(member, "is_bot", False):
             continue
+        members.append(member)
         people.append(html.escape(str(getattr(member, "first_name", "") or "").strip()
                                   or "гость", quote=False))
-    if not people:
+    if not members:
+        return
+    if chat_antibot_on(chat_id):
+        for member in members:
+            try:
+                captcha_start(chat_id, member, greet)
+            except Exception as err:
+                print("CAPTCHA START FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+        return
+    if not greet:
         return
     try:
         bot.send_message(
@@ -35274,6 +35472,7 @@ def mute_watch_loop():
 
 threading.Thread(target=taxi_driver_loop, daemon=True).start()
 threading.Thread(target=mute_watch_loop, daemon=True).start()
+threading.Thread(target=captcha_loop, daemon=True).start()
 
 def seed_custom_lots():
     global lot_id
