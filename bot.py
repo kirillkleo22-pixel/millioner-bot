@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1164"
+BUILD = "2026-12-14 war1165"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26457,6 +26457,14 @@ def trial_start(message, uid, target, amount=0):
     trade["offer_timer"] = offer
     offer.start()
     trade_send_fresh(trade)
+    if int(target) not in (trade.get("dm") or {}):
+        trades.pop(trade["id"], None)
+        trade_of.pop(uid, None)
+        trade_of.pop(target, None)
+        bot.reply_to(
+            message,
+            "Не смог написать игроку в личку — пусть он нажмёт /start у бота.")
+        return
     if in_group(message):
         try:
             bot.send_message(
@@ -26485,8 +26493,22 @@ def on_trial_text(message):
             elif clean.startswith("@"):
                 raw_target = clean
         target = trial_reply_target(message)
+        if target is None:
+            for entity in (getattr(message, "entities", None) or []):
+                if getattr(entity, "type", "") == "text_mention":
+                    user = getattr(entity, "user", None)
+                    if user is not None and int(getattr(user, "id", 0)) != uid:
+                        target = int(user.id)
+                        break
         if target is None and raw_target:
             target = trial_find_uid(message, raw_target)
+        if target is None:
+            for word in parts[1:]:
+                clean = word.strip(".,!") .replace(" ", "")
+                if clean.isdigit() and int(clean) in names \
+                        and int(clean) != uid:
+                    target = int(clean)
+                    break
         if target is not None:
             if in_group(message):
                 amount = 0
