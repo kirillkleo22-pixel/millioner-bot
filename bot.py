@@ -702,6 +702,8 @@ chat_bans = {}
 chat_mute_info = {}
 chat_ban_info = {}
 chat_mods = {}
+chat_warns = {}
+chat_warn_bans = {}
 adm_step = {}
 adm_action = {}
 adm_target = {}
@@ -845,7 +847,8 @@ def load_data():
                 "rules": str(item.get("rules") or ""),
                 "casino": bool(item.get("casino", True)),
                 "greet": str(item.get("greet") or ""),
-                "msg": int(item.get("msg", 0) or 0)}
+                "msg": int(item.get("msg", 0) or 0),
+                "links": {str(k): bool(v) for k, v in (item.get("links") or {}).items()}}
     except Exception as err:
         print("CHAT SETTINGS LOAD FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -1083,6 +1086,34 @@ def load_data():
                     store[int(user_id)] = 0
                 except Exception:
                     continue
+    chat_warns.clear()
+    for chat_id, users in (data.get("chat_warns") or {}).items():
+        try:
+            cid = int(chat_id)
+        except Exception:
+            continue
+        if not isinstance(users, dict):
+            continue
+        for user_id, stamps in users.items():
+            try:
+                alive = [int(t) for t in (stamps or []) if int(t) > 0]
+            except Exception:
+                continue
+            if alive:
+                chat_warns.setdefault(cid, {})[int(user_id)] = alive
+    chat_warn_bans.clear()
+    for chat_id, users in (data.get("chat_warn_bans") or {}).items():
+        try:
+            cid = int(chat_id)
+        except Exception:
+            continue
+        if not isinstance(users, dict):
+            continue
+        for user_id, stamp in users.items():
+            try:
+                chat_warn_bans.setdefault(cid, {})[int(user_id)] = int(stamp or 0)
+            except Exception:
+                continue
     for chat_id, users in data.get("chat_stats", {}).items():
         try:
             cid = int(chat_id)
@@ -1709,6 +1740,11 @@ def _save_data_write():
                               for (c, u), v in chat_ban_info.items()},
             "chat_bans": {str(c): {str(u): int(t) for u, t in users.items()}
                           for c, users in chat_bans.items()},
+            "chat_warns": {str(c): {str(u): [int(t) for t in stamps]
+                                    for u, stamps in users.items()}
+                           for c, users in chat_warns.items()},
+            "chat_warn_bans": {str(c): {str(u): int(t) for u, t in users.items()}
+                               for c, users in chat_warn_bans.items()},
             "chat_mods": {str(c): {str(u): int(r) for u, r in users.items()}
                           for c, users in chat_mods.items()},
             "admins": [str(uid) for uid in admins],
@@ -1954,7 +1990,8 @@ def _save_data_write():
                            "rules": str(item.get("rules") or ""),
                            "casino": bool(item.get("casino", True)),
                            "greet": str(item.get("greet") or ""),
-                           "msg": int(item.get("msg", 0) or 0)}
+                           "msg": int(item.get("msg", 0) or 0),
+                "links": {str(k): bool(v) for k, v in (item.get("links") or {}).items()}}
                 for cid, item in list(CHAT_SETTINGS.items())}
         except Exception:
             pass
@@ -2343,7 +2380,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1142"
+BUILD = "2026-12-14 war1143"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6901,6 +6938,243 @@ def _roul_play(chat_id, uid, message_id, text, icon, jackpot):
             pass
 
 
+# ---------- ссылки и варны ----------
+LINK_ACTIONS = (("delete", "🗑 Удалять сооб"),
+                ("mute", "🔇 Мут 1 ч."),
+                ("ban", "⛔ Бан"),
+                ("warn", "⚠️ Варн"))
+LINK_ACTION_NAMES = {"delete": "удалять сооб",
+                     "mute": "мут 1 ч.",
+                     "ban": "бан",
+                     "warn": "варн"}
+LINK_DEFAULT = {"delete": True, "mute": False, "ban": False, "warn": False}
+LINK_MUTE_SECONDS = 3600
+LINK_REASON = "ссылки на ресурсы ТГ запрещены"
+WARN_LIMIT = 3
+WARN_TTL = 7 * 86400
+LINK_RE = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|telegram\.dog/|tg://)",
+                     re.I)
+
+
+def chat_links_policy(chat_id):
+    cfg = chat_cfg(chat_id)
+    raw = cfg.get("links")
+    if not isinstance(raw, dict):
+        raw = dict(LINK_DEFAULT)
+        cfg["links"] = raw
+    for key in LINK_DEFAULT:
+        raw[key] = bool(raw.get(key, LINK_DEFAULT[key]))
+    return raw
+
+
+def chat_links_summary(chat_id):
+    policy = chat_links_policy(chat_id)
+    parts = [LINK_ACTION_NAMES[key] for key, _label in LINK_ACTIONS
+             if policy.get(key)]
+    return ", ".join(parts) if parts else "ничего"
+
+
+def chat_links_screen_text(chat_id):
+    return ("🔗 <b>Ссылки</b>\n"
+            "\n"
+            "Что делать за "
+            "посторонние "
+            "ссылки?\n"
+            "\n"
+            "Можно включить "
+            "несколько \u0432ариантов "
+            "сразу.\n"
+            "\n"
+            "Сейчас: {}").format(
+        chat_links_summary(chat_id))
+
+
+def chat_links_markup(chat_id):
+    policy = chat_links_policy(chat_id)
+    buttons = []
+    for key, label in LINK_ACTIONS:
+        mark = "✅" if policy.get(key) else "❌"
+        buttons.append(types.InlineKeyboardButton(
+            "{} {}".format(mark, label),
+            callback_data="chset:links:" + key))
+    kb = types.InlineKeyboardMarkup()
+    kb.row(buttons[0], buttons[1])
+    kb.row(buttons[2], buttons[3])
+    kb.row(types.InlineKeyboardButton(
+        "⬅️ Выйти", callback_data="chset:back"))
+    return kb
+
+
+def chat_warns_of(chat_id, uid, now=None):
+    """Живые варны: каждый живёт неделю."""
+    now = int(now if now is not None else time.time())
+    cid = int(chat_id)
+    user_id = int(uid)
+    store = chat_warns.get(cid) or {}
+    alive = []
+    for stamp in (store.get(user_id) or []):
+        try:
+            stamp = int(stamp)
+        except Exception:
+            continue
+        if now - stamp < WARN_TTL:
+            alive.append(stamp)
+    if alive:
+        chat_warns.setdefault(cid, {})[user_id] = alive
+    else:
+        store.pop(user_id, None)
+        if not store:
+            chat_warns.pop(cid, None)
+    return alive
+
+
+def chat_warn_add(chat_id, uid, now=None):
+    now = int(now if now is not None else time.time())
+    alive = chat_warns_of(chat_id, uid, now)
+    alive.append(now)
+    chat_warns.setdefault(int(chat_id), {})[int(uid)] = alive
+    return len(alive)
+
+
+def chat_user_who(uid, user=None):
+    uname = (getattr(user, "username", None) or usernames.get(int(uid)) or "")
+    uname = str(uname).strip().lstrip("@")
+    if uname:
+        usernames.setdefault(int(uid), uname)
+    return mod_blue_link(uid, user)
+
+
+def chat_kick_message(chat_id, target, who, reason=LINK_REASON):
+    kb = types.InlineKeyboardMarkup()
+    kb.row(types.InlineKeyboardButton(
+        "🔓 Вернуть",
+        callback_data="modret:{}".format(int(target))))
+    text = ("⛔️ {}, {}\n"
+            "\n"
+            "💬 Если модераторы "
+            "хотят вернуть "
+            "пользователя, то "
+            "нажмите кнопку "
+            "«вернуть»").format(who, reason)
+    try:
+        bot.send_message(chat_id, text, reply_markup=kb, parse_mode="HTML")
+    except Exception as err:
+        print("KICK NOTICE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False):
+    now = int(time.time())
+    try:
+        bot.ban_chat_member(chat_id, int(target))
+    except Exception as err:
+        print("LINK KICK FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        return False
+    chat_bans.setdefault(chat_id, {})[int(target)] = now
+    chat_mutes.pop((chat_id, int(target)), None)
+    chat_mute_info.pop((chat_id, int(target)), None)
+    chat_ban_info[(chat_id, int(target))] = {
+        "reason": reason,
+        "mod": "бот",
+        "mod_uid": 0,
+        "mod_username": "",
+        "target_username": str(usernames.get(int(target)) or ""),
+        "since": now}
+    if from_warns:
+        chat_warn_bans.setdefault(chat_id, {})[int(target)] = now
+    save_data()
+    chat_kick_message(chat_id, target, who, reason)
+    return True
+
+
+def message_has_link(message):
+    for entity in (getattr(message, "entities", None) or []):
+        if getattr(entity, "type", "") in ("url", "text_link"):
+            return True
+    return bool(LINK_RE.search(message.text or ""))
+
+
+def chat_warn_watch():
+    """Снимаем старые варны и разбаниваем, когда их не осталось."""
+    now = int(time.time())
+    changed = False
+    for chat_id in list(chat_warns.keys()):
+        users = chat_warns.get(chat_id) or {}
+        for uid in list(users.keys()):
+            if not chat_warns_of(chat_id, uid, now):
+                changed = True
+    for chat_id in list(chat_warn_bans.keys()):
+        users = chat_warn_bans.get(chat_id) or {}
+        for uid in list(users.keys()):
+            if chat_warns_of(chat_id, uid, now):
+                continue
+            try:
+                bot.unban_chat_member(chat_id, int(uid))
+            except Exception as err:
+                print("WARN UNBAN FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                continue
+            users.pop(uid, None)
+            chat_bans.get(chat_id, {}).pop(int(uid), None)
+            chat_ban_info.pop((chat_id, int(uid)), None)
+            changed = True
+            try:
+                bot.send_message(
+                    chat_id,
+                    "♻️ {} разбанен — "
+                    "варны слетели. "
+                    "Теперь его можно "
+                    "добавить в чат.".format(
+                        chat_user_who(uid)),
+                    parse_mode="HTML")
+            except Exception:
+                pass
+        if not users:
+            chat_warn_bans.pop(chat_id, None)
+    if changed:
+        save_data()
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("modret:"))
+def on_mod_return_cb(call):
+    chat_id = call.message.chat.id
+    uid = call.from_user.id
+    if mod_rank(chat_id, uid) < 4:
+        bot.answer_callback_query(call.id,
+                                  "Нужен ранг 4.",
+                                  show_alert=True)
+        return
+    try:
+        target = int((call.data or "").split(":")[1])
+    except Exception:
+        bot.answer_callback_query(call.id)
+        return
+    try:
+        bot.unban_chat_member(chat_id, target)
+    except Exception as err:
+        bot.answer_callback_query(call.id, str(err)[:150], show_alert=True)
+        return
+    chat_bans.get(chat_id, {}).pop(target, None)
+    chat_warn_bans.get(chat_id, {}).pop(target, None)
+    chat_warns.get(chat_id, {}).pop(target, None)
+    chat_ban_info.pop((chat_id, target), None)
+    save_data()
+    bot.answer_callback_query(call.id, "Возвращён")
+    text = ("✅ {} разбанен. "
+            "Теперь его можно "
+            "добавить в чат".format(
+                chat_user_who(target)))
+    try:
+        bot.edit_message_text(text, chat_id, call.message.message_id,
+                              parse_mode="HTML")
+    except Exception:
+        try:
+            bot.send_message(chat_id, text, parse_mode="HTML")
+        except Exception:
+            pass
+
+
 CHAT_SETTINGS_WORDS = ("/settings", "/setings", "/setting", "/seting")
 
 
@@ -6913,9 +7187,11 @@ def chat_settings_text(chat_id):
             "👋 Приветствие — {}\n"
             "📜 Правила — {}\n"
             "🎰 Казино — {}\n"
+            "🔗 Ссылки — {}\n"
             "\n"
-            "Доступно только владельцу чата.").format(
-                greet, rules, casino)
+            "Доступно только "
+            "владельцу чата.").format(
+                greet, rules, casino, chat_links_summary(chat_id))
 
 
 def chat_settings_markup(chat_id):
@@ -6932,6 +7208,8 @@ def chat_settings_markup(chat_id):
         types.InlineKeyboardButton(
             "🎰 Казино {}".format(casino),
             callback_data="chset:casino"))
+    kb.row(types.InlineKeyboardButton(
+        "🔗 Ссылки", callback_data="chset:links"))
     kb.row(types.InlineKeyboardButton(
         "✖️ Закрыть",
         callback_data="chset:close"))
@@ -7036,6 +7314,29 @@ def on_chat_settings_cb(call):
         bot.answer_callback_query(call.id,
                                   "Это не твои кнопки",
                                   show_alert=True)
+        return
+    if action == "links":
+        if len(parts) > 2 and parts[2] in LINK_DEFAULT:
+            policy = chat_links_policy(chat_id)
+            key = parts[2]
+            policy[key] = not policy[key]
+            chat_cfg(chat_id)["links"] = policy
+            save_data()
+            bot.answer_callback_query(
+                call.id,
+                "{} {}".format(
+                    LINK_ACTION_NAMES[key],
+                    "включено"
+                    if policy[key] else "выключено"))
+        else:
+            bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(chat_links_screen_text(chat_id), chat_id,
+                                  message_id,
+                                  reply_markup=chat_links_markup(chat_id),
+                                  parse_mode="HTML")
+        except Exception:
+            pass
         return
     if action == "close":
         bot.answer_callback_query(call.id)
@@ -33931,6 +34232,7 @@ MOD_WORDS = ("\u043c\u0443\u0442", "\u0431\u0430\u043d",
              "-\u0447\u0430\u0442", "+\u0447\u0430\u0442",
              "myt", "mut", "mute", "unmute", "ban", "unban",
              "mutlist", "banlist", "moder", "moderator",
+             "warn", "varn", "\u0432\u0430\u0440\u043d",
              "unmut", "unmyt", "admins", "\u0430\u0434\u043c\u0438\u043d\u044b")
 MOD_UNITS = {
     "с": 1, "сек": 1, "секунд": 1, "секунды": 1, "секунда": 1,
@@ -34330,6 +34632,8 @@ MOD_ALIASES = {
     "unmut": "\u0440\u0430\u0437\u043c\u0443\u0442",
     "unmyt": "\u0440\u0430\u0437\u043c\u0443\u0442",
     "ban": "\u0431\u0430\u043d", "unban": "\u0440\u0430\u0437\u0431\u0430\u043d",
+    "warn": "\u0432\u0430\u0440\u043d",
+    "varn": "\u0432\u0430\u0440\u043d",
     "mutlist": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
     "banlist": "\u0431\u0430\u043d\u043b\u0438\u0441\u0442",
     "moder": "\u043c\u043e\u0434\u0435\u0440",
@@ -34617,6 +34921,29 @@ def on_mod_command(message):
                          parse_mode="HTML")
         return
 
+    if action == "\u0432\u0430\u0440\u043d":
+        if target in chat_bans.get(chat_id, {}):
+            bot.reply_to(message, "{} \u0443\u0436\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d.".format(who),
+                         parse_mode="HTML")
+            return
+        count = chat_warn_add(chat_id, target)
+        save_data()
+        if count >= WARN_LIMIT:
+            chat_link_kick(chat_id, target, who, from_warns=True)
+            return
+        reason = mod_reason(text, target_user, target)
+        warn_text = ("\u26a0\ufe0f {} \u043f\u043e\u043b\u0443\u0447\u0438\u043b \u0432\u0430\u0440\u043d "
+                     "({}/{}).\n\u0421\u043d\u0438\u043c\u0435\u0442\u0441\u044f "
+                     "\u0447\u0435\u0440\u0435\u0437 \u043d\u0435\u0434\u0435\u043b\u044e.").format(
+            who, count, WARN_LIMIT)
+        if reason:
+            warn_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+                html.escape(reason, quote=False))
+        warn_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
+            mod_blue(uid))
+        bot.send_message(chat_id, warn_text, parse_mode="HTML")
+        return
+
     if action == "\u043c\u0443\u0442":
         left = chat_mutes.get((chat_id, target), 0) - int(time.time())
         if left > 0:
@@ -34756,11 +35083,87 @@ def on_mod_command(message):
         return
 
 
+def on_chat_link_guard(message):
+    """Посторонние ссылки в чате: удалить/мут/бан/варн."""
+    try:
+        if not in_group(message) or getattr(message, "sender_chat", None):
+            return
+        user = getattr(message, "from_user", None)
+        if user is None or getattr(user, "is_bot", False):
+            return
+        chat_id = message.chat.id
+        uid = int(user.id)
+        if mod_rank(chat_id, uid) > 0:
+            return
+        if not message_has_link(message):
+            return
+        policy = chat_links_policy(chat_id)
+        if not any(policy.get(key) for key in LINK_DEFAULT):
+            return
+        now = int(time.time())
+        who = chat_user_who(uid, user)
+        if user.username:
+            usernames[uid] = str(user.username).lstrip("@")
+        if policy.get("delete"):
+            try:
+                bot.delete_message(chat_id, message.message_id)
+            except Exception as err:
+                print("LINK DELETE FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+        muted = False
+        if policy.get("mute"):
+            until = now + LINK_MUTE_SECONDS
+            try:
+                bot.restrict_chat_member(chat_id, uid,
+                                         permissions=mod_permissions(False),
+                                         until_date=until)
+                chat_mutes[(chat_id, uid)] = until
+                chat_mute_info[(chat_id, uid)] = {
+                    "reason": LINK_REASON,
+                    "mod": "бот",
+                    "mod_uid": 0,
+                    "mod_username": "",
+                    "target_username": str(usernames.get(uid) or ""),
+                    "since": now}
+                muted = True
+            except Exception as err:
+                print("LINK MUTE FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+        warns = 0
+        if policy.get("warn"):
+            warns = chat_warn_add(chat_id, uid, now)
+        if policy.get("ban") or warns >= WARN_LIMIT:
+            chat_link_kick(chat_id, uid, who, from_warns=bool(warns))
+            return
+        notes = []
+        if muted:
+            notes.append("🔇 {} замучен "
+                         "на 1 час.".format(who))
+        if warns:
+            notes.append("⚠️ {} получил "
+                         "варн ({}/{}).".format(who, warns, WARN_LIMIT))
+        save_data()
+        if notes:
+            notes.append("")
+            notes.append("Ссылки на "
+                         "ресурсы ТГ "
+                         "запрещены.")
+            try:
+                bot.send_message(chat_id, "\n".join(notes), parse_mode="HTML")
+            except Exception:
+                pass
+    except Exception as err:
+        print("LINK GUARD FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
 # диспетчер telebot останавливается на первом совпавшем обработчике,
 # а on_text перехватывает любой текст в чате — модерацию ставим первой
-_first = [h for h in bot.message_handlers if h["function"] is on_mod_command]
+_ORDER = (on_mod_command, on_chat_link_guard)
+_first = [h for h in bot.message_handlers if h["function"] in _ORDER]
+_first.sort(key=lambda h: _ORDER.index(h["function"]))
 bot.message_handlers[:] = _first + [h for h in bot.message_handlers
-                                    if h["function"] is not on_mod_command]
+                                    if h["function"] not in _ORDER]
 
 
 MODULE_READY = True
@@ -34807,6 +35210,7 @@ def mute_watch_loop():
                         type(err).__name__, err), flush=True)
             if expired:
                 save_data()
+            chat_warn_watch()
         except Exception as err:
             print("MUTE WATCH FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
