@@ -2380,7 +2380,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1143"
+BUILD = "2026-12-14 war1144"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6952,6 +6952,25 @@ LINK_MUTE_SECONDS = 3600
 LINK_REASON = "ссылки на ресурсы ТГ запрещены"
 WARN_LIMIT = 3
 WARN_TTL = 7 * 86400
+WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
+
+
+def chat_warn_text(who, count, mod_uid=0):
+    """Сообщение о варне или бане по 3 варнам."""
+    if int(count) >= WARN_LIMIT:
+        text = ("\u2757\ufe0f {} \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442 \u0431\u0430\u043d "
+                "({}/{}).\n\u23f1 \u0411\u0443\u0434\u0435\u0442 \u0441\u043d\u044f\u0442\u043e "
+                "\u0447\u0435\u0440\u0435\u0437 3 \u043d\u0435\u0434\u0435\u043b\u0438.").format(
+            who, int(count), WARN_LIMIT)
+    else:
+        text = ("\u2757\ufe0f {} \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442 \u0432\u0430\u0440\u043d "
+                "({}/{}).\n\u23f1 \u0411\u0443\u0434\u0435\u0442 \u0441\u043d\u044f\u0442\u043e "
+                "\u0447\u0435\u0440\u0435\u0437 1 \u043d\u0435\u0434\u0435\u043b\u044e.").format(
+            who, int(count), WARN_LIMIT)
+    if mod_uid:
+        text += "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
+            mod_blue(mod_uid))
+    return text
 LINK_RE = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|telegram\.dog/|tg://)",
                      re.I)
 
@@ -7044,11 +7063,16 @@ def chat_user_who(uid, user=None):
     return mod_blue_link(uid, user)
 
 
-def chat_kick_message(chat_id, target, who, reason=LINK_REASON):
+def chat_return_markup(target):
     kb = types.InlineKeyboardMarkup()
     kb.row(types.InlineKeyboardButton(
         "🔓 Вернуть",
         callback_data="modret:{}".format(int(target))))
+    return kb
+
+
+def chat_kick_message(chat_id, target, who, reason=LINK_REASON):
+    kb = chat_return_markup(target)
     text = ("⛔️ {}, {}\n"
             "\n"
             "💬 Если модераторы "
@@ -7063,7 +7087,8 @@ def chat_kick_message(chat_id, target, who, reason=LINK_REASON):
               flush=True)
 
 
-def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False):
+def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False,
+                   notice=True):
     now = int(time.time())
     try:
         bot.ban_chat_member(chat_id, int(target))
@@ -7082,9 +7107,10 @@ def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False):
         "target_username": str(usernames.get(int(target)) or ""),
         "since": now}
     if from_warns:
-        chat_warn_bans.setdefault(chat_id, {})[int(target)] = now
+        chat_warn_bans.setdefault(chat_id, {})[int(target)] = now + WARN_BAN_TTL
     save_data()
-    chat_kick_message(chat_id, target, who, reason)
+    if notice:
+        chat_kick_message(chat_id, target, who, reason)
     return True
 
 
@@ -7107,7 +7133,11 @@ def chat_warn_watch():
     for chat_id in list(chat_warn_bans.keys()):
         users = chat_warn_bans.get(chat_id) or {}
         for uid in list(users.keys()):
-            if chat_warns_of(chat_id, uid, now):
+            try:
+                until = int(users.get(uid) or 0)
+            except Exception:
+                until = 0
+            if until and now < until:
                 continue
             try:
                 bot.unban_chat_member(chat_id, int(uid))
@@ -34233,6 +34263,8 @@ MOD_WORDS = ("\u043c\u0443\u0442", "\u0431\u0430\u043d",
              "myt", "mut", "mute", "unmute", "ban", "unban",
              "mutlist", "banlist", "moder", "moderator",
              "warn", "varn", "\u0432\u0430\u0440\u043d",
+             "unwarn", "unvarn", "\u0430\u043d\u0432\u0430\u0440\u043d",
+             "\u0441\u043d\u044f\u0442\u044c\u0432\u0430\u0440\u043d",
              "unmut", "unmyt", "admins", "\u0430\u0434\u043c\u0438\u043d\u044b")
 MOD_UNITS = {
     "с": 1, "сек": 1, "секунд": 1, "секунды": 1, "секунда": 1,
@@ -34598,6 +34630,10 @@ def mod_target(message, chat_id):
             found, found_user = mod_user_by_name(chat_id, word)
             if found is not None:
                 return found, found_user
+    for word in text.split()[1:]:
+        clean = word.strip(".,!@")
+        if clean.isdigit() and len(clean) >= 5:
+            return int(clean), None
     # имя без @: «повысить Петя 3», «бан Петя»
     for word in text.split()[1:]:
         clean = word.strip(".,!@")
@@ -34634,6 +34670,9 @@ MOD_ALIASES = {
     "ban": "\u0431\u0430\u043d", "unban": "\u0440\u0430\u0437\u0431\u0430\u043d",
     "warn": "\u0432\u0430\u0440\u043d",
     "varn": "\u0432\u0430\u0440\u043d",
+    "unwarn": "\u0430\u043d\u0432\u0430\u0440\u043d",
+    "unvarn": "\u0430\u043d\u0432\u0430\u0440\u043d",
+    "\u0441\u043d\u044f\u0442\u044c\u0432\u0430\u0440\u043d": "\u0430\u043d\u0432\u0430\u0440\u043d",
     "mutlist": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
     "banlist": "\u0431\u0430\u043d\u043b\u0438\u0441\u0442",
     "moder": "\u043c\u043e\u0434\u0435\u0440",
@@ -34921,6 +34960,28 @@ def on_mod_command(message):
                          parse_mode="HTML")
         return
 
+    if action == "\u0430\u043d\u0432\u0430\u0440\u043d":
+        alive = chat_warns_of(chat_id, target)
+        if not alive:
+            bot.reply_to(message, "{} \u0431\u0435\u0437 \u0432\u0430\u0440\u043d\u043e\u0432.".format(who),
+                         parse_mode="HTML")
+            return
+        alive.pop()
+        if alive:
+            chat_warns.setdefault(chat_id, {})[target] = alive
+        else:
+            chat_warns.get(chat_id, {}).pop(target, None)
+            if not chat_warns.get(chat_id):
+                chat_warns.pop(chat_id, None)
+        save_data()
+        bot.send_message(
+            chat_id,
+            ("\u2705 {} \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442 unwarn "
+             "({}/{}).\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.").format(
+                who, len(alive), WARN_LIMIT, mod_blue(uid)),
+            parse_mode="HTML")
+        return
+
     if action == "\u0432\u0430\u0440\u043d":
         if target in chat_bans.get(chat_id, {}):
             bot.reply_to(message, "{} \u0443\u0436\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d.".format(who),
@@ -34929,19 +34990,14 @@ def on_mod_command(message):
         count = chat_warn_add(chat_id, target)
         save_data()
         if count >= WARN_LIMIT:
-            chat_link_kick(chat_id, target, who, from_warns=True)
+            chat_link_kick(chat_id, target, who, from_warns=True,
+                           notice=False)
+            bot.send_message(chat_id, chat_warn_text(who, count, uid),
+                             reply_markup=chat_return_markup(target),
+                             parse_mode="HTML")
             return
-        reason = mod_reason(text, target_user, target)
-        warn_text = ("\u26a0\ufe0f {} \u043f\u043e\u043b\u0443\u0447\u0438\u043b \u0432\u0430\u0440\u043d "
-                     "({}/{}).\n\u0421\u043d\u0438\u043c\u0435\u0442\u0441\u044f "
-                     "\u0447\u0435\u0440\u0435\u0437 \u043d\u0435\u0434\u0435\u043b\u044e.").format(
-            who, count, WARN_LIMIT)
-        if reason:
-            warn_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
-                html.escape(reason, quote=False))
-        warn_text += "\n\n\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
-            mod_blue(uid))
-        bot.send_message(chat_id, warn_text, parse_mode="HTML")
+        bot.send_message(chat_id, chat_warn_text(who, count, uid),
+                         parse_mode="HTML")
         return
 
     if action == "\u043c\u0443\u0442":
@@ -35140,8 +35196,7 @@ def on_chat_link_guard(message):
             notes.append("🔇 {} замучен "
                          "на 1 час.".format(who))
         if warns:
-            notes.append("⚠️ {} получил "
-                         "варн ({}/{}).".format(who, warns, WARN_LIMIT))
+            notes.append(chat_warn_text(who, warns))
         save_data()
         if notes:
             notes.append("")
