@@ -2343,7 +2343,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1141"
+BUILD = "2026-12-14 war1142"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34081,6 +34081,16 @@ def mod_blue(uid, fallback="", uname=None):
     return "<b>{}</b>".format(escape_html(name))
 
 
+def mod_blue_link(uid, user=None):
+    """Синяя ссылка на профиль без отметки."""
+    uname = (getattr(user, "username", None) or usernames.get(int(uid)) or "").strip().lstrip("@")
+    if uname:
+        label = names.get(int(uid)) or getattr(user, "first_name", None) or uname
+        return '<a href="https://t.me/{}">{}</a>'.format(
+            quote(str(uname)), escape_html(str(label)))
+    return mod_name(uid, user)
+
+
 MOD_LIST_PAGE = 5
 
 
@@ -34740,7 +34750,8 @@ def on_mod_command(message):
             "{} \u0440\u0430\u0437\u0431\u0430\u043d\u0435\u043d.\n"
             "\u0422\u0435\u043f\u0435\u0440\u044c \u0435\u0433\u043e \u043c\u043e\u0436\u043d\u043e "
             "\u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0432 \u0447\u0430\u0442.\n\n"
-            "\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(who, mod),
+            "\U0001f47a \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(
+                mod_blue_link(target, target_user), mod_blue_link(uid)),
             parse_mode="HTML")
         return
 
