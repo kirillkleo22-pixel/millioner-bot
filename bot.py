@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1192"
+BUILD = "2026-12-14 war1193"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35691,8 +35691,8 @@ def moder_list_rows(chat_id):
             if user is None:
                 continue
             uid = int(user.id)
-            scores[uid] = MOD_RANK_MAX
             if getattr(member, "status", "") == "creator":
+                scores[uid] = MOD_RANK_MAX
                 owners.add(uid)
     except Exception:
         pass
