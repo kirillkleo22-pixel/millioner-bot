@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1162"
+BUILD = "2026-12-14 war1163"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26420,7 +26420,7 @@ def on_trial_text(message):
         raw_target = ""
         for word in parts[1:]:
             clean = word.strip(".,!").replace(" ", "")
-            digits = clean.replace("$", "").replace("к", "000")
+            digits = clean.replace("$", "")
             if digits.isdigit():
                 amount = int(digits)
             elif clean.startswith("@"):
@@ -26438,36 +26438,32 @@ def on_trial_text(message):
         if target not in names:
             bot.reply_to(message, "Этот игрок ещё не в игре.")
             return
-        amount = max(0, min(amount, 10 ** 12))
-        if amount:
-            if balances.get(uid, 0) < amount:
-                bot.reply_to(message, "У тебя нет ${} на ставку.".format(
-                    dotted(amount)))
-                return
-        trial_id = trial_next_id()
-        trials[trial_id] = {"a": uid, "b": int(target), "amount": amount}
-        kb = types.InlineKeyboardMarkup()
-        kb.row(types.InlineKeyboardButton(
-            "✅ Принять", callback_data="trial:yes:{}".format(trial_id)),
-            types.InlineKeyboardButton(
-                "❌ Отказ", callback_data="trial:no:{}".format(trial_id)))
-        text = ("⚔️ {} вызывает тебя на трай\n"
-                "\n"
-                "Ставка: ${}\n"
-                "\n"
-                "Принять вызов?").format(
-            mod_blue_link(uid),
-            dotted(amount) if amount else "0")
-        try:
-            bot.send_message(int(target), text, reply_markup=kb,
-                             parse_mode="HTML")
-        except Exception:
+        if uid in trade_of or target in trade_of:
             bot.reply_to(message,
-                         "Не смог написать этому игроку в личку — пусть "
-                         "напишет боту /start.")
-            trials.pop(trial_id, None)
+                         "У кого-то уже есть активный трейд или трай.")
             return
-        bot.reply_to(message, "⚔️ Вызов отправлен. Ждём ответа.")
+        amount = max(0, min(amount, 10 ** 12))
+        if amount and balances.get(uid, 0) < amount:
+            bot.reply_to(message, "У тебя нет ${} на ставку.".format(
+                dotted(amount)))
+            return
+        trade = {"id": trade_code(), "chat_id": message.chat.id,
+                 "a": uid, "b": int(target), "stage": "invite",
+                 "a_skin": None, "a_money": amount, "a_house": None,
+                 "b_skin": None, "b_money": 0, "b_house": None,
+                 "a_pets": [], "b_pets": [], "a_ok": False, "b_ok": False,
+                 "dm": {}, "chat_ref": None, "timer": None,
+                 "view": {}, "page": {}, "trial": True}
+        trades[trade["id"]] = trade
+        trade_of[uid] = trade["id"]
+        trade_of[int(target)] = trade["id"]
+        offer = threading.Timer(TRADE_OFFER_SECONDS, trade_offer_expire,
+                                args=(trade["id"],))
+        offer.daemon = True
+        trade["offer_timer"] = offer
+        offer.start()
+        trade_send_fresh(trade)
+        bot.reply_to(message, "⚔️ Вызов на трай отправлен. Ждём ответа.")
     except Exception as err:
         print("TRIAL FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
@@ -26626,6 +26622,23 @@ def trade_head_text(trade):
 def trade_text(trade, viewer):
     a, b = trade["a"], trade["b"]
     stage = trade["stage"]
+
+    if trade.get("trial"):
+        if stage == "invite":
+            if viewer == b:
+                return ("⚔️ Трай\n\n"
+                        "{} вызывает тебя на трай.\n\n"
+                        "Принять вызов?").format(name_link(a))
+            return ("⚔️ Трай\n\n"
+                    "Ты вызвал {} на трай.\n\n"
+                    "Ждём ответа.").format(name_link(b))
+        if stage == "final":
+            return ("⚔️ Трай\n\n"
+                    "Ставки сделаны. Сейчас бот бросит кубики 1–100.\n\n"
+                    "{} {} / {}\n\n"
+                    "Готовы?").format(name_link(a), "✅" if trade["a_ok"] else "⏳",
+                                     name_link(b) + " " + (
+                                         "✅" if trade["b_ok"] else "⏳"))
 
     if stage == "invite":
         if viewer == b:
@@ -26927,7 +26940,7 @@ def trade_finish_text(trade, title, note=None):
     return "\n".join(lines)
 
 
-def trade_close(trade, title, note=None):
+def trade_close(trade, title, note=None, photo=False):
     tid = trade["id"]
     trades.pop(tid, None)
     for uid in (trade["a"], trade["b"]):
@@ -26951,6 +26964,15 @@ def trade_close(trade, title, note=None):
         except Exception as err:
             print("TRADE CLOSE FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
+
+    if photo:
+        for uid in (trade["a"], trade["b"]):
+            try:
+                bot.send_photo(uid, trial_photo(uid), caption=finish,
+                               parse_mode="HTML")
+            except Exception as err:
+                print("TRADE PHOTO FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
 
     chat_ref = trade.get("chat_ref")
     if chat_ref:
@@ -27167,9 +27189,108 @@ def trade_apply(trade):
         house_hide.discard(b)
 
 
+def trial_photo(uid):
+    return (menu_scene_photo(uid) or house_profile_photo(uid)
+            or set_photo(skin_now.get(uid)) or menu_photo())
+
+
+def trial_space_problems(trade, winner):
+    """Хватит ли победителю места на вещи проигравшего."""
+    loser = trade["b"] if winner == trade["a"] else trade["a"]
+    side = "a" if loser == trade["a"] else "b"
+    problems = []
+    skins = list(trade_side_skins(trade, side))
+    if skins:
+        free = wardrobe_capacity(winner) - wardrobe_used(winner)
+        if not skin_by_code(skin_now.get(winner)):
+            free += 1
+        if len(skins) > free:
+            problems.append("space")
+    pets = list(trade_side_pets(trade, side))
+    if pets:
+        free = pet_slots_free(winner)
+        if not player_pets(winner):
+            free += 1
+        if len(pets) > free:
+            problems.append("space")
+    return problems
+
+
+def trial_apply_stakes(trade, winner):
+    """Проигравший отдаёт всё, победитель своё оставляет."""
+    side = "a" if winner == trade["a"] else "b"
+    copy = dict(trade)
+    copy[side + "_skins"] = []
+    copy[side + "_pets"] = []
+    copy[side + "_skin"] = None
+    copy[side + "_pet"] = None
+    copy[side + "_house"] = None
+    for field in ("money", "snow", "cusual", "csnow"):
+        copy[side + "_" + field] = 0
+    trade_apply(copy)
+
+
+def trial_close(trade, text):
+    tid = trade["id"]
+    trades.pop(tid, None)
+    for uid in (trade["a"], trade["b"]):
+        if trade_of.get(uid) == tid:
+            trade_of.pop(uid, None)
+    for ref in trade.get("dm", {}).values():
+        if not ref:
+            continue
+        try:
+            bot.delete_message(ref[0], ref[1])
+        except Exception:
+            pass
+    for uid in (trade["a"], trade["b"]):
+        try:
+            bot.send_photo(uid, trial_photo(uid), caption=text,
+                           parse_mode="HTML")
+            continue
+        except Exception:
+            pass
+        try:
+            bot.send_message(uid, text, parse_mode="HTML")
+        except Exception as err:
+            print("TRIAL RESULT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+
+
+def trial_settle(trade):
+    a, b = trade["a"], trade["b"]
+    ra, rb = random.randint(1, 100), random.randint(1, 100)
+    if ra == rb:
+        trial_close(trade,
+                    ("🏁 <b>Трай завершен.</b>\n"
+                     "Ничья.\n\n"
+                     "{} {}/100\n\n"
+                     "{} {}/100").format(
+                        mod_blue_link(a), ra, mod_blue_link(b), rb))
+        return
+    winner, loser = (a, b) if ra > rb else (b, a)
+    rw, rl = max(ra, rb), min(ra, rb)
+    if trial_space_problems(trade, winner):
+        trial_close(trade,
+                    "🏁 <b>Трай завершен.</b>\nу игрока нету места.")
+        return
+    trial_apply_stakes(trade, winner)
+    save_data()
+    trial_close(trade,
+                ("🏁 <b>Трай завершен.</b>\n"
+                 "весь трай забрал {}\n\n"
+                 "{} {}/100\n\n"
+                 "{} {}/100").format(
+                    mod_blue_link(winner), mod_blue_link(winner), rw,
+                    mod_blue_link(loser), rl))
+
+
 def trade_finish(tid):
     trade = trades.get(tid)
     if trade is None:
+        return
+    if trade.get("trial"):
+        trial_settle(trade)
         return
 
     problems = trade_problems(trade)
@@ -27181,7 +27302,8 @@ def trade_finish(tid):
     a, b = trade["a"], trade["b"]
     trade_apply(trade)
     save_data()
-    trade_close(trade, "\u2705 \u0422\u0440\u0435\u0439\u0434 \u043f\u0440\u043e\u0448\u0451\u043b")
+    trade_close(trade, "\u2705 \u0422\u0440\u0435\u0439\u0434 \u043f\u0440\u043e\u0448\u0451\u043b",
+                photo=True)
 
 
 def trade_offer_expire(tid):
