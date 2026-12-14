@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1189"
+BUILD = "2026-12-14 war1190"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3674,6 +3674,13 @@ def name_problem(value, label="имени"):
 def on_settings_nick(message):
     uid = message.from_user.id
     text = (message.text or "").strip()
+
+    if text == SETTINGS_BACK:
+        nick_wait.discard(uid)
+        settings_step.pop(uid, None)
+        promo_input_drop(uid)
+        settings_show(message.chat.id, uid)
+        return
 
     if text.startswith("/"):
         nick_wait.discard(uid)
@@ -35741,10 +35748,10 @@ def on_moder_list_page(call):
         if call.data == "modl:noop":
             bot.answer_callback_query(call.id)
             return
-        if mod_rank(chat_id, uid) < 4:
+        if mod_rank(chat_id, uid) < 1:
             bot.answer_callback_query(
                 call.id,
-                "\U0001f6ab \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0441 4 \u0440\u0430\u043d\u0433\u0430.",
+                "\U0001f6ab \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0441 1 \u0440\u0430\u043d\u0433\u0430.",
                 show_alert=True)
             return
         try:
@@ -36139,6 +36146,11 @@ def on_mod_command(message):
 
     # ---- список админов чата ----
     if action in ("\u0430\u0434\u043c\u0438\u043d\u044b", "admins"):
+        if rank < 1:
+            bot.reply_to(
+                message,
+                "\U0001f6ab \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0441 1 \u0440\u0430\u043d\u0433\u0430.")
+            return
         bot.send_message(chat_id, moder_list_text(chat_id, 0),
                          reply_markup=moder_list_markup(chat_id, 0),
                          parse_mode="HTML")
