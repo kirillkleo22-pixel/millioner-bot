@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1171"
+BUILD = "2026-12-14 war1172"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26516,8 +26516,11 @@ def on_trial_text(message):
             return
         if in_group(message):
             if len(parts) == 1:
-                win = random.random() < 0.5
-                bot.reply_to(message, "✅ WIN ✅" if win else "❌ LOSER ❌")
+                # ровно 50/50: один честный бит
+                win = random.getrandbits(1) == 1
+                bot.reply_to(
+                    message,
+                    "✅ WIN ✅" if win else "❌ LOSER ❌")
                 return
             if parts[1].isdigit():
                 limit = max(1, min(100, int(parts[1])))
