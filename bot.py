@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1170"
+BUILD = "2026-12-14 war1171"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35143,7 +35143,7 @@ def mod_time_label(seconds):
                                                "\u0441\u0435\u043a\u0443\u043d\u0434")))
 
 
-MOD_DURATION_RE = (r"(\d+)\s*(\u0441\u0435\u043a[\u0430-\u044f\u0451]*|"
+MOD_DURATION_RE = (r"(\d+(?:[.,]\d+)?)\s*(\u0441\u0435\u043a[\u0430-\u044f\u0451]*|"
                r"\u043c\u0438\u043d[\u0430-\u044f\u0451]*|"
                r"\u0447(?:\u0430\u0441[\u0430-\u044f\u0451]*)?|"
                r"\u0434(?:\u0435\u043d\u044c|\u043d\u044f|\u043d\u0435\u0439|"
@@ -35151,7 +35151,7 @@ MOD_DURATION_RE = (r"(\d+)\s*(\u0441\u0435\u043a[\u0430-\u044f\u0451]*|"
                r"\u043d\u0435\u0434[\u0430-\u044f\u0451]*|"
                r"\u043c|"
                r"\u0441)(?![\u0430-\u044f\u0451])|"
-               r"(\d+)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|"
+               r"(\d+(?:[.,]\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|"
                r"days?|d|weeks?|w)(?![a-z])")
 
 
@@ -35175,24 +35175,48 @@ def mod_reason(text, target_user=None, target=None):
         low = word.lower().lstrip("/").split("@")[0]
         if low in commands:
             continue
+        if low.strip(".,!?;:()[]") in MOD_BARE_UNITS:
+            continue
         words.append(word)
     return " ".join(" ".join(words).split())[:120]
 
 
+MOD_BARE_UNITS = dict((w, m) for w, m in MOD_UNITS.items() if len(w) > 1)
+MOD_BARE_UNITS.update((w, m) for w, m in MOD_UNITS_EN.items() if len(w) > 1)
+
+
+def mod_bare_unit(text):
+    """Срок одним словом без цифры: «мут час» = 1 час."""
+    for word in (text or "").lower().split():
+        word = word.strip(".,!?;:()[]")
+        if word in MOD_BARE_UNITS:
+            return MOD_BARE_UNITS[word]
+    return 0
+
+
 def mod_duration(text):
     text = (text or "").lower()
-    total = 0
+    total = 0.0
     for ru_num, ru_unit, en_num, en_unit in re.findall(MOD_DURATION_RE, text):
         if ru_num:
             mult = MOD_UNITS.get(ru_unit) or MOD_UNITS.get(ru_unit[:3]) \
                 or MOD_UNITS.get(ru_unit[:1])
+            num = ru_num
         else:
             mult = MOD_UNITS_EN.get(en_unit) or MOD_UNITS_EN.get(en_unit[:1])
-        if mult:
-            total += int(ru_num or en_num) * mult
+            num = en_num
+        if not mult:
+            continue
+        try:
+            value = float(str(num).replace(",", "."))
+        except ValueError:
+            value = 0.0
+        total += value * mult
+    if total <= 0:
+        total = mod_bare_unit(text)
     if total <= 0:
         return 3600
-    return max(30, min(total, 365 * 86400))
+    return max(30, min(int(total), 365 * 86400))
 
 
 def mod_stamp(ts):
