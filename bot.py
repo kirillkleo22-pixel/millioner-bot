@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1181"
+BUILD = "2026-12-14 war1182"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21916,7 +21916,8 @@ def adm_money_text(target):
     account = int(accounts.get(target, 0))
     coins = int(mlk.get(target, 0))
     coins_value = int(mlk_value(target))
-    total = wallet + account + coins_value + int(biz_capital(target))
+    biz_pending = int(biz_pending_total(target))
+    total = wallet + account + coins_value + biz_pending
 
     lines = ["\U0001f4b0 Деньги игрока {}".format(name_soft_link(target))]
     lines.append("<code>{}</code>".format(target))
@@ -21940,8 +21941,8 @@ def adm_money_text(target):
 
     biz = business_owned.get(target) or {}
     if biz:
-        lines.append("\U0001f3e2 Бизнесов: {} (\u2248${})".format(
-            len(biz), dotted(biz_capital(target))))
+        lines.append("\U0001f3e2 Бизнесов: {} (\u0432 \u043d\u0438\u0445 ${})".format(
+            len(biz), dotted(biz_pending)))
 
     skins = len(owned_skins(target))
     pets = len(pet_list(target))
@@ -31606,6 +31607,20 @@ def biz_capital(uid):
             total += int(item.get("pending", 0) or 0)
         except Exception:
             pass
+    return total
+
+
+def biz_pending_total(uid):
+    """Сколько денег накоплено в бизнесах (незабранный доход)."""
+    store = business_owned.get(int(uid), {}) or {}
+    total = 0
+    for item in store.values():
+        if not isinstance(item, dict):
+            continue
+        try:
+            total += int(item.get("pending", 0) or 0)
+        except Exception:
+            continue
     return total
 
 
