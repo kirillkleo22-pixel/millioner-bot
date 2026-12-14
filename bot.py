@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1169"
+BUILD = "2026-12-14 war1170"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29873,7 +29873,31 @@ def house_free_slot_menu(chat_id, uid, message_id=None):
     house_card_show(chat_id, "\n".join(lines), markup, None, message_id)
 
 
+def wardrobe_clean(uid):
+    """Сжимает шкаф: убирает пустые ячейки, дубли и битые коды."""
+    uid = int(uid)
+    lst = wardrobe.get(uid)
+    if not lst:
+        return False
+    clean = []
+    seen = set()
+    for item in lst:
+        code = str(item or "")
+        if not code or code in seen:
+            continue
+        if not (skin_by_code(code) or pet_by_code(code) or bg_by_code(code)):
+            continue
+        seen.add(code)
+        clean.append(code)
+    if clean != [str(c) for c in lst]:
+        wardrobe[uid] = clean
+        save_data()
+        return True
+    return False
+
+
 def house_wardrobe_markup(uid, page):
+    wardrobe_clean(uid)
     wardrobe_fix_dupes(uid)
     cells = wardrobe_cell_list(uid)
     pages = wardrobe_pages(uid)
@@ -29976,15 +30000,18 @@ def wardrobe_fix_dupes(uid):
 
 def house_wardrobe_screen(chat_id, uid, message_id=None):
     house_step.add(uid)
+    wardrobe_clean(uid)
     wardrobe_fix_dupes(uid)
     cells = wardrobe_cell_list(uid)
     pages = wardrobe_pages(uid)
     page = min(max(0, wardrobe_page.get(uid, 0)), pages - 1)
     wardrobe_page[uid] = page
-    used = len([c for c in wardrobe.get(uid, []) if str(c)])
+    cap = wardrobe_capacity(uid)
+    used = len([c for c in cells[:cap] if str(c)])
+    free = max(0, cap - used)
     lines = ["\U0001f455 Шкаф", ""]
-    lines.append("Занято: {}/{} \u00b7 стр. {} из {}".format(
-        used, wardrobe_capacity(uid), page + 1, pages))
+    lines.append("Занято: {}/{} \u00b7 свободно {} \u00b7 стр. {} из {}".format(
+        used, cap, free, page + 1, pages))
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
