@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1178"
+BUILD = "2026-12-14 war1179"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35636,11 +35636,15 @@ def moder_list_text(chat_id):
     return "\n".join(lines)
 
 
+def tg_admin_words(text):
+    parts = (text or "").strip().lower().split()
+    if len(parts) >= 2 and parts[0] in ("+", "-"):
+        parts = [parts[0] + parts[1]] + parts[2:]
+    return parts
+
+
 def is_tg_admin_command(message):
-    text = (message.text or "").strip().lower()
-    if not text:
-        return False
-    parts = text.split()
+    parts = tg_admin_words(message.text)
     if len(parts) < 2:
         return False
     head = parts[0]
@@ -35661,7 +35665,7 @@ def tg_admin_parsed(message):
         target = int(author.id)
         target_user = author
         target_uname = str(getattr(author, "username", "") or "").lower()
-    words = (message.text or "").split()
+    words = tg_admin_words(message.text)
     rest = words[2:]
     if target is None:
         for entity in (getattr(message, "entities", None) or []):
@@ -35736,6 +35740,24 @@ def on_tg_admin_command(message):
             tg_admin_sync(chat_id, target, give)
         except Exception as err:
             bot.reply_to(message, "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c: {}".format(err))
+            return
+        status = ""
+        try:
+            status = str(getattr(bot.get_chat_member(chat_id, target),
+                                 "status", "") or "").lower()
+        except Exception:
+            status = ""
+        if give and status not in ("administrator", "creator"):
+            bot.reply_to(message,
+                         "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0434\u0430\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u2014 \u0443 \u0431\u043e\u0442\u0430 \u043d\u0435\u0442 \u043f\u0440\u0430\u0432\u0430 \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb.")
+            return
+        if not give and status == "creator":
+            bot.reply_to(message,
+                         "\u274c \u042d\u0442\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430 \u2014 \u0441\u043d\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u043d\u0435\u043b\u044c\u0437\u044f.")
+            return
+        if not give and status == "administrator":
+            bot.reply_to(message,
+                         "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0441\u043d\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u2014 \u0443 \u0431\u043e\u0442\u0430 \u043d\u0435\u0442 \u043f\u0440\u0430\u0432\u0430 \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb.")
             return
         if give:
             if tag:
