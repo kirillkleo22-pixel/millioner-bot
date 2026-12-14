@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1158"
+BUILD = "2026-12-14 war1159"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3509,77 +3509,100 @@ def notify_flag(store, uid):
     return bool(store.get(int(uid), True))
 
 
-def settings_text(uid, mode="root"):
+def settings_section_text(uid, section="root"):
     uid = int(uid)
-    if mode == "greet":
-        greet = player_greet_text(uid)
-        body = greet if greet else "пока не задано."
-        return ("👋 <b>Приветствие в личке</b>\n"
+    if section == "main":
+        name = names.get(uid, "Игрок")
+        vip = "💎 активен" if vip_active(uid) else "нет"
+        try:
+            since = datetime.fromtimestamp(
+                float(player_since.get(uid, 0) or 0), MSK_TZ).strftime("%d.%m.%Y")
+        except Exception:
+            since = "—"
+        return ("👤 <b>Основные</b>\n"
                 "\n"
-                "{}\n"
+                "Ник: <b>{}</b>\n"
+                "В игре с: {}\n"
+                "VIP: {}").format(escape_html(str(name)), since, vip)
+    if section == "notify":
+        return ("🔔 <b>Уведомления</b>\n"
                 "\n"
-                "<i>Это сообщение бот присылает тебе первым,"
-                " когда ты пишешь ему в личку.</i>").format(body)
+                "🎁 Бонус — {}\n"
+                "🎡 Колесо — {}\n"
+                "💼 Бизнес — {}\n"
+                "\n"
+                "<i>Нажми на строку, чтобы включить или выключить.</i>").format(
+            "✅" if notify_flag(notify_bonus, uid) else "❌",
+            "✅" if notify_flag(notify_wheel, uid) else "❌",
+            "✅" if notify_flag(notify_biz, uid) else "❌")
+    if section == "misc":
+        return ("🎲 <b>Разное</b>\n"
+                "\n"
+                "🎲 Фраза дня — случайный совет от бота\n"
+                "🎟 Промокод — активировать код")
     name = names.get(uid, "Игрок")
     try:
         city = CITIES.get(city_of.get(uid, CITY_DEFAULT), {}).get(
             "name", "Москва")
     except Exception:
         city = "Москва"
-    money = dotted(balances.get(uid, 0))
-    vip = "💎 активен" if vip_active(uid) else "нет"
     return ("⚙️ <b>Настройки</b>\n"
             "\n"
             "👤 Ник: <b>{}</b>\n"
             "🏙 Город: <b>{}</b>\n"
             "💰 В кармане: <b>${}</b>\n"
-            "💎 VIP: {}\n"
             "\n"
-            "🔔 <b>Уведомления</b>\n"
-            "🎁 Бонус — {}\n"
-            "🎡 Колесо — {}\n"
-            "💼 Бизнес — {}").format(
-        escape_html(str(name)), escape_html(str(city)), money, vip,
-        "✅" if notify_flag(notify_bonus, uid) else "❌",
-        "✅" if notify_flag(notify_wheel, uid) else "❌",
-        "✅" if notify_flag(notify_biz, uid) else "❌")
+            "Выбери раздел 👇").format(
+        escape_html(str(name)), escape_html(str(city)),
+        dotted(balances.get(uid, 0)))
 
 
-def settings_markup(uid, mode="root"):
-    if mode == "greet":
-        kb = types.InlineKeyboardMarkup()
+def settings_section_markup(uid, section="root"):
+    kb = types.InlineKeyboardMarkup()
+    if section == "main":
         kb.row(types.InlineKeyboardButton(
-            "✏️ Поменять", callback_data="st:greet_edit"),
-            types.InlineKeyboardButton(
-                "🗑 Убрать", callback_data="st:greet_clear"))
+            "✏️ Сменить ник", callback_data="st:nick"))
         kb.row(types.InlineKeyboardButton(
             "⬅️ Назад", callback_data="st:open"))
         return kb
-    kb = types.InlineKeyboardMarkup()
+    if section == "notify":
+        kb.row(types.InlineKeyboardButton(
+            "🎁 Бонус {}".format(
+                "✅" if notify_flag(notify_bonus, uid) else "❌"),
+            callback_data="st:bonus_toggle"),
+            types.InlineKeyboardButton(
+                "🎡 Колесо {}".format(
+                    "✅" if notify_flag(notify_wheel, uid) else "❌"),
+                callback_data="st:wheel_toggle"))
+        kb.row(types.InlineKeyboardButton(
+            "💼 Бизнес {}".format(
+                "✅" if notify_flag(notify_biz, uid) else "❌"),
+            callback_data="st:biz_toggle"))
+        kb.row(types.InlineKeyboardButton(
+            "⬅️ Назад", callback_data="st:open"))
+        return kb
+    if section == "misc":
+        kb.row(types.InlineKeyboardButton(
+            "🎲 Фраза дня", callback_data="st:fun"),
+            types.InlineKeyboardButton(
+                "🎟 Промокод", callback_data="st:promo"))
+        kb.row(types.InlineKeyboardButton(
+            "⬅️ Назад", callback_data="st:open"))
+        return kb
     kb.row(types.InlineKeyboardButton(
-        "✏️ Ник", callback_data="st:nick"))
+        "👤 Основные", callback_data="st:main"))
     kb.row(types.InlineKeyboardButton(
-        "🎁 Бонус {}".format(
-            "✅" if notify_flag(notify_bonus, uid) else "❌"),
-        callback_data="st:bonus_toggle"),
-        types.InlineKeyboardButton(
-            "🎡 Колесо {}".format(
-                "✅" if notify_flag(notify_wheel, uid) else "❌"),
-            callback_data="st:wheel_toggle"))
+        "🔔 Уведомления", callback_data="st:notify"))
     kb.row(types.InlineKeyboardButton(
-        "💼 Бизнес {}".format(
-            "✅" if notify_flag(notify_biz, uid) else "❌"),
-        callback_data="st:biz_toggle"))
+        "🎲 Разное", callback_data="st:misc"))
     kb.row(types.InlineKeyboardButton(
-        "🎲 Фраза дня", callback_data="st:fun"),
-        types.InlineKeyboardButton(
-            "🏠 В меню", callback_data="st:close"))
+        "🏠 В меню", callback_data="st:close"))
     return kb
 
 
-def settings_show(chat_id, uid, mode="root", message_id=None):
-    text = settings_text(uid, mode)
-    markup = settings_markup(uid, mode)
+def settings_show(chat_id, uid, section="root", message_id=None):
+    text = settings_section_text(uid, section)
+    markup = settings_section_markup(uid, section)
     mid = int(message_id or SETTINGS_MSG.get(int(uid)) or 0)
     if mid:
         try:
@@ -3609,6 +3632,10 @@ def on_settings_callback(call):
         bot.answer_callback_query(call.id, random.choice(SETTINGS_FUN),
                                   show_alert=True)
         return
+    if action == "promo":
+        bot.answer_callback_query(
+            call.id, "Напиши в чат: /promo КОД", show_alert=True)
+        return
     if action == "close":
         bot.answer_callback_query(call.id)
         try:
@@ -3624,23 +3651,6 @@ def on_settings_callback(call):
         nick_wait.add(uid)
         bot.send_message(chat_id, "✏️ Напиши новый ник одним сообщением.")
         return
-    if action == "greet":
-        bot.answer_callback_query(call.id)
-        settings_show(chat_id, uid, "greet", message_id)
-        return
-    if action == "greet_edit":
-        bot.answer_callback_query(call.id)
-        DM_GREET_WAIT.add(uid)
-        bot.send_message(chat_id,
-                         "Напиши новое приветствие для лички одним сообщением.")
-        return
-    if action == "greet_clear":
-        PLAYER_GREET.pop(uid, None)
-        GREET_SENT.discard(uid)
-        save_data()
-        bot.answer_callback_query(call.id, "Приветствие убрано")
-        settings_show(chat_id, uid, "greet", message_id)
-        return
     store = {"bonus_toggle": notify_bonus,
              "wheel_toggle": notify_wheel,
              "biz_toggle": notify_biz}.get(action)
@@ -3649,13 +3659,12 @@ def on_settings_callback(call):
         save_data()
         bot.answer_callback_query(
             call.id, "Включено" if store[uid] else "Выключено")
-        settings_show(chat_id, uid, "root", message_id)
+        settings_show(chat_id, uid, "notify", message_id)
         return
-    if action == "open":
-        bot.answer_callback_query(call.id)
-        settings_show(chat_id, uid, "root", message_id)
-        return
+    section = {"open": "root", "main": "main",
+               "notify": "notify", "misc": "misc"}.get(action, "root")
     bot.answer_callback_query(call.id)
+    settings_show(chat_id, uid, section, message_id)
 
 
 NAME_LINK_WORDS = ("http", "www.", "t.me/", "telegram.me/", "tg://", "://")
