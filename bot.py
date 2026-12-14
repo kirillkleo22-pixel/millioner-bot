@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1155"
+BUILD = "2026-12-14 war1156"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7241,8 +7241,8 @@ CHAT_SETTINGS_WORDS = ("/settings", "/setings", "/setting", "/seting")
 
 
 # ---------- антибот ----------
-CAPTCHA_PING = 120
-CAPTCHA_TTL = 600
+CAPTCHA_PING = 30
+CAPTCHA_TTL = 60
 chat_captcha = {}
 
 
@@ -7330,6 +7330,17 @@ def captcha_watch_once():
                 bot.unban_chat_member(chat_id, uid)
             except Exception as err:
                 print("CAPTCHA KICK FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+            try:
+                bot.send_message(
+                    chat_id,
+                    ("🤖 {} не прошёл проверку за минуту — "
+                     "кик из чата.\n\n"
+                     "Зайти можно снова, но придётся нажать «Я не бот».").format(
+                        mod_mention(uid)),
+                    parse_mode="HTML")
+            except Exception as err:
+                print("CAPTCHA KICK NOTICE FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
             chat_captcha.pop(key, None)
             changed = True
