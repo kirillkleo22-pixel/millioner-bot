@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1179"
+BUILD = "2026-12-14 war1180"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35705,15 +35705,31 @@ def tg_admin_parsed(message):
 
 
 def tg_admin_sync(chat_id, target, give):
-    kwargs = dict(can_change_info=False, can_post_messages=False,
-                  can_edit_messages=False, can_delete_messages=give,
-                  can_invite_users=give, can_restrict_members=give,
-                  can_pin_messages=give, can_promote_members=False,
-                  can_manage_chat=give)
-    try:
-        return bot.promote_chat_member(chat_id, target, **kwargs)
-    except TypeError:
-        return bot.promote_chat_member(chat_id, target)
+    variants = [
+        dict(can_change_info=give, can_post_messages=False,
+             can_edit_messages=False, can_delete_messages=give,
+             can_invite_users=give, can_restrict_members=give,
+             can_pin_messages=give, can_promote_members=False,
+             can_manage_chat=give, can_manage_video_chats=give,
+             can_manage_topics=give),
+        dict(can_change_info=give, can_post_messages=False,
+             can_edit_messages=False, can_delete_messages=give,
+             can_invite_users=give, can_restrict_members=give,
+             can_pin_messages=give, can_promote_members=False,
+             can_manage_chat=give),
+        dict(can_change_info=give, can_delete_messages=give,
+             can_invite_users=give, can_restrict_members=give,
+             can_pin_messages=give, can_promote_members=False),
+    ]
+    last_err = None
+    for kwargs in variants:
+        try:
+            return bot.promote_chat_member(chat_id, target, **kwargs)
+        except TypeError as err:
+            last_err = err
+            continue
+    if last_err is not None:
+        raise last_err
 
 
 @bot.message_handler(func=is_tg_admin_command)
@@ -35770,6 +35786,10 @@ def on_tg_admin_command(message):
                 "\u2705 {} \u0443\u0441\u043f\u0435\u0448\u043d\u043e \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d \u0442\u0433-\u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u043c".format(who),
                 parse_mode="HTML")
         else:
+            try:
+                bot.set_chat_administrator_custom_title(chat_id, target, "")
+            except Exception:
+                pass
             bot.send_message(
                 chat_id,
                 "\u2705 {} \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u0442\u0433-\u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440.".format(who),
