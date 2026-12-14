@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1146"
+BUILD = "2026-12-14 war1147"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6993,6 +6993,14 @@ def chat_warn_text(who, count, mod_uid=0):
     return text
 LINK_RE = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|telegram\.dog/|tg://)",
                      re.I)
+LINK_DOMAIN_RE = re.compile(
+    r"\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"(?:com|ru|net|org|io|me|tv|co|app|site|xyz|info|biz|pro|online|"
+    r"store|shop|club|link|top|live|fun|space|website|cc|gg|to|dev|ai|"
+    r"be|de|uk|by|kz|ua|ly|gl|fm|is|so|su|ws|in|it|fr|es|pl|tr|us)"
+    r"\b(?:/\S*)?", re.I)
+LINK_CONTENT_TYPES = ["text", "photo", "video", "document", "animation",
+                      "audio", "voice", "video_note"]
 
 
 def chat_links_policy(chat_id):
@@ -7133,10 +7141,15 @@ def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False,
 
 
 def message_has_link(message):
-    for entity in (getattr(message, "entities", None) or []):
+    entities = (getattr(message, "entities", None) or []) + \
+        (getattr(message, "caption_entities", None) or [])
+    for entity in entities:
         if getattr(entity, "type", "") in ("url", "text_link"):
             return True
-    return bool(LINK_RE.search(message.text or ""))
+    for text in (getattr(message, "text", None), getattr(message, "caption", None)):
+        if text and (LINK_RE.search(text) or LINK_DOMAIN_RE.search(text)):
+            return True
+    return False
 
 
 def chat_warn_watch():
@@ -35336,6 +35349,9 @@ def on_mod_command(message):
         return
 
 
+@bot.message_handler(content_types=LINK_CONTENT_TYPES,
+                     func=lambda m: in_group(m)
+                     and not getattr(getattr(m, "from_user", None), "is_bot", False))
 def on_chat_link_guard(message):
     """Посторонние ссылки в чате: удалить/мут/бан/варн."""
     try:
