@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1159"
+BUILD = "2026-12-14 war1160"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3535,11 +3535,6 @@ def settings_section_text(uid, section="root"):
             "✅" if notify_flag(notify_bonus, uid) else "❌",
             "✅" if notify_flag(notify_wheel, uid) else "❌",
             "✅" if notify_flag(notify_biz, uid) else "❌")
-    if section == "misc":
-        return ("🎲 <b>Разное</b>\n"
-                "\n"
-                "🎲 Фраза дня — случайный совет от бота\n"
-                "🎟 Промокод — активировать код")
     name = names.get(uid, "Игрок")
     try:
         city = CITIES.get(city_of.get(uid, CITY_DEFAULT), {}).get(
@@ -3581,22 +3576,10 @@ def settings_section_markup(uid, section="root"):
         kb.row(types.InlineKeyboardButton(
             "⬅️ Назад", callback_data="st:open"))
         return kb
-    if section == "misc":
-        kb.row(types.InlineKeyboardButton(
-            "🎲 Фраза дня", callback_data="st:fun"),
-            types.InlineKeyboardButton(
-                "🎟 Промокод", callback_data="st:promo"))
-        kb.row(types.InlineKeyboardButton(
-            "⬅️ Назад", callback_data="st:open"))
-        return kb
     kb.row(types.InlineKeyboardButton(
         "👤 Основные", callback_data="st:main"))
     kb.row(types.InlineKeyboardButton(
         "🔔 Уведомления", callback_data="st:notify"))
-    kb.row(types.InlineKeyboardButton(
-        "🎲 Разное", callback_data="st:misc"))
-    kb.row(types.InlineKeyboardButton(
-        "🏠 В меню", callback_data="st:close"))
     return kb
 
 
