@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1180"
+BUILD = "2026-12-14 war1181"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35732,6 +35732,148 @@ def tg_admin_sync(chat_id, target, give):
         raise last_err
 
 
+TG_ADMIN_RIGHTS = (
+    ("info", "\u041f\u0440\u043e\u0444\u0438\u043b\u044c \u0433\u0440\u0443\u043f\u043f\u044b", "can_change_info", True),
+    ("del", "\u0423\u0434\u0430\u043b\u0435\u043d\u0438\u0435 \u0441\u043c\u0441", "can_delete_messages", True),
+    ("ban", "\u0411\u0430\u043d\u044b", "can_restrict_members", True),
+    ("inv", "\u0418\u043d\u0432\u0430\u0439\u0442\u044b", "can_invite_users", True),
+    ("pin", "\u0417\u0430\u043a\u0440\u0435\u043f\u044b", "can_pin_messages", True),
+    ("video", "\u0422\u0440\u0430\u043d\u0441\u043b\u044f\u0446\u0438\u0438", "can_manage_video_chats", False),
+    ("anon", "\u0410\u043d\u043e\u043d\u0438\u043c\u043d\u043e\u0441\u0442\u044c", "can_manage_chat", False),
+    ("tags", "\u0422\u0435\u0433\u0438", "can_promote_members", False),
+)
+TG_ADMIN_FIELDS = dict((key, field) for key, _label, field, _dflt
+                       in TG_ADMIN_RIGHTS)
+
+
+def tg_admin_perms(chat_id, target):
+    perms = {}
+    member = None
+    try:
+        member = bot.get_chat_member(chat_id, target)
+    except Exception:
+        member = None
+    for _key, _label, field, default in TG_ADMIN_RIGHTS:
+        value = None
+        if member is not None:
+            value = getattr(member, field, None)
+        if value is None:
+            value = default
+        perms[field] = bool(value)
+    return perms
+
+
+def tg_admin_apply(chat_id, target, perms):
+    kwargs = dict(can_change_info=bool(perms.get("can_change_info")),
+                  can_post_messages=False, can_edit_messages=False,
+                  can_delete_messages=bool(perms.get("can_delete_messages")),
+                  can_invite_users=bool(perms.get("can_invite_users")),
+                  can_restrict_members=bool(perms.get("can_restrict_members")),
+                  can_pin_messages=bool(perms.get("can_pin_messages")),
+                  can_promote_members=bool(perms.get("can_promote_members")),
+                  can_manage_chat=bool(perms.get("can_manage_chat")),
+                  can_manage_video_chats=bool(perms.get("can_manage_video_chats")))
+    last_err = None
+    for variant in (kwargs, dict((k, v) for k, v in kwargs.items()
+                                 if k != "can_manage_video_chats")):
+        try:
+            return bot.promote_chat_member(chat_id, target, **variant)
+        except TypeError as err:
+            last_err = err
+            continue
+    if last_err is not None:
+        raise last_err
+
+
+def tg_admin_panel_text(who, note=None):
+    text = "\U0001f451 \u041d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u0430\u0434\u043c\u0438\u043d\u043e\u0432\n\n{}".format(who)
+    if note:
+        text += "\n" + note
+    return text
+
+
+def tg_admin_panel_markup(chat_id, target):
+    perms = tg_admin_perms(chat_id, target)
+    kb = types.InlineKeyboardMarkup()
+    row = []
+    for key, label, field, _default in TG_ADMIN_RIGHTS:
+        mark = "\u2705" if perms.get(field) else "\u2014"
+        row.append(types.InlineKeyboardButton(
+            "{} {}".format(mark, label),
+            callback_data="tgadm:t:{}:{}".format(target, key)))
+        if len(row) == 2:
+            kb.row(*row)
+            row = []
+    if row:
+        kb.row(*row)
+    kb.row(types.InlineKeyboardButton(
+        "\u0420\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c",
+        callback_data="tgadm:off:{}".format(target)))
+    return kb
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "").startswith("tgadm:"))
+def on_tg_admin_panel(call):
+    try:
+        parts = (call.data or "").split(":")
+        chat_id = call.message.chat.id
+        uid = int(call.from_user.id)
+        if mod_rank(chat_id, uid) < 4:
+            bot.answer_callback_query(
+                call.id,
+                "\U0001f6ab \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0441 4 \u0440\u0430\u043d\u0433\u0430.",
+                show_alert=True)
+            return
+        if len(parts) < 3:
+            bot.answer_callback_query(call.id)
+            return
+        action = parts[1]
+        try:
+            target = int(parts[2])
+        except ValueError:
+            bot.answer_callback_query(call.id)
+            return
+        who = chat_user_who(target)
+        perms = tg_admin_perms(chat_id, target)
+        if action == "t" and len(parts) > 3:
+            field = TG_ADMIN_FIELDS.get(parts[3])
+            if field is None:
+                bot.answer_callback_query(call.id)
+                return
+            perms[field] = not perms.get(field)
+        elif action == "off":
+            perms = dict((field, False) for field in perms)
+        else:
+            bot.answer_callback_query(call.id)
+            return
+        try:
+            tg_admin_apply(chat_id, target, perms)
+        except Exception as err:
+            bot.answer_callback_query(
+                call.id, "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c: {}".format(err)[:190],
+                show_alert=True)
+            return
+        bot.answer_callback_query(call.id, "\u0413\u043e\u0442\u043e\u0432\u043e")
+        if action == "off":
+            try:
+                bot.edit_message_text(
+                    "\u2705 {} \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440.".format(who),
+                    chat_id, call.message.message_id, parse_mode="HTML")
+            except Exception:
+                pass
+            return
+        try:
+            bot.edit_message_text(
+                tg_admin_panel_text(who), chat_id, call.message.message_id,
+                reply_markup=tg_admin_panel_markup(chat_id, target),
+                parse_mode="HTML")
+        except Exception:
+            pass
+    except Exception as err:
+        print("TG ADMIN PANEL FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
 @bot.message_handler(func=is_tg_admin_command)
 def on_tg_admin_command(message):
     if not in_group(message):
@@ -35753,7 +35895,14 @@ def on_tg_admin_command(message):
             return
         who = chat_user_who(target, target_user)
         try:
-            tg_admin_sync(chat_id, target, give)
+            if give:
+                start_perms = dict((field, default) for _key, _label, field, default
+                                   in TG_ADMIN_RIGHTS)
+                tg_admin_apply(chat_id, target, start_perms)
+            else:
+                tg_admin_apply(chat_id, target,
+                               dict((field, False) for _key, _label, field, _default
+                                    in TG_ADMIN_RIGHTS))
         except Exception as err:
             bot.reply_to(message, "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c: {}".format(err))
             return
@@ -35783,7 +35932,10 @@ def on_tg_admin_command(message):
                     pass
             bot.send_message(
                 chat_id,
-                "\u2705 {} \u0443\u0441\u043f\u0435\u0448\u043d\u043e \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d \u0442\u0433-\u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u043c".format(who),
+                tg_admin_panel_text(
+                    who,
+                    "\u2705 {} \u0443\u0441\u043f\u0435\u0448\u043d\u043e \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d \u0437\u0435\u043b\u0451\u043d\u044b\u043c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u043c".format(who)),
+                reply_markup=tg_admin_panel_markup(chat_id, target),
                 parse_mode="HTML")
         else:
             try:
@@ -35792,7 +35944,7 @@ def on_tg_admin_command(message):
                 pass
             bot.send_message(
                 chat_id,
-                "\u2705 {} \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u0442\u0433-\u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440.".format(who),
+                "\u2705 {} \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440.".format(who),
                 parse_mode="HTML")
     except Exception as err:
         print("TG ADMIN FAIL: {}: {}".format(type(err).__name__, err), flush=True)
