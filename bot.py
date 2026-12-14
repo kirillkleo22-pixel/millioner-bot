@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1147"
+BUILD = "2026-12-14 war1148"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6970,6 +6970,7 @@ LINK_ACTION_NAMES = {"delete": "удалять сооб",
 LINK_DEFAULT = {"delete": True, "mute": False, "ban": False, "warn": False}
 LINK_MUTE_SECONDS = 3600
 LINK_REASON = "ссылки на ресурсы ТГ запрещены"
+FORWARD_REASON = "пересылки из каналов запрещены"
 WARN_LIMIT = 3
 WARN_TTL = 7 * 86400
 WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
@@ -35352,8 +35353,27 @@ def on_mod_command(message):
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
                      func=lambda m: in_group(m)
                      and not getattr(getattr(m, "from_user", None), "is_bot", False))
+def message_is_forward_from_chat(message):
+    """Пересылка из канала или чата — сверху видно, откуда она."""
+    origin = getattr(message, "forward_origin", None)
+    kind = ""
+    if isinstance(origin, dict):
+        kind = str(origin.get("type") or "").lower()
+    elif origin is not None:
+        kind = str(getattr(origin, "type", "") or
+                   type(origin).__name__).lower()
+    if "channel" in kind or "chat" in kind:
+        return True
+    if kind:
+        return False
+    return getattr(message, "forward_from_chat", None) is not None
+
+
+@bot.message_handler(content_types=LINK_CONTENT_TYPES,
+                     func=lambda m: in_group(m)
+                     and not getattr(getattr(m, "from_user", None), "is_bot", False))
 def on_chat_link_guard(message):
-    """Посторонние ссылки в чате: удалить/мут/бан/варн."""
+    """Посторонние ссылки и пересылки из каналов: удалить/мут/бан/варн."""
     try:
         if not in_group(message) or getattr(message, "sender_chat", None):
             return
@@ -35364,8 +35384,10 @@ def on_chat_link_guard(message):
         uid = int(user.id)
         if mod_rank(chat_id, uid) > 0:
             return
-        if not message_has_link(message):
+        has_link = message_has_link(message)
+        if not (has_link or message_is_forward_from_chat(message)):
             return
+        reason = LINK_REASON if has_link else FORWARD_REASON
         policy = chat_links_policy(chat_id)
         if not any(policy.get(key) for key in LINK_DEFAULT):
             return
@@ -35388,7 +35410,7 @@ def on_chat_link_guard(message):
                                          until_date=until)
                 chat_mutes[(chat_id, uid)] = until
                 chat_mute_info[(chat_id, uid)] = {
-                    "reason": LINK_REASON,
+                    "reason": reason,
                     "mod": "бот",
                     "mod_uid": 0,
                     "mod_username": "",
@@ -35402,7 +35424,8 @@ def on_chat_link_guard(message):
         if policy.get("warn"):
             warns = chat_warn_add(chat_id, uid, now)
         if policy.get("ban") or warns >= WARN_LIMIT:
-            chat_link_kick(chat_id, uid, who, from_warns=bool(warns))
+            chat_link_kick(chat_id, uid, who, reason=reason,
+                           from_warns=bool(warns))
             return
         notes = []
         if muted:
@@ -35413,9 +35436,7 @@ def on_chat_link_guard(message):
         save_data()
         if notes:
             notes.append("")
-            notes.append("Ссылки на "
-                         "ресурсы ТГ "
-                         "запрещены.")
+            notes.append(reason[0].upper() + reason[1:] + ".")
             try:
                 bot.send_message(chat_id, "\n".join(notes), parse_mode="HTML")
             except Exception:
