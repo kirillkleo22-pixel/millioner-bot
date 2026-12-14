@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1174"
+BUILD = "2026-12-14 war1175"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36083,6 +36083,35 @@ def message_is_forward_from_chat(message):
     return getattr(message, "forward_from_chat", None) is not None
 
 
+_CHAT_ADMIN_CACHE = {}
+
+
+def chat_admin_ids(chat_id):
+    """id администраторов и владельца чата (кэш 60 сек)."""
+    chat_id = int(chat_id)
+    now = int(time.time())
+    row = _CHAT_ADMIN_CACHE.get(chat_id)
+    if row is not None and now - row[0] < 60:
+        return row[1]
+    ids = set()
+    try:
+        for member in (bot.get_chat_administrators(chat_id) or []):
+            user = getattr(member, "user", None)
+            if user is not None:
+                ids.add(int(user.id))
+    except Exception:
+        pass
+    _CHAT_ADMIN_CACHE[chat_id] = (now, ids)
+    return ids
+
+
+def chat_is_admin(chat_id, uid):
+    try:
+        return int(uid) in chat_admin_ids(chat_id)
+    except Exception:
+        return False
+
+
 _OWN_CHAT_LINKED = {}
 
 
@@ -36170,6 +36199,26 @@ def on_chat_link_guard(message):
         if message_forward_from_own_chat(message):
             return
         has_link = message_has_link(message)
+        if chat_is_admin(chat_id, uid):
+            if has_link or message_is_any_forward(message):
+                policy = chat_links_policy(chat_id)
+                if policy.get("delete"):
+                    try:
+                        bot.delete_message(chat_id, message.message_id)
+                    except Exception:
+                        pass
+                    if not any(policy.get(key) for key in LINK_DEFAULT):
+                        return
+                    try:
+                        bot.send_message(
+                            chat_id,
+                            "\U0001f6ab {} \u2014 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 \u0447\u0430\u0442\u0430, "
+                            "\u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c \u0435\u0433\u043e \u043d\u0435\u043b\u044c\u0437\u044f \u2014 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u0443\u0434\u0430\u043b\u0435\u043d\u043e.".format(
+                                chat_user_who(uid, user)),
+                            parse_mode="HTML")
+                    except Exception:
+                        pass
+            return
         foreign_bot = message_is_foreign_bot_forward(message)
         from_chat = message_is_forward_from_chat(message)
         forward = message_is_any_forward(message)
