@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1185"
+BUILD = "2026-12-14 war1186"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26362,11 +26362,36 @@ def trial_next_id():
     return trial_seq[0]
 
 
+_CMD_NUM_RE = re.compile(r"^[0-9]+(?:[.,][0-9]+)?[km]?$", re.I)
+_CMD_EXTRA_WORDS = ("\u0432\u0441\u0435", "all")
+
+
+def cmd_extra_ok(parts):
+    """\u041f\u043e\u0441\u043b\u0435 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u2014 \u0442\u043e\u043b\u044c\u043a\u043e @\u043d\u0438\u043a, \u0447\u0438\u0441\u043b\u043e \u0438\u043b\u0438 \u00ab\u0432\u0441\u0435\u00bb."""
+    for word in parts[1:]:
+        clean = word.strip(".,!?;:").lower()
+        if not clean:
+            continue
+        if clean.startswith("@"):
+            continue
+        if clean in _CMD_EXTRA_WORDS:
+            continue
+        if clean.replace("$", "").isdigit():
+            continue
+        if _CMD_NUM_RE.match(clean):
+            continue
+        return False
+    return True
+
+
 def is_trial_text(m):
     text = (m.text or "").strip().lower()
     if not text:
         return False
-    return text.split()[0].split("@")[0] in TRIAL_WORDS
+    parts = text.split()
+    if parts[0].split("@")[0] not in TRIAL_WORDS:
+        return False
+    return cmd_extra_ok(parts)
 
 
 def trial_find_uid(message, raw):
@@ -26625,7 +26650,8 @@ def on_trial_cb(call):
             pass
 
 
-TRADE_COMMANDS = ("/trade", "/\u0442\u0440\u0435\u0439\u0434", "\u0442\u0440\u0435\u0439\u0434")
+TRADE_COMMANDS = ("/trade", "/\u0442\u0440\u0435\u0439\u0434", "\u0442\u0440\u0435\u0439\u0434",
+                  "/\u043e\u0431\u043c\u0435\u043d", "\u043e\u0431\u043c\u0435\u043d")
 TRADE_WAIT_SECONDS = 5
 TRADE_PAGE_SIZE = 5
 TRADE_OFFER_SECONDS = 300
@@ -26641,7 +26667,9 @@ def is_trade_command(text):
     parts = (text or "").split()
     if not parts:
         return False
-    return parts[0].lower().split("@")[0] in TRADE_COMMANDS
+    if parts[0].lower().split("@")[0] not in TRADE_COMMANDS:
+        return False
+    return cmd_extra_ok(parts)
 
 
 def trade_code():
