@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1168"
+BUILD = "2026-12-14 war1169"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27023,14 +27023,21 @@ def trade_close(trade, title, note=None, photo=False):
                 pass
 
     finish = trade_finish_text(trade, title, note)
+    empty_markup = types.InlineKeyboardMarkup()
     for ref in trade.get("dm", {}).values():
         if not ref:
             continue
         try:
-            bot.edit_message_text(finish, ref[0], ref[1], parse_mode="HTML")
+            bot.edit_message_text(finish, ref[0], ref[1], parse_mode="HTML",
+                                  reply_markup=empty_markup)
         except Exception as err:
             print("TRADE CLOSE FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
+            try:
+                bot.edit_message_reply_markup(ref[0], ref[1],
+                                              reply_markup=None)
+            except Exception:
+                pass
 
     if photo:
         for uid in (trade["a"], trade["b"]):
@@ -27047,7 +27054,8 @@ def trade_close(trade, title, note=None, photo=False):
             bot.edit_message_text(
                 "\U0001f501 {} \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u043b \u0442\u0440\u0435\u0439\u0434 {}.\n\n{}".format(
                     name_link(trade["a"]), name_link(trade["b"]), title),
-                chat_ref[0], chat_ref[1], parse_mode="HTML")
+                chat_ref[0], chat_ref[1], parse_mode="HTML",
+                reply_markup=empty_markup)
         except Exception:
             pass
 
@@ -27309,7 +27317,11 @@ def trial_close(trade, text):
         try:
             bot.delete_message(ref[0], ref[1])
         except Exception:
-            pass
+            try:
+                bot.edit_message_reply_markup(ref[0], ref[1],
+                                              reply_markup=None)
+            except Exception:
+                pass
     for uid in (trade["a"], trade["b"]):
         try:
             bot.send_photo(uid, trial_photo(uid), caption=text,
@@ -27509,7 +27521,17 @@ def on_trade_callback(call):
 
     trade = trades.get(tid)
     if trade is None:
-        bot.answer_callback_query(call.id, "\u0422\u0440\u0435\u0439\u0434 \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043d")
+        msg = getattr(call, "message", None)
+        if msg is not None:
+            try:
+                bot.edit_message_reply_markup(msg.chat.id, msg.message_id,
+                                              reply_markup=None)
+            except Exception:
+                pass
+        bot.answer_callback_query(
+            call.id,
+            "\u041a\u043d\u043e\u043f\u043a\u0430 \u0443\u0436\u0435 "
+            "\u043d\u0435\u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u0430")
         return
 
     uid = call.from_user.id
