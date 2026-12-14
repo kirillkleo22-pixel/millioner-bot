@@ -930,6 +930,12 @@ def load_data():
             _vip[int(_k)] = int(_v)
         except Exception:
             pass
+    _vse = globals().setdefault("vip_slot_extra", {})
+    for _k, _v in (data.get("vip_slot_extra") or {}).items():
+        try:
+            _vse[int(_k)] = int(_v)
+        except Exception:
+            pass
     _dtok = globals().setdefault("da_tokens", {})
     for _k, _v in (data.get("da_tokens") or {}).items():
         if _k in ("access", "refresh", "expires_at", "at"):
@@ -1814,6 +1820,8 @@ def _save_data_write():
             "vip_notified": {str(k): {mk: int(mv) for mk, mv in v.items()}
                              for k, v in
                              (globals().get("vip_notified") or {}).items()},
+            "vip_slot_extra": {str(k): int(v) for k, v in
+                               (globals().get("vip_slot_extra") or {}).items()},
             "custom_burned": sorted(custom_burned),
             "number_games": [{"chat": int(g["chat"]), "creator": int(g["creator"]),
                               "low": int(g["low"]), "high": int(g["high"]),
@@ -2404,7 +2412,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1193"
+BUILD = "2026-12-15 war1194"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3148,7 +3156,7 @@ TRANSFER_DICTS = (
     "snowflakes", "skin_now", "skins_owned", "wardrobe", "wardrobe_slots",
     "pet_of", "my_car", "house_owned", "business_owned", "gang_of",
     "job_shifts", "job_ban", "notify_bonus", "notify_wheel", "ref_earned",
-    "ref_wait", "referrals", "vip_until", "rob_last", "rob_victim_last",
+    "ref_wait", "referrals", "vip_until", "vip_slot_extra", "rob_last", "rob_victim_last",
     "last_chat", "PLAYER_GREET", "taxi_driver", "taxi_jobs",
     "daily_claim", "resale_kind", "resale_origin",
 )
@@ -4591,6 +4599,36 @@ VIP_STARS = 40
 XMAS_SET_STARS = 200
 vip_until = globals().get("vip_until") or {}
 vip_notified = globals().get("vip_notified") or {}
+vip_slot_extra = globals().setdefault("vip_slot_extra", {})
+VIP_EXTRA_SLOTS = 5
+
+
+def vip_slots_sync(uid):
+    """Бонусные слоты шкафа: 5 на время VIP,
+    после — держатся, пока в них лежат вещи."""
+    try:
+        uid = int(uid)
+    except Exception:
+        return
+    store = globals().setdefault("vip_slot_extra", {})
+    cur = int(store.get(uid, 0) or 0)
+    if vip_active(uid):
+        if cur != VIP_EXTRA_SLOTS:
+            store[uid] = VIP_EXTRA_SLOTS
+            save_data()
+        return
+    if cur <= 0:
+        return
+    base = WARDROBE_BASE_SLOTS + int(
+        (globals().get("wardrobe_slots") or {}).get(uid, 0) or 0)
+    used = len([c for c in (globals().get("wardrobe") or {}).get(uid, []) if str(c)])
+    need = max(0, min(VIP_EXTRA_SLOTS, used - base))
+    if need != cur:
+        if need <= 0:
+            store.pop(uid, None)
+        else:
+            store[uid] = need
+        save_data()
 
 
 def vip_ts(uid):
@@ -29035,7 +29073,8 @@ WARDROBE_EMPTY_BUTTON = "\u043f\u0443\u0441\u0442\u043e\u0439 \u0441\u043b\u043e
 
 
 def wardrobe_capacity(uid):
-    return WARDROBE_BASE_SLOTS + int(wardrobe_slots.get(int(uid), 0))
+    return (WARDROBE_BASE_SLOTS + int(wardrobe_slots.get(int(uid), 0))
+            + int((globals().get("vip_slot_extra") or {}).get(int(uid), 0) or 0))
 
 
 def wardrobe_has_free_slot(uid):
@@ -29939,6 +29978,7 @@ def wardrobe_clean(uid):
 
 
 def house_wardrobe_markup(uid, page):
+    vip_slots_sync(uid)
     wardrobe_clean(uid)
     wardrobe_fix_dupes(uid)
     cells = wardrobe_cell_list(uid)
@@ -30042,6 +30082,7 @@ def wardrobe_fix_dupes(uid):
 
 def house_wardrobe_screen(chat_id, uid, message_id=None):
     house_step.add(uid)
+    vip_slots_sync(uid)
     wardrobe_clean(uid)
     wardrobe_fix_dupes(uid)
     cells = wardrobe_cell_list(uid)
