@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1176"
+BUILD = "2026-12-14 war1177"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36172,6 +36172,9 @@ def message_forward_from_own_chat(message):
     return False
 
 
+_LINK_GUARD_SEEN = {}
+
+
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
                      func=lambda m: in_group(m)
                      and not getattr(getattr(m, "from_user", None), "is_bot", False)
@@ -36192,6 +36195,19 @@ def on_chat_link_guard(message):
             return
         chat_id = message.chat.id
         uid = int(user.id)
+        now = int(time.time())
+        dedup_key = (int(chat_id),
+                     str(getattr(message, "media_group_id", None)
+                         or getattr(message, "message_id", 0) or 0))
+        seen_at = _LINK_GUARD_SEEN.get(dedup_key)
+        if seen_at is not None and now - seen_at < 60:
+            return
+        if dedup_key[1]:
+            _LINK_GUARD_SEEN[dedup_key] = now
+            if len(_LINK_GUARD_SEEN) > 4000:
+                for key_old, ts_old in list(_LINK_GUARD_SEEN.items()):
+                    if now - ts_old > 300:
+                        _LINK_GUARD_SEEN.pop(key_old, None)
         if mod_rank(chat_id, uid) > 0:
             return
         if message_is_our_bot_forward(message):
@@ -36249,6 +36265,7 @@ def on_chat_link_guard(message):
         if not any(policy.get(key) for key in LINK_DEFAULT):
             return
         now = int(time.time())
+        was_muted = chat_mutes.get((chat_id, uid), 0) > now
         who = chat_user_who(uid, user)
         if user.username:
             usernames[uid] = str(user.username).lstrip("@")
@@ -36259,6 +36276,9 @@ def on_chat_link_guard(message):
                 print("LINK DELETE FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
         muted = False
+        if was_muted:
+            save_data()
+            return
         if policy.get("mute"):
             until = now + LINK_MUTE_SECONDS
             try:
