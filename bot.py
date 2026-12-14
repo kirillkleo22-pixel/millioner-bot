@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1152"
+BUILD = "2026-12-14 war1153"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35397,30 +35397,16 @@ def _fwd_sender_user(message):
     return user
 
 
-def message_is_our_bot_forward(message):
-    """Пересылка из нашего бота — её не трогаем."""
+def message_is_bot_forward(message):
+    """Пересылка от любого бота — её не трогаем."""
     user = _fwd_sender_user(message)
     if user is None:
         return False
     if isinstance(user, dict):
-        is_bot = bool(user.get("is_bot"))
-        uid = user.get("id") or 0
-        uname = user.get("username") or ""
-    else:
-        is_bot = bool(getattr(user, "is_bot", False))
-        uid = getattr(user, "id", 0) or 0
-        uname = getattr(user, "username", "") or ""
-    if not is_bot:
-        return False
-    our_id, our_name = _our_bot_identity()
-    if our_id and int(uid) == our_id:
-        return True
-    return bool(our_name and str(uname).lower() == our_name)
+        return bool(user.get("is_bot"))
+    return bool(getattr(user, "is_bot", False))
 
 
-@bot.message_handler(content_types=LINK_CONTENT_TYPES,
-                     func=lambda m: in_group(m)
-                     and not getattr(getattr(m, "from_user", None), "is_bot", False))
 def message_is_forward_from_chat(message):
     """Пересылка из канала или чужого чата (пересылки от ботов — можно)."""
     origin = getattr(message, "forward_origin", None)
@@ -35440,7 +35426,7 @@ def message_is_forward_from_chat(message):
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
                      func=lambda m: in_group(m)
                      and not getattr(getattr(m, "from_user", None), "is_bot", False)
-                     and not message_is_our_bot_forward(m)
+                     and not message_is_bot_forward(m)
                      and (message_has_link(m)
                           or message_is_forward_from_chat(m)))
 def on_chat_link_guard(message):
@@ -35459,7 +35445,7 @@ def on_chat_link_guard(message):
         uid = int(user.id)
         if mod_rank(chat_id, uid) > 0:
             return
-        if message_is_our_bot_forward(message):
+        if message_is_bot_forward(message):
             return
         has_link = message_has_link(message)
         if not (has_link or message_is_forward_from_chat(message)):
