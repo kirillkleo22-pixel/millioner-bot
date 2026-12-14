@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1172"
+BUILD = "2026-12-14 war1173"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2697,8 +2697,11 @@ def top_all_players():
     )
 
 
+TOP_PLAYERS_LIMIT = 50
+
+
 def top_players():
-    return top_all_players()[:10]
+    return top_all_players()[:TOP_PLAYERS_LIMIT]
 
 
 def top_rank(uid):
@@ -2723,7 +2726,7 @@ def top_pages():
 def top_text(page, viewer=None):
     players = top_players()
     page = max(0, min(page, top_pages() - 1))
-    lines = ["\U0001f3c6 \u0422\u043e\u043f 10 \u0441\u0430\u043c\u044b\u0445 \u0431\u043e\u0433\u0430\u0442\u044b\u0445 \u0438\u0433\u0440\u043e\u043a\u043e\u0432", ""]
+    lines = ["\U0001f3c6 \u0422\u043e\u043f 50 \u0441\u0430\u043c\u044b\u0445 \u0431\u043e\u0433\u0430\u0442\u044b\u0445 \u0438\u0433\u0440\u043e\u043a\u043e\u0432", ""]
     chunk = players[page * TOP_PAGE_SIZE:(page + 1) * TOP_PAGE_SIZE]
     if not chunk:
         lines.append("\u041f\u043e\u043a\u0430 \u043f\u0443\u0441\u0442\u043e.")
