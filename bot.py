@@ -2412,7 +2412,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1195"
+BUILD = "2026-12-15 war1196"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -2858,7 +2858,8 @@ def main_keyboard(uid=None):
         except Exception:
             in_sochi = False
     if in_sochi:
-        keyboard.row(types.KeyboardButton(GIFT_BUTTON))
+        keyboard.row(types.KeyboardButton("\u041c\u0430\u0433\u0430\u0437\u0438\u043d"),
+                     types.KeyboardButton(GIFT_BUTTON))
         keyboard.row(types.KeyboardButton("\u0420\u0430\u0431\u043e\u0442\u0430"),
                      types.KeyboardButton("\U0001f3e0 \u0414\u043e\u043c"),
                      types.KeyboardButton(donat),
@@ -14998,7 +14999,7 @@ CITY_TRAVEL = {
     ("chelny", "saratov"): (60, 140),
 }
 CITY_PLACES = {
-    "shop": ("moscow", "Магазин"),
+    "shop": (("moscow", "sochi"), "Магазин"),
     "bank": ("moscow", "Банк"),
     "casino": ("moscow", "Казино"),
     "gang": ("chelny", "Банда"),
@@ -15014,16 +15015,23 @@ def city_here(uid, place):
     item = CITY_PLACES.get(place)
     if item is None:
         return True
-    return city_of.get(int(uid), CITY_DEFAULT) == item[0]
+    need = item[0]
+    if isinstance(need, (tuple, list)):
+        return city_of.get(int(uid), CITY_DEFAULT) in need
+    return city_of.get(int(uid), CITY_DEFAULT) == need
 
 
 def city_place_error(message, place):
     need, title = CITY_PLACES[place]
+    if isinstance(need, (tuple, list)):
+        where = " и ".join(CITY_PREPOSITIONAL.get(x, "в другом городе")
+                           for x in need)
+    else:
+        where = CITY_PREPOSITIONAL.get(need, "в другом городе")
     bot.reply_to(
         message,
         "🏙 {} есть только {}.\n\n"
-        "Переехать — «🗺 Карта»".format(
-            title, CITY_PREPOSITIONAL.get(need, "в другом городе")))
+        "Переехать — «🗺 Карта»".format(title, where))
 
 
 CITY_TRAVEL_DEFAULT = (80, 240)
