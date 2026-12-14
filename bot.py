@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1153"
+BUILD = "2026-12-14 war1154"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6971,6 +6971,7 @@ LINK_DEFAULT = {"delete": True, "mute": False, "ban": False, "warn": False}
 LINK_MUTE_SECONDS = 3600
 LINK_REASON = "ссылки на ресурсы ТГ запрещены"
 FORWARD_REASON = "пересылки из каналов запрещены"
+BOT_FORWARD_REASON = "пересылки от ботов запрещены"
 WARN_LIMIT = 3
 WARN_TTL = 7 * 86400
 WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
@@ -35397,14 +35398,36 @@ def _fwd_sender_user(message):
     return user
 
 
-def message_is_bot_forward(message):
-    """Пересылка от любого бота — её не трогаем."""
-    user = _fwd_sender_user(message)
+def _fwd_is_bot(user):
     if user is None:
         return False
     if isinstance(user, dict):
         return bool(user.get("is_bot"))
     return bool(getattr(user, "is_bot", False))
+
+
+def message_is_our_bot_forward(message):
+    """Пересылка из нашего бота — не трогаем."""
+    user = _fwd_sender_user(message)
+    if not _fwd_is_bot(user):
+        return False
+    if isinstance(user, dict):
+        uid = user.get("id") or 0
+        uname = str(user.get("username") or "").lower()
+    else:
+        uid = getattr(user, "id", 0) or 0
+        uname = str(getattr(user, "username", "") or "").lower()
+    our_id, our_name = _our_bot_identity()
+    if our_id and int(uid) == our_id:
+        return True
+    return bool(our_name and uname == our_name)
+
+
+def message_is_foreign_bot_forward(message):
+    user = _fwd_sender_user(message)
+    if not _fwd_is_bot(user):
+        return False
+    return not message_is_our_bot_forward(message)
 
 
 def message_is_forward_from_chat(message):
@@ -35426,8 +35449,9 @@ def message_is_forward_from_chat(message):
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
                      func=lambda m: in_group(m)
                      and not getattr(getattr(m, "from_user", None), "is_bot", False)
-                     and not message_is_bot_forward(m)
+                     and not message_is_our_bot_forward(m)
                      and (message_has_link(m)
+                          or message_is_foreign_bot_forward(m)
                           or message_is_forward_from_chat(m)))
 def on_chat_link_guard(message):
     """Посторонние ссылки и пересылки из каналов: удалить/мут/бан/варн."""
@@ -35445,12 +35469,19 @@ def on_chat_link_guard(message):
         uid = int(user.id)
         if mod_rank(chat_id, uid) > 0:
             return
-        if message_is_bot_forward(message):
+        if message_is_our_bot_forward(message):
             return
         has_link = message_has_link(message)
-        if not (has_link or message_is_forward_from_chat(message)):
+        foreign_bot = message_is_foreign_bot_forward(message)
+        from_chat = message_is_forward_from_chat(message)
+        if not (has_link or foreign_bot or from_chat):
             return
-        reason = LINK_REASON if has_link else FORWARD_REASON
+        if has_link:
+            reason = LINK_REASON
+        elif foreign_bot:
+            reason = BOT_FORWARD_REASON
+        else:
+            reason = FORWARD_REASON
         policy = chat_links_policy(chat_id)
         if not any(policy.get(key) for key in LINK_DEFAULT):
             return
