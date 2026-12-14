@@ -2399,7 +2399,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1150"
+BUILD = "2026-12-14 war1151"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35370,19 +35370,34 @@ def on_mod_command(message):
                      func=lambda m: in_group(m)
                      and not getattr(getattr(m, "from_user", None), "is_bot", False))
 def message_is_forward_from_chat(message):
-    """Пересылка из канала или чата — сверху видно, откуда она."""
+    """Пересылка из канала, чужого чата или от бота."""
     origin = getattr(message, "forward_origin", None)
+
+    def _is_bot(user):
+        if user is None:
+            return False
+        if isinstance(user, dict):
+            return bool(user.get("is_bot"))
+        return bool(getattr(user, "is_bot", False))
+
     kind = ""
+    sender_user = None
     if isinstance(origin, dict):
         kind = str(origin.get("type") or "").lower()
+        sender_user = origin.get("sender_user") or origin.get("from_user")             or origin.get("from")
     elif origin is not None:
         kind = str(getattr(origin, "type", "") or
                    type(origin).__name__).lower()
+        sender_user = (getattr(origin, "sender_user", None) or
+                       getattr(origin, "from_user", None) or
+                       getattr(origin, "user", None))
     if "channel" in kind or "chat" in kind:
         return True
     if kind:
-        return False
-    return getattr(message, "forward_from_chat", None) is not None
+        return _is_bot(sender_user)
+    if getattr(message, "forward_from_chat", None) is not None:
+        return True
+    return _is_bot(getattr(message, "forward_from", None))
 
 
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
@@ -35393,7 +35408,11 @@ def message_is_forward_from_chat(message):
 def on_chat_link_guard(message):
     """Посторонние ссылки и пересылки из каналов: удалить/мут/бан/варн."""
     try:
-        if not in_group(message) or getattr(message, "sender_chat", None):
+        if not in_group(message):
+            return
+        origin = getattr(message, "forward_origin", None)
+        legacy_fwd = getattr(message, "forward_from_chat", None)
+        if getattr(message, "sender_chat", None) and not (origin or legacy_fwd):
             return
         user = getattr(message, "from_user", None)
         if user is None or getattr(user, "is_bot", False):
