@@ -2412,7 +2412,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1194"
+BUILD = "2026-12-15 war1195"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4495,6 +4495,7 @@ def donate_shop_caption(page=0):
     elif page == 1:
         body = ("💎 VIP на {} дней — {}₽\n"
                 "• бейдж 💎 рядом с ником\n"
+                "• +5 свободных мест в шкафу\n"
                 "• бонус дня ×1,5\n"
                 "• бизнес приносит ×2 (в выходные ×3)\n"
                 "• рефералы платят ×2\n"
