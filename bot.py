@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1177"
+BUILD = "2026-12-14 war1178"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35636,6 +35636,126 @@ def moder_list_text(chat_id):
     return "\n".join(lines)
 
 
+def is_tg_admin_command(message):
+    text = (message.text or "").strip().lower()
+    if not text:
+        return False
+    parts = text.split()
+    if len(parts) < 2:
+        return False
+    head = parts[0]
+    if head not in ("+\u0442\u0433", "-\u0442\u0433", "+tg", "-tg"):
+        return False
+    return parts[1].lstrip("@") in ("\u0430\u0434\u043c\u0438\u043d", "admin")
+
+
+def tg_admin_parsed(message):
+    """\u0426\u0435\u043b\u044c \u0438 \u0442\u0435\u0433 \u0438\u0437 \u043a\u043e\u043c\u0430\u043d\u0434\u044b +\u0442\u0433 \u0430\u0434\u043c\u0438\u043d."""
+    uid = int(message.from_user.id)
+    target = None
+    target_user = None
+    target_uname = ""
+    replied = getattr(message, "reply_to_message", None)
+    author = getattr(replied, "from_user", None) if replied else None
+    if author is not None and int(getattr(author, "id", 0)) != uid:
+        target = int(author.id)
+        target_user = author
+        target_uname = str(getattr(author, "username", "") or "").lower()
+    words = (message.text or "").split()
+    rest = words[2:]
+    if target is None:
+        for entity in (getattr(message, "entities", None) or []):
+            if getattr(entity, "type", "") == "text_mention":
+                user = getattr(entity, "user", None)
+                if user is not None and int(user.id) != uid:
+                    target = int(user.id)
+                    target_user = user
+                    target_uname = str(getattr(user, "username", "") or "").lower()
+                    break
+    if target is None:
+        for word in rest:
+            clean = word.strip(".,!").lstrip("@")
+            if not clean:
+                continue
+            found = uid_by_username(clean.lower())
+            if found:
+                target = int(found)
+                target_uname = clean.lower()
+                break
+            if clean.isdigit() and int(clean) in names:
+                target = int(clean)
+                break
+    tag_words = []
+    for word in rest:
+        clean = word.strip(".,!")
+        if clean in ("@", ""):
+            continue
+        low = clean.lstrip("@").lower()
+        if target_uname and low == target_uname:
+            continue
+        if target is not None and clean.isdigit() and int(clean) == target:
+            continue
+        tag_words.append(word)
+    tag = " ".join(tag_words).strip()[:16]
+    return target, target_user, tag
+
+
+def tg_admin_sync(chat_id, target, give):
+    kwargs = dict(can_change_info=False, can_post_messages=False,
+                  can_edit_messages=False, can_delete_messages=give,
+                  can_invite_users=give, can_restrict_members=give,
+                  can_pin_messages=give, can_promote_members=False,
+                  can_manage_chat=give)
+    try:
+        return bot.promote_chat_member(chat_id, target, **kwargs)
+    except TypeError:
+        return bot.promote_chat_member(chat_id, target)
+
+
+@bot.message_handler(func=is_tg_admin_command)
+def on_tg_admin_command(message):
+    if not in_group(message):
+        return
+    chat_id = message.chat.id
+    uid = int(message.from_user.id)
+    try:
+        if mod_rank(chat_id, uid) < 4:
+            bot.reply_to(message, "\U0001f6ab \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0441 4 \u0440\u0430\u043d\u0433\u0430.")
+            return
+        text = (message.text or "").strip().lower()
+        give = text.startswith("+")
+        target, target_user, tag = tg_admin_parsed(message)
+        if target is None:
+            bot.reply_to(message, "\u041a\u043e\u043c\u0443? \u041e\u0442\u0432\u0435\u0442\u044c \u043d\u0430 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u0438\u043b\u0438 \u043d\u0430\u043f\u0438\u0448\u0438 @\u043d\u0438\u043a.")
+            return
+        if target == uid:
+            bot.reply_to(message, "\u0421\u0430\u043c\u043e\u043c\u0443 \u0441\u0435\u0431\u0435 \u043d\u0435\u043b\u044c\u0437\u044f.")
+            return
+        who = chat_user_who(target, target_user)
+        try:
+            tg_admin_sync(chat_id, target, give)
+        except Exception as err:
+            bot.reply_to(message, "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c: {}".format(err))
+            return
+        if give:
+            if tag:
+                try:
+                    bot.set_chat_administrator_custom_title(chat_id, target, tag)
+                except Exception:
+                    pass
+            bot.send_message(
+                chat_id,
+                "\u2705 {} \u0443\u0441\u043f\u0435\u0448\u043d\u043e \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d \u0442\u0433-\u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u043c".format(who),
+                parse_mode="HTML")
+        else:
+            bot.send_message(
+                chat_id,
+                "\u2705 {} \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u0442\u0433-\u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440.".format(who),
+                parse_mode="HTML")
+    except Exception as err:
+        print("TG ADMIN FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+
+
 @bot.message_handler(func=is_mod_command)
 def on_mod_command(message):
     uid = message.from_user.id
@@ -36325,7 +36445,7 @@ def on_chat_link_guard(message):
 
 # диспетчер telebot останавливается на первом совпавшем обработчике,
 # а on_text перехватывает любой текст в чате — модерацию ставим первой
-_ORDER = (on_mod_command, on_chat_link_guard)
+_ORDER = (on_mod_command, on_chat_link_guard, on_tg_admin_command)
 _first = [h for h in bot.message_handlers if h["function"] in _ORDER]
 _first.sort(key=lambda h: _ORDER.index(h["function"]))
 bot.message_handlers[:] = _first + [h for h in bot.message_handlers
