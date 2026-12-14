@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1191"
+BUILD = "2026-12-14 war1192"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35664,14 +35664,36 @@ def chat_member_present(chat_id, uid):
     return status in ("creator", "administrator", "member", "restricted")
 
 
+MODER_RANK_TITLES = {
+    5: "\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f \u0421\u043e\u0437\u0434\u0430\u0442\u0435\u043b\u0438",
+    4: "\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f \u0421\u0442\u0430\u0440\u0448\u0438\u0439 \u0430\u0434\u043c\u0438\u043d",
+    3: "\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f \u041c\u043b\u0430\u0434\u0448\u0438\u0439 \u0430\u0434\u043c\u0438\u043d",
+    2: "\U0001f396\ufe0f\U0001f396\ufe0f \u0421\u0442\u0430\u0440\u0448\u0438\u0439 \u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440",
+    1: "\U0001f396\ufe0f \u041c\u043b\u0430\u0434\u0448\u0438\u0439 \u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440",
+}
+MODER_RANK_EMOJI = {
+    5: "\U0001f9ff",
+    4: "\U0001f3d0",
+    3: "\u2796",
+    2: "\u2796",
+    1: "\u2796",
+}
+MODER_OWNER_EMOJI = "\U0001f947"
+
+
 def moder_list_rows(chat_id):
+    """[(\u0440\u0430\u043d\u0433, \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446_\u0447\u0430\u0442\u0430, HTML-\u0438\u043c\u044f)]."""
     scores = {}
+    owners = set()
     try:
         for member in (bot.get_chat_administrators(chat_id) or []):
             user = getattr(member, "user", None)
             if user is None:
                 continue
-            scores[int(user.id)] = MOD_RANK_MAX
+            uid = int(user.id)
+            scores[uid] = MOD_RANK_MAX
+            if getattr(member, "status", "") == "creator":
+                owners.add(uid)
     except Exception:
         pass
     store = chat_mods.get(chat_id)
@@ -35689,9 +35711,9 @@ def moder_list_rows(chat_id):
             save_data()
     rows = []
     for uid, rank_now in scores.items():
-        rows.append((rank_now, mod_name(uid)))
-    rows.sort(key=lambda item: -item[0])
-    return ["{} ({})".format(row, rank_now) for rank_now, row in rows]
+        rows.append((int(rank_now), uid in owners, mod_name(uid)))
+    rows.sort(key=lambda item: (-item[0], not item[1]))
+    return rows
 
 
 def moder_list_pages(chat_id):
@@ -35703,13 +35725,21 @@ def moder_list_text(chat_id, page=0):
     rows = moder_list_rows(chat_id)
     pages = max(1, (len(rows) + MODER_LIST_PAGE - 1) // MODER_LIST_PAGE)
     page = max(0, min(int(page), pages - 1))
-    lines = ["\U0001f6e1 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u044b \u0447\u0430\u0442\u0430", ""]
+    lines = []
     if not rows:
         lines.append("\u0410\u0434\u043c\u0438\u043d\u043e\u0432 \u0438 "
                      "\u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u043e\u0432 \u043d\u0435\u0442.")
     start = page * MODER_LIST_PAGE
-    for index, row in enumerate(rows[start:start + MODER_LIST_PAGE], start + 1):
-        lines.append("{}. {}".format(index, row))
+    current = None
+    for rank_now, is_owner, name_html in rows[start:start + MODER_LIST_PAGE]:
+        if rank_now != current:
+            current = rank_now
+            if lines:
+                lines.append("")
+            lines.append(MODER_RANK_TITLES.get(
+                rank_now, "\U0001f396\ufe0f {}".format(rank_now)))
+        emoji = MODER_OWNER_EMOJI if is_owner else MODER_RANK_EMOJI.get(rank_now, "\u2796")
+        lines.append("{} {}".format(emoji, name_html))
     if pages > 1:
         lines.append("")
         lines.append("\u0441\u0442\u0440. {}/{}".format(page + 1, pages))
