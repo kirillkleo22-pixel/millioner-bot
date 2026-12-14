@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1190"
+BUILD = "2026-12-14 war1191"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35665,40 +35665,33 @@ def chat_member_present(chat_id, uid):
 
 
 def moder_list_rows(chat_id):
-    rows = []
-    seen = set()
+    scores = {}
     try:
-        members = bot.get_chat_administrators(chat_id)
+        for member in (bot.get_chat_administrators(chat_id) or []):
+            user = getattr(member, "user", None)
+            if user is None:
+                continue
+            scores[int(user.id)] = MOD_RANK_MAX
     except Exception:
-        members = []
-    for member in members:
-        user = getattr(member, "user", None)
-        if user is None:
-            continue
-        seen.add(int(user.id))
-        if getattr(member, "status", "") == "creator":
-            rows.append((0, 0, "{} \u2014 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446".format(
-                mod_name(int(user.id), user))))
-        else:
-            rows.append((1, 0, "{} \u2014 \u0430\u0434\u043c\u0438\u043d".format(
-                mod_name(int(user.id), user))))
+        pass
     store = chat_mods.get(chat_id)
     if store:
         changed = False
         for mod_uid in list(store.keys()):
-            if mod_uid in seen:
-                continue
             if not chat_member_present(chat_id, mod_uid):
                 store.pop(mod_uid, None)
                 changed = True
                 continue
             rank_now = int(store.get(mod_uid, 0) or 0)
-            rows.append((2, -rank_now, "{} \u2014 ({}) {}".format(
-                mod_name(mod_uid), rank_now, mod_rank_title(rank_now))))
+            if rank_now > 0:
+                scores[mod_uid] = max(scores.get(mod_uid, 0), rank_now)
         if changed:
             save_data()
-    rows.sort(key=lambda item: (item[0], item[1]))
-    return [row for _key, _rank, row in rows]
+    rows = []
+    for uid, rank_now in scores.items():
+        rows.append((rank_now, mod_name(uid)))
+    rows.sort(key=lambda item: -item[0])
+    return ["{} ({})".format(row, rank_now) for rank_now, row in rows]
 
 
 def moder_list_pages(chat_id):
