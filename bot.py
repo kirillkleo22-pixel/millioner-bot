@@ -2404,7 +2404,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-14 war1160"
+BUILD = "2026-12-14 war1161"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3507,6 +3507,10 @@ SETTINGS_FUN = [
 
 def notify_flag(store, uid):
     return bool(store.get(int(uid), True))
+
+
+def wheel_enabled(uid):
+    return notify_flag(notify_wheel, uid)
 
 
 def settings_section_text(uid, section="root"):
@@ -31276,6 +31280,8 @@ biz_notify_seq = 0
 
 def biz_notify_empty(uid, biz):
     """\u041b\u0438\u0447\u043a\u0430 \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0443: \u0441\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442, \u0431\u0438\u0437\u043d\u0435\u0441 \u0432\u0441\u0442\u0430\u043b."""
+    if not notify_flag(notify_biz, uid):
+        return
     global biz_notify_seq
     item = business_owned.get(uid, {}).get(biz["code"]) or {}
     text = ("\U0001f4e6 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u0432\u0441\u0442\u0430\u043b\n\n\U0001f3ed \xab{}\xbb\n\U0001f4c9 \u0441\u043a\u043b\u0430\u0434: 0/{} \u0448\u0442\u0443\u043a\n\U0001f4b0 \u043d\u0430 \u0441\u0447\u0435\u0442\u0443: ${}\n\U0001f552 \u043f\u0440\u043e\u0441\u0442\u043e\u0439 \u0441 {} \u043f\u043e \u041c\u0421\u041a\n\n\u0417\u0430\u043a\u0443\u043f\u0438 \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b, \u0438 \u0431\u0438\u0437\u043d\u0435\u0441 \u0441\u043d\u043e\u0432\u0430 \u043d\u0430\u0447\u043d\u0451\u0442\n\u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442\u044c \u0434\u043e\u0445\u043e\u0434.").format(
