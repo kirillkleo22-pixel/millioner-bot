@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1206"
+BUILD = "2026-12-15 war1207"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31557,7 +31557,41 @@ def on_house_skin_callback(call):
         price = wardrobe_slot_price(uid)
         if balances.get(uid, 0) < price:
             bot.answer_callback_query(call.id, "Мало денег", show_alert=True)
-            bot.send_message(chat_id, no_money_text(uid, price), parse_mode="HTML")
+            bad_msg = None
+            try:
+                bad_msg = bot.send_message(chat_id, no_money_text(uid, price),
+                                           parse_mode="HTML")
+            except Exception:
+                bad_msg = None
+            drop = [message_id, getattr(bad_msg, "message_id", None)]
+
+            def _slot_after_fail(cid=chat_id, u=uid, ids=drop):
+                for mid in ids:
+                    if not mid:
+                        continue
+                    try:
+                        bot.delete_message(cid, mid)
+                    except Exception:
+                        pass
+                try:
+                    if wardrobe_msg.get(int(u)) in ids:
+                        wardrobe_msg.pop(int(u), None)
+                except Exception:
+                    pass
+                try:
+                    house_wardrobe_screen(cid, int(u))
+                except Exception as err:
+                    print("WARDROBE AFTER SLOT FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+
+            try:
+                timer = threading.Timer(2.0, _slot_after_fail)
+                timer.daemon = True
+                timer.start()
+            except Exception as err:
+                print("WARDROBE SLOT TIMER FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                _slot_after_fail()
             return
         balances[uid] = max(0, balances.get(uid, 0) - price)
         wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
