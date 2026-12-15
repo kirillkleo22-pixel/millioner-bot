@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1198"
+BUILD = "2026-12-15 war1199"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21891,6 +21891,7 @@ ADM_DELSKIN = "🗑 Удалить скин"
 ADM_GIVESKIN = "🎁 Выдать скин"
 ADM_VIP = "💎 VIP"
 ADM_CASES = "🎁 Кейсы"
+ADM_SNOW = "❄️ Снежинки"
 ADM_PROMO = "🎟 Промокод"
 ADM_TRANSFER = "🔄 Перенос аккаунта"
 ADM_EXIT = "Выйти"
@@ -21940,17 +21941,18 @@ def adm_keyboard():
     keyboard.row(types.KeyboardButton(ADM_PLAYERS),
                  types.KeyboardButton(ADM_MONEY),
                  types.KeyboardButton(ADM_GIVE))
-    keyboard.row(types.KeyboardButton(ADM_WIPE),
-                 types.KeyboardButton(ADM_GIVESKIN),
-                 types.KeyboardButton(ADM_DELSKIN))
+    keyboard.row(types.KeyboardButton(ADM_GIVESKIN),
+                 types.KeyboardButton(ADM_DELSKIN),
+                 types.KeyboardButton(ADM_WIPE))
     keyboard.row(types.KeyboardButton(ADM_CASES),
+                 types.KeyboardButton(ADM_SNOW),
                  types.KeyboardButton(ADM_VIP))
-    keyboard.row(types.KeyboardButton(ADM_BROADCAST))
+    keyboard.row(types.KeyboardButton(ADM_PROMO),
+                 types.KeyboardButton(ADM_TRANSFER),
+                 types.KeyboardButton(ADM_BROADCAST))
     keyboard.row(types.KeyboardButton(ADM_DM),
                  types.KeyboardButton(ADM_BAN),
                  types.KeyboardButton(ADM_RESET))
-    keyboard.row(types.KeyboardButton(ADM_PROMO),
-                 types.KeyboardButton(ADM_TRANSFER))
     keyboard.row(types.KeyboardButton(ADM_EXIT))
     return keyboard
 
@@ -22570,6 +22572,80 @@ def on_adm_cases_cb(call):
                               parse_mode="HTML")
     except Exception as err:
         print("ADM CASES EDIT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
+def adm_snow_text(target):
+    return ("❄️ <b>Снежинки</b>\n\n"
+            "Игрок: {}\n"
+            "У него сейчас: <b>{}</b> ❄️\n\n"
+            "Жми, сколько выдать:").format(
+                name_soft_link(target), snow_get(target))
+
+
+def adm_snow_markup(owner, target):
+    keyboard = types.InlineKeyboardMarkup()
+    amounts = (10, 50, 100, 500, 1000)
+    row = []
+    for amt in amounts:
+        row.append(types.InlineKeyboardButton(
+            "+{} ❄️".format(amt),
+            callback_data="snowadm:{}:{}:{}".format(owner, target, amt)))
+        if len(row) == 3:
+            keyboard.row(*row)
+            row = []
+    if row:
+        keyboard.row(*row)
+    return keyboard
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and (m.text or "").strip() == ADM_SNOW)
+def on_adm_snow(message):
+    adm_ask_target(message.chat.id, message.from_user.id, "snow")
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("snowadm:"))
+def on_adm_snow_cb(call):
+    uid = call.from_user.id
+    if uid not in admins and not is_owner(uid):
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    parts = (call.data or "").split(":")
+    if len(parts) < 4:
+        bot.answer_callback_query(call.id)
+        return
+    try:
+        owner = int(parts[1])
+        target = int(parts[2])
+        amount = int(parts[3])
+    except Exception:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    if owner != uid:
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    amount = max(1, min(100000, amount))
+    if target not in names:
+        bot.answer_callback_query(call.id, "Игрок не найден", show_alert=True)
+        return
+    snow_add(target, amount)
+    save_data()
+    bot.answer_callback_query(call.id, "✅ +{} ❄️".format(amount))
+    try:
+        bot.send_message(target, "❄️ Тебе выдали {} ❄️.".format(amount),
+                         reply_markup=main_keyboard(target))
+    except Exception:
+        pass
+    try:
+        bot.edit_message_text(adm_snow_text(target),
+                              chat_id=call.message.chat.id,
+                              message_id=call.message.message_id,
+                              reply_markup=adm_snow_markup(owner, target),
+                              parse_mode="HTML")
+    except Exception as err:
+        print("ADM SNOW EDIT FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
 
 
@@ -23396,6 +23472,13 @@ def on_adm_target(message):
         adm_step[uid] = "panel"
         bot.send_message(message.chat.id, adm_cases_text(target),
                          reply_markup=adm_cases_markup(uid, target),
+                         parse_mode="HTML")
+        return
+
+    if action == "snow":
+        adm_step[uid] = "panel"
+        bot.send_message(message.chat.id, adm_snow_text(target),
+                         reply_markup=adm_snow_markup(uid, target),
                          parse_mode="HTML")
         return
 
@@ -35250,7 +35333,7 @@ def is_admin_context(update_body, uid):
     if adm_step.get(uid):
         return True
     return text in (ADM_GIVE, ADM_WIPE, ADM_BAN, ADM_UNBAN, ADM_BROADCAST,
-                    ADM_DM, ADM_PLAYERS, ADM_EXIT)
+                    ADM_DM, ADM_PLAYERS, ADM_EXIT, ADM_SNOW)
 
 
 def banned_notice(update_body):
