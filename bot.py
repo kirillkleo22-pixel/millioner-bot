@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1227"
+BUILD = "2026-12-15 war1228"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36390,22 +36390,27 @@ def on_gang_muster(message):
             gang_muster_left_text(left)))
         return
     muster_cooldown[int(chat_id)] = now
-    try:
-        bot.send_message(chat_id, "📣 {} запустил сбор.".format(mod_mention(uid)),
-                         parse_mode="HTML")
-        members = chat_muster_members(chat_id)
-        mentions = [mod_mention(m) for m in members]
-        batch = 5
-        for i in range(0, len(mentions), batch):
-            row = " ".join(mentions[i:i + batch])
-            try:
-                bot.send_message(chat_id, row, parse_mode="HTML")
-            except Exception as err:
-                print("MUSTER ROW FAIL: {}: {}".format(
-                    type(err).__name__, err), flush=True)
-        bot.send_message(chat_id, "Сбор окончен.")
-    except Exception as err:
-        print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+    who_html = mod_mention(uid)
+    members = chat_muster_members(chat_id)
+    mentions = [mod_mention(m) for m in members]
+
+    def _muster_worker(cid=chat_id, who=who_html, items=mentions):
+        try:
+            bot.send_message(cid, "📣 {} запустил сбор.".format(who),
+                             parse_mode="HTML")
+            batch = 5
+            for i in range(0, len(items), batch):
+                row = " ".join(items[i:i + batch])
+                try:
+                    bot.send_message(cid, row, parse_mode="HTML")
+                except Exception as err:
+                    print("MUSTER ROW FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+            bot.send_message(cid, "Сбор окончен.")
+        except Exception as err:
+            print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+
+    threading.Thread(target=_muster_worker, daemon=True).start()
 
 
 @bot.message_handler(content_types=['text'])
