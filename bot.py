@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1199"
+BUILD = "2026-12-15 war1200"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24350,10 +24350,6 @@ def clothes_text(uid):
     else:
         lines.append("Цена: ${}".format(dotted(skin["price"])))
     lines.append("🛡 Защита: {}".format(int(skin.get("defence", 0))))
-    if skin.get("snow") is not None:
-        lines.append("Снежинок у тебя: {} ❄️".format(snow_get(uid)))
-    if skin.get("donate"):
-        lines.append("Нажми «Купить» — откроется донат с этим сетом.")
     if skin.get("snow") is not None or skin.get("donate"):
         own = skin_owned_line(uid, skin["code"])
         if own:
