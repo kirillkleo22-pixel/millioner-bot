@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1220"
+BUILD = "2026-12-15 war1221"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19819,6 +19819,8 @@ def slot_target_split(text):
                     i += 1
         elif low.startswith("3") and len(low) > 1:
             key = slot_target_key(low[1:])
+        else:
+            key = slot_target_key(low)
         if key is not None:
             target = key
         else:
@@ -19844,7 +19846,8 @@ def slot_bet(text):
 
 @bot.message_handler(func=lambda m: is_slot_command(m.text))
 def on_slot_bet(message):
-    error = bet_text_error(message.text)
+    target, rest_tokens = slot_target_split(message.text)
+    error = bet_text_error("\u0430\u0432\u0442\u043e\u043c\u0430\u0442 " + " ".join(rest_tokens))
     if error:
         bot.reply_to(message, error)
         return
@@ -19852,7 +19855,6 @@ def on_slot_bet(message):
         return
     uid = message.from_user.id
     chat_id = message.chat.id
-    target, rest_tokens = slot_target_split(message.text)
     amount = None
     for part in rest_tokens:
         parsed = parse_amount(part.lstrip("$"))
@@ -19864,7 +19866,7 @@ def on_slot_bet(message):
         bot.reply_to(
             message,
             "\U0001f3b0 \u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u043e \u0443\u043a\u0430\u0437\u0430\u043d\u0430 \u0441\u0443\u043c\u043c\u0430\n\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b:\n/slot 2000\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 2\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 \u0432\u0441\u0451\n"
-            "\U0001f3af \u0421\u0442\u0430\u0432\u043a\u0430 \u043d\u0430 \u0442\u0440\u043e\u0439\u043a\u0443 (x30):\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 3\u043b 100\u043c\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 3 \u0441\u0435\u043c\u0435\u0440\u043a\u0438 100\u043c\u043a",
+            "\U0001f3af \u0421\u0442\u0430\u0432\u043a\u0430 \u043d\u0430 \u0442\u0440\u043e\u0439\u043a\u0443 (x30):\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 3\u043b 100\u043c\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 3 \u0441\u0435\u043c\u0435\u0440\u043a\u0438 100\u043c\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 1\u043c\u043a 3\u0432\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 1\u043c\u043a \u0432\u0438\u043d\u043e\u0433\u0440\u0430\u0434\u0430",
         )
         return
 
