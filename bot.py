@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1208"
+BUILD = "2026-12-15 war1209"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -16908,7 +16908,7 @@ def city_map_raw():
 
 CITY_MAP_CARD_STALE = ("sochi",)
 CITY_MAP_PLACES = {
-    "sochi": "❄ зимний лес, магазин",
+    "sochi": "❄ зимний лес\n❄ магазин",
     "moscow": "казино, банк, магазин",
     "chelny": "банда, автосалон",
     "saratov": "",
