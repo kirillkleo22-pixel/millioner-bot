@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1197"
+BUILD = "2026-12-15 war1198"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23607,7 +23607,7 @@ CUSTOM_SETS = [
     {"code": "dmor", "name": "дед мороз", "price": 900_000_000_000,
      "defence": 600, "emoji": "🎅", "shop": True, "donate": True},
     {"code": "olen", "name": "сет оленя", "price": 0,
-     "defence": 245, "emoji": "🦌", "snow": 450},
+     "defence": 250, "emoji": "🦌", "snow": 450},
     {"code": "grnch", "name": "сет гринча", "price": 0,
      "defence": 350, "emoji": "🎄", "snow": 350},
 ]
@@ -24263,7 +24263,7 @@ def clothes_text(uid):
     if skin.get("snow") is not None:
         lines.append("Цена: ❄️ {}".format(int(skin["snow"])))
     elif skin.get("donate"):
-        lines.append("Цена: в донат-магазине")
+        lines.append("Цена: {}₽ - {} ⭐".format(XMAS_PRICE_RUB, XMAS_SET_STARS))
     else:
         lines.append("Цена: ${}".format(dotted(skin["price"])))
     lines.append("🛡 Защита: {}".format(int(skin.get("defence", 0))))
@@ -24357,11 +24357,30 @@ def clothes_photo(code):
     return photo
 
 
+def shop_try_photo(uid, code):
+    """Примерка: та же сцена, что и «свой фон» (дом/меню, петы), но в примеряемом скине."""
+    uid = int(uid)
+    code = str(code)
+    try:
+        house_code = house_effective_code(uid)
+        if house_code and uid not in house_hide:
+            photo = house_photo(str(house_code), code, uid)
+            if photo is not None:
+                return photo
+        photo = house_compose("menu", code, uid)
+        if photo is not None:
+            return photo
+    except Exception as err:
+        print("SHOP TRY PHOTO FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    return market_try_photo(code, uid)
+
+
 def clothes_view(uid):
     """Фото, подпись и кнопки карточки одежды (с учётом примерки)."""
     skin = shop_catalog(uid)[shop_page_of(uid)]
     if shop_try.get(uid):
-        photo = market_try_photo(skin["code"], uid)
+        photo = shop_try_photo(uid, skin["code"])
         caption = clothes_text(uid) + "\n\n👤 Примерка"
         markup = clothes_markup(uid, trying=True)
     else:
