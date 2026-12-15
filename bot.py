@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1223"
+BUILD = "2026-12-15 war1224"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7132,7 +7132,7 @@ LINK_ACTION_NAMES = {"delete": "удалять сооб",
                      "warn": "варн"}
 LINK_DEFAULT = {"delete": True, "mute": False, "ban": False, "warn": False}
 LINK_MUTE_SECONDS = 3600
-LINK_REASON = "ссылки на ресурсы ТГ запрещены"
+LINK_REASON = "ссылки ТГ"
 FORWARD_REASON = "пересылки из каналов запрещены"
 BOT_FORWARD_REASON = "пересылки от ботов запрещены"
 USER_FORWARD_REASON = "пересылки запрещены"
