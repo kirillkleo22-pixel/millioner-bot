@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1224"
+BUILD = "2026-12-15 war1225"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36290,6 +36290,78 @@ def on_snow_craft_action(message):
         snow_park_screen(chat_id, uid)
         return
     snow_craft_run(chat_id, uid)
+
+
+GANG_MUSTER_WORDS = ("общий сбор", "общсбор", "общийсбор", "сбор")
+GANG_MUSTER_COOLDOWN = 300
+gang_muster_at = {}
+
+
+def gang_muster_norm(text):
+    t = (text or "").strip().lower().lstrip("/")
+    parts = t.split()
+    if parts:
+        parts[0] = parts[0].split("@")[0]
+    return " ".join(parts).strip(".,!?:;")
+
+
+def is_gang_muster_command(text):
+    return gang_muster_norm(text) in GANG_MUSTER_WORDS
+
+
+def gang_muster_left_text(left):
+    m, sec = divmod(int(left), 60)
+    if m and sec:
+        return "{} мин {} сек".format(m, sec)
+    if m:
+        return "{} мин".format(m)
+    return "{} сек".format(sec)
+
+
+@bot.message_handler(func=lambda m: is_gang_muster_command(m.text))
+def on_gang_muster(message):
+    uid = message.from_user.id
+    chat_id = message.chat.id
+    if uid not in names:
+        if in_group(message):
+            bot.reply_to(message, "Сначала напиши своё имя в ЛС боту.")
+        else:
+            bot.reply_to(message, "Сначала напиши своё имя, чтобы зарегистрироваться.")
+        return
+    gang = gang_of_uid(uid)
+    if not gang:
+        bot.reply_to(message, "🚫 Общий сбор запускают только участники банды.")
+        return
+    rank = gang_rank(uid)
+    if rank is None or int(rank) > 3:
+        bot.reply_to(message, "🚫 Общий сбор доступен с 3 ранга — офицер и выше.")
+        return
+    gid = str(gang_of.get(int(uid)) or "")
+    now = int(time.time())
+    last = int(gang_muster_at.get(gid, 0) or 0)
+    left = GANG_MUSTER_COOLDOWN - (now - last)
+    if last and left > 0:
+        bot.reply_to(message, "⏳ Общий сбор можно снова через {}.".format(
+            gang_muster_left_text(left)))
+        return
+    gang_muster_at[gid] = now
+    try:
+        bot.send_message(chat_id, "📣 {} запустил призыв.".format(name_link(uid)),
+                         parse_mode="HTML")
+        members = sorted(int(m) for m in (gang.get("members") or {}).keys())
+        chunk = ""
+        for m in members:
+            item = mod_mention(m)
+            if chunk and len(chunk) + 2 + len(item) > 3500:
+                bot.send_message(chat_id, chunk, parse_mode="HTML")
+                chunk = item
+            else:
+                chunk = (chunk + ", " + item) if chunk else item
+        if chunk:
+            bot.send_message(chat_id, chunk, parse_mode="HTML")
+        bot.send_message(chat_id, "Сбор окончен.")
+    except Exception as err:
+        print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
 
 @bot.message_handler(content_types=['text'])
