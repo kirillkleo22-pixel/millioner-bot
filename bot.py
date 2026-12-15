@@ -3174,7 +3174,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1235"
+BUILD = "2026-12-15 war1236"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7958,7 +7958,8 @@ LINK_DOMAIN_RE = re.compile(
     r"be|de|uk|by|kz|ua|ly|gl|fm|is|so|su|ws|in|it|fr|es|pl|tr|us)"
     r"\b(?:/\S*)?", re.I)
 LINK_CONTENT_TYPES = ["text", "photo", "video", "document", "animation",
-                      "audio", "voice", "video_note"]
+                      "audio", "voice", "video_note", "poll", "sticker",
+                      "location", "venue", "contact", "dice", "game"]
 
 
 def chat_links_policy(chat_id):
