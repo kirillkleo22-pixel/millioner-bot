@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1225"
+BUILD = "2026-12-15 war1226"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36346,19 +36346,18 @@ def on_gang_muster(message):
         return
     gang_muster_at[gid] = now
     try:
-        bot.send_message(chat_id, "📣 {} запустил призыв.".format(name_link(uid)),
+        bot.send_message(chat_id, "📣 {} запустил сбор.".format(name_link(uid)),
                          parse_mode="HTML")
         members = sorted(int(m) for m in (gang.get("members") or {}).keys())
-        chunk = ""
-        for m in members:
-            item = mod_mention(m)
-            if chunk and len(chunk) + 2 + len(item) > 3500:
-                bot.send_message(chat_id, chunk, parse_mode="HTML")
-                chunk = item
-            else:
-                chunk = (chunk + ", " + item) if chunk else item
-        if chunk:
-            bot.send_message(chat_id, chunk, parse_mode="HTML")
+        mentions = [mod_mention(m) for m in members]
+        batch = 5
+        for i in range(0, len(mentions), batch):
+            row = " ".join(mentions[i:i + batch])
+            try:
+                bot.send_message(chat_id, row, parse_mode="HTML")
+            except Exception as err:
+                print("MUSTER ROW FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
         bot.send_message(chat_id, "Сбор окончен.")
     except Exception as err:
         print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
