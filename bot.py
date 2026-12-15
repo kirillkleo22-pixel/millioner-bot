@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1221"
+BUILD = "2026-12-15 war1222"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19786,7 +19786,7 @@ def slot_target_key(word):
         return 2
     if w in ("\U0001f347",):
         return 1
-    if w in ("7", "7\ufe0f\u20e3", "seven"):
+    if w in ("7", "777", "7\ufe0f\u20e3", "\u0441\u0435\u043c\u044c", "seven"):
         return 3
     if w in ("bar", "\u0431\u0430\u0440", "\u0431\u0430\u0440\u0430", "\u0431\u0430\u0440\u044b"):
         return 0
