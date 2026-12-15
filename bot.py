@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1228"
+BUILD = "2026-12-15 war1229"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36400,7 +36400,7 @@ def on_gang_muster(message):
                              parse_mode="HTML")
             batch = 5
             for i in range(0, len(items), batch):
-                row = " ".join(items[i:i + batch])
+                row = " | ".join(items[i:i + batch])
                 try:
                     bot.send_message(cid, row, parse_mode="HTML")
                 except Exception as err:
