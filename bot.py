@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1233"
+BUILD = "2026-12-15 war1234"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3683,6 +3683,9 @@ def on_settings_callback(call):
 
 
 NAME_LINK_WORDS = ("http", "www.", "t.me/", "telegram.me/", "tg://", "://")
+NAME_DIAMOND_CHARS = ("\U0001f48e", "\u2666", "\u25c6", "\u25c7", "\u25c8",
+                      "\u2756", "\u2b25", "\U0001f536", "\U0001f537",
+                      "\U0001f539", "\U0001f538", "\U0001f4a0")
 
 
 def name_problem(value, label="имени"):
@@ -3692,6 +3695,8 @@ def name_problem(value, label="имени"):
         return "В {} нельзя использовать @.".format(label)
     if any(word in low for word in NAME_LINK_WORDS):
         return "В {} нельзя вставлять ссылки.".format(label)
+    if any(ch in text for ch in NAME_DIAMOND_CHARS):
+        return "В {} нельзя ставить алмазы.".format(label)
     return None
 
 
