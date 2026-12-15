@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1205"
+BUILD = "2026-12-15 war1206"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31533,13 +31533,13 @@ def on_house_skin_callback(call):
         return
 
     if action == "page":
-        pages = wardrobe_pages(uid)
-        page = wardrobe_page.get(uid, 0)
+        pages = max(1, wardrobe_pages(uid))
+        page = wardrobe_page.get(uid, 0) % pages
         if code == "prev":
-            page -= 1
+            page = (page - 1) % pages
         elif code == "next":
-            page += 1
-        wardrobe_page[uid] = min(max(0, page), pages - 1)
+            page = (page + 1) % pages
+        wardrobe_page[uid] = page
         bot.answer_callback_query(call.id)
         house_wardrobe_screen(chat_id, uid, message_id)
         return
