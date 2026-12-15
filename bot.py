@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1216"
+BUILD = "2026-12-15 war1217"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -38616,9 +38616,19 @@ def _process_after_flood(updates, blocked=None):
                 and getattr(call.message, "chat", None) is not None:
             chat_id = call.message.chat.id
         if call is not None:
-            _maint_notice_once(update, None, call)
+            fu = getattr(call, "from_user", None)
+            if fu is not None and getattr(fu, "is_bot", False):
+                continue
+            inner = getattr(call, "message", None)
+            inner_chat = getattr(inner, "chat", None) if inner is not None else None
+            ctype = getattr(inner_chat, "type", "") if inner_chat is not None else ""
+            if ctype == "private" and chat_id is not None:
+                _maint_notice_once(update, None, call)
             continue
         if msg is None:
+            continue
+        fu = getattr(msg, "from_user", None)
+        if fu is not None and getattr(fu, "is_bot", False):
             continue
         chat = getattr(msg, "chat", None)
         chat_type = getattr(chat, "type", "") if chat is not None else ""
@@ -38626,9 +38636,7 @@ def _process_after_flood(updates, blocked=None):
             if chat_id is not None:
                 _maint_notice_once(update, msg, None)
             continue
-        if not maint_is_action(msg):
-            continue
-        _maint_notice_once(update, msg, None)
+        continue
     _maint_advance_offset(updates)
     if not allowed:
         return
