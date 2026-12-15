@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1215"
+BUILD = "2026-12-15 war1216"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26870,6 +26870,14 @@ def lot_by_id(ident):
     return None
 
 
+def my_lot_of(uid, code):
+    """Лот этого игрока на рынке с таким кодом (или None)."""
+    for lot in resale:
+        if lot.get("seller") == uid and str(lot.get("code")) == str(code):
+            return lot
+    return None
+
+
 def lot_name(lot):
     trade = market_item(lot["code"])
     if trade is not None:
@@ -30271,6 +30279,8 @@ def wardrobe_cell_list(uid):
             continue
         if not (skin_by_code(code) or pet_by_code(code) or bg_by_code(code)):
             continue
+        if my_lot_of(uid, code):
+            continue
         if item_worn(uid, code):
             continue
         if len([c for c in lst if str(c)]) >= cap:
@@ -31117,6 +31127,8 @@ def wardrobe_clean(uid):
         if not code or code in seen:
             continue
         if not (skin_by_code(code) or pet_by_code(code) or bg_by_code(code)):
+            continue
+        if my_lot_of(uid, code):
             continue
         seen.add(code)
         clean.append(code)
@@ -32118,8 +32130,11 @@ def house_skin_card(chat_id, uid, code, message_id=None):
     worn = skin_now.get(uid) == code
     sell_cur, refund = skin_sell_refund(skin)
 
+    my_lot = my_lot_of(uid, code)
     lines = ["{} {}".format(skin["emoji"], skin["name"]), ""]
-    if worn:
+    if my_lot is not None:
+        lines.append("Выставлен на рынок за ${}.".format(dotted(int(my_lot.get("price", 0)))))
+    elif worn:
         lines.append("Сейчас надет на тебя.")
     elif stored:
         lines.append("Лежит в шкафу.")
@@ -32134,14 +32149,15 @@ def house_skin_card(chat_id, uid, code, message_id=None):
                                                            HOUSE_SELL_PERCENT))
 
     markup = types.InlineKeyboardMarkup()
-    markup.row(types.InlineKeyboardButton(
-        "\U0001f455 \u0423\u0431\u0440\u0430\u0442\u044c \u0432 \u0448\u043a\u0430\u0444" if worn else "\U0001f9cd \u041d\u0430\u0434\u0435\u0442\u044c",
-        callback_data="hsk:store:{}".format(code) if worn else "hsk:wear:{}".format(code)))
-    markup.row(
-        types.InlineKeyboardButton("\U0001f3db \u0413\u043e\u0441\u0441 -50%",
-                                   callback_data="hsk:state:{}".format(code)),
-        types.InlineKeyboardButton("\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c",
-                                   callback_data="hsk:sell:{}".format(code)))
+    if my_lot is None:
+        markup.row(types.InlineKeyboardButton(
+            "\U0001f455 \u0423\u0431\u0440\u0430\u0442\u044c \u0432 \u0448\u043a\u0430\u0444" if worn else "\U0001f9cd \u041d\u0430\u0434\u0435\u0442\u044c",
+            callback_data="hsk:store:{}".format(code) if worn else "hsk:wear:{}".format(code)))
+        markup.row(
+            types.InlineKeyboardButton("\U0001f3db \u0413\u043e\u0441\u0441 -50%",
+                                       callback_data="hsk:state:{}".format(code)),
+            types.InlineKeyboardButton("\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c",
+                                       callback_data="hsk:sell:{}".format(code)))
     markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
                                           callback_data="hsk:back"))
 
@@ -32477,6 +32493,12 @@ def on_house_skin_callback(call):
     if skin is None or code not in owned_skins(uid) and code not in wardrobe.get(uid, []):
         bot.answer_callback_query(call.id, "Этой вещи у тебя уже нет")
         house_wardrobe_screen(chat_id, uid)
+        return
+
+    if my_lot_of(uid, code) is not None and action in ("wear", "store", "state", "stateok"):
+        bot.answer_callback_query(call.id, "Вещь уже на рынке", show_alert=True)
+        wardrobe_clean(uid)
+        house_skin_card(chat_id, uid, code, message_id)
         return
 
     if action == "wear":
