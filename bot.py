@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1229"
+BUILD = "2026-12-15 war1231"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4670,6 +4670,20 @@ def vip_active(uid):
     return vip_ts(uid) > int(time.time())
 
 
+VIP_RENEW_DAYS = 10
+
+
+def vip_left_seconds(uid):
+    return max(0, vip_ts(uid) - int(time.time()))
+
+
+def vip_can_buy(uid):
+    """VIP можно купить, если его нет или осталось не больше 10 дней."""
+    if not vip_active(uid):
+        return True
+    return vip_left_seconds(uid) // 86400 <= VIP_RENEW_DAYS
+
+
 def vip_left_text(uid):
     left = vip_ts(uid) - int(time.time())
     if left <= 0:
@@ -5195,13 +5209,14 @@ def on_donate_action(call):
 
     if call.data == "don:vip":
         bot.answer_callback_query(call.id)
-        if vip_active(uid):
+        if not vip_can_buy(uid):
             sent = bot.send_message(
                 chat_id,
                 "💎 У тебя уже есть VIP\n\n"
                 "Действует до {} (осталось {}).\n"
-                "Продлевать пока не нужно.".format(
-                    vip_until_text(uid), vip_left_text(uid)))
+                "Продлить можно, когда останется {} дн. или меньше.".format(
+                    vip_until_text(uid), vip_left_text(uid),
+                    VIP_RENEW_DAYS))
             donate_track(uid, chat_id, sent)
             return
         text = ("💎 VIP на {} дней — {}₽\n\n"
@@ -5234,11 +5249,13 @@ def on_donate_action(call):
 
     if call.data == "don:vipstar":
         bot.answer_callback_query(call.id)
-        if vip_active(uid):
+        if not vip_can_buy(uid):
             sent = bot.send_message(
                 chat_id,
-                "💎 У тебя уже есть VIP до {} (осталось {}).".format(
-                    vip_until_text(uid), vip_left_text(uid)))
+                "💎 У тебя уже есть VIP до {} (осталось {}).\n"
+                "Продлить можно, когда останется {} дн. или меньше.".format(
+                    vip_until_text(uid), vip_left_text(uid),
+                    VIP_RENEW_DAYS))
             donate_track(uid, chat_id, sent)
             return
         title = "VIP на {} дней".format(VIP_DAYS)
