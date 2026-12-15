@@ -3174,7 +3174,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1236"
+BUILD = "2026-12-15 war1237"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25886,34 +25886,29 @@ def market_photo(code):
         img = Image.new("RGB", (W, H), (255, 255, 255))
         cut_data = PET_CUT_B64.get(pet_cut_code(code)) or SKIN_CUT_B64.get(code)
         if code == "dmor" and cut_data:
-            # карточка деда мороза: почти квадрат, он по центру, снеговики по бокам с отступом
-            W, H = 800, 800
+            # карточка деда мороза как обычный фон: широкий кадр, дед по центру, 2 снеговика по бокам
+            W, H = 800, 600
             img = Image.new("RGB", (W, H), (255, 255, 255))
             person = Image.open(io.BytesIO(base64.b64decode(cut_data))).convert("RGBA")
-            char_h = int(H * 0.65)
+            char_h = int(H * 0.80)
             char_w = max(1, int(person.width * char_h / float(person.height)))
             person = person.resize((char_w, char_h), Image.LANCZOS)
+            bottom = H - 20
+            left_mid = (W - char_w) // 2 - (W * 0.22)
+            right_mid = (W + char_w) // 2 + (W * 0.22)
             char_x = (W - char_w) // 2
-            bottom = H - 24
             img.paste(person, (char_x, bottom - char_h), person)
             snow_data = PET_CUT_B64.get("sngv")
             if snow_data:
                 snow = Image.open(io.BytesIO(base64.b64decode(snow_data))).convert("RGBA")
-                for side in ("left", "right"):
-                    if side == "left":
-                        space0, space1 = 0, char_x
-                    else:
-                        space0, space1 = char_x + char_w, W
-                    part = max(20, space1 - space0)
-                    max_w = max(10, int(part * 0.86))
-                    pet_h = int(char_h * 0.72)
+                for mid in (left_mid, right_mid):
+                    pet_h = int(char_h * 0.60)
                     pet_w = max(1, int(snow.width * pet_h / float(snow.height)))
-                    if pet_w > max_w:
-                        pet_w = max_w
+                    if pet_w > W * 0.19:
+                        pet_w = int(W * 0.19)
                         pet_h = max(1, int(snow.height * pet_w / float(snow.width)))
                     pet_im = snow.resize((pet_w, pet_h), Image.LANCZOS)
-                    cx = (space0 + space1) // 2
-                    img.paste(pet_im, (cx - pet_w // 2, bottom - pet_h), pet_im)
+                    img.paste(pet_im, (int(mid - pet_w // 2), bottom - pet_h), pet_im)
             out = io.BytesIO()
             img.save(out, "JPEG", quality=90)
             market_cache[code] = out.getvalue()
