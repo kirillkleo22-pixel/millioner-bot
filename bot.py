@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1218"
+BUILD = "2026-12-15 war1219"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -19756,6 +19756,67 @@ def is_dice_command(text):
     return parts[0].lower().split("@")[0] in DICE_COMMANDS
 
 
+SLOT_TARGET_PAYOUT = 30
+SLOT_TARGET_LABELS = {0: "3 таба", 1: "3 винограда", 2: "3 лимона",
+                      3: "3 семёрки"}
+
+
+def slot_target_key(word):
+    """Символ тройки из слова: л/лимона, с/семерки, в/виноград, т/таба."""
+    w = (word or "").strip().lower().strip(".,!?:;")
+    if not w:
+        return None
+    if w in ("\U0001f34b",):
+        return 2
+    if w in ("\U0001f347",):
+        return 1
+    if w in ("7", "7\ufe0f\u20e3", "seven"):
+        return 3
+    if w in ("bar", "\u0431\u0430\u0440", "\u0431\u0430\u0440\u0430", "\u0431\u0430\u0440\u044b"):
+        return 0
+    if w == "л" or w.startswith("\u043b\u0438\u043c\u043e\u043d"):
+        return 2
+    if w == "с" or w.startswith("\u0441\u0435\u043c\u0451\u0440") or w.startswith("\u0441\u0435\u043c\u0435\u0440"):
+        return 3
+    if w == "в" or w.startswith("\u0432\u0438\u043d\u043e\u0433\u0440"):
+        return 1
+    if w == "т" or w.startswith("\u0442\u0430\u0431"):
+        return 0
+    return None
+
+
+def slot_target_split(text):
+    """Разбирает «автомат 3л 100мк» / «автомат 3 лимона 100мк» -> (цель, слова без команды и цели)."""
+    words = join_bet_units(text).split()[1:]
+    target = None
+    rest = []
+    i = 0
+    while i < len(words):
+        raw = words[i]
+        low = raw.lower().strip(".,!?:;")
+        key = None
+        if low in ("3", "\u0442\u0440\u0438"):
+            if i + 1 < len(words):
+                nxt = slot_target_key(words[i + 1])
+                if nxt is not None:
+                    key = nxt
+                    i += 1
+        elif low.startswith("3") and len(low) > 1:
+            key = slot_target_key(low[1:])
+        if key is not None:
+            target = key
+        else:
+            rest.append(raw)
+        i += 1
+    return target, rest
+
+
+def slot_target_won(value, target):
+    reels = slot_reels(value)
+    want = SLOT_SYMBOLS[int(target)]
+    return reels[0] == want and reels[1] == want and reels[2] == want
+
+
 def slot_bet(text):
     text = join_bet_units(text)
     for part in (text or "").split()[1:]:
@@ -19775,12 +19836,19 @@ def on_slot_bet(message):
         return
     uid = message.from_user.id
     chat_id = message.chat.id
-    amount = slot_bet(message.text)
+    target, rest_tokens = slot_target_split(message.text)
+    amount = None
+    for part in rest_tokens:
+        parsed = parse_amount(part.lstrip("$"))
+        if parsed is not None:
+            amount = parsed
+            break
 
     if amount is None:
         bot.reply_to(
             message,
-            "\U0001f3b0 \u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u043e \u0443\u043a\u0430\u0437\u0430\u043d\u0430 \u0441\u0443\u043c\u043c\u0430\n\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b:\n/slot 2000\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 2\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 \u0432\u0441\u0451",
+            "\U0001f3b0 \u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u043e \u0443\u043a\u0430\u0437\u0430\u043d\u0430 \u0441\u0443\u043c\u043c\u0430\n\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b:\n/slot 2000\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 2\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 \u0432\u0441\u0451\n"
+            "\U0001f3af \u0421\u0442\u0430\u0432\u043a\u0430 \u043d\u0430 \u0442\u0440\u043e\u0439\u043a\u0443 (x30):\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 3\u043b 100\u043c\u043a\n\u0430\u0432\u0442\u043e\u043c\u0430\u0442 3 \u0441\u0435\u043c\u0435\u0440\u043a\u0438 100\u043c\u043a",
         )
         return
 
@@ -19831,7 +19899,10 @@ def on_slot_bet(message):
 
     balances[uid] = max(0, balances.get(uid, 0) - amount)
 
-    multiplier = slot_win_multiplier(value)
+    if target is not None:
+        multiplier = SLOT_TARGET_PAYOUT if slot_target_won(value, target) else 0
+    else:
+        multiplier = slot_win_multiplier(value)
     if multiplier:
         balances[uid] = balances.get(uid, 0) + amount * multiplier
 
@@ -19840,20 +19911,24 @@ def on_slot_bet(message):
     timer = threading.Timer(
         max(0.2, SLOT_ANIMATION_SECONDS - (time.time() - started)),
         slot_announce,
-        args=(chat_id, message.message_id, uid, multiplier, amount, balances[uid]),
+        args=(chat_id, message.message_id, uid, multiplier, amount, balances[uid], target),
     )
     timer.daemon = True
     timer.start()
 
 
-def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance):
+def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target=None):
     name = names.get(uid, "\u0418\u0433\u0440\u043e\u043a")
+    note = ""
+    if target is not None:
+        note = "\n\u0421\u0442\u0430\u0432\u043a\u0430: {} (x{})".format(
+            SLOT_TARGET_LABELS.get(int(target), ""), SLOT_TARGET_PAYOUT)
     if multiplier:
         text = "\U0001f3b0 {}, \u043f\u043e\u0437\u0434\u0440\u0430\u0432\u043b\u044f\u044e \u0442\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u043b\n${} (x{})\n\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}".format(
-            name, dotted(amount * multiplier), multiplier, dotted(balance))
+            name, dotted(amount * multiplier), multiplier, dotted(balance)) + note
     else:
         text = "\U0001f3b0 {}, \u0442\u044b \u043f\u0440\u043e\u0438\u0433\u0440\u0430\u043b\n${} (x0)\n\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}".format(
-            name, dotted(amount), dotted(balance))
+            name, dotted(amount), dotted(balance)) + note
 
     try:
         bot.send_message(chat_id, text, reply_to_message_id=reply_to_id)
