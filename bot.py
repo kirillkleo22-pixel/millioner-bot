@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1232"
+BUILD = "2026-12-15 war1233"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5226,7 +5226,8 @@ def on_donate_action(call):
                 "• бизнес приносит ×2 (в выходные ×3)\n"
                 "• рефералы платят ×2\n"
                 "• зарплата +50%\n"
-                "• «выдать» до 50мк в день\n\n"
+                "• «выдать» до 50мк в день\n"
+                "• в «глянуть» видно, сколько денег у других\n\n"
                 "Переведи {}₽ на карту:\n"
                 "<code>{}</code>\n\n"
                 "Или оплати звёздами Telegram — {}⭐.\n"
@@ -21271,9 +21272,11 @@ def cmd_view(message):
             bot.reply_to(message, caption, parse_mode="HTML")
         return
 
-    caption = "\U0001f440 {} выглядит так:\n\nУ него: ${}\n\nиграет уже: {}".format(
-        name_link(target), dotted(balances.get(target, 0)),
-        played_text(target))
+    money_line = ""
+    if vip_active(message.from_user.id):
+        money_line = "\n\nУ него: ${}".format(dotted(balances.get(target, 0)))
+    caption = "\U0001f440 {} выглядит так:{}\n\nиграет уже: {}".format(
+        name_link(target), money_line, played_text(target))
     photo = (house_profile_photo(target) or menu_scene_photo(target)
              or set_photo(skin_now.get(target)) or skin_photo())
     markup = types.InlineKeyboardMarkup()
