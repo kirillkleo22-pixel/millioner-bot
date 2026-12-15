@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1230"
+BUILD = "2026-12-15 war1229"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4786,9 +4786,6 @@ def donate_pay_screen(chat_id, uid, dm):
     if DS_URL:
         keyboard.row(types.InlineKeyboardButton(
             "\U0001f4b3 Donate.stream", url=DS_URL))
-    if globals().get("CLOUDTIPS_URL"):
-        keyboard.row(types.InlineKeyboardButton(
-            "💳 CloudTips", url=CLOUDTIPS_URL))
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f6df \u0422\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0430", url=SUPPORT_URL))
     old = donate_pay_msg.get(uid)
@@ -39137,253 +39134,6 @@ def da_loop():
         time.sleep(DA_POLL_SECONDS)
 
 
-# ---------- CloudTips: приём донатов через вебхук ----------
-
-CLOUDTIPS_URL = os.getenv("CLOUDTIPS_URL", "").strip()
-CLOUDTIPS_SECRET = os.getenv("CLOUDTIPS_SECRET", "").strip()
-CLOUDTIPS_PORT = int(os.getenv("CLOUDTIPS_PORT", "8080").strip() or 8080)
-CLOUDTIPS_HOST = os.getenv("CLOUDTIPS_HOST", "0.0.0.0").strip() or "0.0.0.0"
-CLOUDTIPS_ENABLE = str(os.getenv("CLOUDTIPS_ENABLE", "")).strip().lower() in ("1", "true", "yes")
-cloudtips_seen = set()
-_cloudtips_server = None
-
-
-def cloudtips_auto_enabled():
-    return bool(CLOUDTIPS_URL or CLOUDTIPS_SECRET or CLOUDTIPS_ENABLE)
-
-
-def _ct_parse_num(value):
-    if value is None:
-        return 0.0
-    raw = str(value).replace("\u00a0", "").replace(" ", "").replace(",", ".")
-    out = ""
-    for ch in raw:
-        if ch.isdigit() or ch == ".":
-            out += ch
-    try:
-        return float(out)
-    except Exception:
-        return 0.0
-
-
-def cloudtips_extract(payload):
-    """Достаёт из уведомления CloudTips сумму (₽), комментарий, id и статус."""
-    data = {}
-
-    def merge(d):
-        if isinstance(d, dict):
-            for k, v in d.items():
-                kl = str(k).strip().lower()
-                if kl not in data or data[kl] in (None, ""):
-                    data[kl] = v
-
-    if isinstance(payload, dict):
-        merge(payload)
-        for key in ("data", "payment", "transaction", "invoice", "payload",
-                    "body", "result", "order"):
-            sub = payload.get(key)
-            if isinstance(sub, dict):
-                merge(sub)
-            elif isinstance(sub, str) and sub.strip().startswith("{"):
-                try:
-                    merge(json.loads(sub))
-                except Exception:
-                    pass
-    elif isinstance(payload, str):
-        pass
-
-    def pick(keys):
-        for k in keys:
-            v = data.get(k)
-            if v not in (None, ""):
-                return v
-        for k in keys:
-            for dk, dv in data.items():
-                if dv in (None, ""):
-                    continue
-                if dk.startswith(k) or dk.endswith(k):
-                    return dv
-        return None
-
-    amount = _ct_parse_num(pick(("amount", "sum", "paymentamount",
-                                 "totalamount", "value", "total", "price",
-                                 "rub", "payoutamount")))
-    parts = []
-    for k in ("comment", "description", "message", "text", "note",
-              "ordercomment", "purpose", "paymentpurpose", "payload",
-              "order", "custom"):
-        v = pick((k,))
-        if v not in (None, ""):
-            sv = str(v).strip()
-            if sv and sv not in parts:
-                parts.append(sv)
-    ident = pick(("transactionid", "transaction_id", "invoiceid", "orderid",
-                  "order_id", "paymentid", "payment_id", "id", "uuid",
-                  "operationid"))
-    status = pick(("status", "payment_status", "state", "result"))
-    payer = pick(("customeremail", "email", "payer", "username", "customer",
-                  "phone", "customerphone", "sender"))
-    return {"amount": amount, "comment": " ".join(parts),
-            "id": str(ident or ""), "status": str(status or ""),
-            "payer": str(payer or "")}
-
-
-def cloudtips_verify(raw, headers):
-    secret = str(CLOUDTIPS_SECRET or "")
-    if not secret:
-        return True
-    import hmac
-    digest = hmac.new(secret.encode("utf-8"), raw or b"", hashlib.sha256)
-    hexd = digest.hexdigest().lower()
-    b64 = base64.b64encode(digest.digest()).decode()
-    candidates = []
-    if headers is not None:
-        for hname in ("X-Signature", "X-Sign", "Content-HMAC", "Sign",
-                      "X-CloudTips-Signature", "X-Signature-Hmac"):
-            val = headers.get(hname)
-            if val:
-                candidates.append(str(val).strip())
-    ok_vals = {hexd, b64, secret}
-    for cand in candidates:
-        if cand.lower() in ok_vals:
-            return True
-    return False
-
-
-def cloudtips_credit(rub, comment, payer="", ident=""):
-    rub_i = int(round(float(rub or 0)))
-    dm = donate_dm_from_rubles(rub_i) if rub_i > 0 else 0
-    uid = da_parse_uid(comment, payer)
-    if uid is None or dm < 1:
-        for admin_id in set(admins) | set(OWNER_IDS):
-            try:
-                bot.send_message(
-                    admin_id,
-                    "💳 Донат CloudTips не зачислен\n"
-                    "Сумма: {}₽, от: {}\nКомментарий: {}\nID: {}\n\n"
-                    "Начисли вручную: /adm → Выдать деньги.".format(
-                        rub_i, payer or "-", comment or "-", ident or "-"))
-            except Exception:
-                pass
-        print("CLOUDTIPS CREDIT SKIP: rub={} uid={} text={} id={}".format(
-            rub_i, uid, comment, ident), flush=True)
-        return False
-    amount = dm * 10 ** 9
-    balances[uid] = int(balances.get(uid, 0)) + amount
-    save_data()
-    try:
-        bot.send_message(
-            uid,
-            "✅ Оплата через CloudTips прошла\n\n"
-            "{} ₽ → {}мк\n+${}\nТвой баланс ${}".format(
-                dotted(rub_i), dotted(dm), dotted(amount),
-                dotted(balances.get(uid, 0))),
-            reply_markup=main_keyboard(uid))
-    except Exception as err:
-        print("CLOUDTIPS USER MSG FAIL: {}: {}".format(type(err).__name__, err),
-              flush=True)
-    print("CLOUDTIPS CREDIT OK: uid={} rub={} dm={} id={}".format(
-        uid, rub_i, dm, ident), flush=True)
-    return True
-
-
-def cloudtips_handle(payload, raw=b""):
-    info = cloudtips_extract(payload)
-    status = (info.get("status") or "").strip().lower()
-    if status and status not in ("success", "succeeded", "paid", "completed",
-                                 "complete", "ok", "1", "true", "done",
-                                 "payment_success", "successful"):
-        print("CLOUDTIPS SKIP STATUS: {}".format(status), flush=True)
-        return {"credited": False, "reason": "status"}
-    ident = info.get("id") or ""
-    if not ident:
-        blob = raw or json.dumps(payload, sort_keys=True,
-                                 ensure_ascii=False).encode("utf-8")
-        ident = hashlib.sha1(blob).hexdigest()
-    if ident in cloudtips_seen:
-        print("CLOUDTIPS DUP: {}".format(ident), flush=True)
-        return {"credited": False, "reason": "dup"}
-    cloudtips_seen.add(ident)
-    ok = cloudtips_credit(info.get("amount") or 0, info.get("comment") or "",
-                          payer=info.get("payer") or "", ident=ident)
-    return {"credited": bool(ok)}
-
-
-def cloudtips_start_server(port=None, host=None):
-    global _cloudtips_server
-    if _cloudtips_server is not None:
-        return _cloudtips_server
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-    class _CloudTipsHandler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):
-            pass
-
-        def _reply(self, code, payload):
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            try:
-                self.wfile.write(body)
-            except Exception:
-                pass
-
-        def do_GET(self):
-            self._reply(200, {"ok": True, "service": "cloudtips",
-                              "build": BUILD})
-
-        def do_POST(self):
-            try:
-                length = int(self.headers.get("Content-Length") or 0)
-                raw = self.rfile.read(length) if length > 0 else b""
-            except Exception:
-                raw = b""
-            path = (self.path or "").split("?", 1)[0].rstrip("/").lower()
-            if not (path.endswith("/cloudtips") or path == "/webhook"
-                    or path == "" or path == "/"):
-                self._reply(404, {"code": 1, "error": "not found"})
-                return
-            if not cloudtips_verify(raw, self.headers):
-                print("CLOUDTIPS BAD SIGN: path={}".format(self.path),
-                      flush=True)
-                self._reply(403, {"code": 1, "error": "bad sign"})
-                return
-            text = raw.decode("utf-8", "replace")
-            payload = None
-            if text.strip().startswith("{") or text.strip().startswith("["):
-                try:
-                    payload = json.loads(text)
-                except Exception:
-                    payload = None
-            if payload is None:
-                try:
-                    import urllib.parse as _up
-                    payload = {k: v[0] for k, v in
-                               _up.parse_qs(text, keep_blank_values=True).items()}
-                except Exception:
-                    payload = {"raw": text}
-            print("CLOUDTIPS HOOK: path={} payload={}".format(
-                self.path, str(payload)[:600]), flush=True)
-            try:
-                res = cloudtips_handle(payload, raw)
-            except Exception as err:
-                print("CLOUDTIPS HANDLE FAIL: {}: {}".format(
-                    type(err).__name__, err), flush=True)
-                self._reply(500, {"code": 1, "error": "internal"})
-                return
-            self._reply(200, {"code": 0, "result": res})
-
-    srv = ThreadingHTTPServer((host or CLOUDTIPS_HOST,
-                               int(port if port is not None else CLOUDTIPS_PORT)),
-                              _CloudTipsHandler)
-    srv.daemon_threads = True
-    _cloudtips_server = srv
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return srv
-
-
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
@@ -39403,14 +39153,6 @@ if __name__ == "__main__":
     if da_enabled():
         da_start_loop()
         print("DA SYNC: автоплатежи DonationAlerts включены", flush=True)
-    if cloudtips_auto_enabled():
-        try:
-            cloudtips_start_server()
-            print("CLOUDTIPS: вебхук слушает {}:{}".format(
-                CLOUDTIPS_HOST, CLOUDTIPS_PORT), flush=True)
-        except Exception as err:
-            print("CLOUDTIPS SERVER FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
     if GH_TOKEN and UPDATE_SECONDS > 0:
         threading.Thread(target=self_update_loop, daemon=True).start()
         print("SELF UPDATE: проверка кода из {} раз в {} сек".format(
