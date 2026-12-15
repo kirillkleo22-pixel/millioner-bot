@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1211"
+BUILD = "2026-12-15 war1212"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31256,6 +31256,24 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
               flush=True)
 
 
+def wardrobe_fresh_screen(chat_id, uid, old_ids=None):
+    """Шкаф: сначала присылает новое сообщение, потом удаляет старые."""
+    uid = int(uid)
+    drop = []
+    for mid in (old_ids or []):
+        if mid and mid not in drop:
+            drop.append(mid)
+    cur = wardrobe_msg.pop(uid, None)
+    if cur and cur not in drop:
+        drop.append(cur)
+    house_wardrobe_screen(chat_id, uid)
+    for mid in drop:
+        try:
+            bot.delete_message(chat_id, mid)
+        except Exception:
+            pass
+
+
 def house_plain_photo(uid, code=None):
     """Фон дома без человечка и петов."""
     if code is None:
@@ -31439,13 +31457,7 @@ def on_house_wardrobe_button(message):
         return
     house_step.add(uid)
     # кнопка «Шкаф» всегда присылает новый экран, а прошлый закрывает
-    old_mid = wardrobe_msg.pop(uid, None)
-    if old_mid:
-        try:
-            bot.delete_message(message.chat.id, old_mid)
-        except Exception:
-            pass
-    house_wardrobe_screen(message.chat.id, uid)
+    wardrobe_fresh_screen(message.chat.id, uid)
 
 
 def garage_refund(key):
@@ -32366,8 +32378,7 @@ def on_house_skin_callback(call):
 
     if action == "slotno":
         bot.answer_callback_query(call.id, "Отменил")
-        house_delete(chat_id, message_id)
-        house_wardrobe_screen(chat_id, uid)
+        wardrobe_fresh_screen(chat_id, uid, [message_id])
         return
 
     if action == "slotyes":
@@ -32386,20 +32397,8 @@ def on_house_skin_callback(call):
             drop = [message_id, getattr(bad_msg, "message_id", None)]
 
             def _slot_after_fail(cid=chat_id, u=uid, ids=drop):
-                for mid in ids:
-                    if not mid:
-                        continue
-                    try:
-                        bot.delete_message(cid, mid)
-                    except Exception:
-                        pass
                 try:
-                    if wardrobe_msg.get(int(u)) in ids:
-                        wardrobe_msg.pop(int(u), None)
-                except Exception:
-                    pass
-                try:
-                    house_wardrobe_screen(cid, int(u))
+                    wardrobe_fresh_screen(cid, u, ids)
                 except Exception as err:
                     print("WARDROBE AFTER SLOT FAIL: {}: {}".format(
                         type(err).__name__, err), flush=True)
@@ -32417,8 +32416,7 @@ def on_house_skin_callback(call):
         wardrobe_slots[uid] = int(wardrobe_slots.get(uid, 0)) + 1
         save_data()
         bot.answer_callback_query(call.id, "Место куплено")
-        house_delete(chat_id, message_id)
-        house_wardrobe_screen(chat_id, uid)
+        wardrobe_fresh_screen(chat_id, uid, [message_id])
         return
 
     if action == "back":
