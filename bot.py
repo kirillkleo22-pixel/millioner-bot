@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1214"
+BUILD = "2026-12-15 war1215"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26339,10 +26339,14 @@ def start_resale(chat_id, uid, message_id=None):
         return
     if kind == "custom":
         available = [code for code in owned_skins(uid)
-                     if is_custom_skin(code) and not skin_lot(code)]
+                     if is_custom_skin(code)
+                     and code not in XMAS_NORMAL_MARKET_CODES
+                     and not skin_lot(code)]
     elif kind == "normal":
         available = [code for code in owned_skins(uid)
-                     if not is_custom_skin(code) and not skin_lot(code)]
+                     if (not is_custom_skin(code)
+                         or code in XMAS_NORMAL_MARKET_CODES)
+                     and not skin_lot(code)]
     elif kind == "trade":
         available = [code for code in TRADE_ITEMS
                      if market_have(uid, code) and not skin_lot(code)]
@@ -26792,6 +26796,8 @@ def on_resale_price(message):
         return
 
     owned_skins(uid).remove(code)
+    if code in wardrobe.get(uid, []):
+        wardrobe[uid].remove(code)
     if skin_now.get(uid) == code:
         skin_now.pop(uid, None)
     resale.append({"seller": uid, "code": code, "price": int(amount),
