@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1217"
+BUILD = "2026-12-15 war1218"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27172,6 +27172,10 @@ def lot_photo(code, uid=None, try_on=False):
             return io.BytesIO(base64.b64decode(data))
         return None
     if try_on and uid is not None:
+        if skin_by_code(code):
+            photo = shop_try_photo(uid, code)
+            if photo is not None:
+                return photo
         return market_try_photo(code, uid)
     return market_photo(code)
 
