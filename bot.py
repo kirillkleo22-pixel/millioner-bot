@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1212"
+BUILD = "2026-12-15 war1213"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32061,6 +32061,14 @@ def house_card_show(chat_id, text, markup, photo, message_id,
                          parse_mode=parse_mode)
 
 
+def skin_sell_refund(skin):
+    """Возврат за сдачу государству: ("snow", сумма) для скинов за снежинки, иначе ("money", сумма)."""
+    snow = int(skin.get("snow", 0) or 0)
+    if snow > 0:
+        return "snow", snow * HOUSE_SELL_PERCENT // 100
+    return "money", int(skin.get("price", 0) or 0) * HOUSE_SELL_PERCENT // 100
+
+
 def house_skin_card(chat_id, uid, code, message_id=None):
     photo = None
     pet = pet_by_code(code)
@@ -32095,8 +32103,7 @@ def house_skin_card(chat_id, uid, code, message_id=None):
         return
     stored = code in wardrobe.get(uid, [])
     worn = skin_now.get(uid) == code
-    price = int(skin.get("price", 0))
-    refund = price * HOUSE_SELL_PERCENT // 100
+    sell_cur, refund = skin_sell_refund(skin)
 
     lines = ["{} {}".format(skin["emoji"], skin["name"]), ""]
     if worn:
@@ -32106,8 +32113,12 @@ def house_skin_card(chat_id, uid, code, message_id=None):
     else:
         lines.append("Просто лежит у тебя.")
     lines.append("\U0001f6e1 Защита: {}".format(int(skin.get("defence", 0))))
-    lines.append("\U0001f3db Госс даст: ${} ({}%)".format(dotted(refund),
-                                                       HOUSE_SELL_PERCENT))
+    if sell_cur == "snow":
+        lines.append("\U0001f3db Госс даст: {} \u2744\ufe0f ({}%)".format(dotted(refund),
+                                                               HOUSE_SELL_PERCENT))
+    else:
+        lines.append("\U0001f3db Госс даст: ${} ({}%)".format(dotted(refund),
+                                                           HOUSE_SELL_PERCENT))
 
     markup = types.InlineKeyboardMarkup()
     markup.row(types.InlineKeyboardButton(
@@ -32520,33 +32531,42 @@ def on_house_skin_callback(call):
         return
 
     if action == "state":
-        price = int(skin.get("price", 0))
-        refund = price * HOUSE_SELL_PERCENT // 100
+        sell_cur, refund = skin_sell_refund(skin)
         markup = types.InlineKeyboardMarkup()
         markup.row(
             types.InlineKeyboardButton("\u2705 \u0414\u0430", callback_data="hsk:stateok:{}".format(code)),
             types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:back"))
         bot.answer_callback_query(call.id)
         house_delete(chat_id, message_id)
+        if sell_cur == "snow":
+            gain = "{} \u2744\ufe0f".format(dotted(refund))
+        else:
+            gain = "${}".format(dotted(refund))
         house_send(chat_id, None,
                    "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0433\u043e\u0441\u0443\u0434\u0430\u0440\u0441\u0442\u0432\u0443?\n\n"
-                   "\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c ${} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.".format(
-                       skin["name"], dotted(refund), HOUSE_SELL_PERCENT),
+                   "\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c {} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.".format(
+                       skin["name"], gain, HOUSE_SELL_PERCENT),
                    markup)
         return
 
     if action == "stateok":
-        price = int(skin.get("price", 0))
-        refund = price * HOUSE_SELL_PERCENT // 100
+        sell_cur, refund = skin_sell_refund(skin)
         if is_custom_skin(code):
             burn_custom(code)
         house_skin_drop(uid, code)
-        balances[uid] = balances.get(uid, 0) + refund
+        if sell_cur == "snow":
+            snow_add(uid, refund)
+        else:
+            balances[uid] = balances.get(uid, 0) + refund
         save_data()
         bot.answer_callback_query(call.id, "Сдано")
         house_delete(chat_id, message_id)
-        bot.send_message(chat_id, "\U0001f3db \u0421\u0434\u0430\u043b {} \u0437\u0430 ${}.\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
-            skin["name"], dotted(refund), dotted(balances.get(uid, 0))))
+        if sell_cur == "snow":
+            bot.send_message(chat_id, "\U0001f3db \u0421\u0434\u0430\u043b {} \u0437\u0430 {} \u2744\ufe0f.\n\u0421\u043d\u0435\u0436\u0438\u043d\u043e\u043a \u0443 \u0442\u0435\u0431\u044f: {}".format(
+                skin["name"], dotted(refund), dotted(snow_get(uid))))
+        else:
+            bot.send_message(chat_id, "\U0001f3db \u0421\u0434\u0430\u043b {} \u0437\u0430 ${}.\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
+                skin["name"], dotted(refund), dotted(balances.get(uid, 0))))
         house_wardrobe_screen(chat_id, uid)
         return
 
