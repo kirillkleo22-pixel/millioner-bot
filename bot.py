@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1213"
+BUILD = "2026-12-15 war1214"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24796,7 +24796,12 @@ def market_give(uid, code):
     return True
 
 
+XMAS_NORMAL_MARKET_CODES = ("dmor", "olen", "grnch")
+
+
 def lot_kind(code):
+    if str(code) in XMAS_NORMAL_MARKET_CODES:
+        return "normal"
     return "custom" if (is_custom_skin(code) or is_custom_pet(code)) else "normal"
 
 
@@ -26817,6 +26822,8 @@ def resale_sorted(kind="normal"):
     lots = []
     for lot in resale:
         lot_type = lot.get("kind") or lot_kind(lot["code"])
+        if lot_type == "custom" and lot_kind(lot["code"]) == "normal":
+            lot_type = "normal"
         if lot_type == "trade":
             if kind == "trade" and not is_burned(lot["code"]):
                 lots.append(lot)
