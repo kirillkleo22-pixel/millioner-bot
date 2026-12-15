@@ -2427,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1231"
+BUILD = "2026-12-15 war1232"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20014,7 +20014,7 @@ ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_RANGE_HIT = 0.343
+ROULETTE_RANGE_HIT = 0.34
 ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.005,
                     "range": ROULETTE_RANGE_HIT, "row": ROULETTE_RANGE_HIT,
                     "color": 0.48, "parity": 0.48, "half": 0.48}
