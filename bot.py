@@ -818,6 +818,7 @@ notify_wheel = {}
 notify_biz = {}
 SETTINGS_MSG = {}
 chat_titles = {}
+chat_members_seen = {}
 last_chat = {}
 chat_day_msgs = {}
 
@@ -1279,6 +1280,17 @@ def load_data():
     for chat_id, title in data.get("chat_titles", {}).items():
         try:
             chat_titles[int(chat_id)] = str(title)
+        except Exception:
+            continue
+    for chat_id, users in (data.get("chat_members_seen") or {}).items():
+        try:
+            cid = int(chat_id)
+            bucket = chat_members_seen.setdefault(cid, {})
+            for uid2, ts in (users or {}).items():
+                try:
+                    bucket[int(uid2)] = int(ts)
+                except Exception:
+                    continue
         except Exception:
             continue
     for chat_id, value in data.get("chat_day_msgs", {}).items():
@@ -1846,6 +1858,8 @@ def _save_data_write():
             "notify_wheel": {str(k): v for k, v in notify_wheel.items()},
             "notify_biz": {str(k): v for k, v in notify_biz.items()},
             "chat_titles": {str(k): v for k, v in chat_titles.items()},
+            "chat_members_seen": {str(cid): {str(u): int(t) for u, t in users.items()}
+                                  for cid, users in chat_members_seen.items()},
             "last_chat": {str(k): v for k, v in last_chat.items()},
             "chat_day_msgs": {str(k): {"date": v.get("date", ""),
                                        "n": int(v.get("n", 0))}
@@ -2413,7 +2427,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1226"
+BUILD = "2026-12-15 war1227"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3753,6 +3767,16 @@ def log_updates(bot_instance, message):
         stats_count_message(message)
     except Exception as err:
         print("STATS COUNT FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    try:
+        _chat = getattr(message, "chat", None)
+        _user = getattr(message, "from_user", None)
+        if (_chat is not None and _user is not None
+                and getattr(_chat, "type", "") in GROUP_TYPES
+                and not getattr(_user, "is_bot", False)):
+            chat_members_seen.setdefault(int(_chat.id), {})[int(_user.id)] = int(time.time())
+    except Exception as err:
+        print("MEMBERS TRACK FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
     try:
         if getattr(getattr(message, "chat", None), "type", "") != "private":
@@ -36294,7 +36318,7 @@ def on_snow_craft_action(message):
 
 GANG_MUSTER_WORDS = ("общий сбор", "общсбор", "общийсбор", "сбор")
 GANG_MUSTER_COOLDOWN = 300
-gang_muster_at = {}
+muster_cooldown = {}
 
 
 def gang_muster_norm(text):
@@ -36318,37 +36342,58 @@ def gang_muster_left_text(left):
     return "{} сек".format(sec)
 
 
+def chat_muster_members(chat_id):
+    chat_id = int(chat_id)
+    found = set()
+    for uid in (chat_stats.get(chat_id) or {}).keys():
+        try:
+            found.add(int(uid))
+        except Exception:
+            pass
+    for uid in (chat_members_seen.get(chat_id) or {}).keys():
+        try:
+            found.add(int(uid))
+        except Exception:
+            pass
+    for uid, cid in list(last_chat.items()):
+        try:
+            if int(cid) == chat_id:
+                found.add(int(uid))
+        except Exception:
+            pass
+    try:
+        for member in (bot.get_chat_administrators(chat_id) or []):
+            user = getattr(member, "user", None)
+            if user is not None and not getattr(user, "is_bot", False):
+                found.add(int(user.id))
+    except Exception:
+        pass
+    return sorted(found)
+
+
 @bot.message_handler(func=lambda m: is_gang_muster_command(m.text))
 def on_gang_muster(message):
     uid = message.from_user.id
     chat_id = message.chat.id
-    if uid not in names:
-        if in_group(message):
-            bot.reply_to(message, "Сначала напиши своё имя в ЛС боту.")
-        else:
-            bot.reply_to(message, "Сначала напиши своё имя, чтобы зарегистрироваться.")
+    if not in_group(message):
+        bot.reply_to(message, "Команда «общий сбор» работает только в чате.")
         return
-    gang = gang_of_uid(uid)
-    if not gang:
-        bot.reply_to(message, "🚫 Общий сбор запускают только участники банды.")
+    rank = mod_rank(chat_id, uid)
+    if rank < 3:
+        bot.reply_to(message, "🚫 Общий сбор доступен с 3 ранга (младший админ и выше).")
         return
-    rank = gang_rank(uid)
-    if rank is None or int(rank) > 3:
-        bot.reply_to(message, "🚫 Общий сбор доступен с 3 ранга — офицер и выше.")
-        return
-    gid = str(gang_of.get(int(uid)) or "")
     now = int(time.time())
-    last = int(gang_muster_at.get(gid, 0) or 0)
+    last = int(muster_cooldown.get(int(chat_id), 0) or 0)
     left = GANG_MUSTER_COOLDOWN - (now - last)
     if last and left > 0:
         bot.reply_to(message, "⏳ Общий сбор можно снова через {}.".format(
             gang_muster_left_text(left)))
         return
-    gang_muster_at[gid] = now
+    muster_cooldown[int(chat_id)] = now
     try:
-        bot.send_message(chat_id, "📣 {} запустил сбор.".format(name_link(uid)),
+        bot.send_message(chat_id, "📣 {} запустил сбор.".format(mod_mention(uid)),
                          parse_mode="HTML")
-        members = sorted(int(m) for m in (gang.get("members") or {}).keys())
+        members = chat_muster_members(chat_id)
         mentions = [mod_mention(m) for m in members]
         batch = 5
         for i in range(0, len(mentions), batch):
