@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1204"
+BUILD = "2026-12-15 war1205"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30422,8 +30422,8 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     used = len([c for c in cells[:cap] if str(c)])
     free = max(0, cap - used)
     lines = ["\U0001f455 Шкаф", ""]
-    lines.append("Занято: {}/{} \u00b7 свободно {} \u00b7 стр. {} из {}".format(
-        used, cap, free, page + 1, pages))
+    lines.append("Занято: {}/{} \u00b7 страница {}/{}".format(
+        used, cap, page + 1, pages))
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
