@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1203"
+BUILD = "2026-12-15 war1204"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29378,6 +29378,23 @@ def house_keyboard(uid=None):
 WARDROBE_SLOT_BUTTON = "+ 1 \u0441\u043b\u043e\u0442"
 WARDROBE_EMPTY_BUTTON = "\u043f\u0443\u0441\u0442\u043e\u0439 \u0441\u043b\u043e\u0442"
 
+WARDROBE_VIP_EMPTY_BUTTON = "\U0001f48e VIP \u0441\u043b\u043e\u0442"
+
+
+def wardrobe_vip_start(uid):
+    """\u0421 \u043a\u0430\u043a\u043e\u0433\u043e \u0438\u043d\u0434\u0435\u043a\u0441\u0430 \u043d\u0430\u0447\u0438\u043d\u0430\u044e\u0442\u0441\u044f \u0441\u043b\u043e\u0442\u044b, \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043d\u044b\u0435 \u0437\u0430 VIP."""
+    return WARDROBE_BASE_SLOTS + int(wardrobe_slots.get(int(uid), 0))
+
+
+def wardrobe_slot_is_vip(uid, index):
+    uid = int(uid)
+    try:
+        index = int(index)
+    except Exception:
+        return False
+    return wardrobe_vip_start(uid) <= index < wardrobe_capacity(uid)
+
+
 
 def wardrobe_capacity(uid):
     return (WARDROBE_BASE_SLOTS + int(wardrobe_slots.get(int(uid), 0))
@@ -30299,8 +30316,11 @@ def house_wardrobe_markup(uid, page):
                 house_item_button(code),
                 callback_data="hsk:item:{}".format(code)))
         else:
+            label = (WARDROBE_VIP_EMPTY_BUTTON
+                     if wardrobe_slot_is_vip(uid, idx)
+                     else WARDROBE_EMPTY_BUTTON)
             markup.row(types.InlineKeyboardButton(
-                WARDROBE_EMPTY_BUTTON,
+                label,
                 callback_data="hsk:empty:{}".format(idx)))
     if pages > 1:
         markup.row(
@@ -30335,8 +30355,10 @@ def house_wardrobe_empty(chat_id, uid, index, message_id=None):
             continue
         if skin_by_code(code) or pet_by_code(code):
             codes.append(code)
+    slot_title = ("💎 VIP слот" if wardrobe_slot_is_vip(uid, index)
+                  else "🗄 Пустой слот")
     if codes:
-        lines = ["🗄 Пустой слот", "", "Что снять с себя и положить в слот?"]
+        lines = [slot_title, "", "Что снять с себя и положить в слот?"]
         markup = types.InlineKeyboardMarkup()
         for code in codes[:20]:
             markup.row(types.InlineKeyboardButton(
@@ -30346,8 +30368,8 @@ def house_wardrobe_empty(chat_id, uid, index, message_id=None):
             "⬅️ В шкаф", callback_data="hsk:back"))
         text = "\n".join(lines)
     else:
-        text = ("🗄 Пустой слот\n\n"
-                "На тебе ничего не надето — класть нечего.")
+        text = ("{}\n\n"
+                "На тебе ничего не надето — класть нечего.").format(slot_title)
         markup = types.InlineKeyboardMarkup()
         markup.row(types.InlineKeyboardButton(
             "⬅️ В шкаф", callback_data="hsk:back"))
