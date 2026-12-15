@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1219"
+BUILD = "2026-12-15 war1220"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6522,7 +6522,11 @@ CASE_WORDS = ("кейс", "кейсы", "case", "cases")
 @bot.message_handler(func=lambda m: not in_group(m)
                     and (m.text or "").strip() == GIFT_BUTTON)
 def on_gift_button(message):
-    snow_park_screen(message.chat.id, message.from_user.id)
+    uid = message.from_user.id
+    if not city_here(uid, "snowpark"):
+        city_place_error(message, "snowpark")
+        return
+    snow_park_screen(message.chat.id, uid)
 
 
 @bot.message_handler(func=lambda m: not (m.text or "").strip().startswith("/")
@@ -8625,6 +8629,10 @@ def show_casino(message):
         bot.send_message(chat_id, "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u0441\u0432\u043e\u0451 \u0438\u043c\u044f, \u0447\u0442\u043e\u0431\u044b \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u0441\u044f.")
         return
 
+    if not city_here(uid, "casino"):
+        city_place_error(message, "casino")
+        return
+
     bot.send_message(
         chat_id,
         "\u0417\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439, {}!\n\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c \u0432 \u043a\u0430\u0437\u0438\u043d\u043e,".format(names[uid]),
@@ -8658,6 +8666,10 @@ def on_casino_table(call):
     table = (call.data or "").split(":")[1]
     chat_id = call.message.chat.id
     bot.answer_callback_query(call.id)
+    if getattr(call.message.chat, "type", "") == "private" \
+            and not city_here(call.from_user.id, "casino"):
+        bot.send_message(chat_id, city_place_text("casino"))
+        return
 
     if table == "blackjack":
         if getattr(call.message.chat, "type", "") == "private":
@@ -15006,6 +15018,8 @@ CITY_PLACES = {
     "casino": ("moscow", "Казино"),
     "gang": ("chelny", "Банда"),
     "auto": ("chelny", "Автосалон"),
+    "business": (("moscow", "chelny"), "Бизнес"),
+    "snowpark": ("sochi", "Зимний лес"),
 }
 CITY_PREPOSITIONAL = {"moscow": "в Москве",
                       "sochi": "в Сочи",
@@ -15023,17 +15037,19 @@ def city_here(uid, place):
     return city_of.get(int(uid), CITY_DEFAULT) == need
 
 
-def city_place_error(message, place):
+def city_place_text(place):
     need, title = CITY_PLACES[place]
     if isinstance(need, (tuple, list)):
         where = " и ".join(CITY_PREPOSITIONAL.get(x, "в другом городе")
                            for x in need)
     else:
         where = CITY_PREPOSITIONAL.get(need, "в другом городе")
-    bot.reply_to(
-        message,
-        "🏙 {} есть только {}.\n\n"
-        "Переехать — «🗺 Карта»".format(title, where))
+    return ("🏙 {} есть только {}.\n\n"
+            "Переехать — «🗺 Карта»".format(title, where))
+
+
+def city_place_error(message, place):
+    bot.reply_to(message, city_place_text(place))
 
 
 CITY_TRAVEL_DEFAULT = (80, 240)
@@ -33573,6 +33589,9 @@ def on_biz(message):
         return
     if in_group(message):
         biz_group_card(message)
+        return
+    if not city_here(uid, "business"):
+        city_place_error(message, "business")
         return
     biz_step.add(uid)
     biz_deposit.pop(uid, None)
