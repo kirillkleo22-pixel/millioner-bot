@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1222"
+BUILD = "2026-12-15 war1223"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36504,7 +36504,11 @@ MOD_WORDS = ("\u043c\u0443\u0442", "\u0431\u0430\u043d",
              "warn", "varn", "\u0432\u0430\u0440\u043d",
              "unwarn", "unvarn", "\u0430\u043d\u0432\u0430\u0440\u043d",
              "\u0441\u043d\u044f\u0442\u044c\u0432\u0430\u0440\u043d",
-             "unmut", "unmyt", "admins", "\u0430\u0434\u043c\u0438\u043d\u044b")
+             "unmut", "unmyt", "admins", "\u0430\u0434\u043c\u0438\u043d\u044b",
+             "\u0430\u0434\u043c\u0438\u043d", "\u0430\u0434\u043c\u0438\u043d\u043b\u0438\u0441\u0442",
+             "\u0430\u0434\u043c",
+             "\u043c\u0443\u0442\u044b", "\u043c\u0443\u0442\u043b\u0438\u0441\u0442\u044b",
+             "\u0431\u0430\u043d\u044b", "\u0431\u0430\u043d\u043b\u0438\u0441\u0442\u044b")
 MOD_UNITS = {
     "с": 1, "сек": 1, "секунд": 1, "секунды": 1, "секунда": 1,
     "м": 60, "мин": 60, "минут": 60, "минуты": 60, "минута": 60,
@@ -36961,7 +36965,37 @@ MOD_ALIASES = {
     "moder": "\u043c\u043e\u0434\u0435\u0440",
     "moderator": "\u043c\u043e\u0434\u0435\u0440",
     "admins": "\u0430\u0434\u043c\u0438\u043d\u044b",
+    "adm": "\u0430\u0434\u043c\u0438\u043d\u044b",
+    "\u0430\u0434\u043c": "\u0430\u0434\u043c\u0438\u043d\u044b",
+    "\u0430\u0434\u043c\u0438\u043d": "\u0430\u0434\u043c\u0438\u043d\u044b",
+    "\u0430\u0434\u043c\u0438\u043d\u043b\u0438\u0441\u0442": "\u0430\u0434\u043c\u0438\u043d\u044b",
+    "adminlist": "\u0430\u0434\u043c\u0438\u043d\u044b",
+    "\u043c\u0443\u0442\u044b": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
+    "\u043c\u0443\u0442\u043b\u0438\u0441\u0442\u044b": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
+    "mutlist": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
+    "mutes": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
+    "\u0431\u0430\u043d\u044b": "\u0431\u0430\u043d\u043b\u0438\u0441\u0442",
+    "\u0431\u0430\u043d\u043b\u0438\u0441\u0442\u044b": "\u0431\u0430\u043d\u043b\u0438\u0441\u0442",
+    "bans": "\u0431\u0430\u043d\u043b\u0438\u0441\u0442",
 }
+
+MOD_LIST_FORMS = ("\u043b\u0438\u0441\u0442", "\u043b\u0438\u0441\u0442\u044b",
+                  "\u0441\u043f\u0438\u0441\u043e\u043a", "\u0441\u043f\u0438\u0441\u043a\u0438")
+
+
+def mod_norm_action(text):
+    """Первое слово-команда модерации с учётом «мут лист», «бан листы», «админ лист» и т.п."""
+    words = (text or "").strip().lower().split()
+    if not words:
+        return ""
+    first = words[0].split("@")[0].lstrip("/")
+    second = words[1].split("@")[0].lstrip("/") if len(words) > 1 else ""
+    first = MOD_ALIASES.get(first, first)
+    if first == "\u043c\u0443\u0442" and second in MOD_LIST_FORMS:
+        return "\u043c\u0443\u0442\u043b\u0438\u0441\u0442"
+    if first == "\u0431\u0430\u043d" and second in MOD_LIST_FORMS:
+        return "\u0431\u0430\u043d\u043b\u0438\u0441\u0442"
+    return first
 
 MOD_RANK_MAX = 5
 MOD_RANK_TITLES = {
@@ -37495,8 +37529,7 @@ def on_mod_command(message):
     uid = message.from_user.id
     chat_id = message.chat.id
     text = message.text or ""
-    action = text.split()[0].lower().split("@")[0].lstrip("/")
-    action = MOD_ALIASES.get(action, action)
+    action = mod_norm_action(text)
     rank = mod_rank(chat_id, uid)
     owner = is_chat_creator(chat_id, uid)
 
