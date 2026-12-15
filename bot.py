@@ -2413,7 +2413,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-15 war1207"
+BUILD = "2026-12-15 war1208"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30625,6 +30625,13 @@ def on_house_wardrobe_button(message):
         house_catalog_screen(message.chat.id, uid)
         return
     house_step.add(uid)
+    # кнопка «Шкаф» всегда присылает новый экран, а прошлый закрывает
+    old_mid = wardrobe_msg.pop(uid, None)
+    if old_mid:
+        try:
+            bot.delete_message(message.chat.id, old_mid)
+        except Exception:
+            pass
     house_wardrobe_screen(message.chat.id, uid)
 
 
