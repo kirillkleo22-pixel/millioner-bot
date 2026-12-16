@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1256"
+BUILD = "2026-12-16 war1257"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33908,6 +33908,7 @@ BIZ_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
 BIZ_COLLECT = "\U0001f4b0 \u0421\u043e\u0431\u0440\u0430\u0442\u044c"
 BIZ_STOCK = "\U0001f4e6 \u0421\u043a\u043b\u0430\u0434"
 BIZ_MORE = "\u2795 \u0415\u0449\u0451 \u0431\u0438\u0437\u043d\u0435\u0441"
+BIZ_OPTIONS = "\u2699\ufe0f \u041e\u043f\u0446\u0438\u0438"
 BIZ_SELL_PERCENT = 50
 BIZ_SLOTS = 1
 BIZ_MAX_HOURS = 8
@@ -34324,12 +34325,8 @@ def biz_keyboard(uid):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(BIZ_COLLECT),
                  types.KeyboardButton(BIZ_STOCK))
-    keyboard.row(types.KeyboardButton(REFRESH_BUTTON))
-    biz = biz_by_code(biz_current(uid))
-    if biz:
-        refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
-        keyboard.row(types.KeyboardButton(
-            "💸 Продать бизнес за ${}".format(dotted(refund))))
+    keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
+                 types.KeyboardButton(BIZ_OPTIONS))
     if biz_free(uid) > 0:
         keyboard.row(types.KeyboardButton(BIZ_MORE))
     if len(biz_codes(uid)) > 1:
@@ -34644,6 +34641,29 @@ def on_biz_stock(message):
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in biz_step
+                    and (m.text or "").strip() == BIZ_OPTIONS)
+def on_biz_options(message):
+    uid = message.from_user.id
+    code = biz_current(uid)
+    biz = biz_by_code(code)
+    if biz is None:
+        return
+    refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
+    text = ("⚙️ Опции — {}\n\n"
+            "💸 Продать бизнес — вернётся ${} ({}% от цены), "
+            "счёт, склад и накопленное сгорят.").format(
+                biz["name"], dotted(refund), BIZ_SELL_PERCENT)
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "💸 Продать бизнес за ${}".format(dotted(refund)),
+        callback_data="biz:optsell:{}".format(code)))
+    markup.row(types.InlineKeyboardButton(
+        "✖️ Закрыть", callback_data="biz:optclose"))
+    bot.send_message(message.chat.id, text, reply_markup=markup)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id in biz_step
                     and (m.text or "").strip() == BIZ_MORE)
 def on_biz_more(message):
     uid = message.from_user.id
@@ -34678,7 +34698,7 @@ def on_biz_sell(message):
     if biz is None:
         return
     refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
-    text_sell = ("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c {}?\n\n\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c ${} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.\n"
+    text_sell = ("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0431\u0438\u0437\u043d\u0435\u0441 \u00ab{}\u00bb?\n\n\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c ${} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.\n"
                  "\u0421\u0447\u0451\u0442, \u0441\u043a\u043b\u0430\u0434 \u0438 \u043d\u0430\u043a\u043e\u043f\u043b\u0435\u043d\u043d\u043e\u0435 \u0441\u0433\u043e\u0440\u044f\u0442.").format(
                      biz["name"], dotted(refund), BIZ_SELL_PERCENT)
     markup = types.InlineKeyboardMarkup()
@@ -34985,6 +35005,33 @@ def on_biz_callback(call):
             biz_screen(chat_id, uid)
         else:
             biz_step.discard(uid)
+        return
+
+    if action == "optsell":
+        biz = biz_by_code(extra)
+        if biz is None or extra not in business_owned.get(uid, {}):
+            bot.answer_callback_query(call.id, "Бизнеса нет")
+            return
+        bot.answer_callback_query(call.id)
+        refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
+        text_sell = ("💸 Продать бизнес «{}»?\n\nТы получишь ${} — {}% от цены.\n"
+                     "Счёт, склад и накопленное сгорят.").format(
+                         biz["name"], dotted(refund), BIZ_SELL_PERCENT)
+        markup = types.InlineKeyboardMarkup()
+        markup.row(
+            types.InlineKeyboardButton("✅ Да, продать",
+                                       callback_data="biz:sell_yes:{}".format(extra)),
+            types.InlineKeyboardButton("❌ Отмена", callback_data="biz:back"))
+        try:
+            bot.edit_message_text(text_sell, chat_id, message_id,
+                                  reply_markup=markup)
+        except Exception:
+            bot.send_message(chat_id, text_sell, reply_markup=markup)
+        return
+
+    if action == "optclose":
+        bot.answer_callback_query(call.id)
+        biz_delete(chat_id, message_id)
         return
 
     if action == "back":
