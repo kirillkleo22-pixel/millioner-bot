@@ -3193,7 +3193,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1246"
+BUILD = "2026-12-16 war1247"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22814,9 +22814,8 @@ def on_rob(message):
 
     bot.reply_to(
         message,
-        "\U0001f52b {} грабит {}\n\n\U0001f6e1 Защита: {} против {}".format(
-            name_link(uid), name_link(target),
-            player_defence(uid), player_defence(target)),
+        "\U0001f52b {} грабит {}".format(
+            name_link(uid), name_link(target)),
         parse_mode="HTML",
     )
 
@@ -22869,9 +22868,8 @@ def finish_robbery(robber):
         try:
             bot.send_message(
                 chat_id,
-                "\U0001f6e1 {} отбился — ограбление провалилось.\n"
-                "Защита: {} против {} · шанс был {}%.".format(
-                    name_link(victim), robber_def, victim_def, chance),
+                "\U0001f6e1 {} отбился — ограбление провалилось.".format(
+                    name_link(victim)),
                 parse_mode="HTML",
             )
         except Exception:
@@ -22896,11 +22894,8 @@ def finish_robbery(robber):
         bot.send_message(
             chat_id,
             "\U0001f52b {} ограбил {}\n"
-            "Украдено ${} ({}%)\n"
-            "Защита: {} против {}\n"
-            "Твой баланс: ${}".format(
-                name_link(robber), name_link(victim), dotted(amount), percent,
-                robber_def, victim_def, dotted(balances[robber])),
+            "Украдено ${} ({}%)".format(
+                name_link(robber), name_link(victim), dotted(amount), percent),
             parse_mode="HTML",
         )
     except Exception as err:
@@ -22909,10 +22904,8 @@ def finish_robbery(robber):
     try:
         bot.send_message(
             victim,
-            "\U0001f52b Тебя ограбил {}\nУкрадено ${} ({}%)\n"
-            "Твоя защита {} против его {}\nТвой баланс: ${}".format(
-                name_link(robber), dotted(amount), percent,
-                victim_def, robber_def, dotted(balances.get(victim, 0))),
+            "\U0001f52b Тебя ограбил {}\nУкрадено ${} ({}%)".format(
+                name_link(robber), dotted(amount), percent),
             parse_mode="HTML",
         )
     except Exception:
@@ -22946,9 +22939,8 @@ def on_rob_defend(call):
         ch = rob_chance(r_def, v_def)
         bot.send_message(
             data["chat_id"],
-            "\U0001f6e1 {} \u043e\u0442\u0431\u0438\u043b\u0441\u044f \u2014 \u043e\u0433\u0440\u0430\u0431\u043b\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0432\u0430\u043b\u0438\u043b\u043e\u0441\u044c.\n"
-            "\u0417\u0430\u0449\u0438\u0442\u0430: {} \u043f\u0440\u043e\u0442\u0438\u0432 {} \u00b7 \u0448\u0430\u043d\u0441 \u0431\u044b\u043b {}%.".format(
-                name_link(uid), r_def, v_def, ch),
+            "\U0001f6e1 {} \u043e\u0442\u0431\u0438\u043b\u0441\u044f \u2014 \u043e\u0433\u0440\u0430\u0431\u043b\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0432\u0430\u043b\u0438\u043b\u043e\u0441\u044c.".format(
+                name_link(uid)),
             parse_mode="HTML",
         )
     except Exception:
