@@ -3195,7 +3195,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1284"
+BUILD = "2026-12-16 war1285"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26043,44 +26043,28 @@ def shop_back_keyboard():
 def shop_back_stub(chat_id, uid):
     """Стаб-сообщение с reply-кнопкой «Назад» под клавиатурой.
 
-    Через 2 секунды текстовое сообщение удаляется, а reply-кнопка
-    «Назад» остаётся на скрытой заглушке, пока игрок в магазине.
+    Живёт всё время, пока игрок в магазине (ТЦ или разделе). Повторно
+    не отправляется, пока стаб живой.
     """
     if shop_stub.get(uid):
         return
-
-    def _send(text):
+    try:
+        stub = bot.send_message(
+            chat_id,
+            "\u0412\u044b\u0431\u0435\u0440\u0438 \u0440\u0430\u0437\u0434\u0435\u043b "
+            "\u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb.",
+            reply_markup=shop_back_keyboard())
+        shop_stub[uid] = (chat_id, getattr(stub, "message_id", None))
+    except Exception:
         try:
-            stub = bot.send_message(chat_id, text,
-                                    reply_markup=shop_back_keyboard())
+            stub = bot.send_message(
+                chat_id,
+                "\u041d\u0430\u0437\u0430\u0434 \u2014 \u0432 \u043c\u0435\u043d\u044e "
+                "\u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0430.",
+                reply_markup=shop_back_keyboard())
             shop_stub[uid] = (chat_id, getattr(stub, "message_id", None))
-            return getattr(stub, "message_id", None)
-        except Exception:
-            return None
-
-    mid = _send("\u0412\u044b\u0431\u0435\u0440\u0438 \u0440\u0430\u0437\u0434\u0435\u043b "
-                "\u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb.")
-    if mid is None:
-        _send("\u041d\u0430\u0437\u0430\u0434 \u2014 \u0432 \u043c\u0435\u043d\u044e \u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0430.")
-        return
-
-    def _hide():
-        if shop_stub.get(uid) != (chat_id, mid):
-            return
-        try:
-            bot.delete_message(chat_id, mid)
         except Exception:
             pass
-        try:
-            holder = bot.send_message(chat_id, ".",
-                                      reply_markup=shop_back_keyboard())
-            shop_stub[uid] = (chat_id, getattr(holder, "message_id", None))
-        except Exception:
-            pass
-
-    _timer = threading.Timer(2.0, _hide)
-    _timer.daemon = True
-    _timer.start()
 
 
 def shop_back_stub_drop(uid):
