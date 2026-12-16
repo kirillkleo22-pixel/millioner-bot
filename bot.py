@@ -1532,6 +1532,7 @@ territories_sale_closed = 0
 lot_id = 0
 shop_active = {}
 shop_screen = {}
+shop_stub = {}
 shop_page = {}
 shop_try = {}
 shop_step = {}
@@ -3890,6 +3891,7 @@ def send_menu(message, text=None):
         nick_wait.discard(uid)
         shop_active.pop(uid, None)
         shop_screen.pop(uid, None)
+        shop_stub_drop(uid)
         shop_try.pop(uid, None)
         shop_step.pop(uid, None)
         donate_step.pop(uid, None)
@@ -9465,6 +9467,7 @@ def on_job_back(message):
             shop_screen[uid] = "menu"
             send_shop_menu(message.chat.id, uid)
             return
+        shop_stub_drop(uid)
         shop_active.pop(uid, None)
         shop_screen.pop(uid, None)
         if uid in names:
@@ -26033,6 +26036,47 @@ def shop_back_keyboard():
     return keyboard
 
 
+def shop_back_stub(chat_id, uid):
+    """Стаб-сообщение с reply-кнопкой «Назад» под клавиатурой.
+
+    Живёт всё время, пока игрок в магазине (ТЦ или разделе). Повторно
+    не отправляется, пока стаб живой.
+    """
+    if shop_stub.get(uid):
+        return
+    try:
+        stub = bot.send_message(
+            chat_id,
+            "\u0412\u044b\u0431\u0435\u0440\u0438 \u0440\u0430\u0437\u0434\u0435\u043b "
+            "\u0438\u043b\u0438 \u043d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb.",
+            reply_markup=shop_back_keyboard())
+        shop_stub[uid] = (chat_id, getattr(stub, "message_id", None))
+    except Exception:
+        try:
+            stub = bot.send_message(
+                chat_id,
+                "\u041d\u0430\u0437\u0430\u0434 \u2014 \u0432 \u043c\u0435\u043d\u044e "
+                "\u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0430.",
+                reply_markup=shop_back_keyboard())
+            shop_stub[uid] = (chat_id, getattr(stub, "message_id", None))
+        except Exception:
+            pass
+
+
+def shop_back_stub_drop(uid):
+    """Удаляет стаб при выходе из магазина в меню."""
+    st = shop_stub.pop(uid, None)
+    if not st:
+        return
+    chat_id, mid = st
+    if not mid:
+        return
+    try:
+        bot.delete_message(chat_id, mid)
+    except Exception:
+        pass
+
+
 def shop_return_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(SHOP_RETURN))
@@ -26388,6 +26432,7 @@ def on_shop(message):
     shop_step.pop(uid, None)
     shop_active[uid] = True
     shop_screen[uid] = "menu"
+    shop_back_stub(message.chat.id, uid)
     send_shop_menu(message.chat.id, uid)
 
 
@@ -26397,61 +26442,20 @@ def on_shop_return(message):
     uid = message.from_user.id
     shop_step.pop(uid, None)
     shop_active[uid] = True
+    shop_back_stub(message.chat.id, uid)
     origin = resale_origin.get(uid)
     if origin is None and shop_screen.get(uid) == "resale":
         origin = "resale"
     if origin == "resale":
-        try:
-            stub = bot.send_message(
-                message.chat.id,
-                "\u267b\ufe0f \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
-                "\u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
-                reply_markup=shop_back_keyboard())
-            stub_id = getattr(stub, "message_id", None)
-        except Exception:
-            stub_id = None
         send_resale_menu(message.chat.id, uid)
-        if stub_id:
-            try:
-                bot.delete_message(message.chat.id, stub_id)
-            except Exception:
-                pass
         return
     if origin == "pets":
         shop_try.pop(uid, None)
         shop_screen[uid] = "pets"
-        try:
-            stub = bot.send_message(
-                message.chat.id,
-                "\U0001f43e \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
-                "\u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u043f\u0435\u0442\u043e\u0432.",
-                reply_markup=shop_back_keyboard())
-            stub_id = getattr(stub, "message_id", None)
-        except Exception:
-            stub_id = None
         send_pets(message.chat.id, uid)
-        if stub_id:
-            try:
-                bot.delete_message(message.chat.id, stub_id)
-            except Exception:
-                pass
         return
     shop_screen[uid] = "clothes"
-    try:
-        stub = bot.send_message(
-            message.chat.id,
-            "\U0001f3ea \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
-            "\u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d.",
-            reply_markup=shop_back_keyboard())
-        stub_id = getattr(stub, "message_id", None)
-    except Exception:
-        stub_id = None
     send_clothes(message.chat.id, uid)
-    if stub_id:
-        try:
-            bot.delete_message(message.chat.id, stub_id)
-        except Exception:
-            pass
 
 
 PET_SHOP = [pet for pet in PETS if pet.get("shop")
@@ -26848,6 +26852,7 @@ def on_shop_callback(call):
         return
 
     shop_active[uid] = True
+    shop_back_stub(chat_id, uid)
     if action in ("petsdev", "pets"):
         if in_sochi(uid):
             bot.answer_callback_query(call.id, "В Сочи петов нет", show_alert=True)
