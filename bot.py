@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1261"
+BUILD = "2026-12-16 war1262"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32681,6 +32681,7 @@ def on_house_garage_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id not in biz_step
                     and (m.text or "").strip().lower() in (
                         "\u2699\ufe0f \u043e\u043f\u0446\u0438\u0438", "\u043e\u043f\u0446\u0438\u0438"))
 def on_house_settings_button(message):
@@ -32841,6 +32842,7 @@ def on_house_tenant_add(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id not in biz_step
                     and m.from_user.id in house_tenant_wait)
 def on_house_tenant_text(message):
     uid = message.from_user.id
