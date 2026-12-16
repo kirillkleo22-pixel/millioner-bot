@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1276"
+BUILD = "2026-12-16 war1277"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9461,7 +9461,7 @@ def on_job_back(message):
             shop_skin.pop(uid, None)
             start_resale(message.chat.id, uid, shop_msg.pop(uid, None))
             return
-        if shop_screen.get(uid) in ("clothes", "resale", "view", "barber"):
+        if shop_screen.get(uid) in ("clothes", "resale", "view", "barber", "pets"):
             shop_screen[uid] = "menu"
             send_shop_menu(message.chat.id, uid)
             return
@@ -26401,25 +26401,57 @@ def on_shop_return(message):
     if origin is None and shop_screen.get(uid) == "resale":
         origin = "resale"
     if origin == "resale":
-        bot.send_message(message.chat.id,
-                         "\u267b\ufe0f \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
-                         "\u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
-                         reply_markup=shop_back_keyboard())
+        try:
+            stub = bot.send_message(
+                message.chat.id,
+                "\u267b\ufe0f \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
+                "\u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
+                reply_markup=shop_back_keyboard())
+            stub_id = getattr(stub, "message_id", None)
+        except Exception:
+            stub_id = None
         send_resale_menu(message.chat.id, uid)
+        if stub_id:
+            try:
+                bot.delete_message(message.chat.id, stub_id)
+            except Exception:
+                pass
         return
     if origin == "pets":
         shop_try.pop(uid, None)
         shop_screen[uid] = "pets"
-        bot.send_message(message.chat.id,
-                         "\U0001f43e \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
-                         "\u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u043f\u0435\u0442\u043e\u0432.",
-                         reply_markup=shop_back_keyboard())
+        try:
+            stub = bot.send_message(
+                message.chat.id,
+                "\U0001f43e \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
+                "\u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u043f\u0435\u0442\u043e\u0432.",
+                reply_markup=shop_back_keyboard())
+            stub_id = getattr(stub, "message_id", None)
+        except Exception:
+            stub_id = None
         send_pets(message.chat.id, uid)
+        if stub_id:
+            try:
+                bot.delete_message(message.chat.id, stub_id)
+            except Exception:
+                pass
         return
     shop_screen[uid] = "clothes"
-    bot.send_message(message.chat.id, "\U0001f3ea \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d.",
-                     reply_markup=shop_back_keyboard())
+    try:
+        stub = bot.send_message(
+            message.chat.id,
+            "\U0001f3ea \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
+            "\u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d.",
+            reply_markup=shop_back_keyboard())
+        stub_id = getattr(stub, "message_id", None)
+    except Exception:
+        stub_id = None
     send_clothes(message.chat.id, uid)
+    if stub_id:
+        try:
+            bot.delete_message(message.chat.id, stub_id)
+        except Exception:
+            pass
 
 
 PET_SHOP = [pet for pet in PETS if pet.get("shop")
