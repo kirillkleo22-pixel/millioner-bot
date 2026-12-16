@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1272"
+BUILD = "2026-12-16 war1273"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26241,7 +26241,7 @@ def clothes_markup(uid=None, trying=False):
         types.InlineKeyboardButton(SHOP_BUY, callback_data="shop:buy"),
         types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="shop:next"),
     )
-    if uid is not None and in_sochi(uid):
+    if uid is not None:
         markup.row(types.InlineKeyboardButton(
             "👤 Снять примерку" if trying else "👤 Примерить",
             callback_data="shop:view" if trying else "shop:try"))
