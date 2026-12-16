@@ -3195,7 +3195,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1282"
+BUILD = "2026-12-16 war1283"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10242,6 +10242,10 @@ def mn_render(chat_id, uid, game, message_id=None):
             game["msg"] = target
             return
         except Exception as err:
+            _msg = str(err)
+            if "message is not modified" in _msg.lower():
+                game["msg"] = target
+                return
             print("MINES EDIT FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
     try:
@@ -10333,20 +10337,24 @@ def mn_open(chat_id, uid, index):
             mn_stop_timer(game)
             game["result"] = "\U0001f4a5 <b>\u0412\u0437\u0440\u044b\u0432.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0441\u0433\u043e\u0440\u0435\u043b\u0430."
             save_data()
-            mn_render(chat_id, uid, game)
-            return None
-        opened = len(game["opened"])
-        if opened >= MINES_CELLS - MINES_COUNT:
-            payout = int(int(game["bet"]) * mn_multiplier(opened))
-            balances[uid] = int(balances.get(uid, 0)) + payout
-            game["payout"] = payout
-            game["over"] = True
-            mn_stop_timer(game)
-            game["result"] = "\U0001f48e <b>\u041f\u043e\u043b\u0435 \u043e\u0447\u0438\u0449\u0435\u043d\u043e!</b>"
-            save_data()
-            mn_render(chat_id, uid, game)
-            return None
-        save_data()
+            render_now = True
+        else:
+            opened = len(game["opened"])
+            if opened >= MINES_CELLS - MINES_COUNT:
+                payout = int(int(game["bet"]) * mn_multiplier(opened))
+                balances[uid] = int(balances.get(uid, 0)) + payout
+                game["payout"] = payout
+                game["over"] = True
+                mn_stop_timer(game)
+                game["result"] = "\U0001f48e <b>\u041f\u043e\u043b\u0435 \u043e\u0447\u0438\u0449\u0435\u043d\u043e!</b>"
+                save_data()
+                render_now = True
+            else:
+                save_data()
+                render_now = False
+    if render_now:
+        mn_render(chat_id, uid, game)
+        return None
     mn_arm_timer(chat_id, uid)
     mn_render(chat_id, uid, game)
     return None
@@ -10429,16 +10437,12 @@ def on_mines_callback(call):
     message_id = getattr(call.message, "message_id", 0)
 
     game = mines_games.get(mn_key(chat_id, uid))
-    if game is not None and int(game.get("msg", 0) or 0) != int(message_id or 0):
-        bot.answer_callback_query(
-            call.id,
-            "Это старая партия. Играй в последнем сообщении с минами.",
-            show_alert=True)
-        return
-
-    if mn_key(chat_id, uid) not in mines_games:
+    if game is None:
         owner = mn_game_by_message(chat_id, message_id)
-        if owner is not None and int(owner) != int(uid):
+        if owner is None:
+            bot.answer_callback_query(call.id, "Партия уже завершена.")
+            return
+        if int(owner) != int(uid):
             bot.answer_callback_query(
                 call.id,
                 "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u044f \u0438\u0433\u0440\u0430. "
