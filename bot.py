@@ -3891,7 +3891,7 @@ def send_menu(message, text=None):
         nick_wait.discard(uid)
         shop_active.pop(uid, None)
         shop_screen.pop(uid, None)
-        shop_stub_drop(uid)
+        shop_back_stub_drop(uid)
         shop_try.pop(uid, None)
         shop_step.pop(uid, None)
         donate_step.pop(uid, None)
@@ -9467,7 +9467,7 @@ def on_job_back(message):
             shop_screen[uid] = "menu"
             send_shop_menu(message.chat.id, uid)
             return
-        shop_stub_drop(uid)
+        shop_back_stub_drop(uid)
         shop_active.pop(uid, None)
         shop_screen.pop(uid, None)
         if uid in names:
