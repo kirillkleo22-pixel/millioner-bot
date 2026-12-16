@@ -3193,7 +3193,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1247"
+BUILD = "2026-12-16 war1248"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22820,17 +22820,17 @@ def on_rob(message):
     )
 
 
-def rob_chance(robber_def, victim_def):
-    """Шанс успеха в процентах по правилам защиты."""
-    robber_def = int(robber_def or 0)
+def rob_chance(robber_atk, victim_def):
+    """Шанс успеха в процентах: атака грабителя против защиты жертвы."""
+    robber_atk = int(robber_atk or 0)
     victim_def = int(victim_def or 0)
     if victim_def <= 0:
         return 90
-    if robber_def <= 0:
+    if robber_atk <= 0:
         return 0
-    if robber_def > victim_def:
+    if robber_atk > victim_def:
         return 90
-    if robber_def == victim_def:
+    if robber_atk == victim_def:
         return 50
     return 30
 
@@ -22845,9 +22845,9 @@ def finish_robbery(robber):
     if robber not in names or victim not in names:
         return
 
-    robber_def = player_defence(robber)
+    robber_atk = player_attack(robber)
     victim_def = player_defence(victim)
-    chance = rob_chance(robber_def, victim_def)
+    chance = rob_chance(robber_atk, victim_def)
     balance = balances.get(victim, 0)
     percent = random.randint(1, 5)
     amount = int(balance * percent / 100)
