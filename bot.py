@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1271"
+BUILD = "2026-12-16 war1272"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31967,9 +31967,9 @@ def house_compose(code, variant, uid=None, show_guests=False, try_pet=None):
         base_pets = ([] if guests_now else
                     (player_pets(uid) if uid is not None else []))
         if try_pet is not None:
-            base_pets = [p for p in base_pets
-                         if str(p.get("code")) != try_pet_code]
-            base_pets = base_pets + [try_pet]
+            # в примерке показываем только примеряемого пета,
+            # чтобы он не конфликтовал по стороне с твоими
+            base_pets = [try_pet]
         for pet in base_pets:
             # с одной стороны стоит только один пет
             if pet.get("side") in used_sides:
