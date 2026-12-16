@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1257"
+BUILD = "2026-12-16 war1258"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15955,7 +15955,7 @@ CITY_PLACES = {
     "casino": ("moscow", "Казино"),
     "gang": ("chelny", "Банда"),
     "auto": ("chelny", "Автосалон"),
-    "business": (("moscow", "chelny"), "Бизнес"),
+    "business": (("moscow", "sochi", "chelny", "saratov"), "Бизнес"),
     "snowpark": ("sochi", "Зимний лес"),
 }
 CITY_PREPOSITIONAL = {"moscow": "в Москве",
