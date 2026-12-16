@@ -3201,7 +3201,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1289"
+BUILD = "2026-12-16 war1290"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36416,7 +36416,7 @@ def stats_top_render(chat_id, key, title):
     if not top:
         return ("\U0001f4a1 \u041f\u043e\u043a\u0430 \u043d\u0435\u0442 "
                 "\u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0438.")
-    lines = [title]
+    lines = [title, ""]
     for n, (count, uid) in enumerate(top, 1):
         lines.append("{}. {} - {} \u0441\u043e\u043e\u0431.".format(
             n, name_link(uid), dotted(count)))
