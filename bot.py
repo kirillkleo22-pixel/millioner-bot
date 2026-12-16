@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1269"
+BUILD = "2026-12-16 war1270"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26411,6 +26411,7 @@ def on_shop_return(message):
         send_resale_menu(message.chat.id, uid)
         return
     if origin == "pets":
+        shop_try.pop(uid, None)
         shop_screen[uid] = "pets"
         bot.send_message(message.chat.id,
                          "\U0001f43e \u0422\u044b \u0432\u0435\u0440\u043d\u0443\u043b\u0441\u044f "
@@ -26444,7 +26445,7 @@ def pet_page_of(uid):
     return pet_page.get(uid, 0) % len(pet_shop_items())
 
 
-def pets_text(uid):
+def pets_text(uid, trying=False):
     pet = pet_shop_items()[pet_page_of(uid)]
     lines = [
         "\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
@@ -26455,40 +26456,59 @@ def pets_text(uid):
         "\U0001f5e1 \u0410\u0442\u0430\u043a\u0430: {}".format(
             int(pet.get("attack", 0))),
     ]
+    if trying:
+        lines.append("")
+        lines.append("\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u043a\u0430")
     return "\n".join(lines)
 
 
-def pets_markup():
+def pets_markup(uid=None, trying=False):
     markup = types.InlineKeyboardMarkup()
     markup.row(
         types.InlineKeyboardButton("\u2b05\ufe0f", callback_data="pshop:prev"),
         types.InlineKeyboardButton(SHOP_BUY, callback_data="pshop:buy"),
         types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="pshop:next"),
     )
+    if uid is not None:
+        markup.row(types.InlineKeyboardButton(
+            "\U0001f464 \u0421\u043d\u044f\u0442\u044c \u043f\u0440\u0438\u043c\u0435\u0440\u043a\u0443"
+            if trying else "\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u0438\u0442\u044c",
+            callback_data=("pshop:view" if trying else "pshop:try")))
     return markup
 
 
 def send_pets(chat_id, uid):
     pet = pet_shop_items()[pet_page_of(uid)]
-    photo = market_photo(pet["code"])
-    if photo is not None:
-        bot.send_photo(chat_id, photo, caption=pets_text(uid),
-                       reply_markup=pets_markup())
+    trying = bool(shop_try.get(uid))
+    if trying:
+        photo = market_try_photo(pet["code"], uid)
     else:
-        bot.send_message(chat_id, pets_text(uid), reply_markup=pets_markup())
+        photo = market_photo(pet["code"])
+    text = pets_text(uid, trying=trying)
+    markup = pets_markup(uid, trying=trying)
+    if photo is not None:
+        bot.send_photo(chat_id, photo, caption=text,
+                       reply_markup=markup)
+    else:
+        bot.send_message(chat_id, text, reply_markup=markup)
 
 
 def edit_pets(chat_id, message_id, uid, has_photo=False):
     """Листаем карточку правкой сообщения, а не пересылкой новой."""
     pet = pet_shop_items()[pet_page_of(uid)]
-    photo = market_photo(pet["code"])
-    markup = pets_markup()
+    trying = bool(shop_try.get(uid))
+    if trying:
+        photo = market_try_photo(pet["code"], uid)
+    else:
+        photo = market_photo(pet["code"])
+    text = pets_text(uid, trying=trying)
+    markup = pets_markup(uid, trying=trying)
 
     if photo is not None and has_photo and message_id:
         try:
             bot.edit_message_media(
                 chat_id=chat_id, message_id=message_id,
-                media=types.InputMediaPhoto(photo, caption=pets_text(uid)),
+                media=types.InputMediaPhoto(photo, caption=text),
                 reply_markup=markup)
             return
         except Exception as err:
@@ -26505,7 +26525,7 @@ def edit_pets(chat_id, message_id, uid, has_photo=False):
         return
 
     try:
-        bot.edit_message_text(pets_text(uid), chat_id, message_id,
+        bot.edit_message_text(text, chat_id, message_id,
                               reply_markup=markup)
     except Exception:
         send_pets(chat_id, uid)
@@ -26526,6 +26546,12 @@ def on_pets_shop(call):
 
     shop_active[uid] = True
     shop_screen[uid] = "pets"
+    if action in ("try", "view"):
+        shop_try[uid] = (action == "try")
+        bot.answer_callback_query(call.id)
+        edit_pets(chat_id, message_id, uid,
+                  bool(getattr(call.message, "photo", None)))
+        return
 
     if action in ("prev", "next"):
         step = -1 if action == "prev" else 1
@@ -26800,6 +26826,7 @@ def on_shop_callback(call):
         bot.answer_callback_query(call.id)
         if uid not in pet_page:
             pet_page[uid] = 0
+        shop_try.pop(uid, None)
         shop_screen[uid] = "pets"
         edit_pets(chat_id, message_id, uid, True)
         return
