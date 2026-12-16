@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1270"
+BUILD = "2026-12-16 war1271"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26481,7 +26481,7 @@ def send_pets(chat_id, uid):
     pet = pet_shop_items()[pet_page_of(uid)]
     trying = bool(shop_try.get(uid))
     if trying:
-        photo = market_try_photo(pet["code"], uid)
+        photo = pet_try_photo(pet["code"], uid)
     else:
         photo = market_photo(pet["code"])
     text = pets_text(uid, trying=trying)
@@ -26498,7 +26498,7 @@ def edit_pets(chat_id, message_id, uid, has_photo=False):
     pet = pet_shop_items()[pet_page_of(uid)]
     trying = bool(shop_try.get(uid))
     if trying:
-        photo = market_try_photo(pet["code"], uid)
+        photo = pet_try_photo(pet["code"], uid)
     else:
         photo = market_photo(pet["code"])
     text = pets_text(uid, trying=trying)
@@ -28190,6 +28190,29 @@ def on_resale_search(message):
         pass
 
 
+def pet_try_photo(code, uid):
+    """Примерка пета на фоне дома: человечек в своём скине, рядом примеряемый пет."""
+    code = str(code)
+    uid = int(uid)
+    pet = pet_by_code(code)
+    if pet is None or not GANG_PIL:
+        return market_try_photo(code, uid)
+    try:
+        house_code = house_effective_code(uid)
+        own = house_costume(uid)
+        if house_code and uid not in house_hide:
+            photo = house_photo(str(house_code), own, uid, False, pet)
+            if photo is not None:
+                return photo
+        photo = house_compose("menu", own, uid, False, pet)
+        if photo is not None:
+            return photo
+    except Exception as err:
+        print("PET TRY PHOTO FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    return market_try_photo(code, uid)
+
+
 def market_try_photo(code, uid):
     """Примерка на белом фоне: игрок в центре, пет — с его стороны."""
     if not GANG_PIL:
@@ -28259,6 +28282,8 @@ def lot_photo(code, uid=None, try_on=False):
             photo = shop_try_photo(uid, code)
             if photo is not None:
                 return photo
+        if pet_by_code(code) is not None:
+            return pet_try_photo(code, uid)
         return market_try_photo(code, uid)
     return market_photo(code)
 
@@ -31774,16 +31799,16 @@ PET_WIDTH_FACTOR = 1.16
 house_photo_cache = {}
 
 
-def house_photo(code, variant="none", uid=None, show_guests=False):
+def house_photo(code, variant="none", uid=None, show_guests=False, try_pet=None):
     # всегда собираем сами: так рост фигуры одинаковый во всех сетах
-    composed = house_compose(code, variant, uid, show_guests)
+    composed = house_compose(code, variant, uid, show_guests, try_pet)
     if composed is not None:
         return composed
     if str(variant) != "none":
         data = HOUSE_IMAGES.get("{}|{}".format(code, variant))
         if data:
             return io.BytesIO(base64.b64decode(data))
-    return house_compose(code, variant, uid) or (
+    return house_compose(code, variant, uid, try_pet=try_pet) or (
         io.BytesIO(base64.b64decode(HOUSE_IMAGES["{}|none".format(code)]))
         if HOUSE_IMAGES.get("{}|none".format(code)) else None)
 
@@ -31854,8 +31879,9 @@ def xmas_countdown_draw(img, pos, right=False, scale=0.026):
     return img
 
 
-def house_compose(code, variant, uid=None, show_guests=False):
+def house_compose(code, variant, uid=None, show_guests=False, try_pet=None):
     pets_now = [pet["code"] for pet in player_pets(uid)] if uid else []
+    try_pet_code = str((try_pet or {}).get("code") or "")
     guests_now = []
     if show_guests and uid is not None and str(code) != "menu":
         # у жильца по центру стоит хозяин, сам жилец — сбоку
@@ -31873,9 +31899,10 @@ def house_compose(code, variant, uid=None, show_guests=False):
                 continue
             seen.add(pid)
             guests_now.append(str(pid))
-    key = "{}|{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
+    key = "{}|{}|{}|{}|{}|{}".format(code, variant, ",".join(sorted(pets_now)),
                                   bg_scene_code(uid, code) or "",
-                                  ",".join(guests_now) if show_guests else "")
+                                  ",".join(guests_now) if show_guests else "",
+                                  try_pet_code)
     if key in house_photo_cache:
         return _picha_mark_person(io.BytesIO(house_photo_cache[key]))
     if not GANG_PIL:
@@ -31937,8 +31964,13 @@ def house_compose(code, variant, uid=None, show_guests=False):
                 pets.append(({"side": "left" if idx % 2 == 0 else "right",
                               "scale": h_common / float(cut.size[1])},
                              im_f))
-        for pet in ([] if guests_now else
-                    (player_pets(uid) if uid is not None else [])):
+        base_pets = ([] if guests_now else
+                    (player_pets(uid) if uid is not None else []))
+        if try_pet is not None:
+            base_pets = [p for p in base_pets
+                         if str(p.get("code")) != try_pet_code]
+            base_pets = base_pets + [try_pet]
+        for pet in base_pets:
             # с одной стороны стоит только один пет
             if pet.get("side") in used_sides:
                 continue
