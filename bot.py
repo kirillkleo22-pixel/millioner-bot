@@ -3195,7 +3195,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1281"
+BUILD = "2026-12-16 war1282"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20913,7 +20913,7 @@ ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_RANGE_HIT = 0.34
+ROULETTE_RANGE_HIT = 0.3367
 ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.01,
                     "range": ROULETTE_RANGE_HIT, "row": ROULETTE_RANGE_HIT,
                     "color": ROULETTE_EVEN_CHANCE, "parity": ROULETTE_EVEN_CHANCE, "half": ROULETTE_EVEN_CHANCE}
@@ -21247,7 +21247,7 @@ def roulette_spin(bet, uid=None):
     """Колесо 0–36, но шансы задаются заранее.
 
     Цвет/чёт/больше-меньше — 45.5% (возврат 91%), число — 1%,
-    дюжина и ряд — 34% (возврат 102%).
+    дюжина и ряд — 33.67% (возврат 101%).
     """
     kind = bet[0] if bet else ""
     if kind == "straight":
