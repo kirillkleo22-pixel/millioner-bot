@@ -1061,7 +1061,7 @@ def gh_push_one(repo_path, local_path):
     try:
         res = gh_request("PUT", gh_url(repo_path), payload)
     except Exception as err:
-        if "422" not in str(err):
+        if "422" not in str(err) and "409" not in str(err):
             raise
         info = gh_request("GET", gh_url(repo_path))
         sha = (info or {}).get("sha")
@@ -3212,7 +3212,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1292"
+BUILD = "2026-12-16 war1293"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
