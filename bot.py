@@ -1327,7 +1327,9 @@ def _write_stats():
                                   "rw": int(item.get("rw", 0)),
                                   "rl": int(item.get("rl", 0)),
                                   "dw": int(item.get("dw", 0)),
-                                  "dl": int(item.get("dl", 0))}
+                                  "dl": int(item.get("dl", 0)),
+                                  "wk": int(item.get("wk", 0)),
+                                  "wk_w": str(item.get("wk_w", ""))}
                        for uid, item in list(users.items())}
             for cid, users in list(chat_stats.items())}}
         tmp = STATS_FILE + ".tmp"
@@ -1918,7 +1920,9 @@ def load_data():
                     "rw": int(item.get("rw", 0)),
                     "rl": int(item.get("rl", 0)),
                     "dw": int(item.get("dw", 0)),
-                    "dl": int(item.get("dl", 0))}
+                    "dl": int(item.get("dl", 0)),
+                    "wk": int(item.get("wk", 0)),
+                    "wk_w": str(item.get("wk_w", ""))}
             except Exception:
                 continue
         chat_stats[cid] = store
@@ -1940,7 +1944,9 @@ def load_data():
                     "rw": int(item.get("rw", 0)),
                     "rl": int(item.get("rl", 0)),
                     "dw": int(item.get("dw", 0)),
-                    "dl": int(item.get("dl", 0))}
+                    "dl": int(item.get("dl", 0)),
+                    "wk": int(item.get("wk", 0)),
+                    "wk_w": str(item.get("wk_w", ""))}
             except Exception:
                 continue
         chat_stats[cid] = store
@@ -3195,7 +3201,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1287"
+BUILD = "2026-12-16 war1288"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36305,7 +36311,8 @@ def track_chat_activity(chat, uid):
 def stats_user(chat_id, uid):
     chat = chat_stats.setdefault(int(chat_id), {})
     return chat.setdefault(int(uid), {"msgs": 0, "rw": 0, "rl": 0,
-                                      "dw": 0, "dl": 0})
+                                      "dw": 0, "dl": 0,
+                                      "wk": 0, "wk_w": ""})
 
 
 def stats_save_maybe():
@@ -36314,6 +36321,13 @@ def stats_save_maybe():
     if now - _stats_last_save >= 15:
         _stats_last_save = now
         save_stats()
+
+
+def stats_week_key(now=None):
+    """Ключ текущей недели (ISO год-неделя), отсчёт с понедельника."""
+    d = now or datetime.now(MSK)
+    iso = d.isocalendar()
+    return "{}-{}".format(iso[0], iso[1])
 
 
 def stats_count_message(message):
@@ -36331,6 +36345,11 @@ def stats_count_message(message):
         return
     item = stats_user(chat.id, uid)
     item["msgs"] = int(item.get("msgs", 0)) + 1
+    wk = stats_week_key()
+    if item.get("wk_w") != wk:
+        item["wk"] = 0
+        item["wk_w"] = wk
+    item["wk"] = int(item.get("wk", 0)) + 1
     track_chat_activity(chat, uid)
     stats_save_maybe()
 
@@ -36381,6 +36400,49 @@ def cmd_chat_stats(message):
                              "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u0441\u0432\u043e\u0451 \u0438\u043c\u044f, \u0447\u0442\u043e\u0431\u044b \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u0441\u044f.")
         return
     bot.reply_to(message, stats_text(message.chat.id, uid), parse_mode="HTML")
+
+
+def stats_top_render(chat_id, key, title):
+    """Топ-10 активов чата: key='wk' (неделя) или 'msgs' (все время)."""
+    users = chat_stats.get(int(chat_id)) or {}
+    rows = []
+    for uid, item in users.items():
+        count = int(item.get(key, 0) or 0)
+        if count <= 0:
+            continue
+        rows.append((count, int(uid)))
+    rows.sort(key=lambda r: r[0], reverse=True)
+    top = rows[:10]
+    if not top:
+        return ("\U0001f4a1 \u041f\u043e\u043a\u0430 \u043d\u0435\u0442 "
+                "\u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0438.")
+    lines = [title]
+    for n, (count, uid) in enumerate(top, 1):
+        lines.append("{}. {} - {} \u0441\u043e\u043e\u0431.".format(
+            n, name_link(uid), dotted(count)))
+    return "\n".join(lines)
+
+
+@bot.message_handler(func=lambda m: in_group(m)
+                     and (m.text or "").strip().lower()
+                     in ("\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u044f",
+                         "\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435",
+                         "\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435 "
+                         "\u0432\u0440\u0435\u043c\u044f"))
+def cmd_chat_stats_top(message):
+    text = (message.text or "").strip().lower()
+    if text == ("\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435 "
+                "\u0432\u0440\u0435\u043c\u044f"):
+        reply = stats_top_render(
+            message.chat.id, "msgs",
+            "\U0001f3c6 \u0422\u043e\u043f 10 \u0430\u043a\u0442\u0438"
+            "\u0432\u043e\u0432 \u0437\u0430 \u0432\u0441\u0435 \u0432\u0440\u0435\u043c\u044f")
+    else:
+        reply = stats_top_render(
+            message.chat.id, "wk",
+            "\U0001f3c6 \u0422\u043e\u043f 10 \u0430\u043a\u0442\u0438"
+            "\u0432\u043e\u0432 \u0437\u0430 \u043d\u0435\u0434\u0435\u043b\u044e")
+    bot.reply_to(message, reply, parse_mode="HTML")
 
 
 OWNER_IDS = {5162726919}
@@ -36443,7 +36505,9 @@ def on_restore_data(message):
                             "rw": int(item.get("rw", 0)),
                             "rl": int(item.get("rl", 0)),
                             "dw": int(item.get("dw", 0)),
-                            "dl": int(item.get("dl", 0))}
+                            "dl": int(item.get("dl", 0)),
+                            "wk": int(item.get("wk", 0)),
+                            "wk_w": str(item.get("wk_w", ""))}
             except Exception as err:
                 print("RESTORE STATS MEM FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
