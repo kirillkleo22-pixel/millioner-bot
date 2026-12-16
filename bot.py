@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1260"
+BUILD = "2026-12-16 war1261"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34335,8 +34335,6 @@ def biz_keyboard(uid):
                  types.KeyboardButton(BIZ_STOCK))
     keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
                  types.KeyboardButton(BIZ_OPTIONS))
-    if biz_free(uid) > 0:
-        keyboard.row(types.KeyboardButton(BIZ_MORE))
     if len(biz_codes(uid)) > 1:
         keyboard.row(types.KeyboardButton("⬅️ Бизнес"),
                      types.KeyboardButton("Бизнес ➡️"))
