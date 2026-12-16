@@ -3212,7 +3212,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1293"
+BUILD = "2026-12-17 war1294"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36581,7 +36581,7 @@ def stats_top_markup(mode):
     kb = types.InlineKeyboardMarkup()
     if mode == "wk":
         kb.row(types.InlineKeyboardButton(
-            "\U0001f4ca \u0421\u0442\u0430\u0442\u0430 \u0432\u0441\u0435 "
+            "\U0001f4ca \u0421\u0442\u0430\u0442\u0430 \u0437\u0430 \u0432\u0441\u0435 "
             "\u0432\u0440\u0435\u043c\u044f", callback_data=STATS_TOP_MSGS))
     else:
         kb.row(types.InlineKeyboardButton(
