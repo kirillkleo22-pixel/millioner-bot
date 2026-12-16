@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1255"
+BUILD = "2026-12-16 war1256"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33906,7 +33906,7 @@ def on_house_callback(call):
 BIZ_BUTTON = "\U0001f3e2 \u0411\u0438\u0437\u043d\u0435\u0441"
 BIZ_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
 BIZ_COLLECT = "\U0001f4b0 \u0421\u043e\u0431\u0440\u0430\u0442\u044c"
-BIZ_STOCK = "\U0001f4e6 \u0417\u0430\u043a\u0443\u043f\u0438\u0442\u044c \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b"
+BIZ_STOCK = "\U0001f4e6 \u0421\u043a\u043b\u0430\u0434"
 BIZ_MORE = "\u2795 \u0415\u0449\u0451 \u0431\u0438\u0437\u043d\u0435\u0441"
 BIZ_SELL_PERCENT = 50
 BIZ_SLOTS = 1
@@ -34324,18 +34324,17 @@ def biz_keyboard(uid):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(BIZ_COLLECT),
                  types.KeyboardButton(BIZ_STOCK))
+    keyboard.row(types.KeyboardButton(REFRESH_BUTTON))
     biz = biz_by_code(biz_current(uid))
-    refund_row = [types.KeyboardButton(REFRESH_BUTTON)]
     if biz:
         refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
-        refund_row.append(types.KeyboardButton(
-            "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0431\u0438\u0437\u043d\u0435\u0441 \u0437\u0430 ${}".format(dotted(refund))))
-    keyboard.row(*refund_row)
+        keyboard.row(types.KeyboardButton(
+            "💸 Продать бизнес за ${}".format(dotted(refund))))
     if biz_free(uid) > 0:
         keyboard.row(types.KeyboardButton(BIZ_MORE))
     if len(biz_codes(uid)) > 1:
-        keyboard.row(types.KeyboardButton("\u2b05\ufe0f \u0411\u0438\u0437\u043d\u0435\u0441"),
-                     types.KeyboardButton("\u0411\u0438\u0437\u043d\u0435\u0441 \u27a1\ufe0f"))
+        keyboard.row(types.KeyboardButton("⬅️ Бизнес"),
+                     types.KeyboardButton("Бизнес ➡️"))
     keyboard.row(types.KeyboardButton(BIZ_BACK))
     return keyboard
 
