@@ -3193,7 +3193,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1245"
+BUILD = "2026-12-16 war1246"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22879,9 +22879,8 @@ def finish_robbery(robber):
         try:
             bot.send_message(
                 victim,
-                "\U0001f6e1 Тебя пытался ограбить {} — ограбление провалилось.\n"
-                "Защита: {} против {} · шанс был {}%.".format(
-                    name_link(robber), robber_def, victim_def, chance),
+                "\U0001f6e1 Тебя пытался ограбить {}.\n"
+                "— ограбление провалилось.".format(name_link(robber)),
                 parse_mode="HTML",
             )
         except Exception:
@@ -22958,9 +22957,8 @@ def on_rob_defend(call):
     try:
         bot.send_message(
             uid,
-            "\U0001f6e1 Тебя пытался ограбить {} — ограбление провалилось.\n"
-            "Защита: {} против {} · шанс был {}%.".format(
-                name_link(robber), r_def, v_def, ch),
+            "\U0001f6e1 Тебя пытался ограбить {}.\n"
+            "— ограбление провалилось.".format(name_link(robber)),
             parse_mode="HTML",
         )
     except Exception:
