@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1258"
+BUILD = "2026-12-16 war1259"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33918,25 +33918,32 @@ BIZ_WARNING = "\u2757 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u
 
 biz_deposit = {}
 
+BIZ_GOODS_DEFAULT = "продукты"
+
+
+def biz_goods(biz, cap=False):
+    name = (biz or {}).get("goods") or BIZ_GOODS_DEFAULT
+    return name[:1].upper() + name[1:] if cap else name
+
 BUSINESSES = [
     {"code": "coffee", "name": "\u041a\u043e\u0444\u0435\u0439\u043d\u044f", "emoji": "\u2615",
      "price": 3_000_000_000, "income": 21_000_000, "per_hour": 50,
-     "unit": 320_000, "cap": 2000},
+     "unit": 320_000, "cap": 2000, "goods": "зёрна"},
     {"code": "shaurma", "name": "\u0428\u0430\u0443\u0440\u043c\u0438\u0447\u043d\u0430\u044f", "emoji": "\U0001f32f",
      "price": 8_000_000_000, "income": 53_300_000, "per_hour": 50,
-     "unit": 800_000, "cap": 2000},
+     "unit": 800_000, "cap": 2000, "goods": "ингредиенты"},
     {"code": "wash", "name": "\u0410\u0432\u0442\u043e\u043c\u043e\u0439\u043a\u0430", "emoji": "\U0001f697",
      "price": 20_000_000_000, "income": 133_300_000, "per_hour": 50,
-     "unit": 2_000_000, "cap": 2000},
+     "unit": 2_000_000, "cap": 2000, "goods": "моющие средства"},
     {"code": "shop", "name": "\u041c\u0430\u0433\u0430\u0437\u0438\u043d", "emoji": "\U0001f3ea",
      "price": 35_000_000_000, "income": 238_300_000, "per_hour": 50,
-     "unit": 3_600_000, "cap": 2000},
+     "unit": 3_600_000, "cap": 2000, "goods": "товары"},
     {"code": "factory", "name": "\u0417\u0430\u0432\u043e\u0434", "emoji": "\U0001f3ed",
      "price": 60_000_000_000, "income": 400_000_000, "per_hour": 50,
-     "unit": 6_000_000, "cap": 2000},
+     "unit": 6_000_000, "cap": 2000, "goods": "сырьё"},
     {"code": "oil", "name": "\u041d\u0435\u0444\u0442\u0435\u0432\u044b\u0448\u043a\u0430", "emoji": "\U0001f6e2",
      "price": 100_000_000_000, "income": 666_700_000, "per_hour": 50,
-     "unit": 10_000_000, "cap": 2000},
+     "unit": 10_000_000, "cap": 2000, "goods": "нефть"},
 ]
 
 BIZ_IMAGES = {
@@ -34159,11 +34166,12 @@ def biz_notify_empty(uid, biz):
         return
     global biz_notify_seq
     item = business_owned.get(uid, {}).get(biz["code"]) or {}
-    text = ("\U0001f4e6 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u0432\u0441\u0442\u0430\u043b\n\n\U0001f3ed \xab{}\xbb\n\U0001f4c9 \u0441\u043a\u043b\u0430\u0434: 0/{} \u0448\u0442\u0443\u043a\n\U0001f4b0 \u043d\u0430 \u0441\u0447\u0435\u0442\u0443: ${}\n\U0001f552 \u043f\u0440\u043e\u0441\u0442\u043e\u0439 \u0441 {} \u043f\u043e \u041c\u0421\u041a\n\n\u0417\u0430\u043a\u0443\u043f\u0438 \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b, \u0438 \u0431\u0438\u0437\u043d\u0435\u0441 \u0441\u043d\u043e\u0432\u0430 \u043d\u0430\u0447\u043d\u0451\u0442\n\u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442\u044c \u0434\u043e\u0445\u043e\u0434.").format(
+    text = ("\U0001f4e6 \u0421\u043a\u043b\u0430\u0434 \u043f\u0443\u0441\u0442 \u2014 \u0431\u0438\u0437\u043d\u0435\u0441 \u0432\u0441\u0442\u0430\u043b\n\n\U0001f3ed \xab{}\xbb\n\U0001f4c9 \u0441\u043a\u043b\u0430\u0434: 0/{} \u0448\u0442\u0443\u043a\n\U0001f4b0 \u043d\u0430 \u0441\u0447\u0435\u0442\u0443: ${}\n\U0001f552 \u043f\u0440\u043e\u0441\u0442\u043e\u0439 \u0441 {} \u043f\u043e \u041c\u0421\u041a\n\n\u0417\u0430\u043a\u0443\u043f\u0438 {}, \u0438 \u0431\u0438\u0437\u043d\u0435\u0441 \u0441\u043d\u043e\u0432\u0430 \u043d\u0430\u0447\u043d\u0451\u0442\n\u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442\u044c \u0434\u043e\u0445\u043e\u0434.").format(
         biz["name"],
         dotted(biz["cap"]),
         dotted(int(item.get("pending", 0) or 0)),
-        datetime.now(MSK).strftime("%H:%M"))
+        datetime.now(MSK).strftime("%H:%M"),
+        biz_goods(biz))
     markup = types.InlineKeyboardMarkup()
     markup.row(
         types.InlineKeyboardButton(
@@ -34352,7 +34360,7 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
     lines = ["\U0001f3e2 {}".format(biz["name"]), ""]
     lines.append("\u0426\u0435\u043d\u0430: ${}".format(dotted(biz["price"])))
     lines.append("\u0414\u043e\u0445\u043e\u0434: ${}/30 \u043c\u0438\u043d".format(dotted(biz["income"])))
-    lines.append("\u041f\u0440\u043e\u0434\u0443\u043a\u0442\u044b: <b>{} \u0448\u0442/30 \u043c\u0438\u043d</b>".format(biz["per_hour"]))
+    lines.append("{}: <b>{} \u0448\u0442/30 \u043c\u0438\u043d</b>".format(biz_goods(biz, cap=True), biz["per_hour"]))
     lines.append("\u0421\u043a\u043b\u0430\u0434: <b>{} \u0448\u0442</b>".format(dotted(biz["cap"])))
     lines.append("\u041e\u043a\u0443\u043f\u0430\u0435\u043c\u043e\u0441\u0442\u044c: ~{} \u0447".format(biz_payback(biz)))
     lines.append("")
@@ -34422,7 +34430,7 @@ def biz_products_screen(chat_id, uid, message_id=None):
     account = int(item.get("pending", 0))
     free = max(0, int(biz["cap"] - stock))
 
-    lines = ["\U0001f4e6 \u041f\u0440\u043e\u0434\u0443\u043a\u0442\u044b \u2014 {}".format(biz["name"]), ""]
+    lines = ["\U0001f4e6 {} \u2014 {}".format(biz_goods(biz, cap=True), biz["name"]), ""]
     lines.append("\u041d\u0430 \u0441\u0447\u0435\u0442\u0443: ${}".format(dotted(account)))
     lines.append("\u0441\u043a\u043b\u0430\u0434: <b>{}/{}</b> \u0448\u0442\u0443\u043a".format(dotted(stock),
                                                   dotted(biz["cap"])))
@@ -34461,7 +34469,7 @@ def biz_stock_text(uid, code):
     stock = int(item.get("stock", 0))
     account = int(item.get("pending", 0))
     free = max(0, int(biz["cap"] - stock))
-    lines = ["\U0001f4e6 \u041f\u0440\u043e\u0434\u0443\u043a\u0442\u044b \u2014 {}".format(biz["name"]), ""]
+    lines = ["\U0001f4e6 {} \u2014 {}".format(biz_goods(biz, cap=True), biz["name"]), ""]
     lines.append("\u041d\u0430 \u0441\u0447\u0435\u0442\u0443: ${}".format(dotted(account)))
     lines.append("\u0441\u043a\u043b\u0430\u0434: <b>{}/{}</b> \u0448\u0442\u0443\u043a".format(dotted(stock),
                                                   dotted(biz["cap"])))
@@ -34479,7 +34487,7 @@ def biz_group_markup(code):
     markup = types.InlineKeyboardMarkup()
     markup.row(
         types.InlineKeyboardButton(
-            "\U0001f4e6 \u0417\u0430\u043a\u0443\u043f\u0438\u0442\u044c \u043f\u0440\u043e\u0434\u0443\u043a\u0442\u044b",
+            "\U0001f4e6 \u0417\u0430\u043a\u0443\u043f\u0438\u0442\u044c {}".format(biz_goods(biz_by_code(code))),
             callback_data="bizg:stock:{}".format(code)),
         types.InlineKeyboardButton(
             "\U0001f4b0 \u0421\u043e\u0431\u0440\u0430\u0442\u044c", callback_data="bizg:collect:{}".format(code)))
