@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1262"
+BUILD = "2026-12-16 war1263"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32771,6 +32771,7 @@ def on_house_trade_button(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id not in biz_step
                     and (m.text or "").strip() in ("\u2b05\ufe0f", "\u27a1\ufe0f"))
 def on_house_arrows(message):
     uid = message.from_user.id
@@ -34337,9 +34338,11 @@ def biz_keyboard(uid):
                  types.KeyboardButton(BIZ_STOCK))
     keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
                  types.KeyboardButton(BIZ_OPTIONS))
-    if len(biz_codes(uid)) > 1:
-        keyboard.row(types.KeyboardButton("⬅️ Бизнес"),
-                     types.KeyboardButton("Бизнес ➡️"))
+    codes = biz_codes(uid)
+    if len(codes) > 1:
+        keyboard.row(types.KeyboardButton("⬅️"),
+                     types.KeyboardButton("{}/{}".format(biz_page_of(uid) + 1, len(codes))),
+                     types.KeyboardButton("➡️"))
     keyboard.row(types.KeyboardButton(BIZ_BACK))
     return keyboard
 
@@ -34685,15 +34688,24 @@ def on_biz_more(message):
 
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in biz_step
-                    and (m.text or "").strip() in ("\u2b05\ufe0f \u0411\u0438\u0437\u043d\u0435\u0441", "\u0411\u0438\u0437\u043d\u0435\u0441 \u27a1\ufe0f"))
+                    and (m.text or "").strip() in ("\u2b05\ufe0f", "\u27a1\ufe0f")
+                    and len(biz_codes(m.from_user.id)) > 1)
 def on_biz_nav(message):
     uid = message.from_user.id
     codes = biz_codes(uid)
     if len(codes) < 2:
         return
-    step = -1 if (message.text or "").strip() == "\u2b05\ufe0f \u0411\u0438\u0437\u043d\u0435\u0441" else 1
+    step = -1 if (message.text or "").strip() == "\u2b05\ufe0f" else 1
     biz_page[uid] = (biz_page_of(uid) + step) % len(codes)
     biz_screen(message.chat.id, uid)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id in biz_step
+                    and (m.text or "").strip() == "{}/{}".format(biz_page_of(m.from_user.id) + 1, len(biz_codes(m.from_user.id)))
+                    and len(biz_codes(m.from_user.id)) > 1)
+def on_biz_page_refresh(message):
+    biz_screen(message.chat.id, message.from_user.id)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
