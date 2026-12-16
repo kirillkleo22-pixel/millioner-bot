@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1268"
+BUILD = "2026-12-16 war1269"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28237,13 +28237,24 @@ def lot_photo(code, uid=None, try_on=False):
 
 
 def resale_view_text(lot):
-    return "\n".join([
-        lot_name(lot),
-        "",
-        "\u0426\u0435\u043d\u0430: ${}".format(dotted(lot["price"])),
-        "\u041f\u0440\u043e\u0434\u0430\u0451\u0442: {}".format(
-            "\u0411\u043e\u0442 \u041c\u0438\u043b\u043b\u0438\u043e\u043d\u0435\u0440" if not lot["seller"] else name_link(lot["seller"])),
-    ])
+    lines = [lot_name(lot), ""]
+    price = int(lot.get("price", 0))
+    lines.append("Цена: ${}".format(dotted(price)))
+    code = str(lot.get("code", ""))
+    seller = int(lot.get("seller") or 0)
+    seller_txt = ("БОТ Миллионер" if not seller
+                  else name_link(seller))
+    pet = pet_by_code(code)
+    skin = skin_by_code(code) if pet is None else None
+    if pet is not None:
+        atk = int(pet.get("attack", 0))
+        lines.append("🗡 атака: {}.".format(atk))
+    elif skin is not None:
+        dfc = skin_defence(code)
+        lines.append("🛡️ защита: {}.".format(dfc))
+    lines.append("")
+    lines.append("Продаёт: {}".format(seller_txt))
+    return "\n".join(lines)
 
 
 def resale_view_markup(lot, uid=None, trying=False):
