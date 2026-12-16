@@ -1538,6 +1538,7 @@ shop_step = {}
 sale_from = {}
 shop_skin = {}
 shop_msg = {}
+price_msg = {}
 pending_pay = {}
 donate_admin_wait = {}
 donate_pay_msg = {}
@@ -3193,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1248"
+BUILD = "2026-12-16 war1249"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9373,6 +9374,7 @@ def on_job_back(message):
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         shop_msg.pop(uid, None)
+        price_msg.pop(uid, None)
         if origin == "wardrobe":
             house_step.add(uid)
             house_wardrobe_screen(message.chat.id, uid)
@@ -13001,15 +13003,37 @@ def cmd_cancel(message):
         shop_skin.pop(uid, None)
         shop_msg.pop(uid, None)
         origin = sale_from.pop(uid, None)
+        prompt_mid = price_msg.pop(uid, None)
+        answered = False
+        if prompt_mid:
+            try:
+                sent = bot.send_message(message.chat.id, "Отменено.",
+                                        reply_to_message_id=prompt_mid)
+                mid = getattr(sent, "message_id", None)
+                if mid:
+                    def _drop(cid=message.chat.id, m=mid):
+                        try:
+                            bot.delete_message(cid, m)
+                        except Exception:
+                            pass
+                    try:
+                        t = threading.Timer(3.0, _drop)
+                        t.daemon = True
+                        t.start()
+                    except Exception:
+                        _drop()
+                answered = True
+            except Exception:
+                answered = False
         if origin == "wardrobe":
             house_step.add(uid)
             house_wardrobe_screen(message.chat.id, uid)
         elif origin == "house":
             house_step.add(uid)
             house_settings_screen(message.chat.id, uid)
-        else:
+        if not answered:
             bot.reply_to(message, "Отменено.")
-        done = True
+        done = False
     if done:
         bot.reply_to(message, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.")
 
@@ -27153,10 +27177,12 @@ def on_chouse(call):
         shop_step[uid] = "price"
         shop_skin[uid] = code
         sale_from[uid] = "house"
-        bot.send_message(chat_id,
+        sent = bot.send_message(chat_id,
                          "За сколько выставить {}?\n"
-                         "Напиши цену, например 500мк.".format(house["name"]),
+                         "Напиши цену, например 500мк.\n"
+                         "для отмены: /cancel.".format(house["name"]),
                          reply_markup=shop_back_keyboard())
+        price_msg[uid] = getattr(sent, "message_id", None)
         return
 
     if action == "list_old":
@@ -27170,10 +27196,12 @@ def on_chouse(call):
         shop_step[uid] = "price"
         shop_skin[uid] = code
         sale_from[uid] = "house"
-        bot.send_message(chat_id,
+        sent = bot.send_message(chat_id,
                          "За сколько выставить {}?\n"
-                         "Напиши цену, например 500мк.".format(house["name"]),
+                         "Напиши цену, например 500мк.\n"
+                         "для отмены: /cancel.".format(house["name"]),
                          reply_markup=shop_back_keyboard())
+        price_msg[uid] = getattr(sent, "message_id", None)
         return
 
     if action == "take":
@@ -27381,9 +27409,11 @@ def on_resale_choose(call):
     shop_step[uid] = "price"
     shop_skin[uid] = code
     shop_msg[uid] = message_id
+    price_msg[uid] = message_id
     market_edit(chat_id, message_id,
                 "За сколько хочешь выставить {}?\n"
-                "Напиши цену, например 1.000.000.000.".format(name),
+                "Напиши цену, например 1.000.000.000.\n"
+                "для отмены: /cancel.".format(name),
                 shop_back_keyboard())
 
 
@@ -27592,6 +27622,7 @@ def on_resale_price(message):
 
     chat_id = message.chat.id
     target = shop_msg.pop(int(uid), None)
+    price_msg.pop(int(uid), None)
 
     def _say(text, reply_markup=None):
         market_edit(chat_id, target, text, reply_markup)
@@ -33256,10 +33287,12 @@ def on_house_skin_callback(call):
         shop_step[uid] = "price"
         shop_skin[uid] = code
         sale_from[uid] = "wardrobe"
-        bot.send_message(chat_id,
+        sent = bot.send_message(chat_id,
                          "\u0417\u0430 \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
-                         "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.".format(pet["name"]),
+                         "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.\n"
+                         "\u0434\u043b\u044f \u043e\u0442\u043c\u0435\u043d\u044b: /cancel.".format(pet["name"]),
                          reply_markup=shop_back_keyboard())
+        price_msg[uid] = getattr(sent, "message_id", None)
         return
 
     if action in ("petstore", "petshow"):
@@ -33516,12 +33549,14 @@ def on_house_skin_callback(call):
         shop_step[uid] = "price"
         shop_skin[uid] = code
         sale_from[uid] = "wardrobe"
-        bot.send_message(
+        sent = bot.send_message(
             chat_id,
             "\U0001f4b0 \u0417\u0430 \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
-            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1\u043c\u043a.".format(skin["name"]),
+            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1\u043c\u043a.\n"
+            "\u0434\u043b\u044f \u043e\u0442\u043c\u0435\u043d\u044b: /cancel.".format(skin["name"]),
             reply_markup=shop_back_keyboard(),
         )
+        price_msg[uid] = getattr(sent, "message_id", None)
         return
 
     if action == "state":
