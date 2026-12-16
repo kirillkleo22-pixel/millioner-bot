@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1267"
+BUILD = "2026-12-16 war1268"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34681,11 +34681,11 @@ def on_biz_options(message):
         return
     refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
     text = ("⚙️ Опции — {}\n\n"
-            "💸 Продать за ${} — боту, вернётся {}% от цены; "
-            "счёт, склад и накопленное сгорят.\n"
-            "👤 Продать игроку — команда /sellbis @user 1мк (от $1), "
-            "покупатель подтверждает.").format(
-                biz["name"], dotted(refund), BIZ_SELL_PERCENT)
+            "💸 Продать за ${}\n"
+            "-50% от цены; счёт, склад и накопленное сгорят.\n\n"
+            "👤 Продать игроку — команда \n"
+            "/sellbis @user 1мк (от $1).").format(
+                biz["name"], dotted(refund))
     markup = types.InlineKeyboardMarkup()
     markup.row(types.InlineKeyboardButton(
         "💸 Продать за ${}".format(dotted(refund)),
