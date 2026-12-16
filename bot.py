@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1266"
+BUILD = "2026-12-16 war1267"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35167,6 +35167,19 @@ def on_biz_callback(call):
                 call.id,
                 "Мало денег: нужно ${}, у тебя ${}".format(
                     dotted(price), dotted(balances.get(buyer, 0))))
+            if not offer.get("no_money_notified"):
+                offer["no_money_notified"] = True
+                try:
+                    bot.send_message(
+                        seller,
+                        "❌ У {} недостаточно средств, чтобы купить «{}» за ${}.\n"
+                        "У него сейчас ${}. Предложение остаётся — как пополнит баланс, "
+                        "сможет нажать «✅ Купить».".format(
+                            name_link(buyer), biz["name"], dotted(price),
+                            dotted(balances.get(buyer, 0))),
+                        parse_mode="HTML")
+                except Exception:
+                    pass
             return
         balances[buyer] = balances.get(buyer, 0) - price
         balances[seller] = balances.get(seller, 0) + price
