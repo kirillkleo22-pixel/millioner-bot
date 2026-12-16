@@ -3195,7 +3195,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1277"
+BUILD = "2026-12-16 war1278"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8716,7 +8716,7 @@ def on_chat_rules_input(message):
                          "не сохранил.")
         return
     cfg = chat_cfg(chat_id)
-    cfg["rules"] = text[:1500]
+    cfg["rules"] = text[:2000]
     save_data()
     bot.send_message(uid,
                      "✅ Правила чата "
