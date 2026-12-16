@@ -1517,6 +1517,7 @@ shop_screen = {}
 shop_page = {}
 shop_try = {}
 shop_step = {}
+sale_from = {}
 shop_skin = {}
 shop_msg = {}
 pending_pay = {}
@@ -3174,7 +3175,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1243"
+BUILD = "2026-12-16 war1244"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9349,6 +9350,20 @@ def on_job_answer(message):
 def on_job_back(message):
     uid = message.from_user.id
 
+    if uid in sale_from:
+        origin = sale_from.pop(uid, None)
+        shop_step.pop(uid, None)
+        shop_skin.pop(uid, None)
+        shop_msg.pop(uid, None)
+        if origin == "wardrobe":
+            house_step.add(uid)
+            house_wardrobe_screen(message.chat.id, uid)
+            return
+        if origin == "house":
+            house_step.add(uid)
+            house_settings_screen(message.chat.id, uid)
+            return
+
     if shop_active.get(uid):
         step = shop_step.pop(uid, None)
         if step in ("price", "choose") and shop_screen.get(uid) == "resale":
@@ -12962,6 +12977,20 @@ def cmd_cancel(message):
         gang_give_wait.pop(uid, None)
         done = True
     if promo_input_drop(uid):
+        done = True
+    if shop_step.get(uid) in ("price", "choose"):
+        shop_step.pop(uid, None)
+        shop_skin.pop(uid, None)
+        shop_msg.pop(uid, None)
+        origin = sale_from.pop(uid, None)
+        if origin == "wardrobe":
+            house_step.add(uid)
+            house_wardrobe_screen(message.chat.id, uid)
+        elif origin == "house":
+            house_step.add(uid)
+            house_settings_screen(message.chat.id, uid)
+        else:
+            bot.reply_to(message, "Отменено.")
         done = True
     if done:
         bot.reply_to(message, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.")
@@ -25616,6 +25645,14 @@ def has_pet(uid, code):
     return str(code) in pet_list(uid)
 
 
+def has_pet_anywhere(uid, code):
+    """Питомец есть у игрока: надет или лежит в шкафу."""
+    code = str(code)
+    if str(code) in pet_list(uid):
+        return True
+    return code in [str(c) for c in wardrobe.get(int(uid), [])]
+
+
 def pet_remove(uid, code):
     lst = pet_list(uid)
     if str(code) in lst:
@@ -26238,6 +26275,7 @@ def edit_clothes(chat_id, message_id, uid, has_photo):
                     and (m.text or "").strip().lower() == SHOP_BUTTON.lower())
 def on_shop(message):
     uid = message.from_user.id
+    sale_from.pop(uid, None)
     if uid not in names:
         reply_no_kb(message, "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u0441\u0432\u043e\u0451 \u0438\u043c\u044f, \u0447\u0442\u043e\u0431\u044b \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u0441\u044f.")
         return
@@ -27106,6 +27144,7 @@ def on_chouse(call):
         bot.answer_callback_query(call.id)
         shop_step[uid] = "price"
         shop_skin[uid] = code
+        sale_from[uid] = "house"
         bot.send_message(chat_id,
                          "За сколько выставить {}?\n"
                          "Напиши цену, например 500мк.".format(house["name"]),
@@ -27122,6 +27161,7 @@ def on_chouse(call):
         bot.answer_callback_query(call.id)
         shop_step[uid] = "price"
         shop_skin[uid] = code
+        sale_from[uid] = "house"
         bot.send_message(chat_id,
                          "За сколько выставить {}?\n"
                          "Напиши цену, например 500мк.".format(house["name"]),
@@ -27235,13 +27275,16 @@ def start_resale(chat_id, uid, message_id=None):
                 callback_data="rsl:{}".format(code)))
         _out("Выбери что хочешь продать:", markup)
         return
+    _all_skins = list(owned_skins(uid)) + [
+        str(c) for c in wardrobe.get(uid, [])
+        if str(c) and skin_by_code(str(c)) and str(c) not in owned_skins(uid)]
     if kind == "custom":
-        available = [code for code in owned_skins(uid)
+        available = [code for code in _all_skins
                      if is_custom_skin(code)
                      and code not in XMAS_NORMAL_MARKET_CODES
                      and not skin_lot(code)]
     elif kind == "normal":
-        available = [code for code in owned_skins(uid)
+        available = [code for code in _all_skins
                      if (not is_custom_skin(code)
                          or code in XMAS_NORMAL_MARKET_CODES)
                      and not skin_lot(code)]
@@ -27252,7 +27295,10 @@ def start_resale(chat_id, uid, message_id=None):
         available = []
     if kind in ("pet", "pets", "npet"):
         want_shop = (kind == "npet")
-        for pet_code in pet_list(uid):
+        _all_pets = list(pet_list(uid)) + [
+            str(c) for c in wardrobe.get(uid, [])
+            if str(c) and pet_by_code(str(c)) and str(c) not in pet_list(uid)]
+        for pet_code in _all_pets:
             pet = pet_by_code(pet_code)
             if pet is None or skin_lot(pet_code):
                 continue
@@ -27300,7 +27346,7 @@ def on_resale_choose(call):
             return
         name = trade["name"]
     elif pet is not None:
-        if not has_pet(uid, code):
+        if not has_pet_anywhere(uid, code):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043f\u0435\u0442\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
             return
         name = "{} {}".format(pet.get("emoji", ""), pet["name"])
@@ -27313,7 +27359,7 @@ def on_resale_choose(call):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f")
             return
         name = "\U0001f3e0 {}".format(chouse["name"])
-    elif skin is not None and code in owned_skins(uid):
+    elif skin is not None and (code in owned_skins(uid) or code in wardrobe.get(uid, [])):
         name = skin["name"]
     else:
         bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u0441\u043a\u0438\u043d\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
@@ -27632,7 +27678,7 @@ def on_resale_price(message):
         return
 
     if pet is not None:
-        if not has_pet(uid, code):
+        if not has_pet_anywhere(uid, code):
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
             _say( "\u041f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443\u0436\u0435 \u043d\u0435\u0442, \u043d\u0430\u0447\u043d\u0438 \u0437\u0430\u043d\u043e\u0432\u043e.",
@@ -27654,7 +27700,7 @@ def on_resale_price(message):
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
-        pet_of.pop(int(uid), None)
+        pet_remove(uid, code)
         if code in wardrobe.get(uid, []):
             wardrobe[uid].remove(code)
         resale.append({"seller": uid, "code": code, "price": int(amount),
@@ -27669,7 +27715,7 @@ def on_resale_price(message):
             reply_markup=shop_back_keyboard())
         return
 
-    if skin is None or code not in owned_skins(uid):
+    if skin is None or (code not in owned_skins(uid) and code not in wardrobe.get(uid, [])):
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         _say( "\u0421\u043a\u0438\u043d \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f, \u043d\u0430\u0447\u043d\u0438 \u0437\u0430\u043d\u043e\u0432\u043e.",
@@ -27693,7 +27739,8 @@ def on_resale_price(message):
                          reply_markup=shop_back_keyboard())
         return
 
-    owned_skins(uid).remove(code)
+    if code in owned_skins(uid):
+        owned_skins(uid).remove(code)
     if code in wardrobe.get(uid, []):
         wardrobe[uid].remove(code)
     if skin_now.get(uid) == code:
@@ -33155,7 +33202,7 @@ def on_house_skin_callback(call):
 
     if action == "petstate":
         pet = pet_by_code(code)
-        if pet is None or not has_pet(uid, code):
+        if pet is None or not has_pet_anywhere(uid, code):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
             return
         refund = int(pet["price"]) * HOUSE_SELL_PERCENT // 100
@@ -33172,7 +33219,7 @@ def on_house_skin_callback(call):
 
     if action == "petstateok":
         pet = pet_by_code(code)
-        if pet is None or not has_pet(uid, code):
+        if pet is None or not has_pet_anywhere(uid, code):
             bot.answer_callback_query(call.id, "\u041f\u0438\u0442\u043e\u043c\u0435\u0446 \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f")
             return
         refund = int(pet["price"]) * HOUSE_SELL_PERCENT // 100
@@ -33191,7 +33238,7 @@ def on_house_skin_callback(call):
 
     if action == "petsell":
         pet = pet_by_code(code)
-        if pet is None or not has_pet(uid, code):
+        if pet is None or not has_pet_anywhere(uid, code):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
             return
         if skin_lot(code):
@@ -33200,6 +33247,7 @@ def on_house_skin_callback(call):
         bot.answer_callback_query(call.id)
         shop_step[uid] = "price"
         shop_skin[uid] = code
+        sale_from[uid] = "wardrobe"
         bot.send_message(chat_id,
                          "\u0417\u0430 \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
                          "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.".format(pet["name"]),
@@ -33209,7 +33257,7 @@ def on_house_skin_callback(call):
     if action in ("petstore", "petshow"):
         bot.answer_callback_query(call.id)
         pet = pet_by_code(code)
-        if pet is None or not has_pet(uid, code):
+        if pet is None or not has_pet_anywhere(uid, code):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
             return
         stored = code in wardrobe.get(uid, [])
@@ -33459,6 +33507,7 @@ def on_house_skin_callback(call):
         bot.answer_callback_query(call.id)
         shop_step[uid] = "price"
         shop_skin[uid] = code
+        sale_from[uid] = "wardrobe"
         bot.send_message(
             chat_id,
             "\U0001f4b0 \u0417\u0430 \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
