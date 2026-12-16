@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1265"
+BUILD = "2026-12-16 war1266"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23123,7 +23123,7 @@ def bank_text(uid):
             "\U0001f4b5 \u041d\u0430 \u0442\u0432\u043e\u0451\u043c \u0441\u0447\u0435\u0442\u0443: ${}\n"
             "\U0001f4b0 MLK: {} \u0448\u0442. (\u2248${})\n"
             "\u0411\u0430\u043b\u0430\u043d\u0441: ${}").format(
-                dotted(accounts.get(uid, 0)), mlk_short(uid),
+                dotted(accounts.get(uid, 0)), dotted(mlk_short(uid)),
                 dotted(mlk_value(uid)), dotted(balances.get(uid, 0)))
 
 
@@ -23132,7 +23132,7 @@ def mlk_text(uid):
     return ("\U0001f310 \u041c\u0438\u043b\u043b\u0438\u043a\u043e\u0438\u043d\u043e\u0432 \u0432 \u0442\u0432\u043e\u0451\u043c \u043a\u043e\u0448\u0435\u043b\u044c\u043a\u0435: {} \u0448\u0442. (\u2248${})\n\n"
             "{} \u041a\u0443\u0440\u0441: ${}, \u043f\u043e\u0434\u043d\u0438\u043c\u0430\u0435\u0442\u0441\u044f \u2014 \u043f\u0430\u0434\u0430\u0435\u0442 \u0440\u0430\u0437 \u0432 1 \u043c\u0438\u043d\u0443\u0442\u0443.\n\n"
             "\u0412 \u043a\u0430\u0440\u043c\u0430\u043d\u0435 \u0443 \u0442\u0435\u0431\u044f ${}.").format(
-                mlk_short(uid), dotted(mlk_value(uid)), arrow,
+                dotted(mlk_short(uid)), dotted(mlk_value(uid)), arrow,
                 dotted(mlk_price), dotted(balances.get(uid, 0)))
 
 
@@ -23237,7 +23237,7 @@ def ask_buy(chat_id, uid):
         chat_id,
         "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043a\u0443\u043f\u0438\u0442\u044c \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432?\n"
         "1 MLK \u2014 ${}. (\u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043d\u0430 {})\n"
-        "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(dotted(mlk_price), can,
+        "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(dotted(mlk_price), dotted(can),
                                   dotted(balances.get(uid, 0))),
         reply_markup=mlk_keyboard(),
     )
@@ -23253,7 +23253,7 @@ def ask_sell(chat_id, uid):
     bot.send_message(
         chat_id,
         "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432?\n"
-        "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})".format(coins, dotted(coins * mlk_price)),
+        "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})".format(dotted(coins), dotted(coins * mlk_price)),
         reply_markup=mlk_keyboard(),
     )
 
@@ -23435,7 +23435,7 @@ def mlk_sell_all(message):
         message.chat.id,
         "\u2705 \u041f\u0440\u043e\u0434\u0430\u043b \u0432\u0441\u0435 {} MLK \u0437\u0430 ${}\n"
         "\u0423 \u0442\u0435\u0431\u044f: 0 \u0448\u0442. (\u2248$0)\n"
-        "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(coins, dotted(income),
+        "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(dotted(coins), dotted(income),
                                   dotted(balances.get(uid, 0))),
         reply_markup=mlk_keyboard(),
     )
@@ -23555,7 +23555,7 @@ def on_mlk_amount(message):
             "\u2705 \u041a\u0443\u043f\u0438\u043b {} MLK \u0437\u0430 ${}\n"
             "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})\n"
             "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
-                qty, dotted(cost), mlk_short(uid), dotted(mlk_value(uid)),
+                dotted(qty), dotted(cost), dotted(mlk_short(uid)), dotted(mlk_value(uid)),
                 dotted(balances.get(uid, 0))),
             reply_markup=mlk_keyboard(),
         )
@@ -23565,7 +23565,7 @@ def on_mlk_amount(message):
     if qty > coins:
         bot.send_message(
             message.chat.id,
-            "\u0423 \u0442\u0435\u0431\u044f \u0442\u043e\u043b\u044c\u043a\u043e {} MLK.".format(coins),
+            "\u0423 \u0442\u0435\u0431\u044f \u0442\u043e\u043b\u044c\u043a\u043e {} MLK.".format(dotted(coins)),
             reply_markup=mlk_keyboard(),
         )
         return
@@ -23580,7 +23580,7 @@ def on_mlk_amount(message):
         "\u2705 \u041f\u0440\u043e\u0434\u0430\u043b {} MLK \u0437\u0430 ${}\n"
         "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})\n"
         "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
-            qty, dotted(income), mlk_short(uid), dotted(mlk_value(uid)),
+            dotted(qty), dotted(income), dotted(mlk_short(uid)), dotted(mlk_value(uid)),
             dotted(balances.get(uid, 0))),
         reply_markup=mlk_keyboard(),
     )
@@ -23845,7 +23845,7 @@ def adm_money_text(target):
     lines.append("\U0001f45b В кармане: ${}".format(dotted(wallet)))
     lines.append("\U0001f3e6 В банке: ${}".format(dotted(account)))
     lines.append("\U0001f310 MLK: {} шт. (\u2248${})".format(
-        coins, dotted(coins_value)))
+        dotted(coins), dotted(coins_value)))
     lines.append("")
     lines.append("\U0001f4ca Всего: <b>${}</b>".format(dotted(total)))
 
