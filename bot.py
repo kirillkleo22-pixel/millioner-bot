@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1263"
+BUILD = "2026-12-16 war1264"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33928,6 +33928,11 @@ def biz_goods(biz, cap=False):
     name = (biz or {}).get("goods") or BIZ_GOODS_DEFAULT
     return name[:1].upper() + name[1:] if cap else name
 
+
+BIZ_SALE_MIN = 1
+biz_sale_offers = {}
+biz_sale_seq = 0
+
 BUSINESSES = [
     {"code": "coffee", "name": "\u041a\u043e\u0444\u0435\u0439\u043d\u044f", "emoji": "\u2615",
      "price": 3_000_000_000, "income": 21_000_000, "per_hour": 50,
@@ -34661,16 +34666,123 @@ def on_biz_options(message):
         return
     refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
     text = ("⚙️ Опции — {}\n\n"
-            "💸 Продать бизнес — вернётся ${} ({}% от цены), "
-            "счёт, склад и накопленное сгорят.").format(
+            "💸 Продать за ${} — боту, вернётся {}% от цены; "
+            "счёт, склад и накопленное сгорят.\n"
+            "👤 Продать игроку — команда /sellbis @user 1мк (от $1), "
+            "покупатель подтверждает.").format(
                 biz["name"], dotted(refund), BIZ_SELL_PERCENT)
     markup = types.InlineKeyboardMarkup()
     markup.row(types.InlineKeyboardButton(
-        "💸 Продать бизнес за ${}".format(dotted(refund)),
+        "💸 Продать за ${}".format(dotted(refund)),
         callback_data="biz:optsell:{}".format(code)))
+    markup.row(types.InlineKeyboardButton(
+        "👤 Продать игроку",
+        callback_data="biz:optuser:{}".format(code)))
     markup.row(types.InlineKeyboardButton(
         "✖️ Закрыть", callback_data="biz:optclose"))
     bot.send_message(message.chat.id, text, reply_markup=markup)
+
+
+def biz_offer_buyer_text(seller, biz, price, buyer):
+    return ("👤 {} предлагает тебе бизнес «{}» за ${}.\n\n"
+            "Твой баланс: ${}.\n"
+            "Бизнес перейдёт со складом и накопленным счётом.").format(
+                name_link(seller), biz["name"], dotted(price),
+                dotted(balances.get(buyer, 0)))
+
+
+@bot.message_handler(commands=["sellbis"])
+def on_biz_sell_player(message):
+    uid = message.from_user.id
+    if in_group(message):
+        bot.reply_to(message, "Продажа бизнеса игроку — в личке с ботом.")
+        return
+    if uid not in names:
+        bot.send_message(message.chat.id, "Сначала напиши своё имя в ЛС.")
+        return
+    refresh_username(message.from_user)
+    code = biz_current(uid)
+    biz = biz_by_code(code)
+    if not code or biz is None or code not in business_owned.get(uid, {}):
+        bot.send_message(message.chat.id, "У тебя нет бизнеса.")
+        return
+    parts = (message.text or "").split()[1:]
+    target_uid = None
+    amount = None
+    mentioned = None
+    replied = message.reply_to_message
+    if (replied is not None and replied.from_user is not None
+            and not replied.from_user.is_bot):
+        target_uid = replied.from_user.id
+    for part in parts:
+        if part.startswith("@"):
+            if target_uid is None:
+                found = uid_by_username(part)
+                if found is not None:
+                    target_uid = int(found)
+                else:
+                    mentioned = part
+            continue
+        if amount is None:
+            parsed = parse_amount(part.lstrip("$"))
+            if parsed is not None and parsed != "all":
+                amount = int(parsed)
+    if target_uid is None:
+        if mentioned:
+            bot.send_message(message.chat.id,
+                             "Не нашёл {}. Попроси игрока написать боту в ЛС или "
+                             "ответь на его сообщение командой /sellbis 1мк.".format(mentioned))
+        else:
+            bot.send_message(message.chat.id,
+                             "👤 Продажа бизнеса игроку\n\n"
+                             "Напиши: /sellbis @user 1мк\n"
+                             "или ответь на сообщение игрока: /sellbis 1мк\n\n"
+                             "Минимальная сумма — $1.")
+        return
+    if int(target_uid) == int(uid):
+        bot.send_message(message.chat.id, "Нельзя продать бизнес самому себе.")
+        return
+    if amount is None:
+        bot.send_message(message.chat.id, "Укажи цену: /sellbis @user 1мк")
+        return
+    if amount < BIZ_SALE_MIN:
+        bot.send_message(message.chat.id, "Минимальная сумма — $1.")
+        return
+    if int(target_uid) not in names:
+        bot.send_message(message.chat.id, "Этот игрок ещё не играет в боте.")
+        return
+    if biz_codes(target_uid):
+        bot.send_message(message.chat.id,
+                         "У {} уже есть бизнес — продать ему нельзя.".format(
+                             name_link(target_uid)),
+                         parse_mode="HTML")
+        return
+    global biz_sale_seq
+    biz_sale_seq += 1
+    offer_id = str(biz_sale_seq)
+    biz_sale_offers[offer_id] = {"seller": int(uid), "buyer": int(target_uid),
+                                 "code": code, "price": int(amount)}
+    markup = types.InlineKeyboardMarkup()
+    markup.row(
+        types.InlineKeyboardButton("✅ Купить",
+                                   callback_data="biz:offeryes:{}".format(offer_id)),
+        types.InlineKeyboardButton("❌ Отклонить",
+                                   callback_data="biz:offerno:{}".format(offer_id)))
+    try:
+        bot.send_message(target_uid,
+                         biz_offer_buyer_text(uid, biz, amount, int(target_uid)),
+                         reply_markup=markup, parse_mode="HTML")
+    except Exception:
+        biz_sale_offers.pop(offer_id, None)
+        bot.send_message(message.chat.id,
+                         "Не получилось отправить предложение — игрок ещё не писал боту в ЛС.")
+        return
+    bot.send_message(message.chat.id,
+                     "📨 Предложение отправлено {}.\n"
+                     "Бизнес «{}» за ${}.\n"
+                     "Как только игрок подтвердит — деньги придут тебе.".format(
+                         name_link(target_uid), biz["name"], dotted(amount)),
+                     parse_mode="HTML")
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -34969,6 +35081,111 @@ def on_biz_callback(call):
         bot.answer_callback_query(call.id, "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u0438\u043c\u044f \u0432 \u043b\u0441")
         return
 
+    if action in ("offeryes", "offerno"):
+        offer = biz_sale_offers.get(extra)
+        if offer is None:
+            bot.answer_callback_query(call.id, "Предложение уже неактуально")
+            return
+        buyer = int(offer["buyer"])
+        seller = int(offer["seller"])
+        if int(uid) != buyer:
+            bot.answer_callback_query(call.id, "Это предложение не тебе")
+            return
+        code = offer["code"]
+        biz = biz_by_code(code)
+
+        def offer_edit(note):
+            try:
+                bot.edit_message_text(note, chat_id, message_id)
+            except Exception:
+                try:
+                    bot.edit_message_caption(note, chat_id, message_id)
+                except Exception:
+                    pass
+
+        if action == "offerno":
+            biz_sale_offers.pop(extra, None)
+            bot.answer_callback_query(call.id, "Отклонено")
+            offer_edit("❌ Предложение отклонено.")
+            try:
+                bot.send_message(seller,
+                                 "❌ {} отклонил предложение купить «{}».".format(
+                                     name_link(buyer),
+                                     biz["name"] if biz else "бизнес"),
+                                 parse_mode="HTML")
+            except Exception:
+                pass
+            return
+        if biz is None or code not in business_owned.get(seller, {}):
+            biz_sale_offers.pop(extra, None)
+            bot.answer_callback_query(call.id, "Бизнеса уже нет")
+            offer_edit("❌ Предложение неактуально — бизнеса уже нет.")
+            try:
+                bot.send_message(seller,
+                                 "❌ {} не смог купить «{}» — бизнеса уже нет.".format(
+                                     name_link(buyer),
+                                     biz["name"] if biz else "бизнес"),
+                                 parse_mode="HTML")
+            except Exception:
+                pass
+            return
+        if biz_codes(buyer):
+            biz_sale_offers.pop(extra, None)
+            bot.answer_callback_query(call.id, "У тебя уже есть бизнес")
+            offer_edit("❌ Продажа отменена: у тебя уже есть бизнес.")
+            try:
+                bot.send_message(seller,
+                                 "❌ {} уже купил бизнес — продажа отменена.".format(
+                                     name_link(buyer)),
+                                 parse_mode="HTML")
+            except Exception:
+                pass
+            return
+        price = int(offer["price"])
+        if balances.get(buyer, 0) < price:
+            bot.answer_callback_query(
+                call.id,
+                "Мало денег: нужно ${}, у тебя ${}".format(
+                    dotted(price), dotted(balances.get(buyer, 0))))
+            return
+        balances[buyer] = balances.get(buyer, 0) - price
+        balances[seller] = balances.get(seller, 0) + price
+        item = business_owned[seller].pop(code)
+        business_owned.setdefault(buyer, {})[code] = item
+        biz_sale_offers.pop(extra, None)
+        biz_page[buyer] = 0
+        biz_product.pop(seller, None)
+        biz_deposit.pop(seller, None)
+        biz_product.pop(buyer, None)
+        biz_deposit.pop(buyer, None)
+        if not biz_codes(seller):
+            biz_step.discard(seller)
+        save_data()
+        bot.answer_callback_query(call.id, "Куплено")
+        offer_edit("✅ Бизнес «{}» куплен за ${}.".format(biz["name"],
+                                                         dotted(price)))
+        try:
+            bot.send_message(buyer,
+                             "✅ Ты купил бизнес «{}» за ${}.\n"
+                             "Открой «🏢 Бизнес», чтобы управлять им.".format(
+                                 biz["name"], dotted(price)),
+                             reply_markup=main_keyboard(buyer))
+        except Exception:
+            pass
+        try:
+            sold_text = "💸 Бизнес «{}» продан {} за ${}.".format(
+                biz["name"], name_link(buyer), dotted(price))
+            if biz_codes(seller) and seller in biz_step:
+                bot.send_message(seller, sold_text, parse_mode="HTML")
+                biz_screen(seller, seller)
+            else:
+                bot.send_message(seller, sold_text,
+                                 reply_markup=main_keyboard(seller),
+                                 parse_mode="HTML")
+        except Exception:
+            pass
+        return
+
     if action in ("prev", "next"):
         owned = business_owned.get(uid, {})
         options = [biz for biz in BUSINESSES if biz["code"] not in owned]
@@ -35047,6 +35264,29 @@ def on_biz_callback(call):
                                   reply_markup=markup)
         except Exception:
             bot.send_message(chat_id, text_sell, reply_markup=markup)
+        return
+
+    if action == "optuser":
+        biz = biz_by_code(extra)
+        if biz is None or extra not in business_owned.get(uid, {}):
+            bot.answer_callback_query(call.id, "Бизнеса нет")
+            return
+        bot.answer_callback_query(call.id)
+        text_user = ("👤 Продать бизнес «{}» игроку\n\n"
+                     "Напиши команду:\n"
+                     "/sellbis @user 1мк\n\n"
+                     "@user — @username покупателя, 1мк — цена (от $1).\n"
+                     "Покупатель должен нажать «✅ Купить».\n"
+                     "Если у покупателя уже есть бизнес — продать нельзя.").format(
+                         biz["name"])
+        markup = types.InlineKeyboardMarkup()
+        markup.row(types.InlineKeyboardButton(
+            "✖️ Закрыть", callback_data="biz:optclose"))
+        try:
+            bot.edit_message_text(text_user, chat_id, message_id,
+                                  reply_markup=markup)
+        except Exception:
+            bot.send_message(chat_id, text_user, reply_markup=markup)
         return
 
     if action == "optclose":
