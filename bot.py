@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1259"
+BUILD = "2026-12-16 war1260"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15955,7 +15955,7 @@ CITY_PLACES = {
     "casino": ("moscow", "Казино"),
     "gang": ("chelny", "Банда"),
     "auto": ("chelny", "Автосалон"),
-    "business": (("moscow", "sochi", "chelny", "saratov"), "Бизнес"),
+    "business": (("moscow", "chelny"), "Бизнес"),
     "snowpark": ("sochi", "Зимний лес"),
 }
 CITY_PREPOSITIONAL = {"moscow": "в Москве",
@@ -34972,7 +34972,7 @@ def on_biz_callback(call):
     if action == "buy":
         owned = business_owned.setdefault(uid, {})
         if len(owned) >= BIZ_SLOTS:
-            bot.answer_callback_query(call.id, "\u041c\u0430\u043a\u0441\u0438\u043c\u0443\u043c {} \u0431\u0438\u0437\u043d\u0435\u0441\u0430".format(BIZ_SLOTS))
+            bot.answer_callback_query(call.id, "Можно купить только один бизнес.")
             return
         options = [biz for biz in BUSINESSES if biz["code"] not in owned]
         if not options:
