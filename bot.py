@@ -3194,7 +3194,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1264"
+BUILD = "2026-12-16 war1265"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33932,6 +33932,18 @@ def biz_goods(biz, cap=False):
 BIZ_SALE_MIN = 1
 biz_sale_offers = {}
 biz_sale_seq = 0
+biz_opts_msg = {}
+
+
+def biz_opts_leave(chat_id, delay=2):
+    mid = biz_opts_msg.pop(chat_id, None)
+    if not mid:
+        return
+    if delay and delay > 0:
+        threading.Timer(float(delay),
+                        lambda c=chat_id, m=mid: biz_delete(c, m)).start()
+    else:
+        biz_delete(chat_id, mid)
 
 BUSINESSES = [
     {"code": "coffee", "name": "\u041a\u043e\u0444\u0435\u0439\u043d\u044f", "emoji": "\u2615",
@@ -34353,6 +34365,7 @@ def biz_keyboard(uid):
 
 
 def biz_catalog_screen(chat_id, uid, message_id=None):
+    biz_opts_leave(chat_id)
     biz_products_purge(chat_id)
     biz_delete(chat_id, message_id)
     owned = business_owned.get(uid, {})
@@ -34387,6 +34400,7 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
 
 
 def biz_screen(chat_id, uid, message_id=None):
+    biz_opts_leave(chat_id)
     old_products = biz_product_msg.pop(chat_id, None)
     codes = biz_codes(uid)
     if not codes:
@@ -34422,6 +34436,7 @@ def is_biz_buy_text(text):
 
 
 def biz_products_screen(chat_id, uid, message_id=None):
+    biz_opts_leave(chat_id)
     biz_delete(chat_id, message_id)
     code = biz_current(uid)
     if not code:
@@ -34449,8 +34464,8 @@ def biz_products_screen(chat_id, uid, message_id=None):
 
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(biz_big_label(biz)))
-    keyboard.row(types.KeyboardButton(BIZ_ALL_MONEY))
-    keyboard.row(types.KeyboardButton(REFRESH_BUTTON))
+    keyboard.row(types.KeyboardButton(REFRESH_BUTTON),
+                 types.KeyboardButton(BIZ_ALL_MONEY))
     keyboard.row(types.KeyboardButton(BIZ_BACK))
 
     biz_product[uid] = code
@@ -34678,9 +34693,11 @@ def on_biz_options(message):
     markup.row(types.InlineKeyboardButton(
         "👤 Продать игроку",
         callback_data="biz:optuser:{}".format(code)))
-    markup.row(types.InlineKeyboardButton(
-        "✖️ Закрыть", callback_data="biz:optclose"))
-    bot.send_message(message.chat.id, text, reply_markup=markup)
+    biz_opts_leave(message.chat.id, 0)
+    sent = bot.send_message(message.chat.id, text, reply_markup=markup)
+    mid = getattr(sent, "message_id", None)
+    if mid:
+        biz_opts_msg[message.chat.id] = mid
 
 
 def biz_offer_buyer_text(seller, biz, price, buyer):
@@ -34955,6 +34972,9 @@ def on_biz_deposit_amount(message):
                     and (m.text or "").strip() == BIZ_BACK)
 def on_biz_back(message):
     uid = message.from_user.id
+    if message.chat.id in biz_opts_msg:
+        biz_screen(message.chat.id, uid)
+        return
     if biz_deposit.pop(uid, None):
         biz_screen(message.chat.id, uid)
         return
@@ -35250,6 +35270,7 @@ def on_biz_callback(call):
             bot.answer_callback_query(call.id, "Бизнеса нет")
             return
         bot.answer_callback_query(call.id)
+        biz_opts_msg[chat_id] = message_id
         refund = int(biz["price"]) * BIZ_SELL_PERCENT // 100
         text_sell = ("💸 Продать бизнес «{}»?\n\nТы получишь ${} — {}% от цены.\n"
                      "Счёт, склад и накопленное сгорят.").format(
@@ -35279,14 +35300,15 @@ def on_biz_callback(call):
                      "Покупатель должен нажать «✅ Купить».\n"
                      "Если у покупателя уже есть бизнес — продать нельзя.").format(
                          biz["name"])
-        markup = types.InlineKeyboardMarkup()
-        markup.row(types.InlineKeyboardButton(
-            "✖️ Закрыть", callback_data="biz:optclose"))
+        biz_opts_msg[chat_id] = message_id
         try:
             bot.edit_message_text(text_user, chat_id, message_id,
-                                  reply_markup=markup)
+                                  reply_markup=types.InlineKeyboardMarkup())
         except Exception:
-            bot.send_message(chat_id, text_user, reply_markup=markup)
+            sent_user = bot.send_message(chat_id, text_user)
+            mid_user = getattr(sent_user, "message_id", None)
+            if mid_user:
+                biz_opts_msg[chat_id] = mid_user
         return
 
     if action == "optclose":
