@@ -91,7 +91,7 @@ bot.edit_message_text = _edit_text_no_preview
 
 # ---------- мем-пикча «Не удалось загрузить пикчу» с шансом 1% ----------
 
-PICHA_FAIL_CHANCE = 0.01
+PICHA_FAIL_CHANCE = 0.005
 PICHA_FAIL_B64 = (
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAQDAwQDAwQEAwQFBAQFBgoHBgYGBg0JCggKDw0QEA8NDw4RExgUERIXEg4PFRwVFxkZGxsbEBQdHx0aHxgaGxr/"
     "2wBDAQQFBQYFBgwHBwwaEQ8RGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhr/wgARCAPoB9ADASIAAhEBAxEB/8QA"
@@ -783,8 +783,20 @@ _orig_send_photo = bot.send_photo
 _orig_edit_message_media = bot.edit_message_media
 
 
-def _picha_maybe_replace_photo():
+def _picha_mark_person(bio):
+    """Помечает фото с человечком: только их можно подменить мем-пикчей."""
     try:
+        if bio is not None:
+            bio._picha_person = True
+    except Exception:
+        pass
+    return bio
+
+
+def _picha_maybe_replace_photo(photo=None):
+    try:
+        if not getattr(photo, "_picha_person", False):
+            return None
         if random.random() >= PICHA_FAIL_CHANCE:
             return None
         return picha_fail_photo()
@@ -793,7 +805,10 @@ def _picha_maybe_replace_photo():
 
 
 def _send_photo_picha(*args, **kwargs):
-    pic = _picha_maybe_replace_photo()
+    _photo = kwargs.get("photo")
+    if _photo is None and len(args) >= 2:
+        _photo = args[1]
+    pic = _picha_maybe_replace_photo(_photo)
     if pic is not None:
         if len(args) >= 2:
             args = (args[0], pic) + tuple(args[2:])
@@ -808,7 +823,10 @@ def _send_photo_picha(*args, **kwargs):
 
 
 def _edit_media_picha(*args, **kwargs):
-    pic = _picha_maybe_replace_photo()
+    _media = kwargs.get("media")
+    if _media is None and args:
+        _media = args[0]
+    pic = _picha_maybe_replace_photo(getattr(_media, "media", None))
     if pic is not None:
         media = kwargs.get("media")
         pos = 0
@@ -3175,7 +3193,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1244"
+BUILD = "2026-12-16 war1245"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31728,7 +31746,7 @@ def house_compose(code, variant, uid=None, show_guests=False):
                                   bg_scene_code(uid, code) or "",
                                   ",".join(guests_now) if show_guests else "")
     if key in house_photo_cache:
-        return io.BytesIO(house_photo_cache[key])
+        return _picha_mark_person(io.BytesIO(house_photo_cache[key]))
     if not GANG_PIL:
         return None
     bg_key = "{}|empty".format(code)
@@ -31876,9 +31894,9 @@ def house_compose(code, variant, uid=None, show_guests=False):
         photo.save(out, "JPEG", quality=90)
         if countdown:
             # время идёт — кэш не используем
-            return io.BytesIO(out.getvalue())
+            return _picha_mark_person(io.BytesIO(out.getvalue()))
         house_photo_cache[key] = out.getvalue()
-        return io.BytesIO(house_photo_cache[key])
+        return _picha_mark_person(io.BytesIO(house_photo_cache[key]))
     except Exception as err:
         print("HOUSE COMPOSE FAIL {}: {}".format(key, err), flush=True)
         return None
