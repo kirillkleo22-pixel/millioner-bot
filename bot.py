@@ -3201,7 +3201,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1288"
+BUILD = "2026-12-16 war1289"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36428,11 +36428,17 @@ def stats_top_render(chat_id, key, title):
                      in ("\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u044f",
                          "\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435",
                          "\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435 "
-                         "\u0432\u0440\u0435\u043c\u044f"))
+                         "\u0432\u0440\u0435\u043c\u044f",
+                         "\u0441\u0442\u0430\u0442\u0430 \u0437\u0430 "
+                         "\u0432\u0441\u0435 \u0432\u0440\u0435\u043c\u044f",
+                         "\u0441\u0442\u0430\u0442\u0430 \u0437\u0430 "
+                         "\u0432\u0441\u044f"))
 def cmd_chat_stats_top(message):
     text = (message.text or "").strip().lower()
-    if text == ("\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435 "
-                "\u0432\u0440\u0435\u043c\u044f"):
+    if text in ("\u0441\u0442\u0430\u0442\u0430 \u0432\u0441\u0435 "
+                "\u0432\u0440\u0435\u043c\u044f",
+                "\u0441\u0442\u0430\u0442\u0430 \u0437\u0430 "
+                "\u0432\u0441\u0435 \u0432\u0440\u0435\u043c\u044f"):
         reply = stats_top_render(
             message.chat.id, "msgs",
             "\U0001f3c6 \u0422\u043e\u043f 10 \u0430\u043a\u0442\u0438"
