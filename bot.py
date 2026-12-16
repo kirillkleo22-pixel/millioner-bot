@@ -3174,7 +3174,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1240"
+BUILD = "2026-12-16 war1241"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20762,14 +20762,14 @@ ROULETTE_EMOJI = "\U0001f3a1"
 ROULETTE_COMMANDS = ("\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430", "/\u0440\u0443\u043b", "/\u0440\u0443\u043b\u0435\u0442\u043a\u0430", "/roulette")
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
-ROULETTE_STRAIGHT_CHANCE = 0.027
+ROULETTE_STRAIGHT_CHANCE = 0.01
 ROULETTE_EVEN_CHANCE = 0.486
 ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_RANGE_HIT = 0.324
-ROULETTE_CHANCES = {"straight": 0.027, "zero": 0.027,
+ROULETTE_RANGE_HIT = 0.341
+ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.01,
                     "range": ROULETTE_RANGE_HIT, "row": ROULETTE_RANGE_HIT,
                     "color": 0.486, "parity": 0.486, "half": 0.486}
 # шанс отдельно по каждой дюжине
@@ -21101,8 +21101,8 @@ def roulette_range_numbers(bet):
 def roulette_spin(bet, uid=None):
     """Колесо 0–36, но шансы задаются заранее.
 
-    Цвет/чёт/больше-меньше — 18/37 (≈48.6%), число — 1/37 (≈2.7%),
-    дюжина и ряд — 12/37 (≈32.4%) — как в настоящем казино.
+    Цвет/чёт/больше-меньше — 48.6%, число — 1%,
+    дюжина и ряд — 34.1%.
     """
     kind = bet[0] if bet else ""
     if kind == "straight":
