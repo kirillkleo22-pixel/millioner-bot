@@ -3201,7 +3201,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1290"
+BUILD = "2026-12-16 war1291"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36405,8 +36405,12 @@ def cmd_chat_stats(message):
 def stats_top_render(chat_id, key, title):
     """Топ-10 активов чата: key='wk' (неделя) или 'msgs' (все время)."""
     users = chat_stats.get(int(chat_id)) or {}
+    cur_wk = stats_week_key()
     rows = []
     for uid, item in users.items():
+        if key == "wk":
+            if str(item.get("wk_w", "")) != cur_wk:
+                continue
         count = int(item.get(key, 0) or 0)
         if count <= 0:
             continue
