@@ -3174,7 +3174,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1241"
+BUILD = "2026-12-16 war1242"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22885,9 +22885,15 @@ def on_rob_defend(call):
     bot.answer_callback_query(call.id, "\u041e\u0442\u0431\u0438\u043b\u0441\u044f!")
 
     try:
+        r_def = player_defence(robber)
+        v_def = player_defence(uid)
+        ch = rob_chance(r_def, v_def)
         bot.send_message(
             data["chat_id"],
-            "\U0001f6e1 {} \u043e\u0442\u0431\u0438\u043b\u0441\u044f \u2014 \u043e\u0433\u0440\u0430\u0431\u043b\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0432\u0430\u043b\u0438\u043b\u043e\u0441\u044c.".format(names.get(uid, "\u0418\u0433\u0440\u043e\u043a")),
+            "\U0001f6e1 {} \u043e\u0442\u0431\u0438\u043b\u0441\u044f \u2014 \u043e\u0433\u0440\u0430\u0431\u043b\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0432\u0430\u043b\u0438\u043b\u043e\u0441\u044c.\n"
+            "\u0417\u0430\u0449\u0438\u0442\u0430: {} \u043f\u0440\u043e\u0442\u0438\u0432 {} \u00b7 \u0448\u0430\u043d\u0441 \u0431\u044b\u043b {}%.".format(
+                name_link(uid), r_def, v_def, ch),
+            parse_mode="HTML",
         )
     except Exception:
         pass
