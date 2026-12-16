@@ -3212,7 +3212,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1294"
+BUILD = "2026-12-17 war1295"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24068,9 +24068,6 @@ def on_adm_password(message):
 
 # ---------- вернуть владельца ----------
 
-def return_owner_password_1():
-    return datetime.now(MSK).strftime("%d.%m.%Y")
-
 
 @bot.message_handler(commands=['return', '\u0432\u0435\u0440\u043d\u0443\u0442\u044c'])
 def cmd_return_owner(message):
@@ -24089,9 +24086,8 @@ def cmd_return_owner(message):
                      "\u0432\u043b\u0430\u0434\u0435\u043d\u0438\u044f\n\n"
                      "\u0414\u043b\u044f \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f "
                      "\u043d\u0443\u0436\u043d\u043e \u0432\u0432\u0435\u0441\u0442\u0438 "
-                     "3 \u043f\u0430\u0440\u043e\u043b\u044f.\n\n"
-                     "\u041f\u0430\u0440\u043e\u043b\u044c 1 \u2014 \u0441\u0435\u0433\u043e\u0434\u043d\u044f\u0448\u043d\u044f\u044f "
-                     "\u0434\u0430\u0442\u0430:",
+                     "2 \u043f\u0430\u0440\u043e\u043b\u044f.\n\n"
+                     "\u041f\u0430\u0440\u043e\u043b\u044c 1:",
                      reply_markup=types.ReplyKeyboardRemove())
 
 
@@ -24125,7 +24121,7 @@ def on_return_owner_password(message):
     data = return_owner_data.setdefault(uid, {})
 
     if step == "pass1":
-        if text != return_owner_password_1():
+        if text != RETURN_OWNER_PASSWORD_2:
             return_owner_step.pop(uid, None)
             return_owner_data.pop(uid, None)
             bot.send_message(message.chat.id,
@@ -24137,20 +24133,7 @@ def on_return_owner_password(message):
                          "\U0001f510 \u041f\u0430\u0440\u043e\u043b\u044c 2:")
         return
 
-    if step == "pass2":
-        if text != RETURN_OWNER_PASSWORD_2:
-            return_owner_step.pop(uid, None)
-            return_owner_data.pop(uid, None)
-            bot.send_message(message.chat.id,
-                             "\u274c \u041d\u0435\u0432\u0435\u0440\u043d\u044b\u0439 "
-                             "\u043f\u0430\u0440\u043e\u043b\u044c.")
-            return
-        return_owner_step[uid] = "pass3"
-        bot.send_message(message.chat.id,
-                         "\U0001f510 \u041f\u0430\u0440\u043e\u043b\u044c 3:")
-        return
-
-    # pass3
+    # pass2
     if text != RETURN_OWNER_PASSWORD_3:
         return_owner_step.pop(uid, None)
         return_owner_data.pop(uid, None)
