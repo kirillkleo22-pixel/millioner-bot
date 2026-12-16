@@ -3195,7 +3195,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-16 war1286"
+BUILD = "2026-12-16 war1287"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26434,6 +26434,7 @@ def on_shop(message):
     shop_step.pop(uid, None)
     shop_active[uid] = True
     shop_screen[uid] = "menu"
+    shop_stub.pop(uid, None)
     shop_back_stub(message.chat.id, uid)
     send_shop_menu(message.chat.id, uid)
 
