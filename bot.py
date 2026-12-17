@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1335"
+BUILD = "2026-12-18 war1336"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41079,6 +41079,7 @@ def _flood_warn_send(uid, chat_id, msg, call, silent=False):
         print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
         return
+    _flood_last.pop(uid, None)
     mid = getattr(sent, "message_id", None)
     if mid is None:
         return
