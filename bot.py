@@ -1914,7 +1914,8 @@ def load_data():
                 "uid": int(item.get("uid", user_id)),
                 "msg": int(item.get("msg", 0)),
                 "until": int(item.get("until", 0)),
-                "next": int(item.get("next", 0))}
+                "next": int(item.get("next", 0)),
+                "greet": bool(item.get("greet", False))}
         except Exception:
             continue
     for chat_id, users in data.get("chat_stats", {}).items():
@@ -2568,7 +2569,8 @@ def _save_data_write():
             "chat_captcha": {"{}:{}".format(k[0], k[1]): {
                 "chat": int(v.get("chat", k[0])), "uid": int(v.get("uid", k[1])),
                 "msg": int(v.get("msg", 0)), "until": int(v.get("until", 0)),
-                "next": int(v.get("next", 0))}
+                "next": int(v.get("next", 0)),
+                "greet": bool(v.get("greet", False))}
                 for k, v in chat_captcha.items()},
             "chat_mods": {str(c): {str(u): int(r) for u, r in users.items()}
                           for c, users in chat_mods.items()},
@@ -3212,7 +3214,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1300"
+BUILD = "2026-12-17 war1301"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8280,15 +8282,19 @@ def captcha_text(chat_id, uid, user=None, greet=None):
 
 
 def captcha_send(chat_id, uid, user=None, greet=None, old_msg=0):
+    """Шлёт проверку. Возвращает (message_id, было_ли_приветствие)."""
     if old_msg:
         try:
             bot.delete_message(chat_id, int(old_msg))
         except Exception:
             pass
+    if greet is None:
+        greet = chat_greet_text(chat_id)
+    greet = str(greet or "").strip()
     text = captcha_text(chat_id, uid, user, greet)
     sent = bot.send_message(chat_id, text, reply_markup=captcha_markup(uid),
                             parse_mode="HTML")
-    return int(getattr(sent, "message_id", 0) or 0)
+    return int(getattr(sent, "message_id", 0) or 0), bool(greet)
 
 
 def captcha_start(chat_id, user, greet=None):
@@ -8302,8 +8308,9 @@ def captcha_start(chat_id, user, greet=None):
     except Exception as err:
         print("CAPTCHA MUTE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-    msg = captcha_send(chat_id, uid, user, greet, old)
+    msg, has_greet = captcha_send(chat_id, uid, user, greet, old)
     chat_captcha[key] = {"chat": int(chat_id), "uid": uid, "msg": msg,
+                         "greet": bool(has_greet),
                          "until": now + CAPTCHA_TTL,
                          "next": now + CAPTCHA_PING}
     save_data()
@@ -8343,8 +8350,10 @@ def captcha_watch_once():
             continue
         if now >= int(item.get("next", 0)):
             try:
-                item["msg"] = captcha_send(chat_id, uid, None, None,
-                                           int(item.get("msg") or 0))
+                new_msg, has_greet = captcha_send(
+                    chat_id, uid, None, None, int(item.get("msg") or 0))
+                item["msg"] = new_msg
+                item["greet"] = bool(has_greet)
             except Exception as err:
                 print("CAPTCHA RESEND FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
@@ -8386,10 +8395,25 @@ def on_captcha_cb(call):
         print("CAPTCHA UNMUTE FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
     if item:
-        try:
-            bot.delete_message(chat_id, int(item.get("msg") or 0))
-        except Exception:
-            pass
+        msg_id = int(item.get("msg") or 0)
+        has_greet = item.get("greet")
+        if has_greet is None:
+            has_greet = bool(chat_greet_text(chat_id))
+        if msg_id:
+            if has_greet:
+                # приветствие оставляем, убираем только кнопку
+                try:
+                    bot.edit_message_reply_markup(chat_id, msg_id,
+                                                  reply_markup=None)
+                except Exception as err:
+                    print("CAPTCHA MARKUP REMOVE FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+            else:
+                # отдельное сообщение проверки — убираем целиком
+                try:
+                    bot.delete_message(chat_id, msg_id)
+                except Exception:
+                    pass
     save_data()
     bot.answer_callback_query(call.id, "Проверка пройдена")
 
