@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1323"
+BUILD = "2026-12-18 war1324"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21650,22 +21650,49 @@ def _telegram_retry_seconds(err):
     return 0
 
 
-_ROULETTE_FAST = {}
+_ROULETTE_DEBOUNCE = 0.77
 _ROULETTE_WARN_TS = {}
-_ROULETTE_BURST_LIMIT = 2
-_ROULETTE_BURST_SECONDS = 1.2
 _ROULETTE_WARN_GAP = 3.0
+_ROULETTE_PEND = {}
+_ROULETTE_LOCK = threading.Lock()
 
 
 def _roulette_bet(message):
     if is_forwarded(message):
         return
+    amount, bet = roulette_parse(message.text)
+    if amount is None or bet is None:
+        bot.reply_to(message, ROULETTE_UNDERSTOOD_MSG)
+        return
     uid = message.from_user.id
+    with _ROULETTE_LOCK:
+        pending = _ROULETTE_PEND.get(uid)
+        if pending:
+            try:
+                pending["timer"].cancel()
+            except Exception:
+                pass
+            pending["count"] += 1
+            pending["last"] = message
+        else:
+            pending = {"count": 1, "last": message, "timer": None}
+            _ROULETTE_PEND[uid] = pending
+        timer = threading.Timer(_ROULETTE_DEBOUNCE, _roulette_fire, args=(uid,))
+        timer.daemon = True
+        pending["timer"] = timer
+        timer.start()
+
+
+def _roulette_fire(uid):
+    with _ROULETTE_LOCK:
+        pending = _ROULETTE_PEND.pop(uid, None)
+    if not pending:
+        return
+    message = pending["last"]
     chat_id = message.chat.id
-    now = time.time()
-    fast = _ROULETTE_FAST.get(uid, [])
-    fast[:] = [t for t in fast if now - t <= _ROULETTE_BURST_SECONDS]
-    if len(fast) >= _ROULETTE_BURST_LIMIT:
+    uid = message.from_user.id
+    if pending["count"] > 1:
+        now = time.time()
         if now - _ROULETTE_WARN_TS.get(uid, 0) >= _ROULETTE_WARN_GAP:
             _ROULETTE_WARN_TS[uid] = now
             try:
@@ -21673,9 +21700,7 @@ def _roulette_bet(message):
             except Exception:
                 pass
         return
-    _ROULETTE_FAST[uid] = [now]
     amount, bet = roulette_parse(message.text)
-
     if amount is None or bet is None:
         bot.reply_to(message, ROULETTE_UNDERSTOOD_MSG)
         return
