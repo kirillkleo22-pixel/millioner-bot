@@ -21625,11 +21625,45 @@ def on_roulette_bet(message):
             pass
 
 
+_LAST_ROULETTE_BETS = {}
+_ROULETTE_DEDUP_SECONDS = 10
+
+
+def _telegram_retry_seconds(err):
+    """Пытается достать число из «retry after N», иначе возвращает 0."""
+    try:
+        s = str(err)
+        low = s.lower()
+        for marker in ("retry after", "retry_after", "retry in"):
+            idx = low.find(marker)
+            if idx >= 0:
+                tail = s[idx:]
+                num = "".join(ch for ch in tail if ch.isdigit() or ch in ".,")
+                num = num.replace(",", ".")
+                import re as _re
+                m = _re.search(r"\d+(?:\.\d+)?", num)
+                if m:
+                    v = float(m.group().replace(",", "."))
+                    return int(v) + 1 if v > 0 else 1
+                break
+    except Exception:
+        return 0
+    return 0
+
+
 def _roulette_bet(message):
     if is_forwarded(message):
         return
     uid = message.from_user.id
     chat_id = message.chat.id
+    now = time.time()
+    text = getattr(message, "text", None)
+    prev = _LAST_ROULETTE_BETS.get(uid)
+    if prev and text == prev[0] and now - prev[1] < _ROULETTE_DEDUP_SECONDS:
+        print("ROULETTE DEDUP: uid={} пропустил одинаковую ставку {!r}".format(
+            uid, text), flush=True)
+        return
+    _LAST_ROULETTE_BETS[uid] = (text, now)
     amount, bet = roulette_parse(message.text)
 
     if amount is None or bet is None:
@@ -21703,6 +21737,12 @@ def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
                            reply_to_message_id=reply_to_id)
             sent_photo = True
         except Exception as err:
+            low = str(err).lower()
+            if "retry after" in low or "too many" in low:
+                wait = _telegram_retry_seconds(err)
+                print("ROULETTE PHOTO 429: жду {} сек".format(wait), flush=True)
+                if wait > 0:
+                    time.sleep(wait)
             print("ROULETTE PHOTO FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
 
