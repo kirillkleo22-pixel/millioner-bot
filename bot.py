@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1329"
+BUILD = "2026-12-18 war1330"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41018,7 +41018,6 @@ FLOOD_QUIET_SECONDS = 0.5  # столько игрок должен помолч
 
 _flood_hits = {}
 _flood_last = {}
-_flood_warned = {}
 _flood_seen = {}
 _flood_stop = set()
 
@@ -41027,39 +41026,48 @@ def _flood_private_only(chat_type):
     return True  # действует и в чатах, и в личке
 
 
-def _flood_warn(uid, chat_id, call=None):
-    now = time.time()
-    if now - _flood_warned.get(uid, 0) < FLOOD_WARN_GAP:
-        if call is not None:
+_FLOOD_WARN_QUEUE = {}
+_FLOOD_WARN_LOCK = threading.Lock()
+
+
+def _flood_warn(update):
+    msg = getattr(update, "message", None)
+    call = getattr(update, "callback_query", None)
+    target = _flood_target(update)
+    if target is None:
+        return
+    uid, chat_id, tcall = target
+    with _FLOOD_WARN_LOCK:
+        prev = _FLOOD_WARN_QUEUE.pop(uid, None)
+        if prev is not None:
             try:
-                bot.answer_callback_query(call.id)
+                prev["timer"].cancel()
             except Exception:
                 pass
+        timer = threading.Timer(FLOOD_QUIET_SECONDS, _flood_warn_send,
+                                args=(uid, chat_id, msg, call))
+        timer.daemon = True
+        _FLOOD_WARN_QUEUE[uid] = {"message": msg, "call": call, "timer": timer}
+        timer.start()
+
+
+def _flood_warn_send(uid, chat_id, msg, call):
+    with _FLOOD_WARN_LOCK:
+        entry = _FLOOD_WARN_QUEUE.pop(uid, None)
+    if entry is None:
         return
-    _flood_warned[uid] = now
+    text = ("\u23f3\u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
+            "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
     try:
         if call is not None:
             bot.answer_callback_query(call.id)
-        sent = _inner_send_message(
-            chat_id,
-            "\u23f3\u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
-            "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
+        if msg is not None and getattr(msg, "chat", None) is not None:
+            bot.reply_to(msg, text)
+        else:
+            _inner_send_message(chat_id, text)
     except Exception as err:
         print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        return
-    mid = getattr(sent, "message_id", None)
-    if mid is None:
-        return
-
-    def _delete_later():
-        time.sleep(1.0)
-        try:
-            bot.delete_message(chat_id, mid)
-        except Exception:
-            pass
-
-    threading.Thread(target=_delete_later, daemon=True).start()
 
 
 def _flood_target(update):
@@ -41120,7 +41128,7 @@ def _flood_filter(updates, blocked=None):
                 except Exception:
                     pass
             if blocked is not None:
-                blocked.append((uid, chat_id))
+                blocked.append(update)
             continue
         hits = _flood_hits.setdefault(uid, [])
         hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
@@ -41136,7 +41144,7 @@ def _flood_filter(updates, blocked=None):
                 except Exception:
                     pass
             if blocked is not None:
-                blocked.append((uid, chat_id))
+                blocked.append(update)
             continue
         hits.append(now)
         _flood_last[uid] = now
@@ -41280,8 +41288,8 @@ def process_updates_with_maintenance(updates):
     try:
         return _process_after_flood(updates, blocked)
     finally:
-        for uid, chat_id in blocked:
-            _flood_warn(uid, chat_id, None)
+        for update in blocked:
+            _flood_warn(update)
 
 
 def maint_is_action(msg):
