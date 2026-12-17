@@ -3212,7 +3212,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1299"
+BUILD = "2026-12-17 war1300"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -38432,7 +38432,11 @@ MOD_UNITS = {
     "ч": 3600, "час": 3600, "часа": 3600, "часов": 3600,
     "д": 86400, "день": 86400, "дня": 86400, "дней": 86400,
     "н": 604800, "нед": 604800, "неделя": 604800, "недели": 604800,
-    "недель": 604800,
+    "недель": 604800, "неделю": 604800,
+    "мес": 30 * 86400, "месяц": 30 * 86400, "месяца": 30 * 86400,
+    "месяцев": 30 * 86400,
+    "г": 365 * 86400, "год": 365 * 86400, "года": 365 * 86400,
+    "лет": 365 * 86400, "л": 365 * 86400,
 }
 MOD_UNITS_EN = {
     "s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1,
@@ -38440,7 +38444,15 @@ MOD_UNITS_EN = {
     "h": 3600, "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600,
     "d": 86400, "day": 86400, "days": 86400,
     "w": 604800, "week": 604800, "weeks": 604800,
+    "mo": 30 * 86400, "mon": 30 * 86400, "month": 30 * 86400,
+    "months": 30 * 86400,
+    "y": 365 * 86400, "yr": 365 * 86400, "yrs": 365 * 86400,
+    "year": 365 * 86400, "years": 365 * 86400,
 }
+MOD_MUTE_FOREVER = -1
+MOD_MUTE_FOREVER_UNTIL = 2147483647
+MOD_MUTE_MAX_YEARS = 100
+MOD_FOREVER_WORDS = ("навсегда", "forever")
 MOD_PERM_FIELDS = ("can_send_messages", "can_send_audios",
                    "can_send_documents", "can_send_photos",
                    "can_send_videos", "can_send_video_notes",
@@ -38449,11 +38461,23 @@ MOD_PERM_FIELDS = ("can_send_messages", "can_send_audios",
                    "can_invite_users")
 
 
+MOD_CMD_MERGE_RE = re.compile(
+    r"^([a-z\u0430-\u044f\u0451]+?)(\d.*)$")
+
+
+def mod_first_word(text):
+    first = (text or "").strip().lower().split()[0].split("@")[0].lstrip("/")
+    merged = MOD_CMD_MERGE_RE.match(first)
+    if merged and merged.group(1) in MOD_WORDS:
+        return merged.group(1)
+    return first
+
+
 def is_mod_command(message):
     text = (message.text or "").strip()
     if not text or not in_group(message):
         return False
-    return text.split()[0].lower().split("@")[0].lstrip("/") in MOD_WORDS
+    return mod_first_word(text) in MOD_WORDS
 
 
 def mod_plural(n, forms):
@@ -38466,9 +38490,13 @@ def mod_plural(n, forms):
 
 
 def mod_time_label_acc(seconds):
-    """Срок в винительном: «на 1 минуту»."""
+    """Срок в винительном: «на 1 минуту», «на 2 года»."""
+    if int(seconds) < 0:
+        return "навсегда"
     seconds = int(seconds)
-    for size, forms in ((86400, ("день", "дня", "дней")),
+    for size, forms in ((365 * 86400, ("год", "года", "лет")),
+                        (30 * 86400, ("месяц", "месяца", "месяцев")),
+                        (86400, ("день", "дня", "дней")),
                         (3600, ("час", "часа", "часов")),
                         (60, ("минуту", "минуты", "минут"))):
         if seconds >= size and seconds % size == 0:
@@ -38478,35 +38506,31 @@ def mod_time_label_acc(seconds):
 
 
 def mod_time_label(seconds):
+    if int(seconds) < 0:
+        return "навсегда"
     seconds = int(seconds)
-    for size, forms in ((86400, ("\u0434\u0435\u043d\u044c",
-                                 "\u0434\u043d\u044f",
-                                 "\u0434\u043d\u0435\u0439")),
-                        (3600, ("\u0447\u0430\u0441",
-                                "\u0447\u0430\u0441\u0430",
-                                "\u0447\u0430\u0441\u043e\u0432")),
-                        (60, ("\u043c\u0438\u043d\u0443\u0442\u0430",
-                              "\u043c\u0438\u043d\u0443\u0442\u044b",
-                              "\u043c\u0438\u043d\u0443\u0442"))):
+    for size, forms in ((365 * 86400, ("год", "года", "лет")),
+                        (30 * 86400, ("месяц", "месяца", "месяцев")),
+                        (86400, ("день", "дня", "дней")),
+                        (3600, ("час", "часа", "часов")),
+                        (60, ("минута", "минуты", "минут"))):
         if seconds >= size and seconds % size == 0:
             n = seconds // size
             return "{} {}".format(n, mod_plural(n, forms))
     return "{} {}".format(seconds, mod_plural(seconds,
-                                              ("\u0441\u0435\u043a\u0443\u043d\u0434\u0430",
-                                               "\u0441\u0435\u043a\u0443\u043d\u0434\u044b",
-                                               "\u0441\u0435\u043a\u0443\u043d\u0434")))
+                                              ("секунда", "секунды", "секунд")))
 
 
-MOD_DURATION_RE = (r"(\d+(?:[.,]\d+)?)\s*(\u0441\u0435\u043a[\u0430-\u044f\u0451]*|"
-               r"\u043c\u0438\u043d[\u0430-\u044f\u0451]*|"
-               r"\u0447(?:\u0430\u0441[\u0430-\u044f\u0451]*)?|"
-               r"\u0434(?:\u0435\u043d\u044c|\u043d\u044f|\u043d\u0435\u0439|"
-               r"\u043d[\u0430-\u044f\u0451]*)?|"
-               r"\u043d\u0435\u0434[\u0430-\u044f\u0451]*|"
-               r"\u043c|"
-               r"\u0441)(?![\u0430-\u044f\u0451])|"
+MOD_DURATION_RE = (r"(\d+(?:[.,]\d+)?)\s*(сек[а-яё]*|"
+               r"мин[а-яё]*|"
+               r"мес[а-яё]*|"
+               r"час[а-яё]*|ч(?![а-яё])|"
+               r"д(?![а-яё])|"
+               r"недел[а-яё]*|нед(?![а-яё])|н(?![а-яё])|"
+               r"год[а-яё]*|лет|л(?![а-яё])|г(?![а-яё])|"
+               r"м(?![а-яё])|с(?![а-яё]))|"
                r"(\d+(?:[.,]\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|"
-               r"days?|d|weeks?|w)(?![a-z])")
+               r"days?|d|weeks?|w|months?|mon|years?|yrs?|y)(?![a-z])")
 
 
 def mod_reason(text, target_user=None, target=None):
@@ -38531,6 +38555,8 @@ def mod_reason(text, target_user=None, target=None):
             continue
         if low.strip(".,!?;:()[]") in MOD_BARE_UNITS:
             continue
+        if any(fw in low for fw in MOD_FOREVER_WORDS):
+            continue
         words.append(word)
     return " ".join(" ".join(words).split())[:120]
 
@@ -38548,8 +38574,17 @@ def mod_bare_unit(text):
     return 0
 
 
+def mod_is_forever(text):
+    low = (text or "").lower()
+    if any(w in low for w in MOD_FOREVER_WORDS):
+        return True
+    return bool(re.search(r"\bperm(?:anent)?\b|перманент", low))
+
+
 def mod_duration(text):
     text = (text or "").lower()
+    if mod_is_forever(text):
+        return MOD_MUTE_FOREVER_UNTIL
     total = 0.0
     for ru_num, ru_unit, en_num, en_unit in re.findall(MOD_DURATION_RE, text):
         if ru_num:
@@ -38570,7 +38605,7 @@ def mod_duration(text):
         total = mod_bare_unit(text)
     if total <= 0:
         return 3600
-    return max(30, min(int(total), 365 * 86400))
+    return max(30, min(int(total), MOD_MUTE_MAX_YEARS * 365 * 86400))
 
 
 def mod_stamp(ts):
@@ -38905,7 +38940,7 @@ def mod_norm_action(text):
     words = (text or "").strip().lower().split()
     if not words:
         return ""
-    first = words[0].split("@")[0].lstrip("/")
+    first = mod_first_word(words[0])
     second = words[1].split("@")[0].lstrip("/") if len(words) > 1 else ""
     first = MOD_ALIASES.get(first, first)
     if first == "\u043c\u0443\u0442" and second in MOD_LIST_FORMS:
@@ -39651,7 +39686,7 @@ def on_mod_command(message):
 
     if action == "\u0432\u0430\u0440\u043d":
         if target in chat_bans.get(chat_id, {}):
-            bot.reply_to(message, "{} \u0443\u0436\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d.".format(who),
+            bot.reply_to(message, "{} уже в бане.".format(who),
                          parse_mode="HTML")
             return
         count = chat_warn_add(chat_id, target)
@@ -39668,15 +39703,24 @@ def on_mod_command(message):
         return
 
     if action == "\u043c\u0443\u0442":
-        left = chat_mutes.get((chat_id, target), 0) - int(time.time())
+        now_ts = int(time.time())
+        until_old = chat_mutes.get((chat_id, target), 0)
+        left = until_old - now_ts
         if left > 0:
-            bot.reply_to(message, "{} \u0443\u0436\u0435 \u0432 \u043c\u0443\u0442\u0435 "
-                                  "\u2014 \u0435\u0449\u0451 {}.".format(
-                                      who, mod_time_label(left)),
-                         parse_mode="HTML")
+            if until_old >= MOD_MUTE_FOREVER_UNTIL:
+                bot.reply_to(message, "{} уже в муте навсегда.".format(who),
+                             parse_mode="HTML")
+            else:
+                bot.reply_to(message, "{} уже в муте.\nДо {}".format(
+                    who, mod_stamp_dt(until_old)), parse_mode="HTML")
             return
         seconds = mod_duration(text)
-        until = int(time.time()) + seconds
+        forever = seconds == MOD_MUTE_FOREVER_UNTIL or \
+            now_ts + seconds >= MOD_MUTE_FOREVER_UNTIL
+        if forever:
+            until = MOD_MUTE_FOREVER_UNTIL
+        else:
+            until = now_ts + seconds
         try:
             bot.restrict_chat_member(chat_id, target,
                                      permissions=mod_permissions(False),
@@ -39700,10 +39744,14 @@ def on_mod_command(message):
                                 usernames.get(int(target)) or ""),
             "since": int(time.time())}
         save_data()
-        mute_text = ("\U0001f507 {} \u0431\u044b\u043b \u0437\u0430\u043c\u0443\u0447\u0435\u043d \u043d\u0430 {}.\n"
-                     "\U0001f552 \u0414\u043e {}").format(
-            mod_blue(target), mod_time_label_acc(seconds),
-            mod_stamp_dt(until))
+        if forever:
+            mute_text = "\U0001f507 {} был замучен навсегда.".format(
+                mod_blue(target))
+        else:
+            mute_text = ("\U0001f507 {} был замучен на {}.\n"
+                         "\U0001f552 До {}").format(
+                mod_blue(target), mod_time_label_acc(seconds),
+                mod_stamp_dt(until))
         if reason:
             mute_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
                 html.escape(reason, quote=False))
@@ -39740,7 +39788,7 @@ def on_mod_command(message):
 
     if action == "\u0431\u0430\u043d":
         if target in chat_bans.get(chat_id, {}):
-            bot.reply_to(message, "{} \u0443\u0436\u0435 \u0437\u0430\u0431\u0430\u043d\u0435\u043d.".format(who),
+            bot.reply_to(message, "{} уже в бане.".format(who),
                          parse_mode="HTML")
             return
         try:
