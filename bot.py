@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1334"
+BUILD = "2026-12-18 war1335"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41138,6 +41138,7 @@ def _flood_filter(updates, blocked=None):
         uid, chat_id, call = target
         last = _flood_last.get(uid)
         if last is not None and now - last < FLOOD_WINDOW:
+            _flood_last[uid] = now
             print("FLOOD BLOCK: uid={} last={:.2f} now={:.2f}".format(
                 uid, last, now), flush=True)
             if call is not None:
