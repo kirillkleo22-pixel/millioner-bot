@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1322"
+BUILD = "2026-12-18 war1323"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21653,7 +21653,7 @@ def _telegram_retry_seconds(err):
 _ROULETTE_FAST = {}
 _ROULETTE_WARN_TS = {}
 _ROULETTE_BURST_LIMIT = 2
-_ROULETTE_BURST_SECONDS = 1.0
+_ROULETTE_BURST_SECONDS = 1.2
 _ROULETTE_WARN_GAP = 3.0
 
 
