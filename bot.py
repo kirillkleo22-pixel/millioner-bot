@@ -3231,7 +3231,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1309"
+BUILD = "2026-12-17 war1310"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32074,9 +32074,9 @@ def house_wardrobe_keyboard(uid, page=None):
 
 
 def house_consistency_fix():
-    """Чинит разъехавшиеся списки домов: дом принадлежит ровно одному игроку."""
+    """Чинит разъехавшиеся списки домов: убирает дом из чужих house_many,
+    если у другого игрока этот дом в house_owned (активном)."""
     changed = 0
-    claimed = {}
     for uid, codes in list(house_many.items()):
         try:
             uid = int(uid)
@@ -32096,37 +32096,39 @@ def house_consistency_fix():
         lst = house_many.setdefault(uid, [])
         if code not in lst:
             lst.append(code)
-    # единственный владелец для каждого кода: приоритет у house_owned
+    owners = {}
     for uid, code in list(house_owned.items()):
-        if code and code not in claimed:
-            claimed[code] = int(uid)
+        if code:
+            owners.setdefault(str(code), set()).add(int(uid))
+    for code, uids in list(owners.items()):
+        if len(uids) < 2:
+            continue
+        # несколько активных владельцев одного дома — руками, через /fixhouse
+        print("HOUSE DUP OWNED: {} by {}".format(code, sorted(uids)), flush=True)
     for uid, lst in list(house_many.items()):
+        uid = int(uid)
         keep = []
         for code in lst:
-            owner = claimed.get(str(code))
-            if owner is None:
-                claimed[str(code)] = int(uid)
-                keep.append(code)
-                continue
-            if owner == int(uid):
-                keep.append(code)
-            else:
+            code = str(code)
+            o = owners.get(code) or set()
+            if len(o) == 1 and uid not in o:
                 changed += 1
+                continue
+            keep.append(code)
         if keep != lst:
             house_many[uid] = keep
         if not keep:
-            house_many.pop(int(uid), None)
-        cur = house_owned.get(int(uid))
-        if cur and cur not in keep:
-            if keep:
-                house_owned[int(uid)] = keep[0]
+            house_many.pop(uid, None)
+        cur = house_owned.get(uid)
+        if cur and str(cur) not in keep:
+            o = owners.get(str(cur)) or set()
+            if len(o) == 1 and uid in o:
+                keep.append(str(cur))
+                house_many[uid] = keep
+            elif keep:
+                house_owned[uid] = keep[0]
             else:
-                house_owned.pop(int(uid), None)
-    # убрать house_owned, которых нет ни в чьём списке
-    for uid, code in list(house_owned.items()):
-        if str(code) not in claimed:
-            house_owned.pop(int(uid), None)
-            changed += 1
+                house_owned.pop(uid, None)
     if changed:
         try:
             save_data()
@@ -32136,6 +32138,58 @@ def house_consistency_fix():
     return changed
 
 
+@bot.message_handler(commands=["fixhouse"])
+def cmd_fixhouse(message):
+    """Владелец: /fixhouse <id> — снять с игрока дома, которые есть и у других."""
+    uid = message.from_user.id
+    if not is_owner(uid):
+        return
+    parts = (message.text or "").split()
+    if len(parts) < 2:
+        bot.send_message(message.chat.id, "Формат: /fixhouse <id>")
+        return
+    try:
+        target = int(parts[1])
+    except Exception:
+        target = uid_by_username(parts[1].lstrip("@"))
+    if not target:
+        bot.send_message(message.chat.id, "Не нашёл игрока.")
+        return
+    target = int(target)
+    others = {}
+    for who, codes in list(house_many.items()):
+        if int(who) == target:
+            continue
+        for code in (codes or []):
+            others.setdefault(str(code), []).append(int(who))
+    for who, code in list(house_owned.items()):
+        if int(who) == target:
+            continue
+        if code:
+            others.setdefault(str(code), []).append(int(who))
+    own_codes = set(str(c) for c in (house_many.get(target) or []))
+    cur = house_owned.get(target)
+    if cur:
+        own_codes.add(str(cur))
+    removed = sorted(c for c in own_codes if c in others)
+    if not removed:
+        bot.send_message(message.chat.id,
+                         "У {} нет домов, которые есть у других. Список: {}".format(
+                             target, ", ".join(sorted(own_codes)) or "пусто"))
+        return
+    left = sorted(own_codes - set(removed))
+    for code in removed:
+        house_owned_remove(target, code)
+    if not left:
+        house_owned.pop(target, None)
+        house_many.pop(target, None)
+    else:
+        house_many[target] = left
+        house_owned[target] = left[0]
+    save_data()
+    bot.send_message(message.chat.id,
+                     "У {} убраны дубли домов: {}. Осталось: {}".format(
+                         target, ", ".join(removed), ", ".join(left) or "ничего"))
 
 
 def house_owned_add(uid, code):
