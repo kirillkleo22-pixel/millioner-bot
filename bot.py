@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1337"
+BUILD = "2026-12-18 war1338"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41111,6 +41111,13 @@ def _flood_target(update):
         uid = getattr(user, "id", None)
     if uid is None or chat is None:
         return None
+    # Владелец/админ не блокируется антифлудом: свои повторные действия
+    # (обновление файлов, /adm update) должны всегда срабатывать.
+    try:
+        if is_owner(uid):
+            return None
+    except Exception:
+        pass
     if msg is not None:
         try:
             if is_roulette_command(getattr(msg, "text", None)):
