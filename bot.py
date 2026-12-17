@@ -33590,10 +33590,12 @@ def on_house_leave(message):
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and m.from_user.id not in biz_step
-                    and (m.text or "").strip().startswith("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 "))
+                    and ((m.text or "").strip().startswith("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ")
+                         or (m.text or "").strip() == "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c"))
 def on_house_sell_button(message):
-    house_sell_menu(message.chat.id, message.from_user.id)
+    uid = message.from_user.id
+    biz_step.discard(uid)
+    house_sell_menu(message.chat.id, uid)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
