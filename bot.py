@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1327"
+BUILD = "2026-12-18 war1328"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41010,11 +41010,11 @@ def maintenance_notice(msg, call):
             type(err).__name__, err), flush=True)
 
 
-FLOOD_ENABLED = False   # антифлуд выключен
-FLOOD_WINDOW = 2.0      # окно, в котором считаем частые действия
-FLOOD_LIMIT = 2         # два действия можно, третье — уже «слишком быстро»
-FLOOD_WARN_GAP = 1.5    # напоминание не чаще раза в полторы секунды
-FLOOD_QUIET_SECONDS = 1.0  # столько игрок должен помолчать, чтобы бот ответил
+FLOOD_ENABLED = True   # антифлуд включён
+FLOOD_WINDOW = 0.45     # окно (сек): повторное действие внутри него — спам
+FLOOD_LIMIT = 1         # первое действие проходит, второе в окне — спам
+FLOOD_WARN_GAP = 3.0    # напоминание не чаще раза в 3 секунды
+FLOOD_QUIET_SECONDS = 0.5  # столько игрок должен помолчать, чтобы следующий ответ прошёл
 
 _flood_hits = {}
 _flood_last = {}
@@ -41024,7 +41024,7 @@ _flood_stop = set()
 
 
 def _flood_private_only(chat_type):
-    return (chat_type or "") == "private"
+    return True  # действует и в чатах, и в личке
 
 
 def _flood_warn(uid, chat_id, call=None):
@@ -41042,7 +41042,7 @@ def _flood_warn(uid, chat_id, call=None):
             bot.answer_callback_query(call.id)
         _inner_send_message(
             chat_id,
-            "\u23f3 \u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
+            "\u23f3\u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
             "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
     except Exception as err:
         print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
