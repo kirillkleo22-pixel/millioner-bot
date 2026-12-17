@@ -3007,15 +3007,17 @@ def parse_amount(raw):
             break
 
     text = text.replace(",", ".")
+    grouped = bool(re.fullmatch(r"\d{1,3}(?:\.\d{3})+", text))
 
     if multiplier == 1:
-        digits = text.replace(".", "")
+        digits = text.replace(".", "") if grouped else text.replace(".", "")
         if digits.lstrip("-").isdigit():
             return int(digits)
         return None
 
+    clean = text.replace(".", "") if grouped else text
     try:
-        value = float(text)
+        value = float(clean)
     except ValueError:
         return None
     return int(round(value * multiplier))
@@ -3214,7 +3216,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1304"
+BUILD = "2026-12-17 war1305"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21165,7 +21167,9 @@ def roulette_parse(text):
             amount = "all"
         elif parsed is not None and has_suffix:
             amount = parsed
-        elif parsed is not None and low.isdigit():
+        elif parsed is not None and (
+                low.isdigit()
+                or re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", low)):
             numbers.append(parsed)
         else:
             words.append(low)
