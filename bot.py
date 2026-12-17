@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1315"
+BUILD = "2026-12-17 war1316"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21115,7 +21115,6 @@ ROULETTE_COMMANDS = ("\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
 ROULETTE_STRAIGHT_CHANCE = 0.01
-ROULETTE_ZERO_CHANCE = 0.005
 ROULETTE_EVEN_CHANCE = 0.455
 ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
@@ -21454,31 +21453,34 @@ def roulette_range_numbers(bet):
 
 
 def roulette_spin(bet, uid=None):
-    """Колесо 0–36 с особыми шансами на число и зеро.
+    """Колесо 0–36, но шансы задаются заранее.
 
-    - ставка на конкретное число (включая зеро): выбранное число
-      выпадает с шансом 1%, иначе — случайное из остальных 36;
-    - любая другая ставка: зеро выпадает с шансом 0.5%,
-      в остальном — случайное число 1–36.
+    Цвет/чёт/больше-меньше — 45.5% (возврат 91%), число — 1%,
+    дюжина и ряд — 34% (возврат 102%).
     """
     kind = bet[0] if bet else ""
-    numbers = list(range(1, 37))
-    if kind == "straight" and bet[1] == 0:
-        if random.random() < ROULETTE_STRAIGHT_CHANCE:
-            number = 0
-        else:
-            number = random.choice(numbers)
-    elif kind == "straight":
+    if kind == "straight":
         value = int(bet[1])
         if random.random() < ROULETTE_STRAIGHT_CHANCE:
             number = value
         else:
-            number = random.choice([n for n in numbers if n != value])
-    else:
-        if random.random() < ROULETTE_ZERO_CHANCE:
-            number = 0
+            number = random.choice([n for n in range(37) if n != value])
+    elif kind in ("range", "row"):
+        winners = roulette_range_numbers(bet)
+        if random.random() < ROULETTE_RANGE_HIT:
+            pool = sorted(winners)
         else:
-            number = random.choice(numbers)
+            pool = [n for n in range(37) if n not in winners]
+        number = random.choice(pool)
+    elif kind in ("color", "parity", "half"):
+        winners = roulette_even_numbers(bet)
+        if random.random() < ROULETTE_EVEN_CHANCE:
+            pool = sorted(winners)
+        else:
+            pool = [n for n in range(37) if n not in winners]
+        number = random.choice(pool)
+    else:
+        number = random.randint(0, 36)
     if uid is not None:
         recent = ROULETTE_LAST.setdefault(int(uid), [])
         recent.append(number)
