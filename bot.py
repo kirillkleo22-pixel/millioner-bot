@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1330"
+BUILD = "2026-12-18 war1331"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21696,7 +21696,7 @@ def _roulette_fire(uid):
         if now - _ROULETTE_WARN_TS.get(uid, 0) >= _ROULETTE_WARN_GAP:
             _ROULETTE_WARN_TS[uid] = now
             try:
-                bot.reply_to(message, "\u2757\u043d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
+                bot.reply_to(message, "\u23f3\u043d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
             except Exception:
                 pass
         return
@@ -41058,16 +41058,30 @@ def _flood_warn_send(uid, chat_id, msg, call):
         return
     text = ("\u23f3\u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
             "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
+    sent = None
     try:
         if call is not None:
             bot.answer_callback_query(call.id)
         if msg is not None and getattr(msg, "chat", None) is not None:
-            bot.reply_to(msg, text)
+            sent = bot.reply_to(msg, text)
         else:
-            _inner_send_message(chat_id, text)
+            sent = _inner_send_message(chat_id, text)
     except Exception as err:
         print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+        return
+    mid = getattr(sent, "message_id", None)
+    if mid is None:
+        return
+
+    def _delete_later():
+        time.sleep(1.0)
+        try:
+            bot.delete_message(chat_id, mid)
+        except Exception:
+            pass
+
+    threading.Thread(target=_delete_later, daemon=True).start()
 
 
 def _flood_target(update):
@@ -41087,6 +41101,12 @@ def _flood_target(update):
         uid = getattr(user, "id", None)
     if uid is None or chat is None:
         return None
+    if msg is not None:
+        try:
+            if is_roulette_command(getattr(msg, "text", None)):
+                return None
+        except Exception:
+            pass
     if not _flood_private_only(getattr(chat, "type", "")):
         return None
     return int(uid), chat.id, call
