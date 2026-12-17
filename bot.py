@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1321"
+BUILD = "2026-12-18 war1322"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21667,15 +21667,13 @@ def _roulette_bet(message):
     fast[:] = [t for t in fast if now - t <= _ROULETTE_BURST_SECONDS]
     if len(fast) >= _ROULETTE_BURST_LIMIT:
         if now - _ROULETTE_WARN_TS.get(uid, 0) >= _ROULETTE_WARN_GAP:
+            _ROULETTE_WARN_TS[uid] = now
             try:
                 bot.reply_to(message, "\u2757\u043d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
-                _ROULETTE_WARN_TS[uid] = now
             except Exception:
                 pass
         return
-    fast.append(now)
-    fast.sort()
-    _ROULETTE_FAST[uid] = fast
+    _ROULETTE_FAST[uid] = [now]
     amount, bet = roulette_parse(message.text)
 
     if amount is None or bet is None:
