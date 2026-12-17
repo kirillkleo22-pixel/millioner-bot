@@ -3075,7 +3075,7 @@ def bet_text_error(text, allowed_after=()):
 
 
 def parse_pay(text):
-    parts = (text or "").split()[1:]
+    parts = join_bet_units(text).split()[1:]
     amount = None
     target = None
     for part in parts:
@@ -3212,7 +3212,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1296"
+BUILD = "2026-12-17 war1297"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21307,6 +21307,44 @@ def roulette_say(message, text=None):
     bot.reply_to(message, text)
 
 
+ROULETTE_UNDERSTOOD_MSG = (
+    "\U0001f3a1 \u041d\u0435 \u043f\u043e\u043d\u044f\u043b \u0441\u0442\u0430\u0432\u043a\u0443\n\n"
+    "\u041f\u0440\u0438\u043c\u0435\u0440\u044b:\n"
+    "\u0440\u0443\u043b \u043a\u0440\u0430 2\u043a\n"
+    "\u0440\u0443\u043b \u0447\u0435\u0440 2\u043a\n"
+    "\u0440\u0443\u043b \u0437\u0435\u0440\u043e 2\u043a"
+)
+
+ROULETTE_TYPO_WORDS = {
+    "\u0440\u0443\u043e", "\u0440\u0443\u0434", "\u0440\u0443\u0430",
+    "\u0440\u0443\u0435", "\u0440\u0443\u0438", "\u0440\u0443\u043d",
+    "\u0440\u0443\u043f", "\u0440\u0443\u0442", "\u0440\u0443\u0432",
+    "\u0440\u0443\u043c", "\u0440\u0443\u044b", "\u0440\u0443\u0448",
+    "\u0440\u0443\u0436", "\u0440\u0443\u0446", "\u0440\u0443\u0447",
+    "\u0440\u0443\u044c", "\u0440\u0443\u0445", "\u0440\u0443\u0439",
+    "\u0440\u043b\u0443", "\u0440\u043a\u043b", "\u0440\u043b",
+    "\u0440\u0443\u043b\u0442", "\u0440\u0443\u043b\u043b", "\u0440\u0440\u0443\u043b",
+    "\u0440\u0443\u043b\u043a", "\u0440\u0443\u043b\u0438", "\u0440\u0443\u043b\u044f",
+    "\u0440\u0443\u043b\u044e", "\u0440\u0443\u043b\u0435", "\u0440\u0443\u043b\u044b",
+    "\u0440\u0443\u043b\u0435\u0442", "\u0440\u0443\u043b\u0435\u0442\u043a",
+    "\u0440\u0443\u043b\u0435\u0442\u0430", "\u0440\u0443\u043b\u0435\u0442\u043a\u0438",
+    "\u0440\u0443\u043b\u0435\u0442\u043a\u0443", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430\u0430",
+    "\u0440\u043e\u043b\u0435\u0442", "\u0440\u043e\u043b\u0435\u0442\u043a\u0430",
+    "\u0440\u0443\u043b\u043b\u0435\u0442\u043a\u0430", "\u0440\u0443\u043b\u0435\u0442\u0442\u0430",
+    "\u0440\u0443\u043b\u0435\u0442\u043e", "\u0440\u043e\u0443\u043b\u0435\u0442\u043a\u0430",
+}
+
+
+def is_roulette_typo(text):
+    parts = (text or "").strip().split()
+    if not parts:
+        return False
+    raw = parts[0].lower().split("@")[0]
+    if raw in ROULETTE_COMMANDS:
+        return False
+    return raw.lstrip("/") in ROULETTE_TYPO_WORDS
+
+
 GAMBLE_TYPOS = {
     "\u0440\u0443\u043b\u044c": "\u0440\u0443\u043b\u0435\u0442\u043a\u0430",
     "\u0440\u0443\u043b\u0451\u0442\u043a\u0430": "\u0440\u0443\u043b\u0435\u0442\u043a\u0430",
@@ -21345,6 +21383,9 @@ def _typo_target(text):
                     and _typo_target(m.text) is not None)
 def on_gamble_typo(message):
     correct = _typo_target(message.text)
+    if correct == "\u0440\u0443\u043b\u0435\u0442\u043a\u0430":
+        bot.reply_to(message, ROULETTE_UNDERSTOOD_MSG)
+        return
     ex = GAMBLE_TYPO_EX.get(correct, ("\u0438\u0433\u0440\u0430 2\u043a",))
     lines = ["\u274c \u041d\u0435\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u043e: <b>{}</b>".format(
         html.escape(str((message.text or "").strip().split()[0]))) ,
@@ -21353,6 +21394,15 @@ def on_gamble_typo(message):
         "", "\u041f\u0440\u0438\u043c\u0435\u0440\u044b:"]
     lines.extend("\u2192 " + e for e in ex)
     bot.reply_to(message, "\n".join(lines), parse_mode="HTML")
+
+
+@bot.message_handler(func=lambda m: not is_forwarded(m)
+                    and is_roulette_typo(m.text))
+def on_roulette_typo(message):
+    if chat_casino_blocked(message.chat.id):
+        bot.reply_to(message, "Владелец чата выключил казино.")
+        return
+    bot.reply_to(message, ROULETTE_UNDERSTOOD_MSG)
 
 
 @bot.message_handler(func=lambda m: is_roulette_command(m.text))
@@ -21396,11 +21446,7 @@ def _roulette_bet(message):
     amount, bet = roulette_parse(message.text)
 
     if amount is None or bet is None:
-        bot.reply_to(
-            message,
-            "\U0001f3a1 \u041d\u0435 \u043f\u043e\u043d\u044f\u043b \u0441\u0442\u0430\u0432\u043a\u0443\n\n\u041f\u0440\u0438\u043c\u0435\u0440\u044b:\n"
-            "\u0440\u0443\u043b \u043a\u0440\u0430 2\u043a\n\u0440\u0443\u043b \u0447\u0435\u0440 2\u043a\n\u0440\u0443\u043b \u0437\u0435\u0440\u043e 2\u043a",
-        )
+        bot.reply_to(message, ROULETTE_UNDERSTOOD_MSG)
         return
 
     if not in_group(message):
