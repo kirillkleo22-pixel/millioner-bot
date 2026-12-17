@@ -29576,13 +29576,9 @@ def trade_result_text(trade, title, note, parts=None):
     if note:
         lines.append(note)
         lines.append("")
-    lines.append("{} {} →\n{}".format(
-        "💎" if not trade.get("trial") else "⚔️",
-        name_link(a), parts[0]))
+    lines.append("{} →\n{}".format(name_link(a), parts[0]))
     lines.append("")
-    lines.append("{} {} →\n{}".format(
-        "💎" if not trade.get("trial") else "⚔️",
-        name_link(b), parts[1]))
+    lines.append("{} →\n{}".format(name_link(b), parts[1]))
     return "\n".join(lines)
 
 
@@ -29897,7 +29893,7 @@ def trial_apply_stakes(trade, winner):
     trade_apply(copy)
 
 
-def trial_close(trade, text):
+def trial_close(trade, text, photo_uid=None):
     tid = trade["id"]
     trades.pop(tid, None)
     for uid in (trade["a"], trade["b"]):
@@ -29914,9 +29910,10 @@ def trial_close(trade, text):
                                               reply_markup=None)
             except Exception:
                 pass
+    who = photo_uid if photo_uid is not None else trade["a"]
     for uid in (trade["a"], trade["b"]):
         try:
-            bot.send_photo(uid, trial_photo(uid), caption=text,
+            bot.send_photo(uid, trial_photo(who), caption=text,
                            parse_mode="HTML")
             continue
         except Exception:
@@ -29927,34 +29924,45 @@ def trial_close(trade, text):
             print("TRIAL RESULT FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
 
+def trial_result_lines(trade, winner, rw, rl, note=None, draw=False):
+    """Итог трая в стиле трейда: кто что отдал и счёт."""
+    a, b = trade["a"], trade["b"]
+    loser = b if winner == a else a
+    parts = trade_result_parts(trade)
+    lines = ["\U0001f3c1 <b>Трай завершён</b>", ""]
+    if note:
+        lines.append(note)
+        lines.append("")
+    lines.append("{} →\n{}".format(name_link(a), parts[0]))
+    lines.append("")
+    lines.append("{} →\n{}".format(name_link(b), parts[1]))
+    lines.append("")
+    if draw:
+        lines.append("\u2694\ufe0f Ничья — {}/100 против {}/100".format(rw, rl))
+    else:
+        lines.append("\U0001f3c6 Весь трай забрал {} ({}/100 против {}/100)".format(
+            name_link(winner), rw, rl))
+    return "\n".join(lines)
+
 
 def trial_settle(trade):
     a, b = trade["a"], trade["b"]
     ra, rb = random.randint(1, 100), random.randint(1, 100)
     if ra == rb:
-        trial_close(trade,
-                    ("🏁 <b>Трай завершен.</b>\n"
-                     "Ничья.\n\n"
-                     "{} {}/100\n\n"
-                     "{} {}/100").format(
-                        mod_blue_link(a), ra, mod_blue_link(b), rb))
+        text = trial_result_lines(trade, a, ra, rb, draw=True)
+        trial_close(trade, text, photo_uid=a)
         return
     winner, loser = (a, b) if ra > rb else (b, a)
     rw, rl = max(ra, rb), min(ra, rb)
     if trial_space_problems(trade, winner):
-        trial_close(trade,
-                    "🏁 <b>Трай завершен.</b>\nу игрока нету места.")
+        text = ("\U0001f3c1 <b>Трай завершён</b>\n"
+                "У победителя нет места на приз.")
+        trial_close(trade, text, photo_uid=winner)
         return
     trial_apply_stakes(trade, winner)
     save_data()
-    trial_close(trade,
-                ("🏁 <b>Трай завершен.</b>\n"
-                 "весь трай забрал {}\n\n"
-                 "{} {}/100\n\n"
-                 "{} {}/100").format(
-                    mod_blue_link(winner), mod_blue_link(winner), rw,
-                    mod_blue_link(loser), rl))
-
+    text = trial_result_lines(trade, winner, rw, rl)
+    trial_close(trade, text, photo_uid=winner)
 
 def trade_finish(tid):
     trade = trades.get(tid)
