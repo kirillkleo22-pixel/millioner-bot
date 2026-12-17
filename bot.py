@@ -3214,7 +3214,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1301"
+BUILD = "2026-12-17 war1302"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -38608,7 +38608,7 @@ def mod_is_forever(text):
 def mod_duration(text):
     text = (text or "").lower()
     if mod_is_forever(text):
-        return MOD_MUTE_FOREVER_UNTIL
+        return -1
     total = 0.0
     for ru_num, ru_unit, en_num, en_unit in re.findall(MOD_DURATION_RE, text):
         if ru_num:
@@ -39739,9 +39739,9 @@ def on_mod_command(message):
                     who, mod_stamp_dt(until_old)), parse_mode="HTML")
             return
         seconds = mod_duration(text)
-        forever = seconds == MOD_MUTE_FOREVER_UNTIL or \
-            now_ts + seconds >= MOD_MUTE_FOREVER_UNTIL
+        forever = seconds == MOD_MUTE_FOREVER or mod_is_forever(text)
         if forever:
+            seconds = MOD_MUTE_FOREVER
             until = MOD_MUTE_FOREVER_UNTIL
         else:
             until = now_ts + seconds
