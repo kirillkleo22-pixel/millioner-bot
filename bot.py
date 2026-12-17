@@ -3212,7 +3212,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1297"
+BUILD = "2026-12-17 war1298"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22821,7 +22821,7 @@ def send_bonus_reminders():
             who = names.get(uid, "Игрок")
             bonus_reminder_send(
                 uid,
-                "🔔 {}, бонус за сегодня ещё не забран!\n"
+                "🔔 {}, бонус снова доступен!\n"
                 "\n"
                 "🔥 Серия: день {} из {}\n"
                 "\n"
