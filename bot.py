@@ -29546,6 +29546,46 @@ def trade_finish_text(trade, title, note=None):
     return "\n".join(lines)
 
 
+def trade_result_parts(trade):
+    """То, что стороны отдали: (a_items, b_items) — списки строк."""
+    def items_for(side):
+        return trade_part(None, trade.get(side + "_money", 0),
+                          trade.get(side + "_house"),
+                          pets=trade_side_pets(trade, side),
+                          skins=trade_side_skins(trade, side),
+                          snow=trade.get(side + "_snow", 0),
+                          cusual=trade.get(side + "_cusual", 0),
+                          csnow=trade.get(side + "_csnow", 0))
+    return items_for("a"), items_for("b")
+
+
+def trade_result_text(trade, title, note, parts=None):
+    """Итог трейда:
+    ✅ Трейд прошёл
+
+    💎 KIRIESHKA →
+    🦅 王林的天劫
+
+    king huànģ →
+    —
+    """
+    a, b = trade["a"], trade["b"]
+    if parts is None:
+        parts = trade_result_parts(trade)
+    lines = [title, ""]
+    if note:
+        lines.append(note)
+        lines.append("")
+    lines.append("{} {} →\n{}".format(
+        "💎" if not trade.get("trial") else "⚔️",
+        name_link(a), parts[0]))
+    lines.append("")
+    lines.append("{} {} →\n{}".format(
+        "💎" if not trade.get("trial") else "⚔️",
+        name_link(b), parts[1]))
+    return "\n".join(lines)
+
+
 def trade_close(trade, title, note=None, photo=False):
     tid = trade["id"]
     trades.pop(tid, None)
@@ -29567,11 +29607,9 @@ def trade_close(trade, title, note=None, photo=False):
         if not ref:
             continue
         try:
-            bot.edit_message_text(finish, ref[0], ref[1], parse_mode="HTML",
-                                  reply_markup=empty_markup)
-        except Exception as err:
-            print("TRADE CLOSE FAIL: {}: {}".format(type(err).__name__, err),
-                  flush=True)
+            bot.edit_message_reply_markup(ref[0], ref[1],
+                                          reply_markup=empty_markup)
+        except Exception:
             try:
                 bot.edit_message_reply_markup(ref[0], ref[1],
                                               reply_markup=None)
@@ -29579,9 +29617,24 @@ def trade_close(trade, title, note=None, photo=False):
                 pass
 
     if photo:
+        # карточка итога: текст + фото персонажа того, кто получил предметы
+        try:
+            parts = trade_result_parts(trade)
+            card_text = trade_result_text(trade, title, note, parts)
+            if trade.get("a_pets") or trade.get("a_skins") or trade.get("a_money") \
+                    or trade.get("a_house") or trade.get("a_snow") \
+                    or trade.get("a_cusual") or trade.get("a_csnow"):
+                winner = trade["b"]
+            else:
+                winner = trade["a"]
+        except Exception as err:
+            print("TRADE RESULT CARD FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+            card_text = finish
+            winner = trade["a"]
         for uid in (trade["a"], trade["b"]):
             try:
-                bot.send_photo(uid, trial_photo(uid), caption=finish,
+                bot.send_photo(uid, trial_photo(winner), caption=card_text,
                                parse_mode="HTML")
             except Exception as err:
                 print("TRADE PHOTO FAIL: {}: {}".format(
