@@ -959,6 +959,7 @@ GH_API = "https://api.github.com"
 GH_SYNC_FILES = (("data.json", lambda: DATA_FILE),
                  ("stats.json", lambda: STATS_FILE))
 gh_state = {"files": {}}
+_SKIP_GH_PULL = False
 
 
 def gh_enabled():
@@ -1019,6 +1020,9 @@ def gh_pull_one(repo_path, local_path, must_be_data=False):
 
 def gh_pull_data():
     """Тянет базу и статистику из GitHub при старте."""
+    global _SKIP_GH_PULL
+    if _SKIP_GH_PULL:
+        return False
     if not gh_enabled():
         return False
     ok = False
@@ -37318,6 +37322,8 @@ def on_restore_data(message):
                               "{}: {}".format(type(err).__name__, err))
         return
     try:
+        global _SKIP_GH_PULL
+        _SKIP_GH_PULL = True
         target = STATS_FILE if is_stats else DATA_FILE
         with open(target, "wb") as f:
             f.write(raw)
@@ -37352,6 +37358,9 @@ def on_restore_data(message):
                               "\u0437\u0430\u043f\u0438\u0441\u0438: "
                               "{}: {}".format(type(err).__name__, err))
         return
+    finally:
+        global _SKIP_GH_PULL
+        _SKIP_GH_PULL = False
     if is_stats:
         bot.reply_to(message, "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430 "
                               "\u0437\u0430\u043c\u0435\u043d\u0435\u043d\u0430: "
