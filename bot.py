@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1333"
+BUILD = "2026-12-18 war1334"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41011,15 +41011,10 @@ def maintenance_notice(msg, call):
 
 
 FLOOD_ENABLED = True   # антифлуд включён
-FLOOD_WINDOW = 0.45     # окно (сек): повторное действие внутри него — спам
-FLOOD_LIMIT = 1         # первое действие проходит, второе в окне — спам
-FLOOD_WARN_GAP = 3.0    # напоминание не чаще раза в 3 секунды
-FLOOD_QUIET_SECONDS = 0.5  # столько игрок должен помолчать, чтобы следующий ответ прошёл
+FLOOD_WINDOW = 0.45     # кулдаун (сек): повторное действие внутри него — спам
+FLOOD_QUIET_SECONDS = 0.5  # пауза перед отправкой «не так быстро»
 
-_flood_hits = {}
 _flood_last = {}
-_flood_seen = {}
-_flood_stop = set()
 
 
 def _flood_private_only(chat_type):
@@ -41127,21 +41122,13 @@ def _flood_target(update):
 
 
 def _flood_filter(updates, blocked=None):
-    """Лс: пока игрок «долбит», бот молчит.
+    """Кулдаун: первое действие проходит, всё в течение FLOOD_WINDOW молчит.
 
-    Два действия за 2 секунды проходят, третье даёт предупреждение.
-    После предупреждения бот отвечает только когда игрок реально замолчал
-    хотя бы на FLOOD_QUIET_SECONDS и написал заново.
+    После того как игрок замолчал дольше FLOOD_WINDOW, следующее действие
+    снова проходит. Один игрок не может запустить команду/кнопку дважды
+    за окно — дубли отсекаются надёжно, без зависимости от пакетов Telegram.
     """
     now = time.time()
-
-    counts = {}
-    for update in updates:
-        target = _flood_target(update)
-        if target is not None:
-            counts[target[0]] = counts.get(target[0], 0) + 1
-    spam = {uid for uid, n in counts.items() if n >= 3}
-
     fresh = []
     for update in updates:
         target = _flood_target(update)
@@ -41149,13 +41136,10 @@ def _flood_filter(updates, blocked=None):
             fresh.append(update)
             continue
         uid, chat_id, call = target
-        prev = _flood_seen.get(uid)
-        _flood_seen[uid] = now
-        quiet = prev is None or now - prev >= FLOOD_QUIET_SECONDS
-        if uid in spam:
-            print("FLOOD BATCH BLOCK: uid={} n={}".format(uid, counts[uid]),
-                  flush=True)
-            _flood_hits.setdefault(uid, []).clear()
+        last = _flood_last.get(uid)
+        if last is not None and now - last < FLOOD_WINDOW:
+            print("FLOOD BLOCK: uid={} last={:.2f} now={:.2f}".format(
+                uid, last, now), flush=True)
             if call is not None:
                 try:
                     bot.answer_callback_query(call.id)
@@ -41164,29 +41148,11 @@ def _flood_filter(updates, blocked=None):
             if blocked is not None:
                 blocked.append(update)
             continue
-        hits = _flood_hits.setdefault(uid, [])
-        hits[:] = [ts for ts in hits if now - ts <= FLOOD_WINDOW]
-        if quiet:
-            hits.clear()
-        if len(hits) >= FLOOD_LIMIT:
-            print("FLOOD BLOCK: uid={} hits={}".format(uid, len(hits)),
-                  flush=True)
-            if call is not None:
-                try:
-                    bot.answer_callback_query(call.id)
-                except Exception:
-                    pass
-            if blocked is not None:
-                blocked.append(update)
-            continue
-        hits.append(now)
         _flood_last[uid] = now
-        print("FLOOD OK: uid={} hits={}".format(uid, len(hits)), flush=True)
+        print("FLOOD OK: uid={}".format(uid), flush=True)
         fresh.append(update)
-    if len(_flood_hits) > 3000:
-        _flood_hits.clear()
+    if len(_flood_last) > 3000:
         _flood_last.clear()
-        _flood_seen.clear()
     return fresh
 
 
