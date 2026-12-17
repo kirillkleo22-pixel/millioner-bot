@@ -3216,7 +3216,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1305"
+BUILD = "2026-12-17 war1306"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8141,15 +8141,54 @@ def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False,
     return True
 
 
+GAME_TEXT_COMMAND_DETECTORS = (
+    "is_roulette_command", "is_bj_command", "is_mines_command",
+    "is_slot_command", "is_dice_command", "is_cube_command", "is_play_command")
+
+
+def is_game_command_text(text):
+    """Сообщение — игровая команда (рулетка, блэкджек, слоты и т.п.)."""
+    text = str(text or "").strip()
+    if not text:
+        return False
+    for name in GAME_TEXT_COMMAND_DETECTORS:
+        fn = globals().get(name)
+        if fn is None:
+            continue
+        try:
+            if fn(text):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def message_has_link(message):
-    entities = (getattr(message, "entities", None) or []) + \
-        (getattr(message, "caption_entities", None) or [])
-    for entity in entities:
-        if getattr(entity, "type", "") in ("url", "text_link"):
+    text = getattr(message, "text", None) or ""
+    caption = getattr(message, "caption", None) or ""
+    is_game = is_game_command_text(text) or is_game_command_text(caption)
+    for source in (text, caption):
+        if source and (LINK_RE.search(source) or LINK_DOMAIN_RE.search(source)):
             return True
-    for text in (getattr(message, "text", None), getattr(message, "caption", None)):
-        if text and (LINK_RE.search(text) or LINK_DOMAIN_RE.search(text)):
-            return True
+    parts = (
+        (text, getattr(message, "entities", None) or []),
+        (caption, getattr(message, "caption_entities", None) or []),
+    )
+    for source, entities in parts:
+        for entity in entities:
+            kind = getattr(entity, "type", "")
+            if kind == "text_link":
+                return True
+            if kind == "url":
+                try:
+                    frag = source[int(entity.offset):int(entity.offset) + int(entity.length)]
+                except Exception:
+                    frag = ""
+                if frag and not re.search(r"[A-Za-z\u0410-\u044f\u0401\u0451]", frag):
+                    continue
+                if is_game:
+                    continue
+                return True
     return False
 
 
@@ -40223,6 +40262,8 @@ def on_chat_link_guard(message):
         if message_is_our_bot_forward(message):
             return
         if message_forward_from_own_chat(message):
+            return
+        if is_game_command_text(getattr(message, "text", None) or getattr(message, "caption", None)):
             return
         has_link = message_has_link(message)
         if chat_is_admin(chat_id, uid):
