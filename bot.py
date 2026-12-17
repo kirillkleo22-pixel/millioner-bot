@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1312"
+BUILD = "2026-12-17 war1313"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21453,34 +21453,10 @@ def roulette_range_numbers(bet):
 
 
 def roulette_spin(bet, uid=None):
-    """Колесо 0–36, но шансы задаются заранее.
-
-    Цвет/чёт/больше-меньше — 46% (возврат 92%), число — 1%,
-    дюжина и ряд — 33.83% (возврат 101.5%).
+    """Колесо 0–36. Полный рандом: результат не подстраивается
+    под ставку — крутится чистое случайное число, выплата по таблице.
     """
-    kind = bet[0] if bet else ""
-    if kind == "straight":
-        value = int(bet[1])
-        if random.random() < ROULETTE_STRAIGHT_CHANCE:
-            number = value
-        else:
-            number = random.choice([n for n in range(37) if n != value])
-    elif kind in ("range", "row"):
-        winners = roulette_range_numbers(bet)
-        if random.random() < ROULETTE_RANGE_HIT:
-            pool = sorted(winners)
-        else:
-            pool = [n for n in range(37) if n not in winners]
-        number = random.choice(pool)
-    elif kind in ("color", "parity", "half"):
-        winners = roulette_even_numbers(bet)
-        if random.random() < ROULETTE_EVEN_CHANCE:
-            pool = sorted(winners)
-        else:
-            pool = [n for n in range(37) if n not in winners]
-        number = random.choice(pool)
-    else:
-        number = random.randint(0, 36)
+    number = random.randint(0, 36)
     if uid is not None:
         recent = ROULETTE_LAST.setdefault(int(uid), [])
         recent.append(number)
