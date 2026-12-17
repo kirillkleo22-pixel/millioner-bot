@@ -25785,7 +25785,7 @@ PETS += [
      "unique": True},
     {"code": "nwt", "name": "\u738b\u6797\u7684\u5929\u52ab",
      "price": 700_000_000_000, "attack": 400, "emoji": "\U0001f985",
-     "side": "right", "shop": False, "scale": 1.0, "custom_resale": True,
+     "side": "right", "shop": False, "scale": 0.95, "custom_resale": True,
      "unique": True, "market_price": 2_000_000_000},
 ]
 
