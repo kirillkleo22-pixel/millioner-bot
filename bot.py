@@ -29602,15 +29602,29 @@ def trade_close(trade, title, note=None, photo=False):
     for ref in trade.get("dm", {}).values():
         if not ref:
             continue
-        try:
-            bot.edit_message_reply_markup(ref[0], ref[1],
-                                          reply_markup=empty_markup)
-        except Exception:
+        if photo:
             try:
                 bot.edit_message_reply_markup(ref[0], ref[1],
-                                              reply_markup=None)
+                                              reply_markup=empty_markup)
             except Exception:
-                pass
+                try:
+                    bot.edit_message_reply_markup(ref[0], ref[1],
+                                                  reply_markup=None)
+                except Exception:
+                    pass
+        else:
+            try:
+                bot.edit_message_text(finish, ref[0], ref[1],
+                                      parse_mode="HTML",
+                                      reply_markup=empty_markup)
+            except Exception as err:
+                print("TRADE CLOSE FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                try:
+                    bot.edit_message_reply_markup(ref[0], ref[1],
+                                                  reply_markup=None)
+                except Exception:
+                    pass
 
     if photo:
         # карточка итога: текст + фото персонажа того, кто получил предметы
