@@ -1020,8 +1020,7 @@ def gh_pull_one(repo_path, local_path, must_be_data=False):
 
 def gh_pull_data():
     """Тянет базу и статистику из GitHub при старте."""
-    global _SKIP_GH_PULL
-    if _SKIP_GH_PULL:
+    if globals().get("_SKIP_GH_PULL", False):
         return False
     if not gh_enabled():
         return False
@@ -3235,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1310"
+BUILD = "2026-12-17 war1312"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37322,8 +37321,7 @@ def on_restore_data(message):
                               "{}: {}".format(type(err).__name__, err))
         return
     try:
-        global _SKIP_GH_PULL
-        _SKIP_GH_PULL = True
+        globals()["_SKIP_GH_PULL"] = True
         target = STATS_FILE if is_stats else DATA_FILE
         with open(target, "wb") as f:
             f.write(raw)
@@ -37359,8 +37357,7 @@ def on_restore_data(message):
                               "{}: {}".format(type(err).__name__, err))
         return
     finally:
-        global _SKIP_GH_PULL
-        _SKIP_GH_PULL = False
+        globals()["_SKIP_GH_PULL"] = False
     if is_stats:
         bot.reply_to(message, "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430 "
                               "\u0437\u0430\u043c\u0435\u043d\u0435\u043d\u0430: "
