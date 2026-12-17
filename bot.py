@@ -25783,9 +25783,10 @@ PETS += [
      "price": 750 * 10 ** 9, "attack": 350, "emoji": "\U0001f576",
      "side": "right", "shop": True, "scale": 1.0, "custom_resale": True,
      "unique": True},
-    {"code": "nwt", "name": "\u0411\u0435\u043b\u044b\u0439 \u0432\u043e\u0440\u043e\u043d",
-     "price": 40_000_000_000, "attack": 300, "emoji": "\U0001f985",
-     "side": "left", "shop": True, "scale": 0.85, "custom_resale": True},
+    {"code": "nwt", "name": "\u738b\u6797\u7684\u5929\u52ab",
+     "price": 700_000_000_000, "attack": 400, "emoji": "\U0001f985",
+     "side": "right", "shop": False, "scale": 0.85, "custom_resale": True,
+     "unique": True, "market_price": 2_000_000_000},
 ]
 
 PET_CUT_B64 = {
@@ -28122,7 +28123,7 @@ def resale_sorted(kind="normal"):
         if lot_type == "pet":
             # обычные петы — те, что продаются в магазине, кастомные — остальные
             pet = pet_by_code(lot["code"])
-            is_shop = bool(pet and pet.get("shop"))
+            is_shop = bool(pet and pet.get("shop")) and not pet.get("custom_resale")
             if kind == "npet" and is_shop:
                 lots.append(lot)
             elif kind == "pet" and not is_shop:
@@ -28804,6 +28805,8 @@ def on_resale_buy(call):
             if place != "wear":
                 wardrobe.setdefault(uid, []).append(lot["code"])
             resale.remove(lot)
+            if pet.get("unique"):
+                burn_custom(pet["code"])
             save_data()
             bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
             bot.send_message(chat_id, "\u2705 \u0422\u044b \u0437\u0430\u0431\u0440\u0430\u043b \u043f\u0438\u0442\u043e\u043c\u0446\u0430 {} \u0437\u0430 ${}.\n\n\u0410\u0442\u0430\u043a\u0430: {}.".format(
@@ -40133,7 +40136,7 @@ def seed_custom_lots():
             continue
         if is_burned(pet["code"]):
             for lot in list(resale):
-                if lot["code"] == pet["code"]:
+                if lot["code"] == pet["code"] and not lot["seller"]:
                     resale.remove(lot)
                     added = True
             continue
@@ -40142,16 +40145,17 @@ def seed_custom_lots():
             if lot["code"] == pet["code"] and not lot["seller"] and taken:
                 resale.remove(lot)
                 added = True
+        pet_market_price = int(pet.get("market_price") or pet["price"])
         for lot in resale:
             if lot["code"] == pet["code"] and not lot["seller"]:
-                if int(lot["price"]) != int(pet["price"]):
-                    lot["price"] = int(pet["price"])
+                if int(lot["price"]) != pet_market_price:
+                    lot["price"] = pet_market_price
                     added = True
         if taken or any(lot["code"] == pet["code"] for lot in resale):
             continue
         lot_id += 1
         resale.append({"seller": 0, "code": pet["code"],
-                       "price": int(pet["price"]), "id": lot_id,
+                       "price": pet_market_price, "id": lot_id,
                        "kind": "pet"})
         added = True
 
