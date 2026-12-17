@@ -3231,7 +3231,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1308"
+BUILD = "2026-12-17 war1309"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32073,10 +32073,98 @@ def house_wardrobe_keyboard(uid, page=None):
     return keyboard
 
 
+def house_consistency_fix():
+    """Чинит разъехавшиеся списки домов: дом принадлежит ровно одному игроку."""
+    changed = 0
+    claimed = {}
+    for uid, codes in list(house_many.items()):
+        try:
+            uid = int(uid)
+        except Exception:
+            continue
+        seen = []
+        for code in (codes or []):
+            code = str(code)
+            if code not in seen:
+                seen.append(code)
+        house_many[uid] = seen
+    for uid, code in list(house_owned.items()):
+        try:
+            uid = int(uid); code = str(code)
+        except Exception:
+            continue
+        lst = house_many.setdefault(uid, [])
+        if code not in lst:
+            lst.append(code)
+    # единственный владелец для каждого кода: приоритет у house_owned
+    for uid, code in list(house_owned.items()):
+        if code and code not in claimed:
+            claimed[code] = int(uid)
+    for uid, lst in list(house_many.items()):
+        keep = []
+        for code in lst:
+            owner = claimed.get(str(code))
+            if owner is None:
+                claimed[str(code)] = int(uid)
+                keep.append(code)
+                continue
+            if owner == int(uid):
+                keep.append(code)
+            else:
+                changed += 1
+        if keep != lst:
+            house_many[uid] = keep
+        if not keep:
+            house_many.pop(int(uid), None)
+        cur = house_owned.get(int(uid))
+        if cur and cur not in keep:
+            if keep:
+                house_owned[int(uid)] = keep[0]
+            else:
+                house_owned.pop(int(uid), None)
+    # убрать house_owned, которых нет ни в чьём списке
+    for uid, code in list(house_owned.items()):
+        if str(code) not in claimed:
+            house_owned.pop(int(uid), None)
+            changed += 1
+    if changed:
+        try:
+            save_data()
+        except Exception:
+            pass
+        print("HOUSE CONSISTENCY FIX: changed={}".format(changed), flush=True)
+    return changed
+
+
+
+
 def house_owned_add(uid, code):
     """Добавляет дом игроку и делает его текущим."""
     uid = int(uid)
     code = str(code)
+    for other, codes in list(house_many.items()):
+        try:
+            other = int(other)
+        except Exception:
+            continue
+        if other != uid and code in [str(c) for c in (codes or [])]:
+            codes[:] = [c for c in (codes or []) if str(c) != code]
+            if not codes:
+                house_many.pop(other, None)
+            if house_owned.get(other) == code:
+                if codes:
+                    house_owned[other] = codes[0]
+                else:
+                    house_owned.pop(other, None)
+    for other, owned_code in list(house_owned.items()):
+        if other != uid and str(owned_code) == code:
+            house_owned.pop(other, None)
+            other_codes = [c for c in house_many.get(other, []) if str(c) != code]
+            if other_codes:
+                house_many[other] = other_codes
+                house_owned[other] = other_codes[0]
+            else:
+                house_many.pop(other, None)
     lst = house_many.setdefault(uid, [])
     if code not in lst:
         lst.append(code)
@@ -40570,6 +40658,11 @@ bot.message_handlers[:] = _first + [h for h in bot.message_handlers
 
 MODULE_READY = True
 load_data()
+try:
+    house_consistency_fix()
+except Exception as err:
+    print("HOUSE CONSISTENCY FIX FAIL: {}: {}".format(type(err).__name__, err),
+          flush=True)
 try:
     city_cleanup(max_age=3600)
 except Exception as err:
