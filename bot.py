@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1336"
+BUILD = "2026-12-18 war1337"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41011,7 +41011,7 @@ def maintenance_notice(msg, call):
 
 
 FLOOD_ENABLED = True   # антифлуд включён
-FLOOD_WINDOW = 0.45     # кулдаун (сек): повторное действие внутри него — спам
+FLOOD_HOLD = 1.2        # удержание (сек): блокировка держится столько после последнего действия
 FLOOD_QUIET_SECONDS = 0.5  # пауза перед отправкой «не так быстро»
 
 _flood_last = {}
@@ -41123,11 +41123,12 @@ def _flood_target(update):
 
 
 def _flood_filter(updates, blocked=None):
-    """Кулдаун: первое действие проходит, всё в течение FLOOD_WINDOW молчит.
+    """Удержание: как в казино — пока игрок спамит, всё молчит.
 
-    После того как игрок замолчал дольше FLOOD_WINDOW, следующее действие
-    снова проходит. Один игрок не может запустить команду/кнопку дважды
-    за окно — дубли отсекаются надёжно, без зависимости от пакетов Telegram.
+    Первое действие проходит и открывает окно. Каждое следующее действие
+    продлевает блокировку на FLOOD_HOLD, поэтому весь спам (независимо от
+    пауз между пакетами Telegram и времени обработки ботом) молчит.
+    После остановки дольше FLOOD_HOLD следующее действие снова проходит.
     """
     now = time.time()
     fresh = []
@@ -41138,7 +41139,7 @@ def _flood_filter(updates, blocked=None):
             continue
         uid, chat_id, call = target
         last = _flood_last.get(uid)
-        if last is not None and now - last < FLOOD_WINDOW:
+        if last is not None and now - last < FLOOD_HOLD:
             _flood_last[uid] = now
             print("FLOOD BLOCK: uid={} last={:.2f} now={:.2f}".format(
                 uid, last, now), flush=True)
