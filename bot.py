@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1316"
+BUILD = "2026-12-18 war1317"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21628,11 +21628,6 @@ def on_roulette_bet(message):
             pass
 
 
-_ROULETTE_BET_HITS = {}
-_ROULETTE_BURST_LIMIT = 3
-_ROULETTE_BURST_SECONDS = 12
-
-
 def _telegram_retry_seconds(err):
     """Пытается достать число из «retry after N», иначе возвращает 0."""
     try:
@@ -21660,16 +21655,6 @@ def _roulette_bet(message):
         return
     uid = message.from_user.id
     chat_id = message.chat.id
-    now = time.time()
-    hits = _ROULETTE_BET_HITS.get(uid, [])
-    hits[:] = [t for t in hits if now - t <= _ROULETTE_BURST_SECONDS]
-    if len(hits) >= _ROULETTE_BURST_LIMIT:
-        print("ROULETTE BURST: uid={} засчитано {} ставок, остальные сброшены".format(
-            uid, len(hits)), flush=True)
-        return
-    hits.append(now)
-    hits.sort()
-    _ROULETTE_BET_HITS[uid] = hits
     amount, bet = roulette_parse(message.text)
 
     if amount is None or bet is None:
