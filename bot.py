@@ -3231,7 +3231,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1307"
+BUILD = "2026-12-17 war1308"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27684,8 +27684,8 @@ def on_chouse(call):
             if seller:
                 balances[seller] = balances.get(seller, 0) + price
             resale.remove(lot)
-        if lot and lot.get("seller") and house_owned.get(lot["seller"]) == code:
-            house_owned.pop(lot["seller"], None)
+        if lot and lot.get("seller"):
+            house_owned_remove(lot["seller"], code)
         house_owned_add(uid, code)
         chouse_sold.add(str(code))
         house_step.add(uid)
@@ -30006,9 +30006,8 @@ def trade_give(giver, receiver, skin, money, house=None, pet=None):
         balances[giver] = max(0, balances.get(giver, 0) - money)
         balances[receiver] = balances.get(receiver, 0) + money
     if house:
-        if house_owned.get(giver) == house:
-            house_owned.pop(giver, None)
-        house_owned[receiver] = house
+        house_owned_remove(giver, house)
+        house_owned_add(receiver, house)
         house_hide.discard(giver)
         house_hide.discard(receiver)
 
@@ -30039,8 +30038,8 @@ def trade_apply(trade):
                 wardrobe[uid].remove(pet)
 
     for uid, house in ((a, a_house), (b, b_house)):
-        if house and house_owned.get(uid) == house:
-            house_owned.pop(uid, None)
+        if house:
+            house_owned_remove(uid, house)
 
     if a_money:
         balances[a] = max(0, balances.get(a, 0) - a_money)
@@ -30088,9 +30087,9 @@ def trade_apply(trade):
             case_add(receiver, "snow", cs)
 
     if b_house:
-        house_owned[a] = b_house
+        house_owned_add(a, b_house)
     if a_house:
-        house_owned[b] = a_house
+        house_owned_add(b, a_house)
     if a_house or b_house:
         house_hide.discard(a)
         house_hide.discard(b)
