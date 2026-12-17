@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1331"
+BUILD = "2026-12-18 war1332"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41037,6 +41037,13 @@ def _flood_warn(update):
     if target is None:
         return
     uid, chat_id, tcall = target
+    silent = False
+    if call is not None:
+        inner = getattr(call, "message", None)
+        inner_chat = getattr(inner, "chat", None) if inner is not None else None
+        ctype = getattr(inner_chat, "type", "") if inner_chat is not None else ""
+        if ctype != "private":
+            silent = True
     with _FLOOD_WARN_LOCK:
         prev = _FLOOD_WARN_QUEUE.pop(uid, None)
         if prev is not None:
@@ -41045,16 +41052,23 @@ def _flood_warn(update):
             except Exception:
                 pass
         timer = threading.Timer(FLOOD_QUIET_SECONDS, _flood_warn_send,
-                                args=(uid, chat_id, msg, call))
+                                args=(uid, chat_id, msg, call, silent))
         timer.daemon = True
         _FLOOD_WARN_QUEUE[uid] = {"message": msg, "call": call, "timer": timer}
         timer.start()
 
 
-def _flood_warn_send(uid, chat_id, msg, call):
+def _flood_warn_send(uid, chat_id, msg, call, silent=False):
     with _FLOOD_WARN_LOCK:
         entry = _FLOOD_WARN_QUEUE.pop(uid, None)
     if entry is None:
+        return
+    if silent:
+        if call is not None:
+            try:
+                bot.answer_callback_query(call.id)
+            except Exception:
+                pass
         return
     text = ("\u23f3\u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
             "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
