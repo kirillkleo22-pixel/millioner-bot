@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1332"
+BUILD = "2026-12-18 war1333"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41171,7 +41171,6 @@ def _flood_filter(updates, blocked=None):
         if len(hits) >= FLOOD_LIMIT:
             print("FLOOD BLOCK: uid={} hits={}".format(uid, len(hits)),
                   flush=True)
-            hits.clear()
             if call is not None:
                 try:
                     bot.answer_callback_query(call.id)
