@@ -1849,6 +1849,18 @@ def load_data():
                     "since": int(info.get("since") or 0)}
         except Exception:
             continue
+    for key, info in (data.get("chat_tg_admin_removed") or {}).items():
+        try:
+            cid, uid_ = str(key).split(":")
+            if isinstance(info, dict):
+                chat_tg_admin_removed[(int(cid), int(uid_))] = {
+                    "perms": dict(info.get("perms") or {}),
+                    "title": str(info.get("title") or ""),
+                    "rank": int(info.get("rank") or 0),
+                    "since_rank": int(info.get("since_rank") if info.get("since_rank") is not None else info.get("rank") or 0),
+                    "since": int(info.get("since") or 0)}
+        except Exception:
+            continue
     for key, info in (data.get("chat_ban_info") or {}).items():
         try:
             cid, uid_ = str(key).split(":")
@@ -2559,6 +2571,9 @@ def _save_data_write():
                                for (c, u), v in chat_mute_info.items()},
             "chat_ban_info": {"{}:{}".format(c, u): dict(v)
                               for (c, u), v in chat_ban_info.items()},
+            "chat_tg_admin_removed": {"{}:{}".format(c, u): dict(v)
+                                      for (c, u), v in
+                                      (globals().get("chat_tg_admin_removed") or {}).items()},
             "chat_bans": {str(c): {str(u): int(t) for u, t in users.items()}
                           for c, users in chat_bans.items()},
             "chat_warns": {str(c): {str(u): [int(t) for t in stamps]
@@ -3216,7 +3231,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1306"
+BUILD = "2026-12-17 war1307"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7977,6 +7992,110 @@ WARN_TTL = 7 * 86400
 WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
 
 
+# ---------- снятие/возврат админки чата при мут/бан ----------
+chat_tg_admin_removed = {}
+
+
+def chat_tg_admin_removed_save(chat_id, target, saved):
+    key = (int(chat_id), int(target))
+    if saved:
+        data = dict(saved)
+        if "since_rank" not in data:
+            data["since_rank"] = int(data.get("rank") or 0)
+        chat_tg_admin_removed[key] = data
+    else:
+        chat_tg_admin_removed.pop(key, None)
+
+
+def chat_tg_admin_removed_get(chat_id, target):
+    return chat_tg_admin_removed.get((int(chat_id), int(target)))
+
+
+def chat_tg_admin_removed_pop(chat_id, target):
+    return chat_tg_admin_removed.pop((int(chat_id), int(target)), None)
+
+
+def tg_admin_removed_clear(chat_id, target):
+    """Сняли админку на время наказания — убираем её и из локальных рангов."""
+    store = chat_mods.get(int(chat_id))
+    if store and int(target) in store:
+        store.pop(int(target), None)
+        return True
+    return False
+
+
+def chat_tg_admin_status(chat_id, uid):
+    """Статус Telegram: creator/administrator/member/..."""
+    try:
+        return str(getattr(bot.get_chat_member(int(chat_id), int(uid)), "status", "") or "").lower()
+    except Exception:
+        return ""
+
+
+def is_telegram_chat_admin(chat_id, uid):
+    return chat_tg_admin_status(chat_id, uid) in ("administrator", "creator")
+
+
+def chat_admin_rights_snapshot(chat_id, target):
+    """Права+звание текущего Telegram-админа. Пусто, если не админ."""
+    try:
+        member = bot.get_chat_member(int(chat_id), int(target))
+    except Exception:
+        return None
+    status = str(getattr(member, "status", "") or "").lower()
+    if status != "administrator":
+        return None
+    perms = tg_admin_perms(chat_id, target)
+    title = str(getattr(member, "custom_title", "") or "")
+    try:
+        rank = int((chat_mods.get(int(chat_id)) or {}).get(int(target), 0) or 0)
+    except Exception:
+        rank = 0
+    return {"perms": dict(perms), "title": title[:16], "rank": rank,
+            "since_rank": rank, "since": int(time.time())}
+
+
+def chat_admin_remove_for_punish(chat_id, target, actor_rank):
+    """Снять Telegram-админку чата, если она есть. None — админка не была."""
+    saved = chat_admin_rights_snapshot(chat_id, target)
+    if not saved:
+        return None
+    off = dict((field, False) for _k, _l, field, _d in TG_ADMIN_RIGHTS)
+    tg_admin_apply(int(chat_id), int(target), off)
+    try:
+        bot.set_chat_administrator_custom_title(int(chat_id), int(target), "")
+    except Exception:
+        pass
+    return saved
+
+
+def chat_admin_restore_if_any(chat_id, target):
+    """Вернуть админку (права и звание), если её снимали при мут/бане."""
+    saved = chat_tg_admin_removed_pop(chat_id, target)
+    if not saved:
+        return False
+    try:
+        tg_admin_apply(int(chat_id), int(target), dict(saved.get("perms") or {}))
+    except Exception as err:
+        print("ADMIN RESTORE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        chat_tg_admin_removed_save(chat_id, target, saved)
+        return False
+    title = str(saved.get("title") or "")
+    if title:
+        try:
+            bot.set_chat_administrator_custom_title(int(chat_id), int(target),
+                                                    title)
+        except Exception:
+            pass
+    old_rank = int(saved.get("since_rank") or 0)
+    if old_rank > 0:
+        chat_mods.setdefault(int(chat_id), {})[int(target)] = min(MOD_RANK_MAX, old_rank)
+    elif int(saved.get("rank") or 0) > 0:
+        chat_mods.setdefault(int(chat_id), {})[int(target)] = min(MOD_RANK_MAX, int(saved.get("rank")))
+    return True
+
+
 def chat_warn_text(who, count, mod_uid=0):
     """Сообщение о варне или бане по 3 варнам."""
     if int(count) >= WARN_LIMIT:
@@ -8260,6 +8379,7 @@ def on_mod_return_cb(call):
     chat_warn_bans.get(chat_id, {}).pop(target, None)
     chat_warns.get(chat_id, {}).pop(target, None)
     chat_ban_info.pop((chat_id, target), None)
+    chat_tg_admin_removed_pop(chat_id, target)
     save_data()
     bot.answer_callback_query(call.id, "Возвращён")
     text = ("✅ {} разбанен. "
@@ -8472,8 +8592,8 @@ def chat_settings_text(chat_id):
             "🔗 Ссылки — {}\n"
             "🤖 Антибот — {}\n"
             "\n"
-            "Доступно только "
-            "владельцу чата.").format(
+            "Доступно владельцу чата "
+            "и рангу 5.").format(
                 greet, rules, casino, chat_links_mark(chat_id), antibot)
 
 
@@ -8572,11 +8692,11 @@ def cmd_chat_settings(message):
             "владельца чата — "
             "добавь меня администратором.")
         return
-    if int(uid) != int(owner):
+    if int(uid) != int(owner) and mod_rank(chat_id, uid) < MOD_RANK_MAX:
         bot.reply_to(message,
                      "Настройки чата "
                      "доступны только "
-                     "владельцу.")
+                     "владельцу и рангу 5.")
         return
     sent = bot.send_message(chat_id, chat_settings_text(chat_id),
                             reply_markup=chat_settings_markup(chat_id),
@@ -8598,7 +8718,7 @@ def on_chat_settings_cb(call):
         bot.answer_callback_query(call.id, "Нет доступа",
                                   show_alert=True)
         return
-    if int(uid) != int(owner):
+    if int(uid) != int(owner) and mod_rank(chat_id, uid) < MOD_RANK_MAX:
         bot.answer_callback_query(call.id,
                                   "Это не твои кнопки",
                                   show_alert=True)
@@ -39844,13 +39964,44 @@ def on_mod_command(message):
     mod = name_link(uid)
 
     if action in ("\u043c\u0443\u0442", "\u0431\u0430\u043d") and \
-            chat_member_status(chat_id, target) in ("creator", "administrator"):
-        bot.reply_to(message, "\u274c {} \u2014 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 "
-                              "\u0447\u0430\u0442\u0430, \u0435\u0433\u043e \u043d\u0435\u043b\u044c\u0437\u044f "
+            chat_member_status(chat_id, target) == "creator":
+        bot.reply_to(message, "\u274c {} \u2014 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430, "
+                              "\u0435\u0433\u043e \u043d\u0435\u043b\u044c\u0437\u044f "
                               "\u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c \u0438\u043b\u0438 "
                               "\u0437\u0430\u0431\u0430\u043d\u0438\u0442\u044c.".format(who),
                          parse_mode="HTML")
         return
+
+    def _prepare_admin_target(for_ban=False):
+        """Если цель — админ чата: только ранг 5, админка снимается до наказания."""
+        st = chat_member_status(chat_id, target)
+        if st != "creator" and st != "administrator":
+            return True
+        if st == "creator" or rank < MOD_RANK_MAX:
+            bot.reply_to(message, "\u274c {} \u2014 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 "
+                                  "\u0447\u0430\u0442\u0430 \u2014 \u0441\u043d\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 "
+                                  "\u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0430\u043d\u0433 5.".format(who),
+                             parse_mode="HTML")
+            return False
+        try:
+            saved_admin = chat_admin_remove_for_punish(chat_id, target, rank)
+        except Exception as err:
+            bot.reply_to(message, "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0441\u043d\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443: {}: {}".format(
+                type(err).__name__, err), parse_mode="HTML")
+            return False
+        if saved_admin is not None:
+            chat_tg_admin_removed_save(chat_id, target, saved_admin)
+            tg_admin_removed_clear(chat_id, target)
+            save_data()
+            try:
+                if for_ban:
+                    note = "\U0001f6a8 {} \u0441\u043d\u044f\u0442 \u0441 \u0430\u0434\u043c\u0438\u043d\u043a\u0438.".format(who)
+                else:
+                    note = "\U0001f6a8 {} \u0441\u043d\u044f\u0442 \u0441 \u0430\u0434\u043c\u0438\u043d\u043a\u0438 \u043d\u0430 \u0432\u0440\u0435\u043c\u044f \u043c\u0443\u0442\u0430 \u2014 \u043f\u043e\u0441\u043b\u0435 \u0440\u0430\u0437\u043c\u0443\u0442\u0430 \u0432\u0435\u0440\u043d\u0451\u0442\u0441\u044f.".format(who)
+                bot.send_message(chat_id, note, parse_mode="HTML")
+            except Exception:
+                pass
+        return True
 
     if action == "\u0430\u043d\u0432\u0430\u0440\u043d":
         alive = chat_warns_of(chat_id, target)
@@ -39882,6 +40033,11 @@ def on_mod_command(message):
         count = chat_warn_add(chat_id, target)
         save_data()
         if count >= WARN_LIMIT:
+            if not _prepare_admin_target(for_ban=True):
+                return
+            if chat_tg_admin_removed_get(chat_id, target) is not None:
+                chat_tg_admin_removed_pop(chat_id, target)
+                save_data()
             chat_link_kick(chat_id, target, who, from_warns=True,
                            notice=False)
             bot.send_message(chat_id, chat_warn_text(who, count, uid),
@@ -39911,11 +40067,20 @@ def on_mod_command(message):
             until = MOD_MUTE_FOREVER_UNTIL
         else:
             until = now_ts + seconds
+        if not _prepare_admin_target():
+            return
+        _had_admin_record = chat_tg_admin_removed_get(chat_id, target) is not None
         try:
             bot.restrict_chat_member(chat_id, target,
                                      permissions=mod_permissions(False),
                                      until_date=until)
         except Exception as err:
+            if _had_admin_record:
+                try:
+                    chat_admin_restore_if_any(chat_id, target)
+                    save_data()
+                except Exception:
+                    pass
             bot.reply_to(message, mod_fail_text(err, "\u0437\u0430\u043c\u0443\u0442\u0438\u0442\u044c"),
                          parse_mode="HTML")
             return
@@ -39965,15 +40130,25 @@ def on_mod_command(message):
                          parse_mode="HTML")
             return
         chat_mutes.pop((chat_id, target), None)
+        restored_admin = chat_admin_restore_if_any(chat_id, target)
         save_data()
         bot.send_message(
             chat_id,
-            ("\u2705 \u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e "
-             "{} \u0432\u0435\u0440\u043d\u0443\u043b\u0438 \u043f\u0440\u0430\u0432\u043e "
-             "\u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c.\n\n"
-             "\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}").format(
+            "\u2705 \u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e "
+            "{} \u0432\u0435\u0440\u043d\u0443\u043b\u0438 \u043f\u0440\u0430\u0432\u043e "
+            "\u0433\u043e\u0432\u043e\u0440\u0438\u0442\u044c.\n\n"
+            "\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(
                 mod_mention(target, target_user), mod_blue_link(uid)),
             parse_mode="HTML")
+        if restored_admin:
+            try:
+                bot.send_message(
+                    chat_id,
+                    "\U0001f451 {} \u0441\u043d\u043e\u0432\u0430 \u0430\u0434\u043c\u0438\u043d \u2014 \u0430\u0434\u043c\u0438\u043d\u043a\u0430 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0435\u043d\u0430.".format(
+                        mod_blue(target)),
+                    parse_mode="HTML")
+            except Exception:
+                pass
         return
 
     if action == "\u0431\u0430\u043d":
@@ -39981,15 +40156,25 @@ def on_mod_command(message):
             bot.reply_to(message, "{} уже в бане.".format(who),
                          parse_mode="HTML")
             return
+        if not _prepare_admin_target(for_ban=True):
+            return
         try:
             bot.ban_chat_member(chat_id, target)
         except Exception as err:
+            if chat_tg_admin_removed_get(chat_id, target):
+                try:
+                    chat_admin_restore_if_any(chat_id, target)
+                    save_data()
+                except Exception:
+                    pass
             bot.reply_to(message, mod_fail_text(err, "\u0437\u0430\u0431\u0430\u043d\u0438\u0442\u044c"),
                          parse_mode="HTML")
             return
         chat_bans.setdefault(chat_id, {})[target] = int(time.time())
         chat_mutes.pop((chat_id, target), None)
         chat_mute_info.pop((chat_id, target), None)
+        chat_tg_admin_removed_pop(chat_id, target)
+        save_data()
         reason = mod_reason(text, target_user, target)
         mod_uname = (getattr(message.from_user, "username", "") or
                      usernames.get(int(uid)) or "")
@@ -40029,6 +40214,7 @@ def on_mod_command(message):
                          parse_mode="HTML")
             return
         chat_bans.get(chat_id, {}).pop(target, None)
+        chat_tg_admin_removed_pop(chat_id, target)
         save_data()
         bot.send_message(
             chat_id,
@@ -40413,6 +40599,11 @@ def mute_watch_loop():
                                              permissions=mod_permissions(True))
                 except Exception as err:
                     print("MUTE WATCH UNMUTE FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+                try:
+                    chat_admin_restore_if_any(cid, target)
+                except Exception as err:
+                    print("MUTE WATCH ADMIN RESTORE FAIL: {}: {}".format(
                         type(err).__name__, err), flush=True)
                 try:
                     _inner_send_message(
