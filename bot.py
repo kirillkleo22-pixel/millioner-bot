@@ -3214,7 +3214,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-17 war1303"
+BUILD = "2026-12-17 war1304"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27253,13 +27253,16 @@ def chouse_sell_percent(house):
 
 
 def resale_house(code):
-    """Дом для рынка: кастомные и новогодний фон."""
+    """Дом для рынка: кастомные, новогодний фон и обычные дома."""
     code = str(code)
     for house in CUSTOM_HOUSES:
         if house["code"] == code:
             return house
     if code == "xmas":
         return XMAS_HOUSE
+    for house in HOUSES:
+        if house["code"] == code:
+            return house
     return None
 
 
@@ -27277,9 +27280,11 @@ def chouse_lot(code=None):
     code = str(code or "")
     if code:
         for lot in resale:
-            if str(lot["code"]) == code:
+            if (str(lot["code"]) == code
+                    and (lot.get("kind") or lot_kind(lot["code"])) == "house"):
                 return lot
-    house = chouse_get(code or None)
+        return None
+    house = chouse_get(None)
     for lot in resale:
         if lot["code"] == house["code"]:
             return lot
@@ -27650,13 +27655,14 @@ def start_resale(chat_id, uid, message_id=None):
     kind = {"houses": "house", "pets": "pet"}.get(kind, kind)
     if kind == "house":
         opts = []
-        own = house_owned.get(int(uid))
-        own = str(own) if own else ""
-        if (own and own != "xmas" and resale_house(own)
-                and not chouse_lot(own)):
-            opts.append(own)
+        for hcode in house_real_list(uid):
+            hcode = str(hcode)
+            if (hcode != "xmas" and resale_house(hcode)
+                    and not my_lot_of(uid, hcode)
+                    and hcode not in opts):
+                opts.append(hcode)
         if ("bgxmas" in [str(c) for c in bg_owned_list(uid)]
-                and "xmas" not in opts and not chouse_lot("xmas")):
+                and "xmas" not in opts and not my_lot_of(uid, "xmas")):
             opts.append("xmas")
         if not opts:
             _out("Тебе нечего выставлять.",
@@ -27749,10 +27755,7 @@ def on_resale_choose(call):
             return
         name = "{} {}".format(pet.get("emoji", ""), pet["name"])
     elif chouse is not None:
-        if str(code) == "xmas":
-            _own_ch = "bgxmas" in [str(c) for c in bg_owned_list(uid)]
-        else:
-            _own_ch = house_owned.get(int(uid)) == code
+        _own_ch = str(code) in [str(c) for c in house_list(uid)]
         if not _own_ch:
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f")
             return
@@ -27763,7 +27766,7 @@ def on_resale_choose(call):
         bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u0441\u043a\u0438\u043d\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
         return
 
-    if skin_lot(code):
+    if my_lot_of(uid, code):
         bot.answer_callback_query(call.id, "\u0423\u0436\u0435 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435")
         return
 
@@ -27889,6 +27892,7 @@ def take_lot(chat_id, uid, code, call=None):
         return
 
     if chouse is not None:
+        lot = my_lot_of(uid, code) or lot
         if lot is None or lot["seller"] != uid:
             if call is not None:
                 bot.answer_callback_query(call.id, "Это не твой лот")
@@ -27905,17 +27909,8 @@ def take_lot(chat_id, uid, code, call=None):
                                  chouse["name"]),
                              reply_markup=shop_back_keyboard())
             return
-        if house_owned.get(int(uid)):
-            if call is not None:
-                bot.answer_callback_query(call.id, "У тебя уже есть дом")
-            bot.send_message(chat_id,
-                             "У тебя уже есть дом — сначала сдай его "
-                             "государству или выставь на рынок, потом снимай "
-                             "этот лот.",
-                             reply_markup=shop_back_keyboard())
-            return
         resale.remove(lot)
-        house_owned[uid] = code
+        house_owned_add(uid, code)
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "Снято")
@@ -28032,10 +28027,7 @@ def on_resale_price(message):
         return
 
     if chouse is not None:
-        if str(code) == "xmas":
-            _own_ch = "bgxmas" in [str(c) for c in bg_owned_list(uid)]
-        else:
-            _own_ch = house_owned.get(int(uid)) == code
+        _own_ch = str(code) in [str(c) for c in house_list(uid)]
         if not _own_ch:
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
@@ -28065,16 +28057,21 @@ def on_resale_price(message):
                 bg_now.pop(int(uid), None)
             wlst = wardrobe.get(int(uid), [])
             wlst[:] = [c for c in wlst if str(c) != "bgxmas"]
+            kicked = house_detach_for_sale(uid, code, market=True)
         else:
-            house_owned.pop(int(uid), None)
+            kicked = house_detach_for_sale(uid, code, market=True)
         resale.append({"seller": uid, "code": code, "price": int(amount),
                        "id": next_lot_id(), "kind": "house"})
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
+        sale_from.pop(uid, None)
         save_data()
+        extra = ""
+        if kicked:
+            extra = "\n\U0001f465 \u0416\u0438\u043b\u044c\u0446\u043e\u0432 \u0432\u044b\u0441\u0435\u043b\u0435\u043d\u043e: {}".format(len(kicked))
         _say_pic(code,
                     "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n"
-                    "\u0414\u043e\u043c \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f \u0438 \u0443\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.".format(chouse["name"], dotted(amount)),
+                    "\u0414\u043e\u043c \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f \u0438 \u0443\u0448\u0451\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.".format(chouse["name"], dotted(amount)) + extra,
                     reply_markup=shop_back_keyboard())
         return
 
@@ -32029,6 +32026,123 @@ def house_kick_all(uid, reason="\u0434\u043e\u043c \u043f\u0440\u043e\u0434\u043
     return moved
 
 
+def house_kick_all_market(uid, house_name):
+    """Выселяет жильцов, когда владелец выставил дом на рынок."""
+    guests = house_tenant_list(uid)
+    if not guests:
+        return []
+    moved = list(guests)
+    guests.clear()
+    save_data()
+    for pid in moved:
+        house_release(pid)
+        try:
+            bot.send_message(
+                pid,
+                "🏠 {} выставил дом «{}» на рынок.\n\n"
+                "Ты был автоматически выгнан из дома.".format(
+                    name_soft_link(uid), house_name),
+                parse_mode="HTML")
+        except Exception:
+            pass
+    return moved
+
+
+def house_detach_for_sale(uid, code, market=False):
+    """Убирает дом у игрока: переключает на другой дом или выселяет жильцов."""
+    uid = int(uid)
+    code = str(code)
+    house = house_by_code(code)
+    hname = house["name"] if house else code
+    lst = house_list(uid)
+    lst = [c for c in lst if str(c) != code]
+    house_many[uid] = lst
+    if str(house_owned.get(uid)) == code:
+        if lst:
+            house_owned[uid] = lst[0]
+        else:
+            house_clear(uid)
+    house_view[uid] = 0
+    kicked = []
+    if not house_list(uid):
+        if market:
+            kicked = house_kick_all_market(uid, hname)
+        else:
+            kicked = house_kick_all(uid)
+    return kicked
+
+
+def house_sell_menu(chat_id, uid, message_id=None):
+    """Выбор: сдать в госс или выставить на рынок."""
+    house = house_viewed(uid)
+    if house is None:
+        house_catalog_screen(chat_id, uid)
+        return
+    if not house_sell_allowed(uid, house.get("code")):
+        if str(house.get("code")) == "xmas":
+            bot.send_message(chat_id,
+                             "🎄 Новогодний фон продать нельзя.",
+                             reply_markup=house_settings_keyboard(uid))
+        else:
+            bot.send_message(chat_id,
+                             "🏠 Это дом, в котором ты живёшь, "
+                             "он принадлежит хозяину — продать его нельзя.",
+                             reply_markup=house_settings_keyboard(uid))
+        return
+    code = str(house.get("code"))
+    refund = house_refund(house)
+    text = ("💸 Продать дом?\n\n"
+            "🏠 {}\n\n"
+            "🏛 В государство — ты получишь ${} ({}% от цены).\n"
+            "🛒 На рынок — сам назначишь цену, дом появится на рынке.").format(
+        house["name"], dotted(refund), HOUSE_SELL_PERCENT)
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "🏛 В госс за ${}".format(dotted(refund)),
+        callback_data="hse:sell_state"))
+    markup.row(types.InlineKeyboardButton(
+        "🛒 На рынок", callback_data="hse:sell_market"))
+    markup.row(types.InlineKeyboardButton(
+        "❌ Отмена", callback_data="hse:back"))
+    house_card_show(chat_id, text, markup,
+                    house_plain_photo(uid, code), message_id,
+                    parse_mode="HTML")
+
+
+def house_market_ask_price(chat_id, uid, message_id=None):
+    """Спрашивает цену для выставления дома на рынок."""
+    house = house_viewed(uid)
+    if house is None:
+        house_catalog_screen(chat_id, uid)
+        return
+    code = str(house.get("code"))
+    if not house_sell_allowed(uid, code):
+        if code == "xmas":
+            bot.send_message(chat_id, "🎄 Новогодний фон продать нельзя.",
+                             reply_markup=house_settings_keyboard(uid))
+        else:
+            bot.send_message(chat_id,
+                             "🏠 Это дом, в котором ты живёшь, "
+                             "он принадлежит хозяину — продать его нельзя.",
+                             reply_markup=house_settings_keyboard(uid))
+        return
+    if my_lot_of(uid, code):
+        bot.send_message(chat_id, "Этот дом уже выставлен на рынок.",
+                         reply_markup=house_settings_keyboard(uid))
+        return
+    house_delete(chat_id, message_id)
+    shop_step[uid] = "price"
+    shop_skin[uid] = code
+    sale_from[uid] = "house"
+    sent = bot.send_message(
+        chat_id,
+        "🛒 Выставить «{}» на рынок\n\n"
+        "Напиши цену, например 500мк.\n\n"
+        "для отмены: /cancel.".format(house["name"]),
+        reply_markup=shop_back_keyboard())
+    price_msg[uid] = getattr(sent, "message_id", None)
+
+
 def house_tenant_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton("➕ Подселить"),
@@ -32090,8 +32204,7 @@ def house_settings_keyboard(uid):
                  types.KeyboardButton("\U0001f64b \u0416\u0438\u043b\u044c\u0446\u044b"))
     house = house_viewed(uid)
     if house:
-        middle = "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 ${}".format(
-            dotted(house_refund(house)))
+        middle = "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c"
         keyboard.row(types.KeyboardButton("\u2b05\ufe0f"),
                      types.KeyboardButton(middle),
                      types.KeyboardButton("\u27a1\ufe0f"))
@@ -32812,7 +32925,7 @@ def house_settings_inline(uid):
     house = house_by_code(houses[idx]) if houses else None
     if house is not None:
         sell = types.InlineKeyboardButton(
-            "\U0001f4b8 Продать за ${}".format(dotted(house_refund(house))),
+            "\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c",
             callback_data="hse:sell")
         if len(houses) > 1:
             markup.row(types.InlineKeyboardButton("\u2b05\ufe0f",
@@ -32856,8 +32969,9 @@ def house_settings_screen(chat_id, uid, message_id=None):
                          if house_by_code(active) else "нет дома"))
     lines.append("В профиле: {}".format(
         "скрыт" if uid in house_hide else "показывается"))
-    lines.append("Продажа: ${} ({}%)".format(
+    lines.append("🏛 Государству: ${} ({}%)".format(
         dotted(house_refund(house)), HOUSE_SELL_PERCENT))
+    lines.append("🛒 На рынок: своя цена")
     stored = wardrobe_used(uid)
     if stored:
         lines.append("В шкафу вещей: {}".format(stored))
@@ -33175,7 +33289,7 @@ def on_house_leave(message):
                     and m.from_user.id not in biz_step
                     and (m.text or "").strip().startswith("\U0001f4b8 \u041f\u0440\u043e\u0434\u0430\u0442\u044c \u0437\u0430 "))
 def on_house_sell_button(message):
-    house_sell_confirm(message.chat.id, message.from_user.id)
+    house_sell_menu(message.chat.id, message.from_user.id)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -34207,7 +34321,17 @@ def on_house_callback(call):
 
     if action == "sell":
         bot.answer_callback_query(call.id)
+        house_sell_menu(chat_id, uid, message_id)
+        return
+
+    if action == "sell_state":
+        bot.answer_callback_query(call.id)
         house_sell_confirm(chat_id, uid, message_id)
+        return
+
+    if action == "sell_market":
+        bot.answer_callback_query(call.id)
+        house_market_ask_price(chat_id, uid, message_id)
         return
 
     if action == "sell_yes":
@@ -34227,19 +34351,9 @@ def on_house_callback(call):
                 bg_now.pop(int(uid), None)
             wlst = wardrobe.get(int(uid), [])
             wlst[:] = [c for c in wlst if str(c) != "bgxmas"]
-        lst = house_list(uid)
-        if house["code"] in lst:
-            lst.remove(house["code"])
-        house_many[uid] = lst
-        if house_owned.get(uid) == house["code"]:
-            if lst:
-                house_owned[uid] = lst[0]
-            else:
-                house_clear(uid)
-        house_view[uid] = 0
-        kicked = []
-        if not house_list(uid):
-            kicked = house_kick_all(uid)
+            kicked = house_detach_for_sale(uid, house["code"], market=False)
+        else:
+            kicked = house_detach_for_sale(uid, house["code"], market=False)
         save_data()
         bot.answer_callback_query(call.id, "\u041f\u0440\u043e\u0434\u0430\u043d")
         house_step.discard(uid)
