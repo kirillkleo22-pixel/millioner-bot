@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1317"
+BUILD = "2026-12-18 war1318"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21650,11 +21650,28 @@ def _telegram_retry_seconds(err):
     return 0
 
 
+_ROULETTE_LAST_TS = {}
+_ROULETTE_WARN_TS = {}
+_ROULETTE_MIN_INTERVAL = 3.0
+_ROULETTE_WARN_GAP = 3.0
+
+
 def _roulette_bet(message):
     if is_forwarded(message):
         return
     uid = message.from_user.id
     chat_id = message.chat.id
+    now = time.time()
+    last_ts = _ROULETTE_LAST_TS.get(uid, 0)
+    if now - last_ts < _ROULETTE_MIN_INTERVAL:
+        if now - _ROULETTE_WARN_TS.get(uid, 0) >= _ROULETTE_WARN_GAP:
+            try:
+                bot.reply_to(message, "\u2757\ufe0f \u043d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
+                _ROULETTE_WARN_TS[uid] = now
+            except Exception:
+                pass
+        return
+    _ROULETTE_LAST_TS[uid] = now
     amount, bet = roulette_parse(message.text)
 
     if amount is None or bet is None:
