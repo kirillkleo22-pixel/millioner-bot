@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1344"
+BUILD = "2026-12-18 war1345"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41045,6 +41045,7 @@ FLOOD_CITY_BUTTONS = (
 # «не так быстро». Если второй не было — первая просто выполняется.
 _flood_state = {}
 _flood_lock = threading.Lock()
+_FLOOD_SEEN = set()
 
 
 def _flood_private_only(chat_type):
@@ -41161,6 +41162,22 @@ def _flood_filter(updates):
     """
     now = time.time()
     fresh = []
+    # Сразу подтверждаем все апдейты Telegram (двигаем offset), иначе
+    # отложенные на 0.45с и заблокированные придут снова как новые.
+    _maint_advance_offset(updates)
+    # Защита от повторного прихода того же update_id.
+    uniq = []
+    for update in updates:
+        num = getattr(update, "update_id", None)
+        if num is not None:
+            if num in _FLOOD_SEEN:
+                print("FLOOD DUP SKIP: {}".format(num), flush=True)
+                continue
+            _FLOOD_SEEN.add(num)
+        uniq.append(update)
+    if len(_FLOOD_SEEN) > 5000:
+        _FLOOD_SEEN.clear()
+    updates = uniq
     for update in updates:
         target = _flood_target(update)
         if target is None:
