@@ -3243,7 +3243,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1364"
+BUILD = "2026-12-18 war1365"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -15558,8 +15558,9 @@ def war_duel_update_msg(duel, uid, text, attempts=3, markup=None):
                 if any(word in low for word in ("retry after", "too many",
                                                 "flood", "timed out",
                                                 "timeout")):
-                    time.sleep(1.5 * (attempt + 1))
-                    continue
+                    # не спим в основном потоке: до 9 секунд держали все чаты.
+                    # Повтор/новую карточку сделает вызывающий код.
+                    break
                 break
     return False
 
@@ -39344,8 +39345,12 @@ def on_text(message):
     if code:
         gang_ask_join(message.chat.id, uid, code)
     send_chat_invite(message.chat.id)
-    time.sleep(1.5)
-    send_menu(message)
+    try:
+        _menu_t = threading.Timer(1.5, send_menu, args=(message,))
+        _menu_t.daemon = True
+        _menu_t.start()
+    except Exception:
+        send_menu(message)
 
 
 # ---------- \u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u043a\u0430 \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u043d\u044b\u0445 \u043d\u0430 \u0443\u0440\u043e\u0432\u043d\u0435 \u0434\u0438\u0441\u043f\u0435\u0442\u0447\u0435\u0440\u0430 ----------
