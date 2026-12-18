@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1338"
+BUILD = "2026-12-18 war1339"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41011,7 +41011,7 @@ def maintenance_notice(msg, call):
 
 
 FLOOD_ENABLED = True   # антифлуд включён
-FLOOD_HOLD = 1.2        # удержание (сек): блокировка держится столько после последнего действия
+FLOOD_HOLD = 1.2        # окно (сек) после действия: следующие в нём молчат, потом снова можно
 FLOOD_QUIET_SECONDS = 0.5  # пауза перед отправкой «не так быстро»
 
 _flood_last = {}
@@ -41130,12 +41130,11 @@ def _flood_target(update):
 
 
 def _flood_filter(updates, blocked=None):
-    """Удержание: как в казино — пока игрок спамит, всё молчит.
+    """Фиксированное окно: после действия следующие FLOOD_HOLD сек молчат.
 
-    Первое действие проходит и открывает окно. Каждое следующее действие
-    продлевает блокировку на FLOOD_HOLD, поэтому весь спам (независимо от
-    пауз между пакетами Telegram и времени обработки ботом) молчит.
-    После остановки дольше FLOOD_HOLD следующее действие снова проходит.
+    Первое действие проходит и открывает окно 1.2 сек. Повторные действия
+    в окне молчат и НЕ продлевают его (иначе быстрый спам блокировал бы
+    вечно). Как только окно закрылось — следующее действие снова проходит.
     """
     now = time.time()
     fresh = []
@@ -41147,7 +41146,6 @@ def _flood_filter(updates, blocked=None):
         uid, chat_id, call = target
         last = _flood_last.get(uid)
         if last is not None and now - last < FLOOD_HOLD:
-            _flood_last[uid] = now
             print("FLOOD BLOCK: uid={} last={:.2f} now={:.2f}".format(
                 uid, last, now), flush=True)
             if call is not None:
@@ -41159,6 +41157,13 @@ def _flood_filter(updates, blocked=None):
                 blocked.append(update)
             continue
         _flood_last[uid] = now
+        with _FLOOD_WARN_LOCK:
+            pending = _FLOOD_WARN_QUEUE.pop(uid, None)
+            if pending is not None:
+                try:
+                    pending["timer"].cancel()
+                except Exception:
+                    pass
         print("FLOOD OK: uid={}".format(uid), flush=True)
         fresh.append(update)
     if len(_flood_last) > 3000:
