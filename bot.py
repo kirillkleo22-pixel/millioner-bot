@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1339"
+BUILD = "2026-12-18 war1340"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41011,7 +41011,7 @@ def maintenance_notice(msg, call):
 
 
 FLOOD_ENABLED = True   # антифлуд включён
-FLOOD_HOLD = 1.2        # окно (сек) после действия: следующие в нём молчат, потом снова можно
+FLOOD_HOLD = 0.45       # окно (сек): команда/кнопка чаще этого = спам, молчим пока спамит
 FLOOD_QUIET_SECONDS = 0.5  # пауза перед отправкой «не так быстро»
 
 _flood_last = {}
@@ -41119,22 +41119,22 @@ def _flood_target(update):
     except Exception:
         pass
     if msg is not None:
-        try:
-            if is_roulette_command(getattr(msg, "text", None)):
-                return None
-        except Exception:
-            pass
+        text = (getattr(msg, "text", None)
+                or getattr(msg, "caption", None) or "").strip()
+        if text and not is_bot_trigger(text):
+            return None
     if not _flood_private_only(getattr(chat, "type", "")):
         return None
     return int(uid), chat.id, call
 
 
 def _flood_filter(updates, blocked=None):
-    """Фиксированное окно: после действия следующие FLOOD_HOLD сек молчат.
+    """Удержание 0.45 сек: команда/кнопка чаще этого — спам.
 
-    Первое действие проходит и открывает окно 1.2 сек. Повторные действия
-    в окне молчат и НЕ продлевают его (иначе быстрый спам блокировал бы
-    вечно). Как только окно закрылось — следующее действие снова проходит.
+    Первое действие проходит и открывает окно. Пока игрок шлёт команды
+    чаще, чем раз в FLOOD_HOLD, окно продлевается и всё молчит. Когда он
+    остановился дольше FLOOD_HOLD — срабатывает «не так быстро» и окно
+    сбрасывается. Обычная болтовня («привет», «как дела») не считается.
     """
     now = time.time()
     fresh = []
@@ -41146,6 +41146,7 @@ def _flood_filter(updates, blocked=None):
         uid, chat_id, call = target
         last = _flood_last.get(uid)
         if last is not None and now - last < FLOOD_HOLD:
+            _flood_last[uid] = now
             print("FLOOD BLOCK: uid={} last={:.2f} now={:.2f}".format(
                 uid, last, now), flush=True)
             if call is not None:
