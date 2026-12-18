@@ -1,4 +1,4 @@
-﻿import base64
+import base64
 import gzip
 import hashlib
 import html
@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1370"
+BUILD = "2026-12-18 war1371"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -38157,7 +38157,10 @@ def on_number_command(message):
     prize = parse_amount(parts[1].lstrip("$"))
     if prize == "all":
         prize = int(balances.get(uid, 0))
-    if prize is None or int(prize) < 1:
+    if prize is None:
+        # слово после «число» не похоже на сумму — это просто болтовня, молчим
+        return
+    if int(prize) < 1:
         bot.reply_to(message, number_info_text())
         return
     prize = int(prize)
