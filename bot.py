@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1378"
+BUILD = "2026-12-19 war1379"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40881,15 +40881,33 @@ def on_tg_admin_command(message):
         who = chat_user_who(target, target_user)
         try:
             if give:
+                import time as _time
                 start_perms = tg_admin_full_perms()
                 tg_admin_apply(chat_id, target, start_perms)
-                try:
-                    st_now = str(getattr(bot.get_chat_member(chat_id, target),
-                                         "status", "") or "").lower()
-                except Exception:
-                    st_now = ""
-                if st_now not in ("administrator", "creator"):
-                    tg_admin_apply(chat_id, target, start_perms)
+                _st = ""
+                for _i in range(4):
+                    _time.sleep(0.4)
+                    try:
+                        _st = str(getattr(bot.get_chat_member(chat_id, target),
+                                          "status", "") or "").lower()
+                    except Exception:
+                        _st = ""
+                    if _st in ("administrator", "creator"):
+                        break
+                if _st not in ("administrator", "creator"):
+                    try:
+                        tg_admin_apply(chat_id, target, start_perms)
+                    except Exception:
+                        pass
+                    for _i in range(3):
+                        _time.sleep(0.4)
+                        try:
+                            _st = str(getattr(bot.get_chat_member(chat_id, target),
+                                              "status", "") or "").lower()
+                        except Exception:
+                            _st = ""
+                        if _st in ("administrator", "creator"):
+                            break
             else:
                 tg_admin_apply(chat_id, target,
                                dict((field, False) for _key, _label, field, _default
@@ -40904,18 +40922,18 @@ def on_tg_admin_command(message):
         except Exception:
             status = ""
         if give and status not in ("administrator", "creator"):
-            _why = [
-                "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0434\u0430\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u2014 \u0443 \u0431\u043e\u0442\u0430 \u043d\u0435\u0442 \u043f\u0440\u0430\u0432\u0430 \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb."]
+            _why = ["\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0434\u0430\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443."]
             try:
                 _br = tg_bot_admin_rights(chat_id)
                 if _br is None:
                     _why.append("\u0431\u043e\u0442 \u043d\u0435 \u0430\u0434\u043c\u0438\u043d \u0432 \u044d\u0442\u043e\u0439 \u0433\u0440\u0443\u043f\u043f\u0435")
                 else:
-                    _prom = _br.get("can_promote_members")
-                    if _prom is not True:
+                    if _br.get("can_promote_members") is not True:
                         _why.append("\u0411\u043e\u0442\u0443 \u043d\u0443\u0436\u043d\u043e \u043f\u0440\u0430\u0432\u043e \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb")
-                if "can_manage_chat" in _br and not _br["can_manage_chat"]:
-                    _why.append("\u043b\u0438\u0431\u043e \u00ab\u0423\u043f\u0440\u0430\u0432\u043b\u044f\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u043e\u0439\u00bb")
+                    elif "can_manage_chat" in _br and not _br["can_manage_chat"]:
+                        _why.append("\u041b\u0438\u0431\u043e \u043d\u0443\u0436\u043d\u043e \u00ab\u0423\u043f\u0440\u0430\u0432\u043b\u044f\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u043e\u0439\u00bb")
+                    else:
+                        _why.append("\u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437 \u2014 \u0441\u0442\u0430\u0442\u0443\u0441 \u043c\u043e\u0433 \u043d\u0435 \u0443\u0441\u043f\u0435\u0442\u044c \u043e\u0431\u043d\u043e\u0432\u0438\u0442\u044c\u0441\u044f")
             except Exception:
                 pass
             bot.reply_to(message, "\n".join(_why))
