@@ -40890,6 +40890,13 @@ def on_tg_admin_command(message):
         except Exception as err:
             bot.reply_to(message, "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c: {}".format(err))
             return
+        _st_after = ""
+        try:
+            _st_after = str(getattr(bot.get_chat_member(chat_id, target),
+                                    "status", "") or "").lower()
+        except Exception:
+            _st_after = ""
+        print("TG ADMIN: uid={} give={} status_after={}".format(target, give, _st_after), flush=True)
         if give:
             bot.send_message(
                 chat_id,
