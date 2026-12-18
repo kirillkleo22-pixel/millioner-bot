@@ -1495,6 +1495,7 @@ resale = []
 resale_kind = {}
 resale_origin = {}
 resale_view_ctx = {}
+resale_last = {}
 
 # ---------- новогодний ивент: босс, снежинки, кейс ----------
 
@@ -3234,7 +3235,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1355"
+BUILD = "2026-12-18 war1356"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -13413,6 +13414,7 @@ def cmd_cancel(message):
     if promo_input_drop(uid):
         done = True
     if shop_step.get(uid) in ("price", "choose"):
+        _shop_code = shop_skin.get(uid)
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         shop_msg.pop(uid, None)
@@ -13440,14 +13442,17 @@ def cmd_cancel(message):
             except Exception:
                 answered = False
         _house_sell_ui.discard(int(uid))
+        if not answered:
+            bot.reply_to(message, "Отменено.")
         if origin == "wardrobe":
             house_step.add(uid)
             house_wardrobe_screen(message.chat.id, uid)
-        elif origin == "house":
-            house_step.add(uid)
-            house_settings_screen(message.chat.id, uid)
-        if not answered:
-            bot.reply_to(message, "Отменено.")
+        else:
+            _kind = (resale_section_kind(_shop_code)
+                     or resale_last.get(int(uid))
+                     or resale_kind.get(int(uid))
+                     or "normal")
+            resale_show_section(message.chat.id, uid, _kind, prompt_mid)
         done = False
     if done:
         bot.reply_to(message, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e.")
@@ -27751,6 +27756,10 @@ def on_shop_callback(call):
             resale_kind[uid] = "npet"
             resale_origin[uid] = "pets"
         elif origin == "resale":
+            _ctxk = resale_view_ctx.get(uid)
+            _rk = _ctxk[0] if _ctxk else resale_last.get(uid)
+            if _rk:
+                resale_kind[uid] = resale_kind_normalize(_rk)
             resale_origin[uid] = "resale"
         else:
             resale_kind[uid] = "normal"
@@ -28255,7 +28264,9 @@ def on_resale_choose(call):
     parts = (call.data or "").split(":")
 
     if len(parts) >= 3 and parts[1] == "take":
-        take_lot(chat_id, uid, parts[2], call)
+        _tk = take_lot(chat_id, uid, parts[2], call)
+        if _tk:
+            bot.send_message(chat_id, _tk, reply_markup=shop_back_keyboard())
         return
 
     code = (call.data or "").split(":", 1)[1]
@@ -28315,7 +28326,10 @@ def buy_lot(chat_id, uid, code, call=None):
             bot.answer_callback_query(call.id, "Лота уже нет")
         return
     if int(lot.get("seller", 0) or 0) == uid:
-        return take_lot(chat_id, uid, code, call)
+        _tk = take_lot(chat_id, uid, code, call)
+        if _tk:
+            bot.send_message(chat_id, _tk, reply_markup=shop_back_keyboard())
+        return
     if skin is None and pet is None:
         if call is not None:
             bot.answer_callback_query(call.id, "Такой вещи нет")
@@ -28390,6 +28404,7 @@ def buy_lot(chat_id, uid, code, call=None):
 
 
 def take_lot(chat_id, uid, code, call=None):
+    """Снимает лот с рынка. Возвращает текст-итог или None (не твой лот)."""
     lot = skin_lot(code)
     skin = skin_by_code(code)
     pet = pet_by_code(code)
@@ -28400,24 +28415,20 @@ def take_lot(chat_id, uid, code, call=None):
         if lot is None or lot["seller"] != uid:
             if call is not None:
                 bot.answer_callback_query(call.id, "Это не твой лот")
-            return
+            return None
         resale.remove(lot)
         market_give(uid, code)
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "Снято")
-        bot.send_message(chat_id,
-                         "✅ Лот снят с рынка, {} снова у тебя.".format(
-                             trade["name"]),
-                         reply_markup=shop_back_keyboard())
-        return
+        return "✅ Лот снят с рынка, {} снова у тебя.".format(trade["name"])
 
     if chouse is not None:
         lot = my_lot_of(uid, code) or lot
         if lot is None or lot["seller"] != uid:
             if call is not None:
                 bot.answer_callback_query(call.id, "Это не твой лот")
-            return
+            return None
         if str(code) == "xmas":
             resale.remove(lot)
             if "bgxmas" not in [str(c) for c in bg_owned_list(uid)]:
@@ -28425,27 +28436,21 @@ def take_lot(chat_id, uid, code, call=None):
             save_data()
             if call is not None:
                 bot.answer_callback_query(call.id, "Снято")
-            bot.send_message(chat_id,
-                             "\u2705 Лот снят с рынка, {} снова у тебя.".format(
-                                 chouse["name"]),
-                             reply_markup=shop_back_keyboard())
-            return
+            return "\u2705 Лот снят с рынка, {} снова у тебя.".format(
+                chouse["name"])
         resale.remove(lot)
         house_owned_add(uid, code)
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "Снято")
-        bot.send_message(chat_id,
-                         "\u2705 Лот снят с рынка, {} снова у тебя.".format(
-                             chouse["name"]),
-                         reply_markup=shop_back_keyboard())
-        return
+        return "\u2705 Лот снят с рынка, {} снова у тебя.".format(
+            chouse["name"])
 
     if pet is not None:
         if lot is None or lot["seller"] != uid:
             if call is not None:
                 bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
-            return
+            return None
         resale.remove(lot)
         free_side = pet_side_taken(uid, pet.get("side")) is None
         pet_take(uid, code)
@@ -28454,14 +28459,13 @@ def take_lot(chat_id, uid, code, call=None):
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
-        bot.send_message(chat_id, "\u2705 \u041b\u043e\u0442 \u0441\u043d\u044f\u0442 \u0441 \u0440\u044b\u043d\u043a\u0430, {} \u0441\u043d\u043e\u0432\u0430 \u0441 \u0442\u043e\u0431\u043e\u0439.".format(pet["name"]),
-                         reply_markup=shop_back_keyboard())
-        return
+        return ("\u2705 \u041b\u043e\u0442 \u0441\u043d\u044f\u0442 \u0441 \u0440\u044b\u043d\u043a\u0430, {} \u0441\u043d\u043e\u0432\u0430 \u0441 \u0442\u043e\u0431\u043e\u0439.".format(
+            pet["name"]))
 
     if skin is None or lot is None or lot["seller"] != uid:
         if call is not None:
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
-        return
+        return None
 
     resale.remove(lot)
     if code not in owned_skins(uid):
@@ -28486,7 +28490,7 @@ def take_lot(chat_id, uid, code, call=None):
 
     if call is not None:
         bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
-    bot.send_message(chat_id, text, reply_markup=shop_back_keyboard())
+    return text
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in names
@@ -28848,7 +28852,7 @@ def resale_my_lots(uid):
                   key=lambda lot: (lot["price"], lot["id"]))
 
 
-def resale_my_text(uid):
+def resale_my_text(uid, msg=None):
     lots = resale_my_lots(uid)
     lines = ["\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", ""]
     if not lots:
@@ -28864,20 +28868,109 @@ def resale_my_text(uid):
     return "\n".join(lines)
 
 
-def resale_my_markup(uid):
+
+
+
+def resale_kind_normalize(kind):
+    """Имя раздела рынка для callback (normal/npet/custom/pet/house/trade)."""
+    kind = str(kind or "normal")
+    kind = {"houses": "house", "pets": "pet", "pet": "pet",
+            "house": "house", "npet": "npet", "custom": "custom",
+            "trade": "trade"}.get(kind, kind)
+    if kind not in ("normal", "npet", "custom", "pet", "house", "trade"):
+        kind = "normal"
+    return kind
+
+
+def resale_section_kind(code):
+    """Раздел рынка, где лежит предмет: house/pet/npet/custom/normal/trade."""
+    if code is None:
+        return None
+    code = str(code)
+    if resale_house(code) is not None:
+        return "house"
+    if market_item(code) is not None:
+        return "trade"
+    pet = pet_by_code(code)
+    if pet is not None:
+        is_shop = bool(pet.get("shop")) and not pet.get("custom_resale")
+        return "npet" if is_shop else "pet"
+    return lot_kind(code)
+
+
+def resale_back_data(uid, msg=None):
+    """«Назад» из «Моих лотов»: в тот магазин рынка, откуда пришёл."""
+    kind = getattr(msg, "kind", None) if msg is not None else None
+    if kind is None:
+        kind = resale_last.get(int(uid))
+    if kind is None:
+        kind = resale_kind.get(int(uid), "normal")
+    return "rsb:page:{}:0".format(resale_kind_normalize(kind))
+
+
+RESALE_LIST_KINDS = ("normal", "npet", "custom", "pet", "house", "trade")
+
+
+def resale_show_section(chat_id, uid, kind, message_id=None, page=0):
+    """Открыть раздел рынка (дома/скины/петы) — правит сообщение или шлёт новое."""
+    kind = resale_kind_normalize(kind)
+    try:
+        resale_kind[int(uid)] = kind
+        resale_last[int(uid)] = kind
+        resale_view_ctx[int(uid)] = (kind, page)
+        shop_screen[int(uid)] = "resale"
+        shop_active[int(uid)] = True
+        return market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
+                           resale_list_markup(page, kind, uid),
+                           market_self_photo(uid))
+    except Exception as err:
+        print("RESALE SHOW SECTION FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return None
+
+
+def resale_after_lot(chat_id, uid, text, kind=None):
+    """Итог по лоту: сообщение на 1 сек, потом возврат в раздел рынка."""
+    mid = None
+    try:
+        msg = bot.send_message(chat_id, text)
+        mid = getattr(msg, "message_id", None)
+    except Exception:
+        pass
+
+    def _done():
+        if mid:
+            try:
+                bot.delete_message(chat_id, mid)
+            except Exception:
+                pass
+        _k = (kind or resale_last.get(int(uid))
+              or resale_kind.get(int(uid)) or "normal")
+        resale_show_section(chat_id, uid, _k)
+
+    try:
+        t = threading.Timer(1.0, _done)
+        t.daemon = True
+        t.start()
+    except Exception:
+        _done()
+
+
+def resale_my_markup(uid, msg=None):
     markup = types.InlineKeyboardMarkup()
     for lot in resale_my_lots(uid):
         markup.row(types.InlineKeyboardButton(
             "\u0421\u043d\u044f\u0442\u044c {}".format(lot_name(lot)),
             callback_data="rsb:unlot:{}".format(lot["code"])))
     markup.row(types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
-    markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="rsb:page:0"))
+    markup.row(types.InlineKeyboardButton(
+        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data=resale_back_data(uid, msg)))
     return markup
 
 
-def send_my_lots(chat_id, uid):
-    bot.send_message(chat_id, resale_my_text(uid),
-                     reply_markup=resale_my_markup(uid))
+def send_my_lots(chat_id, uid, msg=None):
+    bot.send_message(chat_id, resale_my_text(uid, msg),
+                     reply_markup=resale_my_markup(uid, msg))
 
 
 def send_resale_list(chat_id, page=0, kind="normal", uid=None):
@@ -29147,6 +29240,7 @@ def on_resale_shop(call):
     else:
         kind = "normal"
     resale_view_ctx[uid] = (kind, 0)
+    resale_last[int(uid)] = kind
     market_edit(chat_id, message_id, resale_list_text(0, kind, uid),
                 resale_list_markup(0, kind, uid), market_self_photo(uid))
 
@@ -29222,16 +29316,38 @@ def on_resale_buy(call):
 
     if action == "unlot":
         code = parts[2] if len(parts) > 2 else ""
-        take_lot(chat_id, uid, code, call)
+        _lot = my_lot_of(uid, code)
+        _lk = resale_section_kind(code) or "normal"
+        if _lk == "trade":
+            _ctxk = resale_view_ctx.get(int(uid))
+            _lk = resale_kind_normalize(_ctxk[0] if _ctxk else resale_last.get(int(uid), "normal"))
+        else:
+            _lk = resale_kind_normalize(_lk)
+        _text = take_lot(chat_id, uid, code, call)
+        if not _text:
+            try:
+                market_edit(chat_id, message_id, resale_my_text(uid),
+                            resale_my_markup(uid))
+            except Exception:
+                pass
+            return
+        resale_last[int(uid)] = _lk
+        resale_kind[int(uid)] = _lk
+        resale_view_ctx[int(uid)] = (_lk, 0)
+        shop_screen[int(uid)] = "resale"
+        shop_active[int(uid)] = True
         try:
-            bot.edit_message_text(resale_my_text(uid), chat_id, message_id,
-                                  reply_markup=resale_my_markup(uid))
-        except Exception:
-            pass
+            market_edit(chat_id, message_id, resale_my_text(uid),
+                        resale_my_markup(uid, _lot))
+        except Exception as err:
+            print("RESALE MYLOTS EDIT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        resale_after_lot(chat_id, uid, _text, _lk)
         return
 
     if action == "back":
         kind, page = resale_view_ctx.get(uid, ("normal", 0))
+        resale_last[int(uid)] = kind
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
         market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
@@ -29246,7 +29362,7 @@ def on_resale_buy(call):
         else:
             kind = "normal"
             raw_page = parts[2] if len(parts) > 2 else "0"
-        if kind not in ("normal", "custom", "pet", "npet", "house"):
+        if kind not in ("normal", "custom", "pet", "npet", "house", "trade"):
             kind = "normal"
         try:
             page = int(raw_page)
@@ -29254,6 +29370,7 @@ def on_resale_buy(call):
             page = 0
         shop_screen[uid] = "resale"
         resale_view_ctx[uid] = (kind, page)
+        resale_last[int(uid)] = kind
         bot.answer_callback_query(call.id)
         market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
                     resale_list_markup(page, kind, uid), market_self_photo(uid))
