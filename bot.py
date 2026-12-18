@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1373"
+BUILD = "2026-12-18 war1374"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11734,7 +11734,7 @@ def gang_shop_markup(uid):
         "\U0001f3af \u0421\u043a\u043b\u0430\u0434 \u0438 \u043e\u0440\u0443\u0436\u0438\u0435",
         callback_data="gshop:gear"))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
+        "⬅️ Назад", callback_data="gng:card"))
     return keyboard
 
 
@@ -11783,7 +11783,7 @@ def gang_gear_markup(uid):
             "\u041e\u0442\u0434\u0430\u0442\u044c \u043e\u0440\u0443\u0436\u0438\u0435",
             callback_data="gshop:drop"))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gshop:open"))
+        "⬅️ Назад", callback_data="gshop:open"))
     return keyboard
 
 
@@ -12432,7 +12432,7 @@ def gang_list_markup(uid):
             "\u0412\u0441\u0442\u0443\u043f\u0438\u0442\u044c \u0432 {}".format(gang.get("name", "")),
             callback_data="gng:in:{}".format(gid)))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:home"))
+        "⬅️ Назад", callback_data="gng:home"))
     return keyboard
 
 
@@ -12494,7 +12494,7 @@ def gang_member_card_markup(uid, target):
             "\u2702\ufe0f \u0412\u044b\u0433\u043d\u0430\u0442\u044c",
             callback_data="gng:kick:{}".format(target)))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:members"))
+        "⬅️ Назад", callback_data="gng:members"))
     return keyboard
 
 
@@ -12545,7 +12545,7 @@ def gang_members_markup(uid):
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f4e4 \u041f\u0440\u0438\u0433\u043b\u0430\u0441\u0438\u0442\u044c", callback_data="gng:invite"))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
+        "⬅️ Назад", callback_data="gng:card"))
     return keyboard
 
 
@@ -12571,7 +12571,7 @@ def gang_bank_markup(uid):
             "\U0001f4b8 \u0417\u0430\u0431\u0440\u0430\u0442\u044c", callback_data="gng:wth"))
     keyboard.row(*buttons)
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
+        "⬅️ Назад", callback_data="gng:card"))
     return keyboard
 
 
@@ -12588,7 +12588,7 @@ def gang_colors_markup(uid, gang):
     if row:
         keyboard.row(*row)
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"))
+        "⬅️ Назад", callback_data="gng:card"))
     return keyboard
 
 
@@ -12622,7 +12622,7 @@ def gang_manage_markup(uid):
     if top:
         keyboard.row(*top)
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:card"),
+        "⬅️ Назад", callback_data="gng:card"),
         types.InlineKeyboardButton(
         "\U0001f6aa \u0412\u044b\u0439\u0442\u0438", callback_data="gng:leave"))
     return keyboard
@@ -12969,7 +12969,7 @@ def gang_leave_confirm_markup(uid):
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f6aa \u0412\u044b\u0439\u0442\u0438", callback_data="gng:leaveyes"))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:manage"))
+        "⬅️ Назад", callback_data="gng:manage"))
     return keyboard
 
 
@@ -12984,7 +12984,7 @@ def gang_give_markup(uid):
                 "\U0001f451 {}".format(names.get(int(member), member)),
                 callback_data="gng:givev:{}".format(int(member))))
     keyboard.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:leave"))
+        "⬅️ Назад", callback_data="gng:leave"))
     return keyboard
 
 
@@ -13793,7 +13793,7 @@ def on_gang_callback(call):
                     nxt[0], int(nxt[1] / GANG_DM_USD)),
                 callback_data="gng:cap:{}".format(nxt[0])))
         keyboard.row(types.InlineKeyboardButton(
-            "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="gng:manage"))
+            "⬅️ Назад", callback_data="gng:manage"))
         bot.send_message(chat_id, "\U0001f4c8 \u0421\u043b\u043e\u0442\u044b \u0431\u0430\u043d\u0434\u044b\n\u0421\u0435\u0439\u0447\u0430\u0441: {}/{}".format(
             len(gang["members"]), cap), reply_markup=keyboard)
         return
@@ -16342,7 +16342,7 @@ def city_place_error(message, place):
 
 CITY_TRAVEL_DEFAULT = (80, 240)
 CITY_REFRESH = "\U0001f504 \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c"
-CITY_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
+CITY_BACK = "⬅️ Назад"
 CITY_CANCEL = "\u274c \u041e\u0442\u043c\u0435\u043d\u0438\u0442\u044c"
 
 city_of = {}
@@ -28206,6 +28206,8 @@ def start_resale(chat_id, uid, message_id=None):
             markup.row(types.InlineKeyboardButton(
                 "\U0001f3e0 {}".format(item["name"]),
                 callback_data="rsl:{}".format(code)))
+        markup.row(types.InlineKeyboardButton(
+            "⬅️ Назад", callback_data="rsl:back"))
         _out("Выбери что хочешь продать:", markup)
         return
     _all_skins = list(owned_skins(uid)) + [
@@ -28253,6 +28255,8 @@ def start_resale(chat_id, uid, message_id=None):
         markup.row(types.InlineKeyboardButton(
             "{} {}".format(item["emoji"], item["name"]),
             callback_data="rsl:{}".format(code)))
+    markup.row(types.InlineKeyboardButton(
+        "⬅️ Назад", callback_data="rsl:back"))
     _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", markup)
 
 
@@ -28267,6 +28271,13 @@ def on_resale_choose(call):
         _tk = take_lot(chat_id, uid, parts[2], call)
         if _tk:
             bot.send_message(chat_id, _tk, reply_markup=shop_back_keyboard())
+        return
+
+    if len(parts) >= 2 and parts[1] == "back":
+        bot.answer_callback_query(call.id)
+        shop_step.pop(uid, None)
+        shop_skin.pop(uid, None)
+        start_resale(chat_id, uid, message_id)
         return
 
     code = (call.data or "").split(":", 1)[1]
@@ -28850,7 +28861,7 @@ def resale_list_markup(page, kind="normal", uid=None):
     markup.row(types.InlineKeyboardButton("\U0001f50d \u041f\u043e\u0438\u0441\u043a", callback_data="rsb:search"),
                types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
     markup.row(types.InlineKeyboardButton("\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", callback_data="rsb:mylots"))
-    markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="rss:menu"))
+    markup.row(types.InlineKeyboardButton("⬅️ Назад", callback_data="rss:menu"))
     return markup
 
 
@@ -28971,7 +28982,7 @@ def resale_my_markup(uid, msg=None):
             callback_data="rsb:unlot:{}".format(lot["code"])))
     markup.row(types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
     markup.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data=resale_back_data(uid, msg)))
+        "⬅️ Назад", callback_data=resale_back_data(uid, msg)))
     return markup
 
 
@@ -30105,7 +30116,7 @@ def trade_markup(trade, viewer):
         if page + 1 < pages:
             nav.append(trade_button("\u27a1\ufe0f", "trd:pg:{}:{}".format(tid, page + 1)))
         markup.row(*nav)
-        markup.row(trade_button("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", "trd:men:{}".format(tid)))
+        markup.row(trade_button("⬅️ Назад", "trd:men:{}".format(tid)))
         return markup
 
     if view == "pets":
@@ -30129,7 +30140,7 @@ def trade_markup(trade, viewer):
         if page + 1 < pages:
             nav.append(trade_button("\u27a1\ufe0f", "trd:pp:{}:{}".format(tid, page + 1)))
         markup.row(*nav)
-        markup.row(trade_button("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
+        markup.row(trade_button("⬅️ Назад",
                                 "trd:men:{}".format(tid)))
         return markup
 
@@ -31209,7 +31220,7 @@ def on_trade_money(message):
 # ---------- \u0434\u043e\u043c ----------
 
 HOUSE_BUTTON = "\U0001f3e0 \u0414\u043e\u043c"
-HOUSE_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
+HOUSE_BACK = "⬅️ Назад"
 HOUSE_WARDROBE = "\U0001f455 \u0428\u043a\u0430\u0444"
 HOUSE_GARAGE = "\U0001f697 \u0413\u0430\u0440\u0430\u0436"
 ITEM_ICON_STORED = "👕"
@@ -33110,7 +33121,7 @@ def house_tenants_screen(chat_id, uid, message_id=None):
     markup.row(types.InlineKeyboardButton(
         "\u2795 Подселить", callback_data="hten:add"),
         types.InlineKeyboardButton(
-            "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data="hten:back"))
+            "⬅️ Назад", callback_data="hten:back"))
 
     house = house_by_code(house_effective_code(uid))
     photo = None
@@ -34641,7 +34652,7 @@ def house_skin_card(chat_id, uid, code, message_id=None):
                                        callback_data="hsk:petstate:{}".format(code)),
             types.InlineKeyboardButton("\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c",
                                        callback_data="hsk:petsell:{}".format(code)))
-        markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
+        markup.row(types.InlineKeyboardButton("⬅️ Назад",
                                               callback_data="hsk:back"))
         house_card_show(chat_id, "\n".join(lines), markup,
                         market_photo(code), message_id)
@@ -34682,7 +34693,7 @@ def house_skin_card(chat_id, uid, code, message_id=None):
                                        callback_data="hsk:state:{}".format(code)),
             types.InlineKeyboardButton("\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c",
                                        callback_data="hsk:sell:{}".format(code)))
-    markup.row(types.InlineKeyboardButton("\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",
+    markup.row(types.InlineKeyboardButton("⬅️ Назад",
                                           callback_data="hsk:back"))
 
     house_card_show(chat_id, "\n".join(lines), markup,
@@ -35390,7 +35401,7 @@ def on_house_callback(call):
 # ---------- \u0431\u0438\u0437\u043d\u0435\u0441 ----------
 
 BIZ_BUTTON = "\U0001f3e2 \u0411\u0438\u0437\u043d\u0435\u0441"
-BIZ_BACK = "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434"
+BIZ_BACK = "⬅️ Назад"
 BIZ_COLLECT = "\U0001f4b0 \u0421\u043e\u0431\u0440\u0430\u0442\u044c"
 BIZ_STOCK = "\U0001f4e6 \u0421\u043a\u043b\u0430\u0434"
 BIZ_MORE = "\u2795 \u0415\u0449\u0451 \u0431\u0438\u0437\u043d\u0435\u0441"
@@ -41980,7 +41991,7 @@ FLOOD_CITY_BUTTONS = (
     "\U0001f5fa \u041a\u0430\u0440\u0442\u0430",                               # 🗺 Карта
     "\U0001f697 \u0410\u0432\u0442\u043e",                                     # 🚗 Авто
     "\U0001f465 \u0411\u0430\u043d\u0434\u0430",                               # 👥 Банда
-    "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",                            # ⬅️ Назад
+    "⬅️ Назад",                            # ⬅️ Назад
     "\U0001f504 \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c",            # 🔄 Обновить
     "\u274c \u041e\u0442\u043c\u0435\u043d\u0438\u0442\u044c",                # ❌ Отменить
     "\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c",                       # Обновить
