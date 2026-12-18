@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1353"
+BUILD = "2026-12-18 war1354"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21961,11 +21961,27 @@ def _roulette_fire(uid):
 
 _ROULETTE_FILE_IDS = {}
 _ROULETTE_LOSER_FILE_IDS = {}
-_ROULETTE_MAX_TRIES = 5
+_ROULETTE_MAX_TRIES = 7
+_ROULETTE_PHOTO_LOCK = threading.Lock()
+_ROULETTE_LAST_PHOTO_TS = {}
+
+
+def _roulette_pace_wait(chat_id):
+    """Не даём фото рулетки уходить в один чат чаще раза в 1.1 секунду."""
+    cid = int(chat_id)
+    while True:
+        with _ROULETTE_PHOTO_LOCK:
+            now = time.time()
+            wait = 1.1 - (now - _ROULETTE_LAST_PHOTO_TS.get(cid, 0.0))
+            if wait <= 0:
+                _ROULETTE_LAST_PHOTO_TS[cid] = now
+                return
+        time.sleep(min(wait, 1.1))
 
 
 def _roulette_send_photo(chat_id, number, loser, caption, reply_to_id):
     """Шлёт фото результата: сначала по кэшу file_id, иначе загрузкой и кэширует."""
+    _roulette_pace_wait(chat_id)
     cache = _ROULETTE_LOSER_FILE_IDS if loser else _ROULETTE_FILE_IDS
     key = int(number)
     fid = cache.get(key) or ""
