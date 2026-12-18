@@ -29,6 +29,12 @@ from urllib.parse import quote
 from telebot import apihelper, types
 
 apihelper.ENABLE_MIDDLEWARE = True
+try:
+    apihelper.RETRY_ON_ERROR = True
+    apihelper.CONNECT_TIMEOUT = 20
+    apihelper.READ_TIMEOUT = 30
+except Exception:
+    pass
 
 TOKEN = (os.environ.get("BOT_TOKEN")
          or os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -3235,7 +3241,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1361"
+BUILD = "2026-12-18 war1362"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21840,10 +21846,15 @@ def on_roulette_bet(message):
         print("ROULETTE CRASH: {}: {}".format(type(err).__name__, err),
               flush=True)
         try:
-            bot.send_message(
-                message.chat.id,
-                "\U0001f3a1 \u0420\u0443\u043b\u0435\u0442\u043a\u0430 \u0441\u043b\u043e\u043c\u0430\u043b\u0430\u0441\u044c: {}: {}".format(
-                    type(err).__name__, err))
+            if _bot_is_net_error(err):
+                bot.send_message(
+                    message.chat.id,
+                    "\u26a1 \u0421\u0432\u044f\u0437\u044c \u0441 Telegram \u043c\u043e\u0440\u0433\u043d\u0443\u043b\u0430 \u2014 \u0441\u0442\u0430\u0432\u043a\u0430 \u043d\u0435 \u0441\u044b\u0433\u0440\u0430\u043d\u0430, \u043f\u043e\u0432\u0442\u043e\u0440\u0438 \u0435\u0451.")
+            else:
+                bot.send_message(
+                    message.chat.id,
+                    "\U0001f3a1 \u0420\u0443\u043b\u0435\u0442\u043a\u0430 \u0441\u043b\u043e\u043c\u0430\u043b\u0430\u0441\u044c: {}: {}".format(
+                        type(err).__name__, err))
         except Exception:
             pass
 
@@ -21904,6 +21915,14 @@ def _roulette_bet(message):
 
 
 def _roulette_fire(uid):
+    try:
+        _roulette_fire_run(uid)
+    except Exception as err:
+        print("ROULETTE FIRE FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
+def _roulette_fire_run(uid):
     with _ROULETTE_LOCK:
         pending = _ROULETTE_PEND.pop(uid, None)
     if not pending:
@@ -39490,6 +39509,52 @@ bot.reply_to = _wrap_money(bot.reply_to, 1, "text")
 bot.edit_message_text = _wrap_money(bot.edit_message_text, 0, "text")
 bot.edit_message_caption = _wrap_money(bot.edit_message_caption, 0, "caption")
 
+
+def _bot_is_net_error(err):
+    """Обрыв/таймаут соединения с Telegram — можно повторить запрос."""
+    name = type(err).__name__.lower()
+    if name in ("connectionerror", "connectionreseterror", "connectionabortederror",
+                "timeouterror", "readtimeout", "connecttimeout", "sockstimeout",
+                "sslerror", "remotedisconnected", "incompleteread", "protocolerror",
+                "chunkedencodingerror"):
+        return True
+    low = str(err).lower()
+    for marker in ("connection reset", "connection aborted", "connection refused",
+                   "timed out", "read timeout", "connect timeout",
+                   "remote end closed connection", "temporary failure in name resolution",
+                   "name or service not known", "bad gateway", "gateway time-out",
+                   "connection broken", "connection closed"):
+        if marker in low:
+            return True
+    return False
+
+
+def _bot_retry_wrap(fn):
+    def wrapped(*args, **kwargs):
+        tries = 4
+        for attempt in range(tries):
+            try:
+                return fn(*args, **kwargs)
+            except Exception as err:
+                if attempt >= tries - 1 or not _bot_is_net_error(err):
+                    raise
+                try:
+                    time.sleep(0.6 * (attempt + 1))
+                except Exception:
+                    pass
+        return fn(*args, **kwargs)
+    return wrapped
+
+
+for _fn_name in ("send_message", "send_photo", "send_animation", "send_document",
+                 "edit_message_text", "edit_message_caption", "edit_message_media",
+                 "delete_message", "answer_callback_query", "send_chat_action"):
+    try:
+        _orig_fn = getattr(bot, _fn_name, None)
+        if _orig_fn is not None:
+            setattr(bot, _fn_name, _bot_retry_wrap(_orig_fn))
+    except Exception:
+        pass
 
 
 # ---------- модерация чатов: мут, бан и списки ----------
