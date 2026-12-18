@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1342"
+BUILD = "2026-12-18 war1343"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41034,6 +41034,10 @@ FLOOD_CITY_BUTTONS = (
     "\U0001f381 \u041a\u0440\u0430\u0444\u0442",                               # 🎁 Крафт
     "\u2b05\ufe0f \u0412 \u043b\u0435\u0441",                                   # ⬅️ В лес
     "\U0001f381 \u0421\u043a\u0440\u0430\u0444\u0442\u0438\u0442\u044c",        # 🎁 Скрафтить
+    "\U0001f504",                                                              # 🔄
+    "\U0001f504 \u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435",  # 🔄 Обновление
+    "\U0001f3c6",                                                              # 🏆
+    "\u2699\ufe0f",                                                           # ⚙️
 )
 
 _flood_last = {}
@@ -41102,18 +41106,6 @@ def _flood_warn_send(uid, chat_id, msg, call, silent=False):
               flush=True)
         return
     _flood_last.pop(uid, None)
-    mid = getattr(sent, "message_id", None)
-    if mid is None:
-        return
-
-    def _delete_later():
-        time.sleep(1.0)
-        try:
-            bot.delete_message(chat_id, mid)
-        except Exception:
-            pass
-
-    threading.Thread(target=_delete_later, daemon=True).start()
 
 
 def _flood_target(update):
