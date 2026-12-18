@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1346"
+BUILD = "2026-12-18 war1347"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21128,6 +21128,10 @@ ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.01,
 ROULETTE_RANGE_CHANCES = {1: ROULETTE_RANGE_HIT, 13: ROULETTE_RANGE_HIT,
                           25: ROULETTE_RANGE_HIT}
 ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
+# бедные (все деньги <= 10мм) играют на случайном колесе: ноль 0.5%,
+# ставка на число/зеро выигрывает с шансом 1%, остальное — как выпадет
+ROULETTE_RICH_LIMIT = 10 * 10 ** 12
+ROULETTE_RANDOM_ZERO = 0.005
 
 
 ROULETTE_RED_WORDS = {"\u043a\u0440\u0430", "\u043a\u0440", "\u043a\u0440\u0430\u0441\u043d", "\u043a\u0440\u0430\u0441\u043d\u043e\u0435", "\u043a\u0440\u0430\u0441\u043d\u044b\u0439", "red"}
@@ -21452,13 +21456,90 @@ def roulette_range_numbers(bet):
     return set()
 
 
-def roulette_spin(bet, uid=None):
-    """Колесо 0–36, но шансы задаются заранее.
+def roulette_total_money(uid):
+    """Все деньги игрока: карман, счёт, милликоины, бизнес и общак банды."""
+    uid = int(uid)
+    total = 0
+    try:
+        total += int(balances.get(uid, 0) or 0)
+    except Exception:
+        pass
+    try:
+        total += int(accounts.get(uid, 0) or 0)
+    except Exception:
+        pass
+    try:
+        total += int(mlk_short(uid) or 0) * int(mlk_price or 0)
+    except Exception:
+        pass
+    try:
+        total += int(biz_capital(uid) or 0)
+    except Exception:
+        pass
+    try:
+        gang = gang_of_uid(uid)
+        if gang:
+            total += int(gang.get("bank", 0) or 0)
+    except Exception:
+        pass
+    return total
 
-    Цвет/чёт/больше-меньше — 45.5% (возврат 91%), число — 1%,
-    дюжина и ряд — 34% (возврат 102%).
+
+def roulette_is_rich(uid):
+    """Больше 10мм всего (где бы деньги ни лежали) — играет по старым шансам."""
+    if uid is None:
+        return False
+    try:
+        return roulette_total_money(uid) > ROULETTE_RICH_LIMIT
+    except Exception:
+        return False
+
+
+def roulette_random_number(exclude=None):
+    """Случайное колесо 0–36: ноль 0.5%, остальные числа поровну."""
+    exclude = set(int(n) for n in (exclude or ()))
+    weights = []
+    for n in range(37):
+        if n in exclude:
+            continue
+        w = (ROULETTE_RANDOM_ZERO if n == 0
+             else (1.0 - ROULETTE_RANDOM_ZERO) / 36.0)
+        weights.append((n, w))
+    if not weights:
+        return 0
+    total = sum(w for _, w in weights)
+    pick = random.random() * total
+    acc = 0.0
+    for n, w in weights:
+        acc += w
+        if pick <= acc:
+            return n
+    return weights[-1][0]
+
+
+def roulette_spin(bet, uid=None):
+    """Колесо 0–36.
+
+    У кого всех денег не больше 10мм — колесо случайное: ноль 0.5%,
+    ставка на число/зеро выигрывает с шансом 1%, остальное — рандом.
+    У кого больше 10мм — прежние шансы: цвет/чёт/больше-меньше 45.5%
+    (возврат 91%), число — 1%, дюжина и ряд — 34% (возврат 102%).
     """
     kind = bet[0] if bet else ""
+    if not roulette_is_rich(uid):
+        if kind == "straight":
+            value = int(bet[1])
+            if random.random() < ROULETTE_STRAIGHT_CHANCE:
+                number = value
+            else:
+                number = roulette_random_number(exclude=[value])
+        else:
+            number = roulette_random_number()
+        if uid is not None:
+            recent = ROULETTE_LAST.setdefault(int(uid), [])
+            recent.append(number)
+            del recent[:-3]
+        return number
     if kind == "straight":
         value = int(bet[1])
         if random.random() < ROULETTE_STRAIGHT_CHANCE:
