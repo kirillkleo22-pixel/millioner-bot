@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1347"
+BUILD = "2026-12-18 war1348"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8039,6 +8039,27 @@ def is_telegram_chat_admin(chat_id, uid):
     return chat_tg_admin_status(chat_id, uid) in ("administrator", "creator")
 
 
+TG_ADMIN_EXTRA_FIELDS = ("can_manage_chat", "can_manage_topics",
+                         "is_anonymous", "can_post_stories",
+                         "can_edit_stories", "can_delete_stories",
+                         "can_send_welcome_messages",
+                         "can_manage_direct_messages", "can_manage_tags")
+
+
+def tg_admin_extra_perms(chat_id, target):
+    """Доп. права админа, которых нет в панели (управление чатом и т.п.)."""
+    extra = {}
+    try:
+        member = bot.get_chat_member(int(chat_id), int(target))
+    except Exception:
+        return extra
+    for field in TG_ADMIN_EXTRA_FIELDS:
+        value = getattr(member, field, None)
+        if value is not None:
+            extra[field] = bool(value)
+    return extra
+
+
 def chat_admin_rights_snapshot(chat_id, target):
     """Права+звание текущего Telegram-админа. Пусто, если не админ."""
     try:
@@ -8049,13 +8070,14 @@ def chat_admin_rights_snapshot(chat_id, target):
     if status != "administrator":
         return None
     perms = tg_admin_perms(chat_id, target)
+    extra = tg_admin_extra_perms(chat_id, target)
     title = str(getattr(member, "custom_title", "") or "")
     try:
         rank = int((chat_mods.get(int(chat_id)) or {}).get(int(target), 0) or 0)
     except Exception:
         rank = 0
-    return {"perms": dict(perms), "title": title[:16], "rank": rank,
-            "since_rank": rank, "since": int(time.time())}
+    return {"perms": dict(perms), "extra": extra, "title": title[:16],
+            "rank": rank, "since_rank": rank, "since": int(time.time())}
 
 
 def chat_admin_remove_for_punish(chat_id, target, actor_rank):
@@ -8063,7 +8085,20 @@ def chat_admin_remove_for_punish(chat_id, target, actor_rank):
     saved = chat_admin_rights_snapshot(chat_id, target)
     if not saved:
         return None
-    off = dict((field, False) for _k, _l, field, _d in TG_ADMIN_RIGHTS)
+    try:
+        member = bot.get_chat_member(int(chat_id), int(target))
+    except Exception:
+        member = None
+    snap = {}
+    for field in list(TG_ADMIN_FIELDS.values()) + list(TG_ADMIN_EXTRA_FIELDS) + [
+            "can_manage_video_chats", "can_post_messages", "can_edit_messages"]:
+        if member is not None:
+            value = getattr(member, field, None)
+            if value is not None:
+                snap[field] = bool(value)
+    if snap:
+        saved["perms"] = snap
+    off = dict((field, False) for field in snap)
     tg_admin_apply(int(chat_id), int(target), off)
     try:
         bot.set_chat_administrator_custom_title(int(chat_id), int(target), "")
@@ -8072,18 +8107,83 @@ def chat_admin_remove_for_punish(chat_id, target, actor_rank):
     return saved
 
 
+def tg_bot_admin_rights(chat_id):
+    """Какие права есть у самого бота в чате (чтобы вернуть не больше его прав)."""
+    try:
+        me = bot.get_me()
+    except Exception:
+        return None
+    try:
+        member = bot.get_chat_member(int(chat_id), int(me.id))
+    except Exception:
+        return None
+    if str(getattr(member, "status", "") or "").lower() != "administrator":
+        return None
+    rights = {}
+    fields = [f for _k, _l, f, _d in TG_ADMIN_RIGHTS] + list(TG_ADMIN_EXTRA_FIELDS)
+    for field in fields:
+        value = getattr(member, field, None)
+        if value is not None:
+            rights[field] = bool(value)
+    return rights
+
+
 def chat_admin_restore_if_any(chat_id, target):
     """Вернуть админку (права и звание), если её снимали при мут/бане."""
-    saved = chat_tg_admin_removed_pop(chat_id, target)
+    saved = chat_tg_admin_removed_get(chat_id, target)
     if not saved:
         return False
+    _st = chat_tg_admin_status(chat_id, target)
+    if _st in ("left", "kicked"):
+        return False
+    if _st in ("administrator", "creator"):
+        chat_tg_admin_removed_pop(chat_id, target)
+        _r = int(saved.get("since_rank") or saved.get("rank") or 0)
+        if _r > 0 and _st == "administrator":
+            chat_mods.setdefault(int(chat_id), {})[int(target)] = min(MOD_RANK_MAX, _r)
+        return True
+    chat_tg_admin_removed_pop(chat_id, target)
+    perms = dict((k, bool(v)) for k, v in (saved.get("perms") or {}).items())
+    for _k, _l, _f, _d in TG_ADMIN_RIGHTS:
+        perms.setdefault(_f, bool(_d))
+    for k, v in (saved.get("extra") or {}).items():
+        perms.setdefault(k, bool(v))
+        perms[k] = bool(v)
+    perms["can_promote_members"] = False
+    perms["can_post_messages"] = False
+    perms["can_edit_messages"] = False
     try:
-        tg_admin_apply(int(chat_id), int(target), dict(saved.get("perms") or {}))
+        tg_admin_apply(int(chat_id), int(target), perms)
     except Exception as err:
         print("ADMIN RESTORE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-        chat_tg_admin_removed_save(chat_id, target, saved)
-        return False
+        restored = False
+        try:
+            bot_rights = tg_bot_admin_rights(chat_id)
+            if bot_rights:
+                reduced = dict((k, v and bool(bot_rights.get(k, False)))
+                               for k, v in perms.items())
+                if not any(v for k, v in reduced.items() if k != "is_anonymous"):
+                    if bot_rights.get("can_manage_chat"):
+                        reduced["can_manage_chat"] = True
+                    elif bot_rights.get("can_change_info"):
+                        reduced["can_change_info"] = True
+                    elif bot_rights.get("can_invite_users"):
+                        reduced["can_invite_users"] = True
+                    elif bot_rights.get("can_delete_messages"):
+                        reduced["can_delete_messages"] = True
+                if any(v for k, v in reduced.items() if k != "is_anonymous"):
+                    tg_admin_apply(int(chat_id), int(target), reduced)
+                    restored = True
+                    print("ADMIN RESTORE: выдали права в пределах прав бота",
+                          flush=True)
+        except Exception as err2:
+            print("ADMIN RESTORE RETRY FAIL: {}: {}".format(
+                type(err2).__name__, err2), flush=True)
+            restored = False
+        if not restored:
+            chat_tg_admin_removed_save(chat_id, target, saved)
+            return False
     title = str(saved.get("title") or "")
     if title:
         try:
@@ -8097,6 +8197,39 @@ def chat_admin_restore_if_any(chat_id, target):
     elif int(saved.get("rank") or 0) > 0:
         chat_mods.setdefault(int(chat_id), {})[int(target)] = min(MOD_RANK_MAX, int(saved.get("rank")))
     return True
+
+
+def chat_admin_restore_pending(now=None, notify=True):
+    """Вернуть админку всем, у кого мут/бан уже закончились, а запись осталась."""
+    if now is None:
+        now = int(time.time())
+    changed = False
+    for (cid, target) in list(chat_tg_admin_removed.keys()):
+        if chat_mutes.get((cid, target), 0) > now:
+            continue
+        if target in (chat_bans.get(cid) or {}):
+            continue
+        try:
+            ok = chat_admin_restore_if_any(cid, target)
+        except Exception as err:
+            print("ADMIN RESTORE PENDING FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+            ok = False
+        if not ok:
+            continue
+        changed = True
+        print("ADMIN RESTORE PENDING OK: chat={} uid={}".format(cid, target),
+              flush=True)
+        if notify:
+            try:
+                _inner_send_message(
+                    cid,
+                    "\U0001f451 {} \u0441\u043d\u043e\u0432\u0430 \u0430\u0434\u043c\u0438\u043d \u2014 \u0430\u0434\u043c\u0438\u043d\u043a\u0430 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0435\u043d\u0430.".format(
+                        mod_blue(target)),
+                    parse_mode="HTML")
+            except Exception:
+                pass
+    return changed
 
 
 def chat_warn_text(who, count, mod_uid=0):
@@ -8382,7 +8515,6 @@ def on_mod_return_cb(call):
     chat_warn_bans.get(chat_id, {}).pop(target, None)
     chat_warns.get(chat_id, {}).pop(target, None)
     chat_ban_info.pop((chat_id, target), None)
-    chat_tg_admin_removed_pop(chat_id, target)
     save_data()
     bot.answer_callback_query(call.id, "Возвращён")
     text = ("✅ {} разбанен. "
@@ -40011,9 +40143,18 @@ def tg_admin_apply(chat_id, target, perms):
                   can_promote_members=bool(perms.get("can_promote_members")),
                   can_manage_chat=bool(perms.get("can_manage_chat")),
                   can_manage_video_chats=bool(perms.get("can_manage_video_chats")))
+    try:
+        import inspect as _inspect
+        _allowed = set(_inspect.signature(bot.promote_chat_member).parameters.keys())
+    except Exception:
+        _allowed = set(kwargs.keys())
+    full = dict(kwargs)
+    for _f in TG_ADMIN_EXTRA_FIELDS:
+        if _f in perms and _f in _allowed:
+            full[_f] = bool(perms.get(_f))
     last_err = None
-    for variant in (kwargs, dict((k, v) for k, v in kwargs.items()
-                                 if k != "can_manage_video_chats")):
+    for variant in (full, dict((k, v) for k, v in full.items()
+                               if k != "can_manage_video_chats"), kwargs):
         try:
             return bot.promote_chat_member(chat_id, target, **variant)
         except TypeError as err:
@@ -40442,9 +40583,6 @@ def on_mod_command(message):
         if count >= WARN_LIMIT:
             if not _prepare_admin_target(for_ban=True):
                 return
-            if chat_tg_admin_removed_get(chat_id, target) is not None:
-                chat_tg_admin_removed_pop(chat_id, target)
-                save_data()
             chat_link_kick(chat_id, target, who, from_warns=True,
                            notice=False)
             bot.send_message(chat_id, chat_warn_text(who, count, uid),
@@ -40524,6 +40662,14 @@ def on_mod_command(message):
 
     if action == "\u0440\u0430\u0437\u043c\u0443\u0442":
         if chat_mutes.get((chat_id, target), 0) <= int(time.time()):
+            if chat_admin_restore_if_any(chat_id, target):
+                save_data()
+                bot.send_message(
+                    chat_id,
+                    "\U0001f451 {} \u0441\u043d\u043e\u0432\u0430 \u0430\u0434\u043c\u0438\u043d \u2014 \u0430\u0434\u043c\u0438\u043d\u043a\u0430 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0435\u043d\u0430.".format(
+                        mod_blue(target)),
+                    parse_mode="HTML")
+                return
             bot.reply_to(message, "{} \u0438 \u0442\u0430\u043a \u043d\u0435 \u0432 "
                                   "\u043c\u0443\u0442\u0435 \u2014 \u0441\u043d\u0438\u043c\u0430\u0442\u044c "
                                   "\u043d\u0435\u0447\u0435\u0433\u043e.".format(who),
@@ -40580,7 +40726,6 @@ def on_mod_command(message):
         chat_bans.setdefault(chat_id, {})[target] = int(time.time())
         chat_mutes.pop((chat_id, target), None)
         chat_mute_info.pop((chat_id, target), None)
-        chat_tg_admin_removed_pop(chat_id, target)
         save_data()
         reason = mod_reason(text, target_user, target)
         mod_uname = (getattr(message.from_user, "username", "") or
@@ -40621,7 +40766,6 @@ def on_mod_command(message):
                          parse_mode="HTML")
             return
         chat_bans.get(chat_id, {}).pop(target, None)
-        chat_tg_admin_removed_pop(chat_id, target)
         save_data()
         bot.send_message(
             chat_id,
@@ -40979,6 +41123,12 @@ bot.message_handlers[:] = _first + [h for h in bot.message_handlers
 MODULE_READY = True
 load_data()
 try:
+    if chat_admin_restore_pending(notify=True):
+        save_data()
+except Exception as err:
+    print("ADMIN RESTORE PENDING START FAIL: {}: {}".format(
+        type(err).__name__, err), flush=True)
+try:
     house_consistency_fix()
 except Exception as err:
     print("HOUSE CONSISTENCY FIX FAIL: {}: {}".format(type(err).__name__, err),
@@ -41030,6 +41180,26 @@ def mute_watch_loop():
                         type(err).__name__, err), flush=True)
             if expired:
                 save_data()
+            try:
+                if chat_admin_restore_pending(now):
+                    save_data()
+            except Exception as err:
+                print("MUTE WATCH ADMIN RESTORE FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+            try:
+                _now2 = int(time.time())
+                _pend = [(c, u) for (c, u) in list(chat_tg_admin_removed.keys())
+                         if chat_mutes.get((c, u), 0) <= _now2
+                         and u not in (chat_bans.get(c) or {})
+                         and _now2 - int((chat_tg_admin_removed.get((c, u)) or {}).get("since", _now2)) >= 300
+                         and int(time.time()) % 300 < 15]
+                for c, u in _pend:
+                    print("ADMIN RESTORE RETRY: chat={} uid={}".format(c, u),
+                          flush=True)
+                    chat_admin_restore_pending(_now2, notify=False)
+                    save_data()
+            except Exception:
+                pass
             chat_warn_watch()
         except Exception as err:
             print("MUTE WATCH FAIL: {}: {}".format(type(err).__name__, err),
