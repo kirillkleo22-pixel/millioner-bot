@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1340"
+BUILD = "2026-12-18 war1341"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41014,6 +41014,23 @@ FLOOD_ENABLED = True   # антифлуд включён
 FLOOD_HOLD = 0.45       # окно (сек): команда/кнопка чаще этого = спам, молчим пока спамит
 FLOOD_QUIET_SECONDS = 0.5  # пауза перед отправкой «не так быстро»
 
+# Кнопки городских меню (Москва/Сочи/Н.Челны), которых нет в BAN_TRIGGERS,
+# но антифлуд должен считать командами (обычные фразы вроде «привет» — нет).
+FLOOD_CITY_BUTTONS = (
+    "\u2744\ufe0f \u0417\u0438\u043c\u043d\u0438\u0439 \u043b\u0435\u0441",      # ❄️ Зимний лес
+    "\U0001f48e \u0414\u043e\u043d\u0430\u0442",                               # 💎 Донат
+    "\U0001f48e \u0414\u043e\u043d\u0430\u0442\u2757",                        # 💎 Донат❗
+    "\U0001f5fa \u041a\u0430\u0440\u0442\u0430",                               # 🗺 Карта
+    "\U0001f697 \u0410\u0432\u0442\u043e",                                     # 🚗 Авто
+    "\U0001f465 \u0411\u0430\u043d\u0434\u0430",                               # 👥 Банда
+    "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434",                            # ⬅️ Назад
+    "\U0001f504 \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c",            # 🔄 Обновить
+    "\u274c \u041e\u0442\u043c\u0435\u043d\u0438\u0442\u044c",                # ❌ Отменить
+    "\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c",                       # Обновить
+    "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435",           # Обновление
+    "\u0412\u0435\u0440\u043d\u0443\u0442\u044c\u0441\u044f \u043e\u0431\u0440\u0430\u0442\u043d\u043e",  # Вернуться обратно
+)
+
 _flood_last = {}
 
 
@@ -41121,7 +41138,9 @@ def _flood_target(update):
     if msg is not None:
         text = (getattr(msg, "text", None)
                 or getattr(msg, "caption", None) or "").strip()
-        if text and not is_bot_trigger(text):
+        low = text.lower()
+        is_city_btn = low in [b.lower() for b in FLOOD_CITY_BUTTONS]
+        if text and not is_bot_trigger(text) and not is_city_btn:
             return None
     if not _flood_private_only(getattr(chat, "type", "")):
         return None
