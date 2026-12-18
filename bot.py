@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1351"
+BUILD = "2026-12-18 war1352"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39229,8 +39229,27 @@ MONEY_BOLD_RE = re.compile(r"(?<!<b>)\$(\d+(?:\.\d+)*)")
 
 
 def bold_money(text):
-    """\u0412\u0441\u0435 \u0441\u0443\u043c\u043c\u044b \u0432\u0438\u0434\u0430 $1.000.000 \u0434\u0435\u043b\u0430\u0435\u043c \u0436\u0438\u0440\u043d\u044b\u043c\u0438."""
-    return MONEY_BOLD_RE.sub(lambda m: "<b>${}</b>".format(m.group(1)), text)
+    """Все суммы вида $1.000.000 делаем жирными (не вкладывая <b> в уже жирное)."""
+    out = []
+    bold_depth = 0
+    pos = 0
+    for tag in re.finditer(r"</?b>", text):
+        chunk = text[pos:tag.start()]
+        if bold_depth == 0:
+            chunk = MONEY_BOLD_RE.sub(
+                lambda m: "<b>${}</b>".format(m.group(1)), chunk)
+        out.append(chunk)
+        out.append(tag.group(0))
+        if tag.group(0) == "<b>":
+            bold_depth += 1
+        elif bold_depth > 0:
+            bold_depth -= 1
+        pos = tag.end()
+    tail = text[pos:]
+    if bold_depth == 0:
+        tail = MONEY_BOLD_RE.sub(lambda m: "<b>${}</b>".format(m.group(1)), tail)
+    out.append(tail)
+    return "".join(out)
 
 
 def _prep_html(text, parse_mode):
