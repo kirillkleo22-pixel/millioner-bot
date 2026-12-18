@@ -3243,7 +3243,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1365"
+BUILD = "2026-12-18 war1366"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41991,21 +41991,31 @@ def _flood_send_warn(update):
 
 
 def _flood_pending_fire(uid):
-    """0.45 сек прошло без второй команды — выполняем первую."""
+    """0.45 сек прошло без второй команды — выполняем первую.
+
+    Пока обработчик выполняется и бот не отправил ответ, состояние остаётся
+    в режиме firing: любая новая команда в это время — уже спам.
+    """
     with _flood_lock:
         st = _flood_state.get(uid)
         if st is None or st.get("spam"):
             return
         update = st.get("pending")
-        _flood_state.pop(uid, None)
-    if update is None:
-        return
+        if update is None:
+            return
+        st["pending"] = None
+        st["firing"] = True
     print("FLOOD OK: uid={}".format(uid), flush=True)
     try:
         _process_after_flood([update], [])
     except Exception as err:
         print("FLOOD FIRE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+    finally:
+        with _flood_lock:
+            cur = _flood_state.get(uid)
+            if cur is st and not cur.get("spam"):
+                _flood_state.pop(uid, None)
 
 
 def _flood_spam_timer(uid):
@@ -42082,7 +42092,8 @@ def _flood_filter(updates):
 
     Первая команда ждёт FLOOD_HOLD. Если вторая пришла в это окно — спам:
     молчим, пока команды идут, затем одно «не так быстро». Если второй не
-    было — первая выполняется.
+    было — первая выполняется, и пока бот не ответил (состояние firing),
+    любая новая команда тоже считается спамом.
     """
     now = time.time()
     fresh = []
@@ -42126,7 +42137,8 @@ def _flood_filter(updates):
                 timer.start()
                 print("FLOOD BLOCK: uid={} spam".format(uid), flush=True)
                 continue
-            if st is not None and st.get("pending") is not None:
+            if st is not None and (st.get("pending") is not None
+                                   or st.get("firing")):
                 print("FLOOD BLOCK: uid={} spam".format(uid), flush=True)
                 _flood_start_spam(uid, st, update, now)
                 continue
@@ -42135,7 +42147,7 @@ def _flood_filter(updates):
             timer.daemon = True
             _flood_state[uid] = {"pending": update, "timer": timer,
                                  "spam": False, "warn_update": None,
-                                 "last": now}
+                                 "firing": False, "last": now}
             timer.start()
             print("FLOOD HOLD: uid={}".format(uid), flush=True)
             continue
