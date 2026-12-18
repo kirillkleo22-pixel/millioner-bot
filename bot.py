@@ -3241,7 +3241,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1362"
+BUILD = "2026-12-18 war1363"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39553,6 +39553,204 @@ for _fn_name in ("send_message", "send_photo", "send_animation", "send_document"
         _orig_fn = getattr(bot, _fn_name, None)
         if _orig_fn is not None:
             setattr(bot, _fn_name, _bot_retry_wrap(_orig_fn))
+    except Exception:
+        pass
+
+# ---------- TG_PHOTO_GUARD: подписи под лимит 1024 и досылка фото при 429 ----------
+# Telegram режет подпись к фото на 1024 видимых символах (иначе send_photo падает,
+# и сообщение уходит вообще без картинки). При 429 («retry after N») фото не
+# теряется, не блокирует остальные чаты, а досылается в фоне через N секунд.
+
+_CAPTION_LIMIT = 1024
+_HTML_TAG_RE = re.compile(r"<[^<>]{1,80}>")
+_HTML_ENTITY_RE = re.compile(r"&(?:[a-zA-Z]{2,10}|#\d{1,6}|#x[0-9a-fA-F]{1,5});")
+
+
+def _fit_caption(text, limit=None):
+    """Обрезает подпись под лимит Telegram (1024 видимых символа), не ломая HTML."""
+    if not isinstance(text, str) or not text:
+        return text
+    if limit is None:
+        limit = _CAPTION_LIMIT
+    if len(text) <= limit and "<" not in text and "&" not in text:
+        return text
+    budget = limit - 1
+    visible = 0
+    pos = 0
+    total = len(text)
+    open_tags = []
+    while pos < total:
+        ch = text[pos]
+        if ch == "<":
+            m = _HTML_TAG_RE.match(text, pos)
+            if m:
+                tag = m.group(0)
+                nm = re.match(r"<\s*(/?)\s*([a-zA-Z][\w-]*)", tag)
+                if nm:
+                    closing = bool(nm.group(1))
+                    name = nm.group(2).lower()
+                    if closing:
+                        if name in open_tags:
+                            open_tags.remove(name)
+                    elif not tag.rstrip().endswith("/>"):
+                        open_tags.append(name)
+                pos = m.end()
+                continue
+        if ch == "&":
+            m = _HTML_ENTITY_RE.match(text, pos)
+            if m:
+                if visible >= budget:
+                    break
+                visible += 1
+                pos = m.end()
+                continue
+        if visible >= budget:
+            break
+        visible += 1
+        pos += 1
+    if pos >= total:
+        return text
+    head = text[:pos]
+    for name in reversed(open_tags):
+        head += "</{}>".format(name)
+    return head + "\u2026"
+
+
+def _fit_caption_call(args, kwargs, idx):
+    """Применяет лимит подписи к аргументам send_photo/edit_message_caption/edit_message_media."""
+    kwargs = dict(kwargs)
+    if isinstance(kwargs.get("caption"), str):
+        kwargs["caption"] = _fit_caption(kwargs["caption"])
+    elif idx >= 0 and len(args) > idx and isinstance(args[idx], str):
+        args = list(args)
+        args[idx] = _fit_caption(args[idx])
+        args = tuple(args)
+    media = kwargs.get("media")
+    if media is not None:
+        cap = getattr(media, "caption", None)
+        if isinstance(cap, str):
+            try:
+                media.caption = _fit_caption(cap)
+            except Exception:
+                pass
+    return args, kwargs
+
+
+class _DeferredMessage(object):
+    """Заглушка вместо Message: фото ушло на досылку в фоне."""
+    message_id = 0
+    chat = None
+    photo = None
+    caption = None
+
+    def __getattr__(self, name):
+        return None
+
+
+_TG_PHOTO_DEFER_MAX = 3
+
+
+def _tg_retry_after(err):
+    """Сколько секунд ждать после 429 («retry after N»), иначе 0."""
+    low = str(err).lower()
+    if not ("retry after" in low or "too many requests" in low or
+            "too many" in low or "flood" in low):
+        return 0
+    wait = 0
+    try:
+        wait = int(_telegram_retry_seconds(err) or 0)
+    except Exception:
+        wait = 0
+    return wait if wait > 0 else 3
+
+
+def _freeze_photo_payload(args, kwargs):
+    """Копирует BytesIO-картинки, чтобы фоновая досылка не зависела от вызывающего кода."""
+    args = list(args)
+    kwargs = dict(kwargs)
+
+    def _clone(value):
+        if isinstance(value, io.BytesIO):
+            try:
+                return io.BytesIO(value.getvalue())
+            except Exception:
+                try:
+                    value.seek(0)
+                    return io.BytesIO(value.read())
+                except Exception:
+                    return value
+        return value
+
+    for i, value in enumerate(args):
+        if isinstance(value, io.BytesIO):
+            args[i] = _clone(value)
+    if isinstance(kwargs.get("photo"), io.BytesIO):
+        kwargs["photo"] = _clone(kwargs["photo"])
+    media = kwargs.get("media")
+    if media is not None and isinstance(getattr(media, "media", None), io.BytesIO):
+        try:
+            kwargs["media"] = types.InputMediaPhoto(
+                _clone(media.media),
+                caption=getattr(media, "caption", None),
+                parse_mode=getattr(media, "parse_mode", None))
+        except Exception:
+            pass
+    return tuple(args), kwargs
+
+
+def _photo_defer_schedule(fn, name, args, kwargs, wait, attempt=1):
+    def _run():
+        try:
+            fn(*args, **kwargs)
+            print("PHOTO 429 OK: {} доставлено (попытка {})".format(name, attempt),
+                  flush=True)
+        except Exception as err:
+            wait2 = _tg_retry_after(err)
+            if not wait2 and _bot_is_net_error(err):
+                wait2 = 4
+            if wait2 and attempt < _TG_PHOTO_DEFER_MAX:
+                print("PHOTO 429: {} — снова лимит/сеть, жду {} сек (попытка {})".format(
+                    name, wait2, attempt + 1), flush=True)
+                _photo_defer_schedule(fn, name, args, kwargs, wait2, attempt + 1)
+            else:
+                print("PHOTO FAIL FINAL {}: {}: {}".format(
+                    name, type(err).__name__, err), flush=True)
+
+    t = threading.Timer(min(int(wait), 30) + 0.5, _run)
+    t.daemon = True
+    t.start()
+
+
+def _photo_send_safe(fn, name, cap_index):
+    def wrapped(*args, **kwargs):
+        args, kwargs = _fit_caption_call(args, kwargs, cap_index)
+        try:
+            return fn(*args, **kwargs)
+        except Exception as err:
+            wait = _tg_retry_after(err)
+            if wait:
+                frz_args, frz_kwargs = _freeze_photo_payload(args, kwargs)
+                print("PHOTO 429: {} — досылаю в фоне через {} сек".format(
+                    name, wait), flush=True)
+                _photo_defer_schedule(fn, name, frz_args, frz_kwargs, wait, 1)
+                return _DeferredMessage()
+            if _bot_is_net_error(err):
+                frz_args, frz_kwargs = _freeze_photo_payload(args, kwargs)
+                print("PHOTO NET: {} — досылаю в фоне: {}: {}".format(
+                    name, type(err).__name__, err), flush=True)
+                _photo_defer_schedule(fn, name, frz_args, frz_kwargs, 4, 1)
+                return _DeferredMessage()
+            raise
+
+    return wrapped
+
+
+for _nm, _cap_idx in (("send_photo", 2), ("edit_message_media", -1),
+                      ("edit_message_caption", 0)):
+    try:
+        _cur_fn = getattr(bot, _nm, None)
+        if _cur_fn is not None:
+            setattr(bot, _nm, _photo_send_safe(_cur_fn, _nm, _cap_idx))
     except Exception:
         pass
 
