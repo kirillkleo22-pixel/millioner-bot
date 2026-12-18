@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1371"
+BUILD = "2026-12-18 war1372"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32390,8 +32390,7 @@ def wardrobe_cell_list(uid):
     lst = wardrobe.setdefault(uid, [])
     cap = wardrobe_capacity(uid)
     have = set(str(c) for c in lst if str(c))
-    for code in (list(owned_skins(uid)) + list(pet_list(uid))
-                 + list(bg_owned_list(uid))):
+    for code in (list(owned_skins(uid)) + list(pet_list(uid))):
         code = str(code)
         if not code or code in have:
             continue
