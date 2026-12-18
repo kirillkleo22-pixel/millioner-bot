@@ -3085,15 +3085,8 @@ def bet_text_error(text, allowed_after=()):
     bet_index = None
     for index, token in enumerate(tokens):
         low = token.lower().replace("$", "")
-        if low in ALL_WORDS:
+        if low in ALL_WORDS or parse_amount(low) is not None:
             bet_index = index
-            break
-        if parse_amount(low) is None:
-            continue
-        if any(low.endswith(suffix) and len(low) > len(suffix)
-               for suffix in BET_SUFFIX_WORDS):
-            bet_index = index
-            break
     if bet_index is None:
         return None
     rest = [token.lower() for token in tokens[bet_index + 1:]]
@@ -3243,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1367"
+BUILD = "2026-12-18 war1368"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
