@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1376"
+BUILD = "2026-12-18 war1377"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26791,19 +26791,6 @@ def resale_back_clear(chat_id, uid):
             pass
 
 
-def resale_back_hint(chat_id, uid):
-    """При показе выбора продажи ставим reply-кнопку «⬅️ Назад» снизу."""
-    key = (int(chat_id), int(uid))
-    if key in resale_back_msgs:
-        return
-    try:
-        sent = bot.send_message(
-            chat_id, "⬅️ Назад", reply_markup=shop_back_keyboard())
-        resale_back_msgs[key] = getattr(sent, "message_id", None)
-    except Exception:
-        pass
-
-
 def shop_back_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(SHOP_BACK))
@@ -28246,7 +28233,7 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
                 "\U0001f3e0 {}".format(item["name"]),
                 callback_data="rsl:{}".format(code)))
         _out("Выбери что хочешь продать:", markup)
-        resale_back_hint(chat_id, uid)
+        shop_back_stub(chat_id, uid)
         return
     _all_skins = list(owned_skins(uid)) + [
         str(c) for c in wardrobe.get(uid, [])
@@ -28294,7 +28281,7 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
             "{} {}".format(item["emoji"], item["name"]),
             callback_data="rsl:{}".format(code)))
     _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", markup)
-    resale_back_hint(chat_id, uid)
+    shop_back_stub(chat_id, uid)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("rsl:"))
@@ -28553,6 +28540,15 @@ def on_resale_price(message):
     chat_id = message.chat.id
     target = shop_msg.pop(int(uid), None)
     price_msg.pop(int(uid), None)
+    resale_back_clear(chat_id, uid)
+
+    if (message.text or "").strip() == SHOP_BACK:
+        shop_step.pop(uid, None)
+        shop_skin.pop(uid, None)
+        sale_from.pop(uid, None)
+        bot.send_message(chat_id, "\u2714\ufe0f \u041f\u0440\u043e\u0434\u0430\u0436\u0430 \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430.")
+        send_resale_menu(chat_id, uid)
+        return
 
     def _say(text, reply_markup=None):
         market_edit(chat_id, target, text, reply_markup)
@@ -39865,6 +39861,7 @@ MOD_WORDS = ("\u043c\u0443\u0442", "\u0431\u0430\u043d",
              "\u0440\u0430\u0437\u043c\u043e\u0434\u0435\u0440",
              "\u043f\u043e\u0432\u044b\u0441\u0438\u0442\u044c",
              "\u043f\u043e\u043d\u0438\u0437\u0438\u0442\u044c",
+             "\u0441\u043d\u044f\u0442\u044c",
              "\u0437\u0430\u043a\u0440\u044b\u0442\u044c",
              "\u043e\u0442\u043a\u0440\u044b\u0442\u044c",
              "-\u0447\u0430\u0442", "+\u0447\u0430\u0442",
@@ -40619,10 +40616,12 @@ def tg_admin_words(text):
 
 def is_tg_admin_command(message):
     parts = tg_admin_words(message.text)
-    if len(parts) < 2:
+    if not parts:
         return False
-    head = parts[0]
-    if head not in ("+\u0442\u0433", "-\u0442\u0433", "+tg", "-tg"):
+    head = parts[0].lstrip("/")
+    if head == "\u0440\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c":
+        return True
+    if len(parts) < 2 or head not in ("+\u0442\u0433", "-\u0442\u0433", "+tg", "-tg"):
         return False
     return parts[1].lstrip("@") in ("\u0430\u0434\u043c\u0438\u043d", "admin")
 
@@ -40640,7 +40639,10 @@ def tg_admin_parsed(message):
         target_user = author
         target_uname = str(getattr(author, "username", "") or "").lower()
     words = tg_admin_words(message.text)
-    rest = words[2:]
+    if words and words[0].lstrip("/").startswith("\u0440\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c"):
+        rest = words[1:]
+    else:
+        rest = words[2:]
     if target is None:
         for entity in (getattr(message, "entities", None) or []):
             if getattr(entity, "type", "") == "text_mention":
@@ -40866,6 +40868,9 @@ def on_tg_admin_command(message):
             return
         text = (message.text or "").strip().lower()
         give = text.startswith("+")
+        first = text.split()[0].lstrip("/") if text.split() else ""
+        if first == "\u0440\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c":
+            give = False
         target, target_user, tag = tg_admin_parsed(message)
         if target is None:
             bot.reply_to(message, "\u041a\u043e\u043c\u0443? \u041e\u0442\u0432\u0435\u0442\u044c \u043d\u0430 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u0438\u043b\u0438 \u043d\u0430\u043f\u0438\u0448\u0438 @\u043d\u0438\u043a.")
@@ -40884,7 +40889,6 @@ def on_tg_admin_command(message):
                 except Exception:
                     st_now = ""
                 if st_now not in ("administrator", "creator"):
-                    start_perms["can_manage_video_chats"] = True
                     tg_admin_apply(chat_id, target, start_perms)
             else:
                 tg_admin_apply(chat_id, target,
@@ -41002,8 +41006,10 @@ def on_mod_command(message):
                          parse_mode="HTML")
         return
 
-    # ---- повысить / понизить ----
-    if action in ("\u043f\u043e\u0432\u044b\u0441\u0438\u0442\u044c", "\u043f\u043e\u043d\u0438\u0437\u0438\u0442\u044c"):
+    # ---- повысить / понизить / снять ----
+    if action in ("\u043f\u043e\u0432\u044b\u0441\u0438\u0442\u044c",
+                  "\u043f\u043e\u043d\u0438\u0437\u0438\u0442\u044c",
+                  "\u0441\u043d\u044f\u0442\u044c"):
         if rank < MOD_RANK_MAX:
             bot.reply_to(message, "\U0001f6ab \u041c\u0435\u043d\u044f\u0442\u044c \u0440\u0430\u043d\u0433\u0438 "
                                   "\u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e "
@@ -41022,7 +41028,9 @@ def on_mod_command(message):
         store = chat_mods.setdefault(chat_id, {})
         current = int(store.get(target, 0))
         wanted = mod_rank_arg(text)
-        if wanted is not None:
+        if action == "\u0441\u043d\u044f\u0442\u044c":
+            new_rank = 0
+        elif wanted is not None:
             new_rank = wanted
         elif action == "\u043f\u043e\u0432\u044b\u0441\u0438\u0442\u044c":
             new_rank = current + 1
