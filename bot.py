@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1345"
+BUILD = "2026-12-18 war1346"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27993,7 +27993,8 @@ def on_resale_choose(call):
             return
         name = "{} {}".format(pet.get("emoji", ""), pet["name"])
     elif chouse is not None:
-        _own_ch = str(code) in [str(c) for c in house_list(uid)]
+        _own_ch = (str(code) in [str(c) for c in house_list(uid)]
+                   and not house_foreign_code(uid, code))
         if not _own_ch:
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f")
             return
@@ -28265,7 +28266,8 @@ def on_resale_price(message):
         return
 
     if chouse is not None:
-        _own_ch = str(code) in [str(c) for c in house_list(uid)]
+        _own_ch = (str(code) in [str(c) for c in house_list(uid)]
+                   and not house_foreign_code(uid, code))
         if not _own_ch:
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
@@ -29770,7 +29772,7 @@ def trade_markup(trade, viewer):
             or int(trade.get(side_key + "_cusual") or 0)
             or int(trade.get(side_key + "_csnow") or 0)):
         markup.row(trade_button("❄️ Снежинки и кейсы", "trd:bnv:{}".format(tid)))
-    my_house = house_owned.get(viewer)
+    my_house = house_active(viewer)
     if my_house:
         house_obj = house_by_code(my_house)
         label = "\U0001f3e0 {}".format(house_obj["name"] if house_obj else "\u0424\u043e\u043d")
@@ -30036,15 +30038,13 @@ def trade_problems(trade):
 
     a_house = trade["a_house"]
     b_house = trade["b_house"]
-    if a_house and house_owned.get(a) != a_house:
+    if a_house and house_active(a) != a_house:
         problems.append("{} \u0443\u0436\u0435 \u043d\u0435 \u0432\u043b\u0430\u0434\u0435\u0435\u0442 \u0434\u043e\u043c\u043e\u043c".format(names.get(a, "\u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c")))
-    if b_house and house_owned.get(b) != b_house:
+    if b_house and house_active(b) != b_house:
         problems.append("{} \u0443\u0436\u0435 \u043d\u0435 \u0432\u043b\u0430\u0434\u0435\u0435\u0442 \u0434\u043e\u043c\u043e\u043c".format(names.get(b, "\u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u0435\u043b\u044c")))
-    if (a_house and house_owned.get(b) and b_house != house_owned.get(b)
-            and not b_house):
+    if (a_house and house_active(b) and b_house != house_active(b)):
         problems.append("\u0443 {} \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c".format(names.get(b, "\u043f\u043e\u043b\u0443\u0447\u0430\u0442\u0435\u043b\u044c")))
-    if (b_house and house_owned.get(a) and a_house != house_owned.get(a)
-            and not a_house):
+    if (b_house and house_active(a) and a_house != house_active(a)):
         problems.append("\u0443 {} \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u0434\u043e\u043c".format(names.get(a, "\u043f\u043e\u043b\u0443\u0447\u0430\u0442\u0435\u043b\u044c")))
 
     if not (trade["a_money"] or trade["b_money"] or a_house or b_house
@@ -30068,7 +30068,7 @@ def trade_give(giver, receiver, skin, money, house=None, pet=None):
             skin_now.pop(giver, None)
         if skin_by_code(skin_now.get(receiver)) is None:
             skin_now[receiver] = skin
-        elif house_owned.get(receiver):
+        elif house_active(receiver):
             stored = wardrobe.setdefault(receiver, [])
             if skin not in stored:
                 stored.append(skin)
@@ -30654,7 +30654,7 @@ def on_trade_callback(call):
         return
 
     if action == "hse":
-        my_house = house_owned.get(uid)
+        my_house = house_active(uid)
         if not my_house:
             bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f "
                                                 "\u043d\u0435\u0442 "
@@ -32163,6 +32163,38 @@ def house_consistency_fix():
             if code not in seen:
                 seen.append(code)
         house_many[uid] = seen
+    for tenant, owner in list(house_live.items()):
+        try:
+            tenant = int(tenant); owner = int(owner)
+        except Exception:
+            continue
+        if tenant == owner:
+            continue
+        own_codes = set(str(c) for c in (house_many.get(owner) or [])
+                        if house_is_unique(c))
+        if house_owned.get(owner) and house_is_unique(house_owned.get(owner)):
+            own_codes.add(str(house_owned.get(owner)))
+        old_list = [str(c) for c in (house_many.get(tenant) or [])]
+        lst = []
+        for c in old_list:
+            if c in own_codes or house_foreign_code(tenant, c):
+                continue
+            lst.append(c)
+        if len(lst) != len(old_list):
+            changed += 1
+        if lst:
+            house_many[tenant] = lst
+        else:
+            house_many.pop(tenant, None)
+        cur = house_owned.get(tenant)
+        if cur:
+            cur_s = str(cur)
+            if cur_s not in lst or house_foreign_code(tenant, cur_s):
+                changed += 1
+                if lst:
+                    house_owned[tenant] = lst[0]
+                else:
+                    house_owned.pop(tenant, None)
     for uid, code in list(house_owned.items()):
         try:
             uid = int(uid); code = str(code)
@@ -32321,6 +32353,43 @@ def house_owned_remove(uid, code):
     return lst
 
 
+def house_is_unique(code):
+    """Кастомный (штучный) дом — такой может быть только у одного игрока."""
+    code = str(code)
+    return any(h["code"] == code for h in CUSTOM_HOUSES)
+
+
+def house_foreign_code(uid, code):
+    """Штучный дом активен у кого-то другого (не у uid)."""
+    uid = int(uid)
+    code = str(code)
+    if code == "xmas" or not house_is_unique(code):
+        return False
+    for who, owned in list(house_owned.items()):
+        if int(who) != uid and str(owned) == code:
+            return True
+    return False
+
+
+def house_is_tenant(uid):
+    owner = house_live.get(int(uid))
+    return owner is not None and int(owner) != int(uid)
+
+
+def house_active(uid):
+    """Активный дом игрока: у жильца — дом хозяина, чужой не считаем."""
+    uid = int(uid)
+    if house_is_tenant(uid):
+        return None
+    code = house_owned.get(uid)
+    if not code:
+        return None
+    code = str(code)
+    if house_foreign_code(uid, code):
+        return None
+    return code
+
+
 def house_list(uid):
     """Все дома игрока: купленные и новогодний фон."""
     uid = int(uid)
@@ -32330,6 +32399,9 @@ def house_list(uid):
         lst.append(cur)
     if "bgxmas" in bg_owned_list(uid) and "xmas" not in lst:
         lst.append("xmas")
+    if house_is_tenant(uid):
+        # жильцу чужой дом не показываем: у него только своё и фон
+        lst = [c for c in lst if not house_foreign_code(uid, c)]
     return [code for code in lst if house_by_code(code)]
 
 
@@ -32345,8 +32417,14 @@ def house_effective_code(uid):
     if owner is not None and int(owner) != uid:
         code = house_owned.get(int(owner))
         if code:
-            return code
-    return house_owned.get(uid)
+            return str(code)
+    code = house_owned.get(uid)
+    if not code:
+        return None
+    code = str(code)
+    if house_foreign_code(uid, code):
+        return None
+    return code
 
 
 def house_view_index(uid):
@@ -32374,13 +32452,34 @@ def house_borrow(uid, owner):
 
 
 def house_release(uid):
-    """Жилец выезжает: чужой дом снимаем."""
+    """Жилец выезжает: чужие дома из его списка убираем, свой оставляем."""
     uid = int(uid)
     owner = house_live.pop(uid, None)
-    if owner:
-        code = house_owned.get(uid)
-        if code and code not in house_many.get(uid, []):
-            house_owned.pop(uid, None)
+    if owner is not None:
+        tlist = house_tenants.get(int(owner), [])
+        if uid in tlist:
+            tlist.remove(uid)
+    keep = []
+    for code in [str(c) for c in (house_many.get(uid) or [])]:
+        if house_foreign_code(uid, code):
+            continue
+        if code not in keep:
+            keep.append(code)
+    if keep:
+        house_many[uid] = keep
+    else:
+        house_many.pop(uid, None)
+    cur = house_owned.get(uid)
+    if cur is not None:
+        cur = str(cur)
+        if cur not in keep:
+            if keep:
+                house_owned[uid] = keep[0]
+            else:
+                house_owned.pop(uid, None)
+    house_view[uid] = 0
+    if not keep and house_owned.get(uid) is None:
+        house_clear(uid)
     return owner
 
 
@@ -32587,7 +32686,7 @@ def house_settings_keyboard(uid):
         keyboard.row(types.KeyboardButton("\u2b05\ufe0f"),
                      types.KeyboardButton(middle),
                      types.KeyboardButton("\u27a1\ufe0f"))
-        if house["code"] != house_owned.get(int(uid)):
+        if house["code"] != house_active(uid):
             keyboard.row(types.KeyboardButton("\u2705 Надеть"))
     keyboard.row(types.KeyboardButton(HOUSE_BACK))
     return keyboard
@@ -32960,7 +33059,7 @@ def house_send(chat_id, photo, caption, markup, parse_mode=None):
 
 
 def house_screen(chat_id, uid, message_id=None):
-    if not house_owned.get(uid):
+    if not house_active(uid) and not house_is_tenant(uid):
         lst = house_real_list(uid)
         if lst:
             house_owned[uid] = lst[0]
@@ -33318,7 +33417,7 @@ def house_settings_inline(uid):
                                           callback_data="hse:tenants"))
     hide = "\U0001f441 Показать фон" if uid in house_hide else "\U0001f648 Скрыть фон"
     markup.row(types.InlineKeyboardButton(hide, callback_data="hse:hide"))
-    active = house_owned.get(uid)
+    active = house_active(uid)
     if house is not None and house["code"] != active:
         markup.row(types.InlineKeyboardButton("\u2705 Надеть",
                                               callback_data="hse:wear"))
@@ -33336,7 +33435,7 @@ def house_settings_screen(chat_id, uid, message_id=None):
     house_opts.add(int(uid))
     idx = house_view_index(uid)
     house = house_by_code(houses[idx])
-    active = house_owned.get(uid)
+    active = house_active(uid)
     lines = ["\u2699\ufe0f Опции дома", ""]
     lines.append("Дом: {}".format(house["name"]))
     if len(houses) > 1:
@@ -33374,15 +33473,11 @@ def house_sell_allowed(uid, code):
         return False
     if code == "xmas":
         return "bgxmas" in [str(c) for c in bg_owned_list(uid)]
+    if house_foreign_code(uid, code):
+        return False
     if code in [str(c) for c in house_many.get(uid, [])]:
         return True
-    owner = house_live.get(uid)
-    if owner is not None and int(owner) != uid:
-        owner = int(owner)
-        if (code in [str(c) for c in house_many.get(owner, [])]
-                or house_owned.get(owner) == code):
-            return False
-    return house_owned.get(uid) == code
+    return house_active(uid) == code
 
 
 def house_sell_confirm(chat_id, uid, message_id=None):
@@ -33415,7 +33510,7 @@ def house_sell_confirm(chat_id, uid, message_id=None):
 
 def house_trade_hint(chat_id, uid, message_id=None):
     house_delete(chat_id, message_id)
-    house = house_by_code(house_owned.get(uid))
+    house = house_by_code(house_active(uid))
     text = "\U0001f501 \u041e\u0431\u043c\u0435\u043d\u044f\u0442\u044c \u0434\u043e\u043c\n\n"
     if house:
         text += "\u0422\u0432\u043e\u0439 \u0434\u043e\u043c: {}\n\n".format(house["name"])
@@ -33601,7 +33696,7 @@ def on_house_garage_button(message):
                         "\u2699\ufe0f \u043e\u043f\u0446\u0438\u0438", "\u043e\u043f\u0446\u0438\u0438"))
 def on_house_settings_button(message):
     uid = message.from_user.id
-    if not house_owned.get(uid):
+    if not house_active(uid):
         house_catalog_screen(message.chat.id, uid)
         return
     house_settings_screen(message.chat.id, uid)
@@ -33711,6 +33806,8 @@ def on_house_wear_button(message):
     house = house_viewed(uid)
     if house is None:
         return
+    if house_is_tenant(uid) and house_foreign_code(uid, house["code"]):
+        return
     house_owned[int(uid)] = house["code"]
     house_hide.discard(int(uid))
     house_step.add(int(uid))
@@ -33722,7 +33819,7 @@ def on_house_wear_button(message):
                     and (m.text or "").strip().lower() == "👥 подселить")
 def on_house_tenant_ask(message):
     uid = message.from_user.id
-    if not house_owned.get(uid):
+    if not house_active(uid):
         house_catalog_screen(message.chat.id, uid)
         return
     guests = [pid for pid in house_tenant_list(uid) if pid in names]
@@ -33743,7 +33840,7 @@ def on_house_tenant_ask(message):
                     and (m.text or "").strip().lower() == "➕ подселить")
 def on_house_tenant_add(message):
     uid = message.from_user.id
-    if not house_owned.get(uid):
+    if not house_active(uid):
         house_catalog_screen(message.chat.id, uid)
         return
     guests = [pid for pid in house_tenant_list(uid) if pid in names]
@@ -34689,6 +34786,11 @@ def on_house_callback(call):
             return
         step = -1 if action == "prev" else 1
         house_view[uid] = (house_view_index(uid) + step) % len(houses)
+        if house_is_tenant(uid):
+            save_data()
+            bot.answer_callback_query(call.id)
+            house_settings_screen(chat_id, uid, message_id)
+            return
         house_owned[uid] = houses[house_view[uid]]
         save_data()
         bot.answer_callback_query(call.id)
@@ -34751,6 +34853,9 @@ def on_house_callback(call):
         if house is None:
             bot.answer_callback_query(call.id, "\u0414\u043e\u043c\u0430 \u043d\u0435\u0442")
             return
+        if house_is_tenant(uid) and house_foreign_code(uid, house["code"]):
+            bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u0447\u0443\u0436\u043e\u0439 \u0434\u043e\u043c")
+            return
         house_owned[uid] = house["code"]
         save_data()
         bot.answer_callback_query(call.id, "\u041d\u0430\u0434\u0435\u0442")
@@ -34764,7 +34869,7 @@ def on_house_callback(call):
 
     if action == "back":
         bot.answer_callback_query(call.id)
-        if not house_owned.get(uid):
+        if not house_effective_code(uid):
             house_catalog_screen(chat_id, uid, message_id)
             return
         house_main_screen(chat_id, uid, message_id)
