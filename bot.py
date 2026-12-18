@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1369"
+BUILD = "2026-12-18 war1370"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22386,32 +22386,27 @@ def is_cube_command(text):
 
 
 def cube_parse(text):
-    """Ставка куба: только число 1–6, мал или бол."""
+    """Ставка куба: только число 1–6, мал или бол.
+
+    Строгий формат: «куб <выбор> <сумма>» — ничего после суммы.
+    Выбор: число 1–6, мал, бол (и их синонимы) или «число N».
+    """
     tokens = join_bet_units(text).split()[1:]
-    mode = None
-    number = None
-    bet = None
-    for index, token in enumerate(tokens):
-        low = token.lower().replace("$", "")
-        if mode is None and number is None and low in CUBE_WORDS:
-            mode = CUBE_WORDS[low]
-            continue
-        if mode is None and number is None and low.isdigit() and 1 <= int(low) <= 6:
-            rest = [part.lower().replace("$", "") for part in tokens[index + 1:]]
-            if any(part in ALL_WORDS or parse_amount(part) is not None
-                   for part in rest):
-                number = int(low)
-                continue
-        amount = parse_amount(low)
-        if amount is not None and bet is None:
-            bet = amount
+    if not tokens:
+        return None
+    bet_token = tokens[-1].lower().replace("$", "")
+    bet = parse_amount(bet_token)
     if bet is None:
         return None
-    if number is not None:
-        return "number", number, bet
-    if mode is None:
-        return None
-    return mode, None, bet
+    pre = tokens[:-1]
+    if len(pre) == 1 and pre[0].isdigit() and 1 <= int(pre[0]) <= 6:
+        return "number", int(pre[0]), bet
+    if len(pre) == 1 and pre[0].lower().replace("$", "") in CUBE_WORDS:
+        return CUBE_WORDS[pre[0].lower().replace("$", "")], None, bet
+    if (len(pre) == 2 and pre[0].lower().replace("$", "") == "число"
+            and pre[1].isdigit() and 1 <= int(pre[1]) <= 6):
+        return "number", int(pre[1]), bet
+    return None
 
 
 def cube_rules_text(mode, number):
