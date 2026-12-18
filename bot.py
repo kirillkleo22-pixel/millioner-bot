@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1341"
+BUILD = "2026-12-18 war1342"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41029,6 +41029,11 @@ FLOOD_CITY_BUTTONS = (
     "\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c",                       # Обновить
     "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435",           # Обновление
     "\u0412\u0435\u0440\u043d\u0443\u0442\u044c\u0441\u044f \u043e\u0431\u0440\u0430\u0442\u043d\u043e",  # Вернуться обратно
+    "\u2744\ufe0f \u0421\u043e\u0431\u0438\u0440\u0430\u0442\u044c",             # ❄️ Собирать
+    "\U0001f3c6 \u0422\u043e\u043f",                                           # 🏆 Топ
+    "\U0001f381 \u041a\u0440\u0430\u0444\u0442",                               # 🎁 Крафт
+    "\u2b05\ufe0f \u0412 \u043b\u0435\u0441",                                   # ⬅️ В лес
+    "\U0001f381 \u0421\u043a\u0440\u0430\u0444\u0442\u0438\u0442\u044c",        # 🎁 Скрафтить
 )
 
 _flood_last = {}
@@ -41128,16 +41133,16 @@ def _flood_target(update):
         uid = getattr(user, "id", None)
     if uid is None or chat is None:
         return None
-    # Владелец/админ не блокируется антифлудом: свои повторные действия
-    # (обновление файлов, /adm update) должны всегда срабатывать.
-    try:
-        if is_owner(uid):
-            return None
-    except Exception:
-        pass
+    # Инлайн-кнопки (callback) антифлудом не режем — только команды и
+    # кнопки-клавиатуры (reply keyboard), и в чате, и в лс.
+    if call is not None:
+        return None
     if msg is not None:
         text = (getattr(msg, "text", None)
                 or getattr(msg, "caption", None) or "").strip()
+        # Админские команды владельца (/adm update и т.п.) не тормозим.
+        if text.lower().startswith("/adm"):
+            return None
         low = text.lower()
         is_city_btn = low in [b.lower() for b in FLOOD_CITY_BUTTONS]
         if text and not is_bot_trigger(text) and not is_city_btn:
