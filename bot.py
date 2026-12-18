@@ -3243,7 +3243,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1366"
+BUILD = "2026-12-18 war1367"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28570,8 +28570,15 @@ def on_resale_price(message):
         if not _own_ch:
             shop_step.pop(uid, None)
             shop_skin.pop(uid, None)
-            _say( "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443\u0436\u0435 \u043d\u0435 \u0443 \u0442\u0435\u0431\u044f.",
+            _say( "Этот дом уже не у тебя.",
                              reply_markup=shop_back_keyboard())
+            return
+        if not house_market_sellable(code):
+            shop_step.pop(uid, None)
+            shop_skin.pop(uid, None)
+            sale_from.pop(uid, None)
+            _say("🏠 Обычные дома продаются только в государство.",
+                 reply_markup=None)
             return
         amount = parse_amount((message.text or "").strip().replace(" ", ""))
         try:
@@ -32776,6 +32783,12 @@ def house_is_unique(code):
     return any(h["code"] == code for h in CUSTOM_HOUSES)
 
 
+def house_market_sellable(code):
+    """На рынок можно выставлять только кастомные дома и новогодний фон."""
+    code = str(code or "")
+    return house_is_unique(code) or code == "xmas"
+
+
 def house_foreign_code(uid, code):
     """Штучный дом активен у кого-то другого (не у uid)."""
     uid = int(uid)
@@ -33016,8 +33029,9 @@ def house_sell_menu(chat_id, uid, message_id=None):
     markup.row(types.InlineKeyboardButton(
         "🏛 В госс за ${}".format(dotted(refund)),
         callback_data="hse:sell_state"))
-    markup.row(types.InlineKeyboardButton(
-        "🛒 На рынок", callback_data="hse:sell_market"))
+    if house_market_sellable(code):
+        markup.row(types.InlineKeyboardButton(
+            "🛒 На рынок", callback_data="hse:sell_market"))
     house_card_show(chat_id, text, markup,
                     house_plain_photo(uid, code), message_id,
                     parse_mode="HTML")
@@ -33039,6 +33053,9 @@ def house_market_ask_price(chat_id, uid, message_id=None):
                              "🏠 Это дом, в котором ты живёшь, "
                              "он принадлежит хозяину — продать его нельзя.",
                              reply_markup=house_settings_keyboard(uid))
+        return
+    if not house_market_sellable(code):
+        house_sell_menu(chat_id, uid, message_id)
         return
     if my_lot_of(uid, code):
         bot.send_message(chat_id, "Этот дом уже выставлен на рынок.",
