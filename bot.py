@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1372"
+BUILD = "2026-12-18 war1373"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41023,16 +41023,20 @@ def on_mod_command(message):
             bot.reply_to(message, "\u041d\u0435 \u0441\u043c\u043e\u0433 \u043f\u043e\u043c\u0435\u043d\u044f\u0442\u044c "
                                   "\u0447\u0430\u0442: {}: {}".format(type(err).__name__, err))
             return
-        bot.send_message(
-            chat_id,
-            ("\U0001f513 \u0427\u0430\u0442 \u043e\u0442\u043a\u0440\u044b\u0442 \u2014 "
-             "\u043c\u043e\u0436\u043d\u043e \u0441\u043d\u043e\u0432\u0430 \u043f\u0438\u0441\u0430\u0442\u044c."
-             if opened else
-             "\U0001f512 \u0427\u0430\u0442 \u0437\u0430\u043a\u0440\u044b\u0442 \u2014 "
-             "\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043e\u0433\u0443\u0442 \u0442\u043e\u043b\u044c\u043a\u043e "
-             "\u0430\u0434\u043c\u0438\u043d\u044b.") +
-            "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(name_link(uid)),
-            parse_mode="HTML")
+        text = ("\U0001f513 \u0427\u0430\u0442 \u043e\u0442\u043a\u0440\u044b\u0442 \u2014 "
+                "\u043c\u043e\u0436\u043d\u043e \u0441\u043d\u043e\u0432\u0430 \u043f\u0438\u0441\u0430\u0442\u044c."
+                if opened else
+                "\U0001f512 \u0427\u0430\u0442 \u0437\u0430\u043a\u0440\u044b\u0442 \u2014 "
+                "\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043e\u0433\u0443\u0442 \u0442\u043e\u043b\u044c\u043a\u043e "
+                "\u0430\u0434\u043c\u0438\u043d\u044b.")
+        text += "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(name_link(uid))
+        markup = None
+        if not opened:
+            markup = types.InlineKeyboardMarkup()
+            markup.row(types.InlineKeyboardButton(
+                "\U0001f513 \u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0447\u0430\u0442",
+                callback_data="lockchat:open"))
+        bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
         return
 
     # ---- мут и бан: с ранга 4 ----
@@ -41514,6 +41518,43 @@ def message_forward_from_own_chat(message):
 
 
 _LINK_GUARD_SEEN = {}
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("lockchat:"))
+def on_lockchat_button(call):
+    """Кнопка «Открыть чат» под сообщением блокировки (ранг 3+)."""
+    uid = call.from_user.id
+    chat_id = call.message.chat.id
+    message_id = call.message.message_id
+    action = (call.data or "").split(":", 1)[1] if ":" in (call.data or "") else ""
+    if mod_rank(chat_id, uid) < 3:
+        bot.answer_callback_query(call.id,
+                                  "\U0001f6ab \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043a\u0440\u044b\u0442\u044c "
+                                  "\u0447\u0430\u0442 \u043d\u0443\u0436\u0435\u043d \u0440\u0430\u043d\u0433 3.",
+                                  show_alert=True)
+        return
+    if action != "open":
+        bot.answer_callback_query(call.id)
+        return
+    try:
+        bot.set_chat_permissions(chat_id, mod_permissions(True))
+    except Exception as err:
+        bot.answer_callback_query(call.id,
+                                  "\u041d\u0435 \u0441\u043c\u043e\u0433 \u043e\u0442\u043a\u0440\u044b\u0442\u044c "
+                                  "\u0447\u0430\u0442: {}: {}".format(type(err).__name__, err),
+                                  show_alert=True)
+        return
+    text = ("\U0001f513 \u0427\u0430\u0442 \u043e\u0442\u043a\u0440\u044b\u0442 \u2014 "
+            "\u043c\u043e\u0436\u043d\u043e \u0441\u043d\u043e\u0432\u0430 \u043f\u0438\u0441\u0430\u0442\u044c.\n\n"
+            "\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}".format(name_link(uid)))
+    try:
+        bot.edit_message_text(text, chat_id, message_id, parse_mode="HTML")
+    except Exception:
+        try:
+            bot.send_message(chat_id, text, parse_mode="HTML")
+        except Exception:
+            pass
+    bot.answer_callback_query(call.id)
 
 
 @bot.message_handler(content_types=LINK_CONTENT_TYPES,
