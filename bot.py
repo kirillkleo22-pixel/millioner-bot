@@ -3235,7 +3235,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1358"
+BUILD = "2026-12-18 war1359"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27216,8 +27216,10 @@ def on_shop_return(message):
     send_clothes(message.chat.id, uid)
 
 
-PET_SHOP = [pet for pet in PETS if pet.get("shop")
-            and str(pet.get("code")) not in ("sngl", "sngv")]
+PET_SHOP = sorted(
+    [pet for pet in PETS if pet.get("shop")
+     and str(pet.get("code")) not in ("sngl", "sngv")],
+    key=lambda pet: int(pet.get("price", 0)))
 
 pet_page = {}
 
