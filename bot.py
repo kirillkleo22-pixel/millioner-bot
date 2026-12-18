@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1348"
+BUILD = "2026-12-18 war1349"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41413,13 +41413,28 @@ def _flood_send_warn(update):
     if msg is None or getattr(msg, "chat", None) is None:
         return
     try:
-        bot.reply_to(
+        sent = bot.reply_to(
             msg,
             "\u23f3 \u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
             "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
     except Exception as err:
         print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+        return
+    mid = getattr(sent, "message_id", None)
+    chat_id = getattr(getattr(msg, "chat", None), "id", None)
+    if mid and chat_id:
+        def _flood_drop(cid=chat_id, m=mid):
+            try:
+                bot.delete_message(cid, m)
+            except Exception:
+                pass
+        try:
+            t = threading.Timer(2.0, _flood_drop)
+            t.daemon = True
+            t.start()
+        except Exception:
+            _flood_drop()
 
 
 def _flood_pending_fire(uid):
