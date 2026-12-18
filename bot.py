@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1377"
+BUILD = "2026-12-19 war1378"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40904,8 +40904,21 @@ def on_tg_admin_command(message):
         except Exception:
             status = ""
         if give and status not in ("administrator", "creator"):
-            bot.reply_to(message,
-                         "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0434\u0430\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u2014 \u0443 \u0431\u043e\u0442\u0430 \u043d\u0435\u0442 \u043f\u0440\u0430\u0432\u0430 \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb.")
+            _why = [
+                "\u274c \u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0434\u0430\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u2014 \u0443 \u0431\u043e\u0442\u0430 \u043d\u0435\u0442 \u043f\u0440\u0430\u0432\u0430 \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb."]
+            try:
+                _br = tg_bot_admin_rights(chat_id)
+                if _br is None:
+                    _why.append("\u0431\u043e\u0442 \u043d\u0435 \u0430\u0434\u043c\u0438\u043d \u0432 \u044d\u0442\u043e\u0439 \u0433\u0440\u0443\u043f\u043f\u0435")
+                else:
+                    _prom = _br.get("can_promote_members")
+                    if _prom is not True:
+                        _why.append("\u0411\u043e\u0442\u0443 \u043d\u0443\u0436\u043d\u043e \u043f\u0440\u0430\u0432\u043e \u00ab\u0414\u043e\u0431\u0430\u0432\u043b\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0432\u00bb")
+                if "can_manage_chat" in _br and not _br["can_manage_chat"]:
+                    _why.append("\u043b\u0438\u0431\u043e \u00ab\u0423\u043f\u0440\u0430\u0432\u043b\u044f\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u043e\u0439\u00bb")
+            except Exception:
+                pass
+            bot.reply_to(message, "\n".join(_why))
             return
         if not give and status == "creator":
             bot.reply_to(message,
