@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1375"
+BUILD = "2026-12-18 war1376"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26781,6 +26781,29 @@ def my_lot(uid):
     return None
 
 
+def resale_back_clear(chat_id, uid):
+    key = (int(chat_id), int(uid))
+    mid = resale_back_msgs.pop(key, None)
+    if mid:
+        try:
+            bot.delete_message(int(chat_id), int(mid))
+        except Exception:
+            pass
+
+
+def resale_back_hint(chat_id, uid):
+    """При показе выбора продажи ставим reply-кнопку «⬅️ Назад» снизу."""
+    key = (int(chat_id), int(uid))
+    if key in resale_back_msgs:
+        return
+    try:
+        sent = bot.send_message(
+            chat_id, "⬅️ Назад", reply_markup=shop_back_keyboard())
+        resale_back_msgs[key] = getattr(sent, "message_id", None)
+    except Exception:
+        pass
+
+
 def shop_back_keyboard():
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     keyboard.row(types.KeyboardButton(SHOP_BACK))
@@ -27042,6 +27065,7 @@ def clothes_markup(uid=None, trying=False):
 
 shop_menu_msgs = {}
 resale_menu_msgs = {}
+resale_back_msgs = {}
 
 
 def messages_drop(chat_id, ids):
@@ -27208,6 +27232,20 @@ def on_shop_return(message):
         return
     shop_screen[uid] = "clothes"
     send_clothes(message.chat.id, uid)
+
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and m.from_user.id in names
+                    and (m.text or "").strip() == SHOP_BACK
+                    and shop_step.get(m.from_user.id) == "choose")
+def on_resale_back_choose(message):
+    uid = message.from_user.id
+    chat_id = message.chat.id
+    shop_step.pop(uid, None)
+    shop_skin.pop(uid, None)
+    resale_back_clear(chat_id, uid)
+    send_resale_menu(chat_id, uid)
 
 
 PET_SHOP = sorted(
@@ -28207,9 +28245,8 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
             markup.row(types.InlineKeyboardButton(
                 "\U0001f3e0 {}".format(item["name"]),
                 callback_data="rsl:{}".format(code)))
-        markup.row(types.InlineKeyboardButton(
-            "⬅️ Назад", callback_data="rsl:back"))
         _out("Выбери что хочешь продать:", markup)
+        resale_back_hint(chat_id, uid)
         return
     _all_skins = list(owned_skins(uid)) + [
         str(c) for c in wardrobe.get(uid, [])
@@ -28256,9 +28293,8 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
         markup.row(types.InlineKeyboardButton(
             "{} {}".format(item["emoji"], item["name"]),
             callback_data="rsl:{}".format(code)))
-    markup.row(types.InlineKeyboardButton(
-        "⬅️ Назад", callback_data="rsl:back"))
     _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", markup)
+    resale_back_hint(chat_id, uid)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("rsl:"))
