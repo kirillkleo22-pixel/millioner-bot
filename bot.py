@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1374"
+BUILD = "2026-12-18 war1375"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28149,15 +28149,16 @@ def on_chouse(call):
 
 
 
-def start_resale(chat_id, uid, message_id=None):
+def start_resale(chat_id, uid, message_id=None, banner=True):
     def _out(text, markup=None):
         nonlocal message_id
         res = market_edit(chat_id, message_id, text, markup)
         if res is not None and getattr(res, "message_id", None):
             message_id = res.message_id
 
-    _out("\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
-         shop_return_keyboard())
+    if banner:
+        _out("\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
+             shop_return_keyboard())
 
     _kind = resale_kind.get(int(uid), "normal")
     _lot_type = {"normal": "normal", "custom": "custom",
@@ -28277,7 +28278,7 @@ def on_resale_choose(call):
         bot.answer_callback_query(call.id)
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
-        start_resale(chat_id, uid, message_id)
+        start_resale(chat_id, uid, message_id, banner=False)
         return
 
     code = (call.data or "").split(":", 1)[1]
