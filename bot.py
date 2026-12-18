@@ -30,7 +30,9 @@ from telebot import apihelper, types
 
 apihelper.ENABLE_MIDDLEWARE = True
 try:
-    apihelper.RETRY_ON_ERROR = True
+    # свои повторы в _bot_retry_wrap: telebot при повторе шлёт тот же
+    # BytesIO, который уже прочитан до конца — выходит пустой файл
+    apihelper.RETRY_ON_ERROR = False
     apihelper.CONNECT_TIMEOUT = 20
     apihelper.READ_TIMEOUT = 30
 except Exception:
@@ -3241,7 +3243,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1363"
+BUILD = "2026-12-18 war1364"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39529,10 +39531,46 @@ def _bot_is_net_error(err):
     return False
 
 
+def _rewind_upload_streams(args, kwargs):
+    """Возвращает картинки-BytesIO в начало файла перед каждой попыткой отправки.
+
+    Без этого повтор после обрыва шлёт уже прочитанный (пустой) поток, и Telegram
+    отвечает Bad Request: file must be non-empty — фото теряется.
+    """
+    def _rw(value, depth=0):
+        if value is None or depth > 3:
+            return
+        if isinstance(value, (str, bytes, bytearray, int, float, bool)):
+            return
+        if hasattr(value, "seek") and hasattr(value, "read"):
+            try:
+                value.seek(0)
+            except Exception:
+                pass
+            return
+        if isinstance(value, (tuple, list)):
+            for item in value:
+                _rw(item, depth + 1)
+            return
+        inner = getattr(value, "media", None)
+        if inner is not None:
+            _rw(inner, depth + 1)
+            return
+        fobj = getattr(value, "file", None)
+        if fobj is not None:
+            _rw(fobj, depth + 1)
+
+    for value in args:
+        _rw(value)
+    for value in kwargs.values():
+        _rw(value)
+
+
 def _bot_retry_wrap(fn):
     def wrapped(*args, **kwargs):
         tries = 4
         for attempt in range(tries):
+            _rewind_upload_streams(args, kwargs)
             try:
                 return fn(*args, **kwargs)
             except Exception as err:
@@ -39542,6 +39580,7 @@ def _bot_retry_wrap(fn):
                     time.sleep(0.6 * (attempt + 1))
                 except Exception:
                     pass
+        _rewind_upload_streams(args, kwargs)
         return fn(*args, **kwargs)
     return wrapped
 
@@ -39724,21 +39763,21 @@ def _photo_defer_schedule(fn, name, args, kwargs, wait, attempt=1):
 def _photo_send_safe(fn, name, cap_index):
     def wrapped(*args, **kwargs):
         args, kwargs = _fit_caption_call(args, kwargs, cap_index)
+        # отправляем копии картинок: оригинал остаётся целым для отката/повтора
+        work_args, work_kwargs = _freeze_photo_payload(args, kwargs)
         try:
-            return fn(*args, **kwargs)
+            return fn(*work_args, **work_kwargs)
         except Exception as err:
             wait = _tg_retry_after(err)
             if wait:
-                frz_args, frz_kwargs = _freeze_photo_payload(args, kwargs)
                 print("PHOTO 429: {} — досылаю в фоне через {} сек".format(
                     name, wait), flush=True)
-                _photo_defer_schedule(fn, name, frz_args, frz_kwargs, wait, 1)
+                _photo_defer_schedule(fn, name, work_args, work_kwargs, wait, 1)
                 return _DeferredMessage()
             if _bot_is_net_error(err):
-                frz_args, frz_kwargs = _freeze_photo_payload(args, kwargs)
                 print("PHOTO NET: {} — досылаю в фоне: {}: {}".format(
                     name, type(err).__name__, err), flush=True)
-                _photo_defer_schedule(fn, name, frz_args, frz_kwargs, 4, 1)
+                _photo_defer_schedule(fn, name, work_args, work_kwargs, 4, 1)
                 return _DeferredMessage()
             raise
 
