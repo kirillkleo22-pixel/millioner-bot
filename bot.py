@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1368"
+BUILD = "2026-12-18 war1369"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28220,15 +28220,15 @@ def start_resale(chat_id, uid, message_id=None):
         available = [code for code in _all_skins
                      if is_custom_skin(code)
                      and code not in XMAS_NORMAL_MARKET_CODES
-                     and not skin_lot(code)]
+                     and not my_lot_of(uid, code)]
     elif kind == "normal":
         available = [code for code in _all_skins
                      if (not is_custom_skin(code)
                          or code in XMAS_NORMAL_MARKET_CODES)
-                     and not skin_lot(code)]
+                     and not my_lot_of(uid, code)]
     elif kind == "trade":
         available = [code for code in TRADE_ITEMS
-                     if market_have(uid, code) and not skin_lot(code)]
+                     if market_have(uid, code) and not my_lot_of(uid, code)]
     else:
         available = []
     if kind in ("pet", "pets", "npet"):
@@ -28238,7 +28238,7 @@ def start_resale(chat_id, uid, message_id=None):
             if str(c) and pet_by_code(str(c)) and str(c) not in pet_list(uid)]
         for pet_code in _all_pets:
             pet = pet_by_code(pet_code)
-            if pet is None or skin_lot(pet_code):
+            if pet is None or my_lot_of(uid, pet_code):
                 continue
             is_shop = bool(pet.get("shop")) and not pet.get("custom_resale")
             if is_shop == want_shop:
@@ -34822,7 +34822,7 @@ def on_house_skin_callback(call):
         if pet is None or not has_pet_anywhere(uid, code):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0433\u043e \u043f\u0438\u0442\u043e\u043c\u0446\u0430 \u0443 \u0442\u0435\u0431\u044f \u043d\u0435\u0442")
             return
-        if skin_lot(code):
+        if my_lot_of(uid, code):
             bot.answer_callback_query(call.id, "\u041f\u0438\u0442\u043e\u043c\u0435\u0446 \u0443\u0436\u0435 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435")
             return
         bot.answer_callback_query(call.id)
@@ -35084,7 +35084,7 @@ def on_house_skin_callback(call):
         return
 
     if action == "sell":
-        if skin_lot(code):
+        if my_lot_of(uid, code):
             bot.answer_callback_query(call.id, "Скин уже на рынке")
             return
         bot.answer_callback_query(call.id)
