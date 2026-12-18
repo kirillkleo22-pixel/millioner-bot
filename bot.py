@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1349"
+BUILD = "2026-12-18 war1350"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41003,7 +41003,12 @@ def on_chat_link_guard(message):
         if is_game_command_text(getattr(message, "text", None) or getattr(message, "caption", None)):
             return
         has_link = message_has_link(message)
+        _fwd_not_link = (not has_link and message_is_any_forward(message)
+                         and not message_is_foreign_bot_forward(message)
+                         and not message_is_forward_from_chat(message))
         if chat_is_admin(chat_id, uid):
+            if _fwd_not_link:
+                return
             if has_link or message_is_any_forward(message):
                 policy = chat_links_policy(chat_id)
                 if policy.get("delete"):
@@ -41039,7 +41044,7 @@ def on_chat_link_guard(message):
         if not (has_link or forward):
             return
         if forward and not has_link and not foreign_bot and not from_chat:
-            # user forward without links passes silently
+            # пересылка обычного игрока без ссылок — не трогаем и не пишем
             return
         if has_link:
             reason = LINK_REASON
