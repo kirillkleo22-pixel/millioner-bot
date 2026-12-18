@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import gzip
 import hashlib
 import html
@@ -3234,7 +3234,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-18 war1343"
+BUILD = "2026-12-18 war1344"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41040,72 +41040,80 @@ FLOOD_CITY_BUTTONS = (
     "\u2699\ufe0f",                                                           # ⚙️
 )
 
-_flood_last = {}
+# Антифлуд. Первая команда ждёт 0.45 сек: если за это время пришла вторая —
+# это спам: бот молчит, пока команды идут, и в конце один раз шлёт
+# «не так быстро». Если второй не было — первая просто выполняется.
+_flood_state = {}
+_flood_lock = threading.Lock()
 
 
 def _flood_private_only(chat_type):
     return True  # действует и в чатах, и в личке
 
 
-_FLOOD_WARN_QUEUE = {}
-_FLOOD_WARN_LOCK = threading.Lock()
-
-
-def _flood_warn(update):
+def _flood_send_warn(update):
     msg = getattr(update, "message", None)
-    call = getattr(update, "callback_query", None)
-    target = _flood_target(update)
-    if target is None:
+    if msg is None or getattr(msg, "chat", None) is None:
         return
-    uid, chat_id, tcall = target
-    silent = False
-    if call is not None:
-        inner = getattr(call, "message", None)
-        inner_chat = getattr(inner, "chat", None) if inner is not None else None
-        ctype = getattr(inner_chat, "type", "") if inner_chat is not None else ""
-        if ctype != "private":
-            silent = True
-    with _FLOOD_WARN_LOCK:
-        prev = _FLOOD_WARN_QUEUE.pop(uid, None)
-        if prev is not None:
-            try:
-                prev["timer"].cancel()
-            except Exception:
-                pass
-        timer = threading.Timer(FLOOD_QUIET_SECONDS, _flood_warn_send,
-                                args=(uid, chat_id, msg, call, silent))
-        timer.daemon = True
-        _FLOOD_WARN_QUEUE[uid] = {"message": msg, "call": call, "timer": timer}
-        timer.start()
-
-
-def _flood_warn_send(uid, chat_id, msg, call, silent=False):
-    with _FLOOD_WARN_LOCK:
-        entry = _FLOOD_WARN_QUEUE.pop(uid, None)
-    if entry is None:
-        return
-    if silent:
-        if call is not None:
-            try:
-                bot.answer_callback_query(call.id)
-            except Exception:
-                pass
-        return
-    text = ("\u23f3\u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
-            "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
-    sent = None
     try:
-        if call is not None:
-            bot.answer_callback_query(call.id)
-        if msg is not None and getattr(msg, "chat", None) is not None:
-            sent = bot.reply_to(msg, text)
-        else:
-            sent = _inner_send_message(chat_id, text)
+        bot.reply_to(
+            msg,
+            "\u23f3 \u041d\u0435 \u0442\u0430\u043a \u0431\u044b\u0441\u0442\u0440\u043e, "
+            "\u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.")
     except Exception as err:
         print("FLOOD WARN FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+
+
+def _flood_pending_fire(uid):
+    """0.45 сек прошло без второй команды — выполняем первую."""
+    with _flood_lock:
+        st = _flood_state.get(uid)
+        if st is None or st.get("spam"):
+            return
+        update = st.get("pending")
+        _flood_state.pop(uid, None)
+    if update is None:
         return
-    _flood_last.pop(uid, None)
+    print("FLOOD OK: uid={}".format(uid), flush=True)
+    try:
+        _process_after_flood([update], [])
+    except Exception as err:
+        print("FLOOD FIRE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+def _flood_spam_timer(uid):
+    """Спам кончился (тишина FLOOD_QUIET_SECONDS) — шлём «не так быстро»."""
+    with _flood_lock:
+        st = _flood_state.get(uid)
+        if st is None or not st.get("spam"):
+            return
+        update = st.get("warn_update")
+        _flood_state.pop(uid, None)
+    if update is None:
+        return
+    print("FLOOD SPAM END: uid={}".format(uid), flush=True)
+    _flood_send_warn(update)
+
+
+def _flood_start_spam(uid, st, update, now):
+    """Включает режим спама и запускает таймер его окончания."""
+    st["spam"] = True
+    st["pending"] = None
+    st["warn_update"] = update
+    st["last"] = now
+    old = st.get("timer")
+    if old is not None:
+        try:
+            old.cancel()
+        except Exception:
+            pass
+    timer = threading.Timer(FLOOD_QUIET_SECONDS, _flood_spam_timer, args=(uid,))
+    timer.daemon = True
+    st["timer"] = timer
+    timer.start()
+
 
 
 def _flood_target(update):
@@ -41144,13 +41152,12 @@ def _flood_target(update):
     return int(uid), chat.id, call
 
 
-def _flood_filter(updates, blocked=None):
-    """Удержание 0.45 сек: команда/кнопка чаще этого — спам.
+def _flood_filter(updates):
+    """0.45-секундная проверка: 2-я команда в окне — спам.
 
-    Первое действие проходит и открывает окно. Пока игрок шлёт команды
-    чаще, чем раз в FLOOD_HOLD, окно продлевается и всё молчит. Когда он
-    остановился дольше FLOOD_HOLD — срабатывает «не так быстро» и окно
-    сбрасывается. Обычная болтовня («привет», «как дела») не считается.
+    Первая команда ждёт FLOOD_HOLD. Если вторая пришла в это окно — спам:
+    молчим, пока команды идут, затем одно «не так быстро». Если второй не
+    было — первая выполняется.
     """
     now = time.time()
     fresh = []
@@ -41160,31 +41167,41 @@ def _flood_filter(updates, blocked=None):
             fresh.append(update)
             continue
         uid, chat_id, call = target
-        last = _flood_last.get(uid)
-        if last is not None and now - last < FLOOD_HOLD:
-            _flood_last[uid] = now
-            print("FLOOD BLOCK: uid={} last={:.2f} now={:.2f}".format(
-                uid, last, now), flush=True)
-            if call is not None:
-                try:
-                    bot.answer_callback_query(call.id)
-                except Exception:
-                    pass
-            if blocked is not None:
-                blocked.append(update)
+        with _flood_lock:
+            st = _flood_state.get(uid)
+            if st is not None and st.get("spam"):
+                st["warn_update"] = update
+                st["last"] = now
+                old = st.get("timer")
+                if old is not None:
+                    try:
+                        old.cancel()
+                    except Exception:
+                        pass
+                timer = threading.Timer(FLOOD_QUIET_SECONDS,
+                                        _flood_spam_timer, args=(uid,))
+                timer.daemon = True
+                st["timer"] = timer
+                timer.start()
+                print("FLOOD BLOCK: uid={} spam".format(uid), flush=True)
+                continue
+            if st is not None and st.get("pending") is not None:
+                print("FLOOD BLOCK: uid={} spam".format(uid), flush=True)
+                _flood_start_spam(uid, st, update, now)
+                continue
+            timer = threading.Timer(FLOOD_HOLD, _flood_pending_fire,
+                                    args=(uid,))
+            timer.daemon = True
+            _flood_state[uid] = {"pending": update, "timer": timer,
+                                 "spam": False, "warn_update": None,
+                                 "last": now}
+            timer.start()
+            print("FLOOD HOLD: uid={}".format(uid), flush=True)
             continue
-        _flood_last[uid] = now
-        with _FLOOD_WARN_LOCK:
-            pending = _FLOOD_WARN_QUEUE.pop(uid, None)
-            if pending is not None:
-                try:
-                    pending["timer"].cancel()
-                except Exception:
-                    pass
-        print("FLOOD OK: uid={}".format(uid), flush=True)
-        fresh.append(update)
-    if len(_flood_last) > 3000:
-        _flood_last.clear()
+    if len(_flood_state) > 3000:
+        with _flood_lock:
+            if len(_flood_state) > 3000:
+                _flood_state.clear()
     return fresh
 
 
@@ -41313,14 +41330,9 @@ def process_updates_with_maintenance(updates):
         print("USERNAME CACHE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
     updates = _dedupe_callbacks(updates)
-    blocked = []
     if FLOOD_ENABLED:
-        updates = _flood_filter(updates, blocked)
-    try:
-        return _process_after_flood(updates, blocked)
-    finally:
-        for update in blocked:
-            _flood_warn(update)
+        updates = _flood_filter(updates)
+    return _process_after_flood(updates)
 
 
 def maint_is_action(msg):
