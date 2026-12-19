@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1441"
+BUILD = "2026-12-19 war1442"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24441,6 +24441,89 @@ def mlk_day_date():
     return datetime.now(MSK).strftime("%d.%m.%Y")
 
 
+def mlk_chart_png():
+    """Рисует белую картинку-график MLK: зелёные свечи (вверх), красные (вниз).
+
+    Возвращает io.BytesIO с PNG или None, если PIL недоступен.
+    """
+    try:
+        if not GANG_PIL:
+            return None
+        from PIL import Image, ImageDraw
+        history = [int(v) for v in mlk_history] or [mlk_price]
+        h = history[-30:]
+        if len(h) < 2:
+            return None
+
+        W, H = 900, 620
+        pad_l, pad_r, pad_t, pad_b = 120, 50, 80, 110
+        img = Image.new("RGB", (W, H), (255, 255, 255))
+        d = ImageDraw.Draw(img)
+
+        lo, hi = min(h), max(h)
+        span = (hi - lo) or 1
+        plot_w = W - pad_l - pad_r
+        plot_h = H - pad_t - pad_b
+        n = len(h)
+        step_x = plot_w / float(max(1, n - 1))
+
+        def x_of(i):
+            return pad_l + i * step_x
+
+        def y_of(v):
+            return pad_t + plot_h - (v - lo) * plot_h / float(span)
+
+        grid_font = gang_map_font(24) or ImageFont.load_default()
+        for k in range(6):
+            v = lo + (hi - lo) * k / 5
+            yy = y_of(v)
+            d.line([pad_l, yy, W - pad_r, yy], fill=(225, 225, 225), width=1)
+            d.text((pad_l - 8, yy), "$" + format(int(round(v)), ","),
+                   fill=(120, 120, 120), font=grid_font, anchor="rs")
+
+        rise_color = (30, 160, 60)
+        fall_color = (220, 50, 50)
+        prev = h[0]
+        for i in range(1, n):
+            cur = h[i]
+            color = rise_color if cur >= prev else fall_color
+            xtmp = x_of(i)
+            wick = max(7, step_x * 0.35)
+            cx = (x_of(i - 1) + xtmp) / 2
+            y0 = y_of(prev)
+            y1 = y_of(cur)
+            top = min(y0, y1)
+            bot = max(y0, y1)
+            d.line([cx, top - 3, cx, bot + 3], fill=color, width=3)
+            d.rectangle([cx - wick / 2, top, cx + wick / 2, bot], fill=color)
+            prev = cur
+
+        font_t = gang_map_font(40) or ImageFont.load_default()
+        d.text((pad_l, 18), "\u0413\u0440\u0430\u0444\u0438\u043a\u0430 MLK",
+               fill=(20, 20, 20), font=font_t)
+
+        cur_price = h[-1]
+        sub = "\u0421\u0435\u0439\u0447\u0430\u0441: ${}   \u00b7   \u043c\u0438\u043d ${}   \u00b7   \u043c\u0430\u043a\u0441 ${}".format(
+            format(int(round(cur_price)), ","), format(lo, ","), format(hi, ","))
+        d.text((W / 2, H - 30), sub, fill=(90, 90, 90),
+               font=gang_map_font(26) or ImageFont.load_default(), anchor="mm")
+
+        day_font = gang_map_font(22) or ImageFont.load_default()
+        for i in range(0, n, max(1, n // 5)):
+            d.text((max(x_of(i), pad_l + 40), pad_t + plot_h + 8),
+                   "-{}d".format(n - 1 - i), fill=(120, 120, 120),
+                   font=day_font, anchor="ms")
+
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        return buf
+    except Exception as err:
+        print("MLK CHART FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        return None
+
+
 def graph_text():
     mlk_roll_day()
     low = int(mlk_day.get("min", mlk_price))
@@ -24734,8 +24817,13 @@ def on_mlk_graph_button(message):
     if uid not in names:
         return
     bank_step[uid] = "mlk"
-    bot.send_message(message.chat.id, graph_text(),
-                     reply_markup=graph_markup())
+    chart = mlk_chart_png()
+    if chart:
+        bot.send_photo(message.chat.id, chart,
+                       caption=graph_text(), reply_markup=graph_markup())
+    else:
+        bot.send_message(message.chat.id, graph_text(),
+                         reply_markup=graph_markup())
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -24767,11 +24855,19 @@ def on_bank_callback(call):
         bank_step[uid] = "mlk"
         text = graph_text()
         markup = graph_markup()
-        try:
-            bot.edit_message_text(text, chat_id, call.message.message_id,
-                                  reply_markup=markup)
-        except Exception:
-            bot.send_message(chat_id, text, reply_markup=markup)
+        chart = mlk_chart_png()
+        if chart:
+            try:
+                bot.delete_message(chat_id, call.message.message_id)
+            except Exception:
+                pass
+            bot.send_photo(chat_id, chart, caption=text, reply_markup=markup)
+        else:
+            try:
+                bot.edit_message_text(text, chat_id, call.message.message_id,
+                                      reply_markup=markup)
+            except Exception:
+                bot.send_message(chat_id, text, reply_markup=markup)
     elif action == "buy":
         ask_buy(chat_id, uid)
     elif action == "sell":
