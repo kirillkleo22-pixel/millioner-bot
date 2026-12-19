@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1404"
+BUILD = "2026-12-19 war1405"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4366,7 +4366,10 @@ def settings_section_text(uid, section="root"):
     uid = int(uid)
     if section == "main":
         name = names.get(uid, "Игрок")
-        vip = "💎 активен" if vip_active(uid) else "нет"
+        if vip_active(uid):
+            vip = "💎 VIP: будет активна {}".format(vip_time_left_text(uid))
+        else:
+            vip = "VIP: нет"
         try:
             since = datetime.fromtimestamp(
                 float(player_since.get(uid, 0) or 0), MSK_TZ).strftime("%d.%m.%Y")
@@ -4376,7 +4379,7 @@ def settings_section_text(uid, section="root"):
                 "\n"
                 "Ник: <b>{}</b>\n"
                 "В игре с: {}\n"
-                "VIP: {}").format(escape_html(str(name)), since, vip)
+                "{}").format(escape_html(str(name)), since, vip)
     if section == "notify":
         return ("🔔 <b>Уведомления</b>\n"
                 "\n"
@@ -5562,6 +5565,43 @@ def vip_left_text(uid):
     if days >= 1:
         return "{} дн.".format(int(days))
     return "{} ч.".format(max(1, int(left // 3600)))
+
+
+def vip_time_left_text(uid):
+    """Остаток VIP словами: «2 мес. 3 д.», «3 д. 2 ч.», «5 ч.», «59 с.»."""
+    left = vip_left_seconds(uid)
+    if left <= 0:
+        return ""
+    year = 365 * 86400
+    month = 30 * 86400
+    day = 86400
+    hour = 3600
+    minute = 60
+    years = left // year
+    if years >= 1:
+        months = (left % year) // month
+        if months:
+            return "{} г. {} м.".format(years, months)
+        return "{} г.".format(years)
+    months = left // month
+    if months >= 1:
+        days = (left % month) // day
+        if days:
+            return "{} мес. {} д.".format(months, days)
+        return "{} мес.".format(months)
+    days = left // day
+    if days >= 1:
+        hours = (left % day) // hour
+        if hours:
+            return "{} д. {} ч.".format(days, hours)
+        return "{} д.".format(days)
+    hours = left // hour
+    if hours >= 1:
+        return "{} ч.".format(hours)
+    minutes = left // minute
+    if minutes >= 1:
+        return "{} мин.".format(minutes)
+    return "{} с.".format(left)
 
 
 def vip_until_text(uid):
