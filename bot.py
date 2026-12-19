@@ -29109,7 +29109,8 @@ def on_resale_choose(call):
                 "Хочешь выставить {}?\n"
                 "Напиши цену, например 1.000.000.000.\n\n"
                 "для отмены: /cancel.".format(name),
-                shop_back_keyboard())
+                shop_back_keyboard(),
+                market_photo(code))
 
 
 def resale_notify_seller(seller, name, price, buyer=None):
