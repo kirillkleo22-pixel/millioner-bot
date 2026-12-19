@@ -3244,7 +3244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1398"
+BUILD = "2026-12-19 war1399"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
