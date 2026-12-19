@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1390"
+BUILD = "2026-12-19 war1391"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40965,6 +40965,37 @@ def on_tg_admin_command(message):
             bot.reply_to(message, "\u0421\u0430\u043c\u043e\u043c\u0443 \u0441\u0435\u0431\u0435 \u043d\u0435\u043b\u044c\u0437\u044f.")
             return
         who = chat_user_who(target, target_user)
+        _tw = tg_admin_words(message.text)
+        _th = _tw[0].lstrip("/") if _tw else ""
+        _pref = (_th in ("+преф", "-преф", "+pref", "-pref")
+                 or (len(_tw) >= 2 and _th in ("+тг", "-тг", "+tg", "-tg")
+                     and _tw[1].lstrip("@") in ("преф", "pref")))
+        if _pref:
+            if give:
+                _tag_text = (tag or "преф").strip()[:16]
+                try:
+                    bot.set_chat_member_tag(chat_id, target, _tag_text)
+                    bot.send_message(
+                        chat_id,
+                        tg_admin_panel_text(
+                            who,
+                            "✅ {} теперь с тегом «{}».".format(who, _tag_text)),
+                        parse_mode="HTML")
+                    return
+                except Exception as _terr:
+                    print("TG TAG FAIL: {}: {}".format(
+                        type(_terr).__name__, _terr), flush=True)
+            else:
+                try:
+                    bot.set_chat_member_tag(chat_id, target, "")
+                    bot.send_message(
+                        chat_id,
+                        "✅ {} больше без тега.".format(who),
+                        parse_mode="HTML")
+                    return
+                except Exception as _terr:
+                    print("TG TAG OFF FAIL: {}: {}".format(
+                        type(_terr).__name__, _terr), flush=True)
         try:
             if give:
                 start_perms = tg_admin_full_perms()
