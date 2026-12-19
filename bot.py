@@ -3244,7 +3244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1397"
+BUILD = "2026-12-19 war1398"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36054,7 +36054,7 @@ def biz_donate_features():
     unit = int(biz["unit"])
     per = int(biz["per_hour"]) or 1
     income = int(biz["income"])
-    net = int((cap / float(per)) * (income - per * unit))
+    total = int((cap / float(per)) * income)
     return ("• склад: {} шт {}\n"
             "• доход: ${} за 30 мин\n"
             "• 1.000 шт — ${}\n"
@@ -36068,7 +36068,7 @@ def biz_donate_features():
                 dotted(unit * 1000),
                 dotted(unit * cap),
                 dotted(int(biz["price"]) * BIZ_SELL_PERCENT // 100),
-                dotted(cap), dotted(net))
+                dotted(cap), dotted(total))
 
 
 def biz_donate_owned(uid):
