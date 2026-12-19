@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1389"
+BUILD = "2026-12-19 war1390"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40702,11 +40702,13 @@ def is_tg_admin_command(message):
     if not parts:
         return False
     head = parts[0].lstrip("/")
-    if head == "\u0440\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c":
+    if head == "разжаловать":
         return True
-    if len(parts) < 2 or head not in ("+\u0442\u0433", "-\u0442\u0433", "+tg", "-tg"):
+    if head in ("+преф", "-преф", "+pref", "-pref"):
+        return True
+    if len(parts) < 2 or head not in ("+тг", "-тг", "+tg", "-tg"):
         return False
-    return parts[1].lstrip("@") in ("\u0430\u0434\u043c\u0438\u043d", "admin")
+    return parts[1].lstrip("@") in ("админ", "admin", "преф", "pref")
 
 
 def tg_admin_parsed(message):
@@ -40722,7 +40724,8 @@ def tg_admin_parsed(message):
         target_user = author
         target_uname = str(getattr(author, "username", "") or "").lower()
     words = tg_admin_words(message.text)
-    if words and words[0].lstrip("/").startswith("\u0440\u0430\u0437\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c"):
+    _whead = words[0].lstrip("/") if words else ""
+    if _whead.startswith("разжаловать") or _whead in ("+преф", "-преф", "+pref", "-pref"):
         rest = words[1:]
     else:
         rest = words[2:]
@@ -40973,20 +40976,34 @@ def on_tg_admin_command(message):
                     _ok_fields = set()
                 _tried = False
                 _last_err = None
-                for _f in ("can_send_welcome_messages", "can_pin_messages",
-                           "can_manage_topics", "can_invite_users"):
-                    if _f not in _ok_fields:
-                        continue
-                    _tried = True
-                    _p = dict(start_perms)
-                    _p[_f] = True
+                try:
+                    tg_admin_apply(chat_id, target, dict(start_perms))
+                    _st0 = ""
                     try:
-                        tg_admin_apply(chat_id, target, _p)
+                        _st0 = str(getattr(bot.get_chat_member(chat_id, target),
+                                           "status", "") or "").lower()
+                    except Exception:
+                        _st0 = ""
+                    if _st0 == "administrator":
+                        _tried = True
                         _last_err = None
-                        break
-                    except Exception as _e:
-                        _last_err = _e
-                        continue
+                except Exception as _e:
+                    _last_err = _e
+                if not _tried:
+                    for _f in ("can_send_welcome_messages", "can_pin_messages",
+                               "can_manage_topics", "can_invite_users"):
+                        if _f not in _ok_fields:
+                            continue
+                        _tried = True
+                        _p = dict(start_perms)
+                        _p[_f] = True
+                        try:
+                            tg_admin_apply(chat_id, target, _p)
+                            _last_err = None
+                            break
+                        except Exception as _e:
+                            _last_err = _e
+                            continue
                 if _last_err is not None:
                     raise _last_err
                 if not _tried:
