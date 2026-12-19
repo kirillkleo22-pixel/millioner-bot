@@ -29502,7 +29502,8 @@ def on_resale_price(message):
         shop_skin.pop(uid, None)
         save_data()
         _say_pic(code,
-            "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n"
+            "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.\n"
+            "\u0417\u0430 ${}.\n\n"
             "\u041f\u0438\u0442\u043e\u043c\u0435\u0446 \u0443\u0448\u0451\u043b \u0441 \u0442\u0435\u0431\u044f.".format(
                 pet["name"], dotted(amount)),
             reply_markup=shop_back_keyboard())
@@ -29545,7 +29546,9 @@ def on_resale_price(message):
     save_data()
 
     _say_pic(code,
-        "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a \u0437\u0430 ${}.\n\u0421\u043a\u0438\u043d \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f.".format(
+        "\u2705 {} \u0432\u044b\u0441\u0442\u0430\u0432\u043b\u0435\u043d \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.\n"
+        "\u0417\u0430 ${}.\n\n"
+        "\u0421\u043a\u0438\u043d \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f.".format(
             skin["name"], dotted(amount)),
         reply_markup=shop_back_keyboard(),
     )
