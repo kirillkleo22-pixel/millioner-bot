@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1412"
+BUILD = "2026-12-19 war1413"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29755,8 +29755,7 @@ def resale_my_markup(uid, msg=None, page=None):
     for lot in chunk:
         mark = "\u2705" if lot["id"] in sel else "\u2b1c"
         markup.row(types.InlineKeyboardButton(
-            "{} {} \u2014 ${}".format(mark, lot_name(lot),
-                                      dotted(lot["price"])),
+            "{} {}".format(mark, lot_name(lot)),
             callback_data="rsb:mytog:{}".format(lot["id"])))
     if pages > 1:
         nav = []
