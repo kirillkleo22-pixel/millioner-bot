@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1401"
+BUILD = "2026-12-19 war1402"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5437,15 +5437,14 @@ def donate_shop_markup(page=0):
         keyboard.row(types.InlineKeyboardButton(
             "⭐ Бизнес за {} ⭐".format(DONATE_BIZ_STARS),
             callback_data="don:dbizstar"))
-    nav = []
-    if page > 0:
-        nav.append(types.InlineKeyboardButton(
-            "⬅️", callback_data="don:page:{}".format(page - 1)))
+    nav = [types.InlineKeyboardButton(
+        "⬅️", callback_data="don:page:{}".format(
+            (page - 1) % DONATE_PAGES))]
     nav.append(types.InlineKeyboardButton(
         "{}/{}".format(page + 1, DONATE_PAGES), callback_data="don:noop"))
-    if page < DONATE_PAGES - 1:
-        nav.append(types.InlineKeyboardButton(
-            "➡️", callback_data="don:page:{}".format(page + 1)))
+    nav.append(types.InlineKeyboardButton(
+        "➡️", callback_data="don:page:{}".format(
+            (page + 1) % DONATE_PAGES)))
     keyboard.row(*nav)
     return keyboard
 
