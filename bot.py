@@ -1559,6 +1559,7 @@ price_msg = {}
 pending_pay = {}
 donate_admin_wait = {}
 donate_pay_msg = {}
+donate_amount_msg = {}
 donate_msgs = {}
 chat_stats = {}
 _stats_last_save = 0.0
@@ -3244,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1400"
+BUILD = "2026-12-19 war1401"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5656,7 +5657,67 @@ def is_donate_button(text):
     return low.startswith("\U0001f48e \u0434\u043e\u043d\u0430\u0442") or low == "\u0434\u043e\u043d\u0430\u0442"
 
 
-def donate_pay_screen(chat_id, uid, dm):
+def donate_edit_screen(chat_id, message_id, page, text, markup):
+    """Правит сообщение донат-раздела на месте (фото + подпись). True — вышло."""
+    if not message_id:
+        return False
+    photo = donate_page_photo(page) if page is not None else None
+    if photo is not None:
+        try:
+            bot.edit_message_media(
+                types.InputMediaPhoto(photo, caption=text,
+                                      parse_mode="HTML"),
+                chat_id, message_id, reply_markup=markup)
+            return True
+        except Exception as err:
+            if "not modified" in str(err).lower():
+                return True
+            print("DONATE EDIT MEDIA FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+            try:
+                bot.edit_message_caption(text, chat_id, message_id,
+                                         reply_markup=markup,
+                                         parse_mode="HTML")
+                return True
+            except Exception as err2:
+                if "not modified" in str(err2).lower():
+                    return True
+    try:
+        bot.edit_message_text(text, chat_id, message_id,
+                              reply_markup=markup, parse_mode="HTML")
+        return True
+    except Exception as err:
+        if "not modified" in str(err).lower():
+            return True
+        print("DONATE EDIT TEXT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    return False
+
+
+def donate_paint(chat_id, message_id, page, text, markup, uid=None):
+    """Экран доната: заменяет текущее сообщение, а если не вышло — шлёт новое."""
+    if message_id and donate_edit_screen(chat_id, message_id, page, text,
+                                         markup):
+        return True
+    photo = donate_page_photo(page) if page is not None else None
+    if photo is not None:
+        try:
+            sent = bot.send_photo(chat_id, photo, caption=text,
+                                  reply_markup=markup, parse_mode="HTML")
+            if uid is not None:
+                donate_track(uid, chat_id, sent)
+            return sent
+        except Exception as err:
+            print("DONATE PAINT SEND FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    sent = bot.send_message(chat_id, text, reply_markup=markup,
+                            parse_mode="HTML")
+    if uid is not None:
+        donate_track(uid, chat_id, sent)
+    return sent
+
+
+def donate_pay_screen(chat_id, uid, dm, message_id=None):
     rub = donate_rubles(dm)
     keyboard = types.InlineKeyboardMarkup()
     copy_button = donate_copy_button()
@@ -5672,23 +5733,31 @@ def donate_pay_screen(chat_id, uid, dm):
             "\U0001f4b3 Donate.stream", url=DS_URL))
     keyboard.row(types.InlineKeyboardButton(
         "\U0001f6df \u0422\u0435\u0445\u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0430", url=SUPPORT_URL))
+    text = ("\U0001f48e \u041a \u043e\u043f\u043b\u0430\u0442\u0435 {}\u20bd\n\n"
+            "\u0422\u044b \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u0448\u044c {}\u043c\u043a (${})\n\n"
+            "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
+            "<code>{}</code>\n\n"
+            "\u041f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u043d\u0430\u0447\u0438\u0441\u043b\u044e \u0434\u0435\u043d\u044c\u0433\u0438.\n"
+            "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.").format(
+                dotted(rub), dm, dotted(donate_money(dm)), dotted(rub),
+                donate_card_text(), donate_stars(dm))
     old = donate_pay_msg.get(uid)
-    if old:
+    if message_id:
+        ref = (chat_id, message_id)
+    else:
+        ref = donate_amount_msg.pop(uid, None)
+    if old and old != ref:
         try:
             bot.edit_message_reply_markup(old[0], old[1], reply_markup=None)
         except Exception:
             pass
-    sent = bot.send_message(
-        chat_id,
-        ("💎 К оплате {}₽\n\n"
-        "Ты покупаешь {}мк (${})\n\n"
-        "Переведи {}₽ на карту:\n"
-        "<code>{}</code>\n\n"
-        "После перевода напиши мне в личку — начислю деньги.\n"
-        "Или оплати звёздами Telegram — {}⭐.").format(
-            dotted(rub), dm, dotted(donate_money(dm)), dotted(rub),
-            donate_card_text(), donate_stars(dm)),
-        reply_markup=keyboard, parse_mode="HTML")
+    if ref:
+        chat_id, message_id = ref
+        if donate_edit_screen(chat_id, message_id, 2, text, keyboard):
+            donate_pay_msg[uid] = ref
+            return
+    sent = bot.send_message(chat_id, text, reply_markup=keyboard,
+                            parse_mode="HTML")
     donate_pay_msg[uid] = (chat_id, getattr(sent, "message_id", None))
     donate_track(uid, chat_id, sent)
 
@@ -5700,17 +5769,28 @@ def donate_clear_pay(uid, text=None, markup=None):
     chat_id, message_id = ref
     if not message_id:
         return False
-    try:
-        if text:
-            bot.edit_message_text(text, chat_id, message_id,
-                                  reply_markup=markup, parse_mode="HTML")
-        else:
+    if not text:
+        try:
             bot.edit_message_reply_markup(chat_id, message_id,
                                           reply_markup=None)
+            return True
+        except Exception as err:
+            print("DONATE PAY EDIT FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+            return False
+    try:
+        bot.edit_message_text(text, chat_id, message_id,
+                              reply_markup=markup, parse_mode="HTML")
+        return True
+    except Exception:
+        pass
+    try:
+        bot.edit_message_caption(text, chat_id, message_id,
+                                 reply_markup=markup, parse_mode="HTML")
         return True
     except Exception as err:
-        print("DONATE PAY EDIT FAIL: {}: {}".format(type(err).__name__, err),
-              flush=True)
+        print("DONATE PAY EDIT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
         return False
 
 
@@ -5737,6 +5817,7 @@ def donate_screen(message):
     uid = message.from_user.id
     chat_id = message.chat.id
     donate_step[uid] = "screen"
+    donate_amount_msg.pop(uid, None)
     now = datetime.now(MSK)
 
     bot.send_message(chat_id, "\u041d\u0430\u0436\u043c\u0438 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb, \u0447\u0442\u043e\u0431\u044b \u0432\u044b\u0439\u0442\u0438 \u0432 \u043c\u0435\u043d\u044e.",
@@ -5808,6 +5889,7 @@ def on_donate_button(message):
 def on_donate_back(message):
     uid = message.from_user.id
     donate_step.pop(uid, None)
+    donate_amount_msg.pop(uid, None)
     promo_input_drop(uid)
     donate_clear_pay(uid)
     donate_forget(uid)
@@ -5945,20 +6027,20 @@ def on_donate_admin_amount(message):
         pass
 
 
-def donate_biz_offer(chat_id, uid):
-    """Карточка донатного бизнеса: 100₽ картой или звёздами."""
+def donate_biz_offer(chat_id, uid, message_id=None):
+    """Карточка донатного бизнеса: 100\u20bd картой или звёздами."""
     cant = biz_donate_cant(uid)
     if cant:
         sent = bot.send_message(chat_id, cant)
         donate_track(uid, chat_id, sent)
         return
     biz = biz_by_code(DONATE_BIZ_CODE)
-    text = ("🚀 Бизнес «{}» — {}₽\n\n"
-            "Что внутри:\n{}\n\n"
-            "Переведи {}₽ на карту:\n"
+    text = ("\U0001f680 \u0411\u0438\u0437\u043d\u0435\u0441 \u00ab{}\u00bb \u2014 {}\u20bd\n\n"
+            "\u0427\u0442\u043e \u0432\u043d\u0443\u0442\u0440\u0438:\n{}\n\n"
+            "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
             "<code>{}</code>\n\n"
-            "Или оплати звёздами Telegram — {}⭐.\n"
-            "После оплаты картой напиши мне в личку — выдам бизнес.").format(
+            "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.\n"
+            "\u041f\u043e\u0441\u043b\u0435 \u043e\u043f\u043b\u0430\u0442\u044b \u043a\u0430\u0440\u0442\u043e\u0439 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u0432\u044b\u0434\u0430\u043c \u0431\u0438\u0437\u043d\u0435\u0441.").format(
                 biz["name"], DONATE_BIZ_PRICE_RUB,
                 biz_donate_features(), DONATE_BIZ_PRICE_RUB,
                 donate_card_text(), DONATE_BIZ_STARS)
@@ -5967,13 +6049,14 @@ def donate_biz_offer(chat_id, uid):
     if copyb is not None:
         kb.row(copyb)
     kb.row(types.InlineKeyboardButton(
-        "⭐ Оплатить {} звёзд".format(DONATE_BIZ_STARS),
+        "\u2b50 \u041e\u043f\u043b\u0430\u0442\u0438\u0442\u044c {} \u0437\u0432\u0451\u0437\u0434".format(DONATE_BIZ_STARS),
         callback_data="don:dbizstar"))
     kb.row(types.InlineKeyboardButton(
-        "✉️ Написать мне", url=donate_owner_url()))
-    sent = bot.send_message(chat_id, text, reply_markup=kb,
-                            parse_mode="HTML")
-    donate_track(uid, chat_id, sent)
+        "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043d\u0435", url=donate_owner_url()))
+    kb.row(types.InlineKeyboardButton(
+        "\u2b05\ufe0f \u0412 \u043c\u0430\u0433\u0430\u0437\u0438\u043d",
+        callback_data="don:page:{}".format(DONATE_PAGES - 1)))
+    donate_paint(chat_id, message_id, DONATE_PAGES - 1, text, kb, uid)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("don:"))
@@ -6018,6 +6101,8 @@ def on_donate_action(call):
             page = 0
         page = max(0, min(DONATE_PAGES - 1, page))
         promo_input_drop(call.from_user.id)
+        donate_step[uid] = "screen"
+        donate_amount_msg.pop(uid, None)
         bot.answer_callback_query(call.id)
         picture = donate_page_photo(page)
         try:
@@ -6045,28 +6130,29 @@ def on_donate_action(call):
 
     if call.data == "don:pay500":
         bot.answer_callback_query(call.id)
-        donate_pay_screen(chat_id, uid, DONATE_RATE_DM)
+        donate_pay_screen(chat_id, uid, DONATE_RATE_DM,
+                          message_id=message_id)
         return
 
     if call.data == "don:xmas":
-        bot.answer_callback_query(call.id)
         if xmas_owned(uid):
-            sent = bot.send_message(
-                chat_id,
-                "🎄 У тебя уже есть новогодний набор\n\n"
-                "Скин «дед мороз», два снеговика и фон — всё в шкафу.")
-            donate_track(uid, chat_id, sent)
+            bot.answer_callback_query(
+                call.id,
+                "\U0001f384 \u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u043d\u0430\u0431\u043e\u0440: \u0441\u043a\u0438\u043d \u00ab\u0434\u0435\u0434 \u043c\u043e\u0440\u043e\u0437\u00bb, "
+                "\u0434\u0432\u0430 \u0441\u043d\u0435\u0433\u043e\u0432\u0438\u043a\u0430 \u0438 \u0444\u043e\u043d \u2014 \u0432\u0441\u0451 \u0432 \u0448\u043a\u0430\u0444\u0443.",
+                show_alert=True)
             return
-        text = ("🎄 Новогодний набор — {}₽\n\n"
-                "Что внутри:\n"
-                "• скин «дед мороз» — защита 600\n"
-                "• два снеговика (слева и справа)\n"
-                "• новогодний фон в меню\n"
-                "• $500.000.000.000 на карман\n\n"
-                "Переведи {}₽ на карту:\n"
+        bot.answer_callback_query(call.id)
+        text = ("\U0001f384 \u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u043d\u0430\u0431\u043e\u0440 \u2014 {}\u20bd\n\n"
+                "\u0427\u0442\u043e \u0432\u043d\u0443\u0442\u0440\u0438:\n"
+                "\u2022 \u0441\u043a\u0438\u043d \u00ab\u0434\u0435\u0434 \u043c\u043e\u0440\u043e\u0437\u00bb \u2014 \u0437\u0430\u0449\u0438\u0442\u0430 600\n"
+                "\u2022 \u0434\u0432\u0430 \u0441\u043d\u0435\u0433\u043e\u0432\u0438\u043a\u0430 (\u0441\u043b\u0435\u0432\u0430 \u0438 \u0441\u043f\u0440\u0430\u0432\u0430)\n"
+                "\u2022 \u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d \u0432 \u043c\u0435\u043d\u044e\n"
+                "\u2022 $500.000.000.000 \u043d\u0430 \u043a\u0430\u0440\u043c\u0430\u043d\n\n"
+                "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
                 "<code>{}</code>\n\n"
-                "Или оплати звёздами Telegram — {}⭐.\n"
-                "После оплаты картой напиши мне в личку — выдам набор.").format(
+                "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.\n"
+                "\u041f\u043e\u0441\u043b\u0435 \u043e\u043f\u043b\u0430\u0442\u044b \u043a\u0430\u0440\u0442\u043e\u0439 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u0432\u044b\u0434\u0430\u043c \u043d\u0430\u0431\u043e\u0440.").format(
                     XMAS_PRICE_RUB, XMAS_PRICE_RUB, donate_card_text(),
                     XMAS_SET_STARS)
         kb = types.InlineKeyboardMarkup()
@@ -6074,28 +6160,28 @@ def on_donate_action(call):
         if copyb is not None:
             kb.row(copyb)
         kb.row(types.InlineKeyboardButton(
-            "⭐ Оплатить {} звёзд".format(XMAS_SET_STARS),
+            "\u2b50 \u041e\u043f\u043b\u0430\u0442\u0438\u0442\u044c {} \u0437\u0432\u0451\u0437\u0434".format(XMAS_SET_STARS),
             callback_data="don:xmasstar"))
         kb.row(types.InlineKeyboardButton(
-            "✉️ Написать мне", url=donate_owner_url()))
-        sent = bot.send_message(chat_id, text, reply_markup=kb,
-                                parse_mode="HTML")
-        donate_track(uid, chat_id, sent)
+            "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043d\u0435", url=donate_owner_url()))
+        kb.row(types.InlineKeyboardButton(
+            "\u2b05\ufe0f \u0412 \u043c\u0430\u0433\u0430\u0437\u0438\u043d", callback_data="don:page:0"))
+        donate_paint(chat_id, message_id, 0, text, kb, uid)
         return
 
     if call.data == "don:xmasstar":
-        bot.answer_callback_query(call.id)
         if xmas_owned(uid):
-            sent = bot.send_message(
-                chat_id, "🎄 У тебя уже есть новогодний набор.")
-            donate_track(uid, chat_id, sent)
+            bot.answer_callback_query(
+                call.id, "\U0001f384 \u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u043d\u0430\u0431\u043e\u0440.",
+                show_alert=True)
             return
-        title = "Новогодний набор"
+        bot.answer_callback_query(call.id)
+        title = "\u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u043d\u0430\u0431\u043e\u0440"
         try:
             bot.send_invoice(
                 chat_id,
                 title=title,
-                description="Скин дед мороз, два снеговика и новогодний фон",
+                description="\u0421\u043a\u0438\u043d \u0434\u0435\u0434 \u043c\u043e\u0440\u043e\u0437, \u0434\u0432\u0430 \u0441\u043d\u0435\u0433\u043e\u0432\u0438\u043a\u0430 \u0438 \u043d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0444\u043e\u043d",
                 invoice_payload="xmas:{}".format(uid),
                 provider_token="",
                 currency="XTR",
@@ -6105,34 +6191,33 @@ def on_donate_action(call):
                   flush=True)
             bot.send_message(
                 chat_id,
-                "Не получилось выставить счёт. Напиши мне в личку — выдам набор.")
+                "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0441\u0447\u0451\u0442. \u041d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u0432\u044b\u0434\u0430\u043c \u043d\u0430\u0431\u043e\u0440.")
         return
 
     if call.data == "don:vip":
-        bot.answer_callback_query(call.id)
         if not vip_can_buy(uid):
-            sent = bot.send_message(
-                chat_id,
-                "💎 У тебя уже есть VIP\n\n"
-                "Действует до {} (осталось {}).\n"
-                "Продлить можно, когда останется {} дн. или меньше.".format(
+            bot.answer_callback_query(
+                call.id,
+                "\U0001f48e \u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c VIP \u0434\u043e {} (\u043e\u0441\u0442\u0430\u043b\u043e\u0441\u044c {}).\n"
+                "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c \u043c\u043e\u0436\u043d\u043e, \u043a\u043e\u0433\u0434\u0430 \u043e\u0441\u0442\u0430\u043d\u0435\u0442\u0441\u044f {} \u0434\u043d. \u0438\u043b\u0438 \u043c\u0435\u043d\u044c\u0448\u0435.".format(
                     vip_until_text(uid), vip_left_text(uid),
-                    VIP_RENEW_DAYS))
-            donate_track(uid, chat_id, sent)
+                    VIP_RENEW_DAYS),
+                show_alert=True)
             return
-        text = ("💎 VIP на {} дней — {}₽\n\n"
-                "Что даёт:\n"
-                "• бейдж 💎 рядом с ником\n"
-                "• бонус дня ×1,5\n"
-                "• бизнес приносит ×2 (в выходные ×3)\n"
-                "• рефералы платят ×2\n"
-                "• зарплата +50%\n"
-                "• «выдать» до 50мк в день\n"
-                "• в «глянуть» видно, сколько денег у других\n\n"
-                "Переведи {}₽ на карту:\n"
+        bot.answer_callback_query(call.id)
+        text = ("\U0001f48e VIP \u043d\u0430 {} \u0434\u043d\u0435\u0439 \u2014 {}\u20bd\n\n"
+                "\u0427\u0442\u043e \u0434\u0430\u0451\u0442:\n"
+                "\u2022 \u0431\u0435\u0439\u0434\u0436 \U0001f48e \u0440\u044f\u0434\u043e\u043c \u0441 \u043d\u0438\u043a\u043e\u043c\n"
+                "\u2022 \u0431\u043e\u043d\u0443\u0441 \u0434\u043d\u044f \u00d71,5\n"
+                "\u2022 \u0431\u0438\u0437\u043d\u0435\u0441 \u043f\u0440\u0438\u043d\u043e\u0441\u0438\u0442 \u00d72 (\u0432 \u0432\u044b\u0445\u043e\u0434\u043d\u044b\u0435 \u00d73)\n"
+                "\u2022 \u0440\u0435\u0444\u0435\u0440\u0430\u043b\u044b \u043f\u043b\u0430\u0442\u044f\u0442 \u00d72\n"
+                "\u2022 \u0437\u0430\u0440\u043f\u043b\u0430\u0442\u0430 +50%\n"
+                "\u2022 \u00ab\u0432\u044b\u0434\u0430\u0442\u044c\u00bb \u0434\u043e 50\u043c\u043a \u0432 \u0434\u0435\u043d\u044c\n"
+                "\u2022 \u0432 \u00ab\u0433\u043b\u044f\u043d\u0443\u0442\u044c\u00bb \u0432\u0438\u0434\u043d\u043e, \u0441\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 \u0443 \u0434\u0440\u0443\u0433\u0438\u0445\n\n"
+                "\u041f\u0435\u0440\u0435\u0432\u0435\u0434\u0438 {}\u20bd \u043d\u0430 \u043a\u0430\u0440\u0442\u0443:\n"
                 "<code>{}</code>\n\n"
-                "Или оплати звёздами Telegram — {}⭐.\n"
-                "После оплаты картой напиши мне в личку — выдам VIP.").format(
+                "\u0418\u043b\u0438 \u043e\u043f\u043b\u0430\u0442\u0438 \u0437\u0432\u0451\u0437\u0434\u0430\u043c\u0438 Telegram \u2014 {}\u2b50.\n"
+                "\u041f\u043e\u0441\u043b\u0435 \u043e\u043f\u043b\u0430\u0442\u044b \u043a\u0430\u0440\u0442\u043e\u0439 \u043d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u0432\u044b\u0434\u0430\u043c VIP.").format(
                     VIP_DAYS, VIP_PRICE_RUB, VIP_PRICE_RUB,
                     donate_card_text(), VIP_STARS)
         kb = types.InlineKeyboardMarkup()
@@ -6140,32 +6225,32 @@ def on_donate_action(call):
         if copyb is not None:
             kb.row(copyb)
         kb.row(types.InlineKeyboardButton(
-            "⭐ Оплатить {} звёзд".format(VIP_STARS),
+            "\u2b50 \u041e\u043f\u043b\u0430\u0442\u0438\u0442\u044c {} \u0437\u0432\u0451\u0437\u0434".format(VIP_STARS),
             callback_data="don:vipstar"))
         kb.row(types.InlineKeyboardButton(
-            "✉️ Написать мне", url=donate_owner_url()))
-        sent = bot.send_message(chat_id, text, reply_markup=kb,
-                                parse_mode="HTML")
-        donate_track(uid, chat_id, sent)
+            "\u2709\ufe0f \u041d\u0430\u043f\u0438\u0441\u0430\u0442\u044c \u043c\u043d\u0435", url=donate_owner_url()))
+        kb.row(types.InlineKeyboardButton(
+            "\u2b05\ufe0f \u0412 \u043c\u0430\u0433\u0430\u0437\u0438\u043d", callback_data="don:page:1"))
+        donate_paint(chat_id, message_id, 1, text, kb, uid)
         return
 
     if call.data == "don:vipstar":
-        bot.answer_callback_query(call.id)
         if not vip_can_buy(uid):
-            sent = bot.send_message(
-                chat_id,
-                "💎 У тебя уже есть VIP до {} (осталось {}).\n"
-                "Продлить можно, когда останется {} дн. или меньше.".format(
+            bot.answer_callback_query(
+                call.id,
+                "\U0001f48e \u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c VIP \u0434\u043e {} (\u043e\u0441\u0442\u0430\u043b\u043e\u0441\u044c {}).\n"
+                "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c \u043c\u043e\u0436\u043d\u043e, \u043a\u043e\u0433\u0434\u0430 \u043e\u0441\u0442\u0430\u043d\u0435\u0442\u0441\u044f {} \u0434\u043d. \u0438\u043b\u0438 \u043c\u0435\u043d\u044c\u0448\u0435.".format(
                     vip_until_text(uid), vip_left_text(uid),
-                    VIP_RENEW_DAYS))
-            donate_track(uid, chat_id, sent)
+                    VIP_RENEW_DAYS),
+                show_alert=True)
             return
-        title = "VIP на {} дней".format(VIP_DAYS)
+        bot.answer_callback_query(call.id)
+        title = "VIP \u043d\u0430 {} \u0434\u043d\u0435\u0439".format(VIP_DAYS)
         try:
             bot.send_invoice(
                 chat_id,
                 title=title,
-                description="VIP в боте Миллионер на {} дней".format(VIP_DAYS),
+                description="VIP \u0432 \u0431\u043e\u0442\u0435 \u041c\u0438\u043b\u043b\u0438\u043e\u043d\u0435\u0440 \u043d\u0430 {} \u0434\u043d\u0435\u0439".format(VIP_DAYS),
                 invoice_payload="vip:{}".format(uid),
                 provider_token="",
                 currency="XTR",
@@ -6175,28 +6260,31 @@ def on_donate_action(call):
                   flush=True)
             bot.send_message(
                 chat_id,
-                "Не получилось выставить счёт. Напиши мне в личку — выдам VIP.")
+                "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0441\u0447\u0451\u0442. \u041d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u0432\u044b\u0434\u0430\u043c VIP.")
         return
 
     if call.data == "don:dbiz":
+        cant = biz_donate_cant(uid)
+        if cant:
+            bot.answer_callback_query(call.id, cant[:200], show_alert=True)
+            return
         bot.answer_callback_query(call.id)
-        donate_biz_offer(chat_id, uid)
+        donate_biz_offer(chat_id, uid, message_id)
         return
 
     if call.data == "don:dbizstar":
-        bot.answer_callback_query(call.id)
         cant = biz_donate_cant(uid)
         if cant:
-            sent = bot.send_message(chat_id, cant)
-            donate_track(uid, chat_id, sent)
+            bot.answer_callback_query(call.id, cant[:200], show_alert=True)
             return
+        bot.answer_callback_query(call.id)
         biz = biz_by_code(DONATE_BIZ_CODE)
-        title = "Бизнес «{}»".format(biz["name"])
+        title = "\u0411\u0438\u0437\u043d\u0435\u0441 \u00ab{}\u00bb".format(biz["name"])
         try:
             bot.send_invoice(
                 chat_id,
                 title=title,
-                description="Донатный бизнес «{}» в боте Миллионер".format(
+                description="\u0414\u043e\u043d\u0430\u0442\u043d\u044b\u0439 \u0431\u0438\u0437\u043d\u0435\u0441 \u00ab{}\u00bb \u0432 \u0431\u043e\u0442\u0435 \u041c\u0438\u043b\u043b\u0438\u043e\u043d\u0435\u0440".format(
                     biz["name"]),
                 invoice_payload="dbiz:{}".format(uid),
                 provider_token="",
@@ -6207,19 +6295,24 @@ def on_donate_action(call):
                 type(err).__name__, err), flush=True)
             bot.send_message(
                 chat_id,
-                "Не получилось выставить счёт. Напиши мне в личку — выдам бизнес.")
+                "\u041d\u0435 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0441\u0447\u0451\u0442. \u041d\u0430\u043f\u0438\u0448\u0438 \u043c\u043d\u0435 \u0432 \u043b\u0438\u0447\u043a\u0443 \u2014 \u0432\u044b\u0434\u0430\u043c \u0431\u0438\u0437\u043d\u0435\u0441.")
         return
 
     if call.data == "don:buy":
         bot.answer_callback_query(call.id)
         donate_step[uid] = "amount"
-        bot.send_message(
-            chat_id,
-            "\U0001f6d2 \u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 \u0442\u0435\u0431\u0435 \u043d\u0443\u0436\u043d\u043e?\n\n"
-            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443.\n\n"
-            "\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440:\n"
-            "500\u043c\u043a; 75\u20bd;\n\n"
-            "{}".format(donate_rate_text()))
+        text = ("\U0001f6d2 \u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0434\u0435\u043d\u0435\u0433 \u0442\u0435\u0431\u0435 \u043d\u0443\u0436\u043d\u043e?\n\n"
+                "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443.\n\n"
+                "\u041d\u0430\u043f\u0440\u0438\u043c\u0435\u0440:\n"
+                "500\u043c\u043a; 75\u20bd;\n\n"
+                "{}".format(donate_rate_text()))
+        kb = types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton(
+            "\u2b05\ufe0f \u0412 \u043c\u0430\u0433\u0430\u0437\u0438\u043d", callback_data="don:page:2"))
+        res = donate_paint(chat_id, message_id, 2, text, kb, uid)
+        mid = message_id if res is True else (
+            getattr(res, "message_id", None) or message_id)
+        donate_amount_msg[uid] = (chat_id, mid)
         return
 
     if call.data.startswith("don:paid:"):
@@ -37406,8 +37499,13 @@ def on_biz_callback(call):
             return
         biz = options[biz_page.get(uid, 0) % len(options)]
         if biz.get("donate"):
+            cant = biz_donate_cant(uid)
+            if cant:
+                bot.answer_callback_query(call.id, cant[:200],
+                                          show_alert=True)
+                return
             bot.answer_callback_query(call.id)
-            donate_biz_offer(chat_id, uid)
+            donate_biz_offer(chat_id, uid, message_id)
             return
         if balances.get(uid, 0) < biz["price"]:
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
