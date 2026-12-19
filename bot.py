@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1443"
+BUILD = "2026-12-20 war1444"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35268,7 +35268,7 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
-    photo = menu_photo()
+    photo = market_self_photo(uid)
     if mid:
         try:
             bot.edit_message_caption(caption=text, chat_id=chat_id,
