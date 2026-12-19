@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1402"
+BUILD = "2026-12-19 war1403"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41597,6 +41597,60 @@ def on_tg_admin_panel(call):
               flush=True)
 
 
+def tg_api_call(method, payload=None):
+    """Сырой вызов Bot API — на случай, если версия telebot не знает поле."""
+    tok = globals().get("TOKEN") or getattr(bot, "token", "") or ""
+    if not tok:
+        raise RuntimeError("нет токена")
+    url = "https://api.telegram.org/bot{}/{}".format(tok, method)
+    data = json.dumps(payload or {}).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    if not body.get("ok"):
+        raise RuntimeError(str(body.get("description") or "ошибка API")[:160])
+    return body.get("result")
+
+
+def tg_member_tag(chat_id, uid):
+    """(статус, тег) участника: через telebot, а если он не знает поле tag — через API."""
+    status = ""
+    tag = ""
+    try:
+        cm = bot.get_chat_member(chat_id, uid)
+        status = str(getattr(cm, "status", "") or "").lower()
+        tag = str(getattr(cm, "tag", None) or "").strip()
+    except Exception as err:
+        print("TG MEMBER READ FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    if not status or not tag:
+        try:
+            raw = tg_api_call("getChatMember", {"chat_id": chat_id,
+                                                "user_id": int(uid)}) or {}
+            status = status or str(raw.get("status") or "").lower()
+            if not tag:
+                tag = str(raw.get("tag") or "").strip()
+        except Exception as err:
+            print("TG MEMBER RAW FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+    return status, tag
+
+
+def tg_set_member_tag(chat_id, uid, tag):
+    """Ставит или снимает тег участника (пустая строка — снять)."""
+    fn = getattr(bot, "set_chat_member_tag", None)
+    if fn is not None:
+        try:
+            fn(chat_id, uid, tag)
+            return True
+        except (TypeError, AttributeError):
+            pass
+    tg_api_call("setChatMemberTag", {"chat_id": chat_id,
+                                     "user_id": int(uid), "tag": tag})
+    return True
+
+
 @bot.message_handler(func=is_tg_admin_command)
 def on_tg_admin_command(message):
     if not in_group(message):
@@ -41629,7 +41683,7 @@ def on_tg_admin_command(message):
             if give:
                 _tag_text = (tag or "преф").strip()[:16]
                 try:
-                    bot.set_chat_member_tag(chat_id, target, _tag_text)
+                    tg_set_member_tag(chat_id, target, _tag_text)
                     bot.send_message(
                         chat_id,
                         tg_admin_panel_text(
@@ -41640,23 +41694,21 @@ def on_tg_admin_command(message):
                 except Exception as _terr:
                     print("TG TAG FAIL: {}: {}".format(
                         type(_terr).__name__, _terr), flush=True)
+                    bot.reply_to(
+                        message,
+                        "❌ Не получилось поставить тег: {}".format(
+                            str(_terr)[:120]))
+                    return
             else:
-                _cur_tag = ""
-                _cur_st = ""
-                try:
-                    _cm = bot.get_chat_member(chat_id, target)
-                    _cur_st = str(getattr(_cm, "status", "") or "").lower()
-                    _cur_tag = str(getattr(_cm, "tag", None) or "").strip()
-                except Exception:
-                    _cur_tag = ""
+                _cur_st, _cur_tag = tg_member_tag(chat_id, target)
                 if _cur_st == "creator":
-                    bot.reply_to(message, "\u274c \u042d\u0442\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430.")
+                    bot.reply_to(message, "❌ Это владелец чата.")
                     return
                 if not _cur_tag:
-                    bot.reply_to(message, "\u274c {} \u0438 \u0442\u0430\u043a \u0431\u0435\u0437 \u0442\u0435\u0433\u0430.".format(who), parse_mode="HTML")
+                    bot.reply_to(message, "❌ {} и так без тега.".format(who), parse_mode="HTML")
                     return
                 try:
-                    bot.set_chat_member_tag(chat_id, target, "")
+                    tg_set_member_tag(chat_id, target, "")
                     bot.send_message(
                         chat_id,
                         "✅ {} больше без тега.".format(who),
@@ -41665,6 +41717,11 @@ def on_tg_admin_command(message):
                 except Exception as _terr:
                     print("TG TAG OFF FAIL: {}: {}".format(
                         type(_terr).__name__, _terr), flush=True)
+                    bot.reply_to(
+                        message,
+                        "❌ Не получилось снять тег: {}".format(
+                            str(_terr)[:120]))
+                    return
         try:
             if give:
                 start_perms = tg_admin_full_perms()
