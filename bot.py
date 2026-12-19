@@ -1701,7 +1701,15 @@ def load_data():
     _daily = globals().setdefault("daily_claim", {})
     for _k, _v in (data.get("daily_claim") or {}).items():
         try:
-            _daily[int(_k)] = str(_v)
+            if isinstance(_v, str) and _v.strip().startswith("{"):
+                import ast as _ast
+                _v = _ast.literal_eval(_v)
+            if isinstance(_v, dict):
+                _daily[int(_k)] = {
+                    "date": str(_v.get("date", "")),
+                    "left": max(0, int(_v.get("left", 0)))}
+            elif _v is not None:
+                _daily[int(_k)] = str(_v)
         except Exception:
             pass
     _vipn = globals().setdefault("vip_notified", {})
@@ -3236,7 +3244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1394"
+BUILD = "2026-12-19 war1395"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
