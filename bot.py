@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1436"
+BUILD = "2026-12-19 war1437"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39719,9 +39719,26 @@ def on_number_guess(message):
     ticks.append(now)
     if len(ticks) > 2:
         try:
-            bot.reply_to(message, "⏳ Не так быстро, попробуй ещё раз.")
+            sent = bot.reply_to(message, "⏳ Не так быстро, попробуй ещё раз.")
         except Exception:
-            pass
+            return
+        mid = getattr(sent, "message_id", None)
+        if mid:
+            try:
+                cid = int(chat_id)
+                def _number_drop(c=cid, m=mid):
+                    try:
+                        bot.delete_message(c, m)
+                    except Exception:
+                        pass
+                t = threading.Timer(2.0, _number_drop)
+                t.daemon = True
+                t.start()
+            except Exception:
+                try:
+                    bot.delete_message(int(chat_id), mid)
+                except Exception:
+                    pass
         return
 
     # не спам — ищем выигрыш
