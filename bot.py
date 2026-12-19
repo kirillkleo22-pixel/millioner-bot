@@ -1504,6 +1504,8 @@ resale_kind = {}
 resale_origin = {}
 resale_view_ctx = {}
 resale_last = {}
+resale_screen = {}
+resale_home_kind = {}
 
 # ---------- новогодний ивент: босс, снежинки, кейс ----------
 
@@ -10224,7 +10226,20 @@ def on_job_back(message):
                 return
             send_resale_menu(message.chat.id, uid)
             return
-        if shop_screen.get(uid) in ("clothes", "resale", "view", "barber", "pets"):
+        if shop_screen.get(uid) == "resale":
+            _scrn = resale_screen.get(int(uid))
+            _home = resale_home_kind.get(int(uid))
+            if _scrn == "menu":
+                shop_screen[uid] = "menu"
+                send_shop_menu(message.chat.id, uid)
+                return
+            if _home and _scrn in ("search", "mylots", "view"):
+                resale_screen[int(uid)] = "list"
+                resale_show_section(message.chat.id, uid, _home)
+                return
+            send_resale_menu(message.chat.id, uid)
+            return
+        if shop_screen.get(uid) in ("clothes", "view", "barber", "pets"):
             shop_screen[uid] = "menu"
             send_shop_menu(message.chat.id, uid)
             return
@@ -29782,8 +29797,6 @@ def resale_my_markup(uid, msg=None, page=None):
             label = "\u0421\u043d\u044f\u0442\u044c \u043b\u043e\u0442"
         markup.row(types.InlineKeyboardButton(
             "\u2705 " + label, callback_data="rsb:myunlot"))
-    markup.row(types.InlineKeyboardButton(
-        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data=resale_back_data(uid, msg)))
     return markup
 
 
@@ -29916,6 +29929,7 @@ def resale_show_section(chat_id, uid, kind, message_id=None, page=0):
         resale_kind[int(uid)] = kind
         resale_last[int(uid)] = kind
         resale_view_ctx[int(uid)] = (kind, page)
+        resale_screen[int(uid)] = "list"
         shop_screen[int(uid)] = "resale"
         shop_active[int(uid)] = True
         return market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
@@ -29980,6 +29994,7 @@ RESALE_MENU_TEXT = ("\u267b\ufe0f \u0422\u044b \u0437\u0430\u0448\u0451\u043b \u
 
 def send_resale_menu(chat_id, uid, message_id=None):
     text = RESALE_MENU_TEXT
+    resale_screen[int(uid)] = "menu"
     mid = None
     try:
         mid = market_edit(chat_id, message_id, text, resale_menu_markup(),
@@ -30204,6 +30219,7 @@ def on_resale_shop(call):
     bot.answer_callback_query(call.id)
 
     if action == "menu":
+        resale_screen[int(uid)] = "menu"
         market_edit(chat_id, message_id, RESALE_MENU_TEXT,
                     resale_menu_markup(), market_self_photo(uid))
         return
@@ -30222,6 +30238,7 @@ def on_resale_shop(call):
         kind = "normal"
     resale_view_ctx[uid] = (kind, 0)
     resale_last[int(uid)] = kind
+    resale_screen[int(uid)] = "list"
     market_edit(chat_id, message_id, resale_list_text(0, kind, uid),
                 resale_list_markup(0, kind, uid), market_self_photo(uid))
 
@@ -30308,6 +30325,9 @@ def on_resale_buy(call):
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
         shop_step[uid] = "search"
+        resale_screen[int(uid)] = "search"
+        _vk = resale_view_ctx.get(uid, ("normal", 0))
+        resale_home_kind[int(uid)] = _vk[0] if _vk else "normal"
         res = market_edit(
             chat_id, message_id,
             "\U0001f50d \u041d\u0430\u043f\u0438\u0448\u0438 \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0441\u0435\u0442\u0430 \u2014 \u043f\u043e\u043a\u0430\u0436\u0443, \u0447\u0442\u043e \u0435\u0441\u0442\u044c \u043d\u0430 \u0440\u044b\u043d\u043a\u0435.\n"
@@ -30319,6 +30339,9 @@ def on_resale_buy(call):
     if action == "mylots":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
+        resale_screen[int(uid)] = "mylots"
+        _vk = resale_view_ctx.get(uid, ("normal", 0))
+        resale_home_kind[int(uid)] = _vk[0] if _vk else "normal"
         resale_my_sel[int(uid)] = set()
         resale_my_page[int(uid)] = 0
         resale_my_flash.pop(int(uid), None)
@@ -30439,6 +30462,7 @@ def on_resale_buy(call):
         shop_screen[uid] = "resale"
         resale_view_ctx[uid] = (kind, page)
         resale_last[int(uid)] = kind
+        resale_screen[int(uid)] = "list"
         bot.answer_callback_query(call.id)
         market_edit(chat_id, message_id, resale_list_text(page, kind, uid),
                     resale_list_markup(page, kind, uid), market_self_photo(uid))
