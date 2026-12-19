@@ -10293,15 +10293,18 @@ def on_job_back(message):
             return
         if shop_screen.get(uid) == "view" and (resale_origin.get(uid) == "resale"
                                                or resale_view_ctx.get(int(uid))):
-            resale_screen[int(uid)] = "list"
+            _ctxk, _ctxp = resale_view_ctx.get(int(uid), ("", 0))
             _home = resale_home_kind.get(int(uid)) or resale_last.get(int(uid)) or "normal"
+            _home = _ctxk or _home
+            _page = max(0, int(_ctxp or 0))
+            resale_screen[int(uid)] = "list"
             _old = resale_view_msg.pop(int(uid), None)
             if _old:
                 try:
                     bot.delete_message(message.chat.id, _old)
                 except Exception:
                     pass
-            resale_show_section(message.chat.id, uid, _home)
+            resale_show_section(message.chat.id, uid, _home, page=_page)
             return
         if shop_screen.get(uid) in ("clothes", "view", "barber", "pets"):
             shop_screen[uid] = "menu"
@@ -30275,10 +30278,8 @@ def resale_view_markup(lot, uid=None, trying=False):
         "\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u0438\u0442\u044c",
         callback_data=("rsb:view:{}".format(lot["id"]) if trying
                        else "rsb:try:{}".format(lot["id"]))))
-    back = "rsb:back" if uid is not None and int(uid) in resale_view_ctx else "rsb:page:0:normal"
     markup.row(types.InlineKeyboardButton(
-        "\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="rsb:buy:{}".format(lot["id"])),
-        types.InlineKeyboardButton("\u041d\u0430\u0437\u0430\u0434", callback_data=back))
+        "\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="rsb:buy:{}".format(lot["id"])))
     return markup
 
 
