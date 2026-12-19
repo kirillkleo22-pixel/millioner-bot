@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1383"
+BUILD = "2026-12-19 war1384"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5013,6 +5013,26 @@ def daily_give(message):
                 VIP_DAYS, VIP_PRICE_RUB))
         return
 
+    target_uid = int(uid)
+    _replied = getattr(message, "reply_to_message", None)
+    _ruser = getattr(_replied, "from_user", None) if _replied is not None else None
+    if _ruser is not None and not getattr(_ruser, "is_bot", False):
+        _rid = int(getattr(_ruser, "id", 0) or 0)
+        if _rid and _rid != int(uid):
+            target_uid = _rid
+    if target_uid == int(uid):
+        for _w in (message.text or "").split():
+            if _w.startswith("@") and len(_w) > 1:
+                _found = uid_by_username(_w)
+                if _found is None:
+                    reply_no_kb(message, "Игрок {} не найден.".format(_w))
+                    return
+                target_uid = int(_found)
+                break
+    if target_uid not in names:
+        reply_no_kb(message, "Ошибка, у игрока еще нету аккаунта!")
+        return
+
     left = daily_left(uid)
     text = (message.text or "").strip()
     for word in ("выдать", "выдать мне", "забрать", "забрать мне",
@@ -5055,16 +5075,25 @@ def daily_give(message):
     left -= want
     daily_take(uid, left)
     amount = int(want) * 10 ** 9
-    balances[uid] = int(balances.get(uid, 0)) + amount
+    balances[target_uid] = int(balances.get(target_uid, 0)) + amount
     save_data()
     tail = ("Остаток на сегодня: {}мк.".format(left) if left > 0
             else "На сегодня лимит исчерпан — приходи после 00:00 по МСК.")
-    bot.reply_to(
-        message,
-        "🎁 Ты забрал {}мк (${})\n"
-        "Твой баланс ${}\n\n{}".format(
-            want, dotted(amount), dotted(balances.get(uid, 0)), tail),
-        parse_mode="HTML")
+    if int(target_uid) != int(uid):
+        bot.reply_to(
+            message,
+            "🎁 Выдано {} — {}мк (${})\n"
+            "Его баланс ${}\n\n{}".format(
+                name_soft_link(target_uid), want, dotted(amount),
+                dotted(balances.get(target_uid, 0)), tail),
+            parse_mode="HTML")
+    else:
+        bot.reply_to(
+            message,
+            "🎁 Ты забрал {}мк (${})\n"
+            "Твой баланс ${}\n\n{}".format(
+                want, dotted(amount), dotted(balances.get(uid, 0)), tail),
+            parse_mode="HTML")
 
 
 @bot.message_handler(commands=["выдать", "забрать"])
