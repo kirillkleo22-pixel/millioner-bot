@@ -1493,6 +1493,7 @@ mlk_price = 0
 mlk_dir = 1
 mlk_day = {}
 mlk_history = []
+mlk_today = []
 robberies = {}
 rob_defend = {}
 notify_bonus = {}
@@ -2503,6 +2504,7 @@ def load_data():
     mlk_dir = 1 if int(data.get("mlk_dir", 1)) >= 0 else -1
     mlk_day = data.get("mlk_day", {}) or {}
     mlk_history = [int(value) for value in data.get("mlk_history", [])][-60:]
+    mlk_today = [[int(v), str(t)] for v, t in data.get("mlk_today", [])]
     save_data()
     try:
         normalize_names_by_vip()
@@ -2742,6 +2744,7 @@ def _save_data_write():
             "mlk_dir": mlk_dir,
             "mlk_day": mlk_day,
             "mlk_history": mlk_history,
+            "mlk_today": mlk_today,
             "duels": {"{}:{}".format(k[0], k[1]): {
                 "creator": v.get("creator"), "bet": v.get("bet", 0)}
                 for k, v in (globals().get("duels") or {}).items()},
@@ -3256,7 +3259,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1444"
+BUILD = "2026-12-20 war1445"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24442,7 +24445,8 @@ def mlk_day_date():
 
 
 def mlk_chart_png():
-    """Рисует белую картинку-график MLK: зелёные свечи (вверх), красные (вниз).
+    """Рисует белую картинку-график MLK за текущий день: зелёные свечи (вверх),
+    красные (вниз). Подписи времени дня по нижней оси.
 
     Возвращает io.BytesIO с PNG или None, если PIL недоступен.
     """
@@ -24450,8 +24454,9 @@ def mlk_chart_png():
         if not GANG_PIL:
             return None
         from PIL import Image, ImageDraw
-        history = [int(v) for v in mlk_history] or [mlk_price]
-        h = history[-30:]
+        mlk_roll_day()
+        today = [int(v) for v, t in mlk_today] or [mlk_price]
+        h = today[-1440:]
         if len(h) < 2:
             return None
 
@@ -24499,7 +24504,8 @@ def mlk_chart_png():
             prev = cur
 
         font_t = gang_map_font(40) or ImageFont.load_default()
-        d.text((pad_l, 18), "\u0413\u0440\u0430\u0444\u0438\u043a\u0430 MLK",
+        date = mlk_day.get("date", "")
+        d.text((pad_l, 18), "\u0413\u0440\u0430\u0444\u0438\u043a\u0430 MLK \u2014 \u0437\u0430 \u0434\u0435\u043d\u044c ({})".format(date),
                fill=(20, 20, 20), font=font_t)
 
         cur_price = h[-1]
@@ -24509,9 +24515,11 @@ def mlk_chart_png():
                font=gang_map_font(26) or ImageFont.load_default(), anchor="mm")
 
         day_font = gang_map_font(22) or ImageFont.load_default()
+        ts = [t for v, t in mlk_today]
         for i in range(0, n, max(1, n // 5)):
+            label = ts[i] if i < len(ts) and ts[i] else ""
             d.text((max(x_of(i), pad_l + 40), pad_t + plot_h + 8),
-                   "-{}d".format(n - 1 - i), fill=(120, 120, 120),
+                   label, fill=(120, 120, 120),
                    font=day_font, anchor="ms")
 
         buf = io.BytesIO()
@@ -24621,7 +24629,7 @@ def ask_sell(chat_id, uid):
     bank_step[uid] = "sell"
     bot.send_message(
         chat_id,
-        "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432?\n"
+        "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432?\n\n"
         "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})".format(dotted(coins), dotted(coins * mlk_price)),
         reply_markup=mlk_keyboard(),
     )
@@ -24969,11 +24977,12 @@ def on_mlk_amount(message):
 
 
 def mlk_roll_day():
-    global mlk_day
+    global mlk_day, mlk_today
 
     today = datetime.now(MSK).strftime("%d.%m.%Y")
     if mlk_day.get("date") != today:
         mlk_day = {"date": today, "min": mlk_price, "max": mlk_price}
+        mlk_today = []
         return True
     return False
 
@@ -24989,7 +24998,7 @@ def mlk_pick_step():
 
 
 def mlk_tick():
-    global mlk_price, mlk_dir, mlk_day, mlk_history
+    global mlk_price, mlk_dir, mlk_day, mlk_history, mlk_today
 
     mlk_roll_day()
 
@@ -25005,6 +25014,9 @@ def mlk_tick():
 
     mlk_history.append(mlk_price)
     del mlk_history[:-60]
+
+    mlk_today.append([int(mlk_price), datetime.now(MSK).strftime("%H:%M")])
+    del mlk_today[:-1440]
     save_data()
 
 
