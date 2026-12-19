@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1410"
+BUILD = "2026-12-19 war1411"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27646,11 +27646,9 @@ def skin_purchase_note(uid, code):
     old_name = skin_by_code(old)["name"]
     if not house_effective_code(uid):
         return "no_home", None
-    stored = wardrobe.setdefault(uid, [])
-    if len(stored) >= wardrobe_capacity(uid):
+    if wardrobe_used(uid) >= wardrobe_capacity(uid):
         return "no_slot", None
-    if old not in stored:
-        stored.append(old)
+    wardrobe_put_cell(uid, old)
     skin_now[uid] = code
     return None, ("Ваш скин \u00ab{}\u00bb \u0443\u0431\u0440\u0430\u043d \u0432 \u0448\u043a\u0430\u0444.\n"
                   "\u041d\u0430 \u0432\u0430\u0441 \u043d\u0430\u0434\u0435\u0442 \u043d\u043e\u0432\u044b\u0439 \u00ab{}\u00bb.").format(
@@ -28196,7 +28194,7 @@ def on_pets_shop(call):
             wear_mark(uid, instance)
             note = ("\n\n\U0001f455 \u041f\u0435\u0442 \u0441\u0440\u0430\u0437\u0443 \u043d\u0430 \u0442\u0435\u0431\u0435.")
         else:
-            wardrobe.setdefault(uid, []).append(instance)
+            wardrobe_put_cell(uid, instance)
             note = ("\n\n\U0001f455 \u041f\u0435\u0442 \u043b\u0435\u0436\u0438\u0442 "
                     "\u0432 \u0448\u043a\u0430\u0444\u0443 \u2014 \u043d\u0430\u0434\u0435\u043d\u044c "
                     "\u0435\u0433\u043e \u043e\u0442\u0442\u0443\u0434\u0430.")
@@ -28355,8 +28353,7 @@ def snow_skin_buy(call, uid, chat_id, message_id, skin):
         snowflakes[uid] = snow_get(uid) - price
         if code not in owned_skins(uid):
             owned_skins(uid).append(code)
-        if code not in [str(c) for c in stored]:
-            stored.append(code)
+        wardrobe_put_cell(uid, code)
         save_data()
         bot.answer_callback_query(
             call.id, "Куплено ❄️ {} — скин в шкафу.".format(price))
@@ -28483,8 +28480,7 @@ def on_shop_callback(call):
                 return
             balances[uid] = max(0, balances.get(uid, 0) - skin["price"])
             owned_skins(uid).append(skin["code"])
-            if skin["code"] not in wardrobe.setdefault(uid, []):
-                wardrobe[uid].append(skin["code"])
+            wardrobe_put_cell(uid, skin["code"])
             save_data()
             bot.answer_callback_query(call.id,
                                       "Куплено · вторая копия в шкафу")
@@ -29119,6 +29115,7 @@ def buy_lot(chat_id, uid, code, call=None):
     lot = skin_lot_best(code)
     skin = skin_by_code(code)
     pet = pet_by_code(code)
+    chouse = resale_house(code)
 
     if lot is None:
         if call is not None:
@@ -29129,7 +29126,7 @@ def buy_lot(chat_id, uid, code, call=None):
         if _tk:
             bot.send_message(chat_id, _tk, reply_markup=shop_back_keyboard())
         return
-    if skin is None and pet is None:
+    if skin is None and pet is None and chouse is None:
         if call is not None:
             bot.answer_callback_query(call.id, "Такой вещи нет")
         return
@@ -29142,8 +29139,19 @@ def buy_lot(chat_id, uid, code, call=None):
                          reply_markup=shop_back_keyboard())
         return
 
-    if skin is not None:
-        error = skin_purchase_error(uid, code)
+    if chouse is not None:
+        is_xmas = str(code) == "xmas"
+        if is_xmas and "bgxmas" in [str(c) for c in bg_owned_list(uid)]:
+            if call is not None:
+                bot.answer_callback_query(call.id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c \u044d\u0442\u043e\u0442 \u0444\u043e\u043d")
+            return
+        if not is_xmas and str(code) in [str(c) for c in house_list(uid)]:
+            if call is not None:
+                bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c")
+            return
+    elif skin is not None:
+        error = (None if not skin_by_code(skin_now.get(uid))
+                 else skin_purchase_error(uid, code))
         if error:
             if call is not None:
                 bot.answer_callback_query(call.id, "Нет места", show_alert=True)
@@ -29167,10 +29175,22 @@ def buy_lot(chat_id, uid, code, call=None):
     resale.remove(lot)
 
     note = ""
-    if skin is not None:
+    if chouse is not None:
+        if str(code) == "xmas":
+            bg_owned_list(uid).append("bgxmas")
+            if not bg_now_code(uid):
+                bg_wear(uid, "bgxmas")
+        else:
+            house_owned_add(uid, code)
+        chouse_sold.add(str(code))
+        note = "\u0414\u043e\u043c \u0442\u0435\u043f\u0435\u0440\u044c \u0443 \u0442\u0435\u0431\u044f \u0432 \u0441\u043f\u0438\u0441\u043a\u0435 \u0434\u043e\u043c\u043e\u0432."
+    elif skin is not None:
         if code not in owned_skins(uid):
             owned_skins(uid).append(code)
-        _, note = skin_purchase_note(uid, code)
+        if not skin_by_code(skin_now.get(uid)):
+            skin_now[uid] = code
+        else:
+            _, note = skin_purchase_note(uid, code)
     else:
         instance = pet_instance_code(uid, code)
         free_side = pet_side_taken(uid, pet.get("side")) is None
@@ -29181,10 +29201,15 @@ def buy_lot(chat_id, uid, code, call=None):
         if free_side:
             wear_mark(uid, instance)
         else:
-            wardrobe.setdefault(uid, []).append(instance)
+            wardrobe_put_cell(uid, instance)
     save_data()
 
-    name = skin["name"] if skin is not None else pet["name"]
+    if chouse is not None:
+        name = "\U0001f3e0 {}".format(chouse["name"])
+    elif skin is not None:
+        name = skin["name"]
+    else:
+        name = pet["name"]
     if call is not None:
         bot.answer_callback_query(call.id, "Куплено")
     text = "✅ Ты купил {} за ${}.".format(
@@ -29242,11 +29267,16 @@ def take_lot(chat_id, uid, code, call=None):
             if call is not None:
                 bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
             return None
-        resale.remove(lot)
         free_side = pet_side_taken(uid, pet.get("side")) is None
+        if not free_side and wardrobe_used(uid) >= wardrobe_capacity(uid):
+            if call is not None:
+                bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430")
+            return ("\u274c \u0422\u0435\u0431\u0435 \u043d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 \u0432 \u0448\u043a\u0430\u0444\u0443 \u2014 "
+                    "\u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438 \u043c\u0435\u0441\u0442\u043e \u0438 \u0437\u0430\u0431\u0438\u0440\u0430\u0439 \u043b\u043e\u0442.")
+        resale.remove(lot)
         pet_take(uid, code)
         if not free_side:
-            wardrobe.setdefault(uid, []).append(code)
+            wardrobe_put_cell(uid, code)
         save_data()
         if call is not None:
             bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
@@ -29258,29 +29288,30 @@ def take_lot(chat_id, uid, code, call=None):
             bot.answer_callback_query(call.id, "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u0439 \u043b\u043e\u0442")
         return None
 
-    resale.remove(lot)
-    if code not in owned_skins(uid):
-        owned_skins(uid).append(code)
-
     worn = skin_by_code(skin_now.get(uid))
-    stored = wardrobe.setdefault(uid, [])
-    paid_space = len(stored) < wardrobe_capacity(uid)
-    if paid_space:
-        if code not in stored:
-            stored.append(code)
-        text = ("\u2705 Лот снят с рынка, {} лежит в гардеробе.".format(
-            skin["name"]))
-    elif worn is None:
+    if worn is None:
+        resale.remove(lot)
+        if code not in owned_skins(uid):
+            owned_skins(uid).append(code)
         skin_now[uid] = code
         text = ("\u2705 Лот снят с рынка, {} снова на тебе.".format(
             skin["name"]))
+    elif wardrobe_used(uid) < wardrobe_capacity(uid):
+        resale.remove(lot)
+        if code not in owned_skins(uid):
+            owned_skins(uid).append(code)
+        wardrobe_put_cell(uid, code)
+        text = ("\u2705 Лот снят с рынка, {} лежит в шкафу.".format(
+            skin["name"]))
     else:
-        text = ("\u274c Нет места в шкафу — освободи место в шкафу, "
-                "потом забирай лот.")
+        if call is not None:
+            bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430")
+        return ("\u274c \u0422\u0435\u0431\u0435 \u043d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 \u0432 \u0448\u043a\u0430\u0444\u0443 \u2014 "
+                "\u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438 \u043c\u0435\u0441\u0442\u043e \u0438 \u0437\u0430\u0431\u0438\u0440\u0430\u0439 \u043b\u043e\u0442.")
     save_data()
 
     if call is not None:
-        bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442\u043e")
+        bot.answer_callback_query(call.id, "\u0421\u043d\u044f\u0442о")
     return text
 
 
@@ -29657,32 +29688,191 @@ def resale_list_markup(page, kind="normal", uid=None):
     return markup
 
 
+resale_my_sel = {}
+resale_my_page = {}
+resale_my_flash = {}
+
+
 def resale_my_lots(uid):
     return sorted([lot for lot in resale if lot["seller"] == uid],
                   key=lambda lot: (lot["price"], lot["id"]))
 
 
-def resale_my_text(uid, msg=None):
+def resale_my_sel_now(uid, lots=None):
+    uid = int(uid)
+    if lots is None:
+        lots = resale_my_lots(uid)
+    ids = set(lot["id"] for lot in lots)
+    sel = set(x for x in resale_my_sel.get(uid, set()) if x in ids)
+    resale_my_sel[uid] = sel
+    return sel
+
+
+def resale_my_pages(uid):
     lots = resale_my_lots(uid)
+    return max(1, (len(lots) + RESALE_PAGE_SIZE - 1) // RESALE_PAGE_SIZE)
+
+
+def resale_my_text(uid, msg=None, page=None):
+    uid = int(uid)
+    lots = resale_my_lots(uid)
+    pages = max(1, (len(lots) + RESALE_PAGE_SIZE - 1) // RESALE_PAGE_SIZE)
+    if page is None:
+        page = resale_my_page.get(uid, 0)
+    page = max(0, min(int(page), pages - 1))
+    resale_my_page[uid] = page
+    sel = resale_my_sel_now(uid, lots)
+    chunk = lots[page * RESALE_PAGE_SIZE:(page + 1) * RESALE_PAGE_SIZE]
     lines = ["\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", ""]
+    flash = resale_my_flash.pop(uid, None)
+    if flash:
+        lines.append(flash)
+        lines.append("")
     if not lots:
         lines.append("\u0422\u044b \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u043b.")
-    total = 0
-    for lot in lots:
-        lines.append("{} \u2014 ${}".format(lot_name(lot), dotted(lot["price"])))
-        total += lot["price"]
-    if lots:
-        lines.append("")
-        lines.append("\u0412\u0441\u0435\u0433\u043e \u043b\u043e\u0442\u043e\u0432: {} \u043d\u0430 ${}".format(
-            len(lots), dotted(total)))
+        return "\n".join(lines)
+    for lot in chunk:
+        mark = "\u2705" if lot["id"] in sel else "\u2b1c"
+        lines.append("{} {} \u2014 ${}".format(
+            mark, lot_name(lot), dotted(lot["price"])))
+    total = sum(lot["price"] for lot in lots)
+    lines.append("")
+    lines.append("\u0412\u0441\u0435\u0433\u043e \u043b\u043e\u0442\u043e\u0432: {} \u043d\u0430 ${}".format(
+        len(lots), dotted(total)))
+    lines.append("\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
+        page + 1, pages))
+    lines.append("\u041e\u0442\u043c\u0435\u0447\u0435\u043d\u043e: {}".format(
+        len(sel)))
     return "\n".join(lines)
 
 
+def resale_my_markup(uid, msg=None, page=None):
+    uid = int(uid)
+    lots = resale_my_lots(uid)
+    pages = max(1, (len(lots) + RESALE_PAGE_SIZE - 1) // RESALE_PAGE_SIZE)
+    if page is None:
+        page = resale_my_page.get(uid, 0)
+    page = max(0, min(int(page), pages - 1))
+    sel = resale_my_sel_now(uid, lots)
+    markup = types.InlineKeyboardMarkup()
+    chunk = lots[page * RESALE_PAGE_SIZE:(page + 1) * RESALE_PAGE_SIZE]
+    for lot in chunk:
+        mark = "\u2705" if lot["id"] in sel else "\u2b1c"
+        markup.row(types.InlineKeyboardButton(
+            "{} {} \u2014 ${}".format(mark, lot_name(lot),
+                                      dotted(lot["price"])),
+            callback_data="rsb:mytog:{}".format(lot["id"])))
+    if pages > 1:
+        nav = []
+        if page > 0:
+            nav.append(types.InlineKeyboardButton(
+                "\u2b05\ufe0f", callback_data="rsb:mypage:{}".format(page - 1)))
+        nav.append(types.InlineKeyboardButton(
+            "{} / {}".format(page + 1, pages),
+            callback_data="rsb:mypage:{}".format(page)))
+        if page + 1 < pages:
+            nav.append(types.InlineKeyboardButton(
+                "\u27a1\ufe0f", callback_data="rsb:mypage:{}".format(page + 1)))
+        markup.row(*nav)
+    if lots:
+        if len(sel) >= 2:
+            label = "\u041e\u0442\u043c\u0435\u0447\u0435\u043d\u043e {}, \u0441\u043d\u044f\u0442\u044c \u043b\u043e\u0442\u044b".format(
+                len(sel))
+        else:
+            label = "\u0421\u043d\u044f\u0442\u044c \u043b\u043e\u0442"
+        markup.row(types.InlineKeyboardButton(
+            "\u2705 " + label, callback_data="rsb:myunlot"))
+    markup.row(types.InlineKeyboardButton(
+        "\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
+    markup.row(types.InlineKeyboardButton(
+        "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data=resale_back_data(uid, msg)))
+    return markup
 
+
+def resale_take_many(uid, lots):
+    """Снимает выбранные лоты с рынка. Возвращает (текст, ok).
+    Если места не хватает — не снимает ничего."""
+    uid = int(uid)
+    lots = [lot for lot in lots
+            if lot in resale and lot.get("seller") == uid]
+    if not lots:
+        return "\u042d\u0442\u0438\u0445 \u043b\u043e\u0442\u043e\u0432 \u0443\u0436\u0435 \u043d\u0435\u0442 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435.", False
+    worn = skin_by_code(skin_now.get(uid))
+    worn_sides = set(str(p.get("side") or "right")
+                     for p in player_pets(uid))
+    free_cells = max(0, wardrobe_capacity(uid) - wardrobe_used(uid))
+    plan = []
+    need_cells = 0
+    skin_slot = worn is None
+    for lot in lots:
+        code = str(lot.get("code"))
+        trade = market_item(code)
+        chouse = resale_house(code)
+        pet = pet_by_code(code)
+        if trade is not None:
+            plan.append((lot, "trade"))
+        elif chouse is not None:
+            plan.append((lot, "house"))
+        elif pet is not None:
+            side = str(pet.get("side") or "right")
+            if side not in worn_sides:
+                worn_sides.add(side)
+                plan.append((lot, "pet_wear"))
+            else:
+                plan.append((lot, "pet_store"))
+                need_cells += 1
+        else:
+            if skin_slot:
+                skin_slot = False
+                plan.append((lot, "skin_wear"))
+            else:
+                plan.append((lot, "skin_store"))
+                need_cells += 1
+    if need_cells > free_cells:
+        lines = ["\u274c \u0422\u0435\u0431\u0435 \u043d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 "
+                 "\u0434\u043b\u044f \u0441\u043d\u044f\u0442\u0438\u044f \u0442\u0432\u043e\u0438\u0445 \u043b\u043e\u0442\u043e\u0432:",
+                 "\u0432 \u0448\u043a\u0430\u0444\u0443 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e \u043c\u0435\u0441\u0442: {}, \u0430 \u043d\u0443\u0436\u043d\u043e: {}.".format(
+                     free_cells, need_cells),
+                 "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438 \u043c\u0435\u0441\u0442\u043e \u0432 \u0448\u043a\u0430\u0444\u0443 \u0438 \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439 \u0441\u043d\u043e\u0432\u0430."]
+        return "\n".join(lines), False
+    names = []
+    for lot, how in plan:
+        code = str(lot.get("code"))
+        names.append(lot_name(lot))
+        resale.remove(lot)
+        if how == "trade":
+            market_give(uid, code)
+        elif how == "house":
+            if code == "xmas":
+                if "bgxmas" not in [str(c) for c in bg_owned_list(uid)]:
+                    bg_owned_list(uid).append("bgxmas")
+            else:
+                house_owned_add(uid, code)
+        elif how == "pet_wear":
+            pet_take(uid, code)
+        elif how == "pet_store":
+            pet_take(uid, code)
+            wardrobe_put_cell(uid, code)
+        elif how == "skin_wear":
+            if code not in owned_skins(uid):
+                owned_skins(uid).append(code)
+            skin_now[uid] = code
+        elif how == "skin_store":
+            if code not in owned_skins(uid):
+                owned_skins(uid).append(code)
+            wardrobe_put_cell(uid, code)
+    save_data()
+    return "\u2705 \u0421\u043d\u044f\u0442\u043e \u0441 \u0440\u044b\u043d\u043a\u0430: {}".format(
+        ", ".join(names)), True
+
+
+def send_my_lots(chat_id, uid, msg=None):
+    bot.send_message(chat_id, resale_my_text(uid, msg),
+                     reply_markup=resale_my_markup(uid, msg))
 
 
 def resale_kind_normalize(kind):
-    """Имя раздела рынка для callback (normal/npet/custom/pet/house/trade)."""
+    """\u0418\u043c\u044f \u0440\u0430\u0437\u0434\u0435\u043b\u0430 \u0440\u044b\u043d\u043a\u0430 \u0434\u043b\u044f callback (normal/npet/custom/pet/house/trade)."""
     kind = str(kind or "normal")
     kind = {"houses": "house", "pets": "pet", "pet": "pet",
             "house": "house", "npet": "npet", "custom": "custom",
@@ -29693,7 +29883,7 @@ def resale_kind_normalize(kind):
 
 
 def resale_section_kind(code):
-    """Раздел рынка, где лежит предмет: house/pet/npet/custom/normal/trade."""
+    """\u0420\u0430\u0437\u0434\u0435\u043b \u0440\u044b\u043d\u043a\u0430, \u0433\u0434\u0435 \u043b\u0435\u0436\u0438\u0442 \u043f\u0440\u0435\u0434\u043c\u0435\u0442: house/pet/npet/custom/normal/trade."""
     if code is None:
         return None
     code = str(code)
@@ -29709,7 +29899,7 @@ def resale_section_kind(code):
 
 
 def resale_back_data(uid, msg=None):
-    """«Назад» из «Моих лотов»: в тот магазин рынка, откуда пришёл."""
+    """\u00ab\u041d\u0430\u0437\u0430\u0434\u00bb \u0438\u0437 \u00ab\u041c\u043e\u0438\u0445 \u043b\u043e\u0442\u043e\u0432\u00bb: \u0432 \u0442\u043e\u0442 \u043c\u0430\u0433\u0430\u0437\u0438\u043d \u0440\u044b\u043d\u043a\u0430, \u043e\u0442\u043a\u0443\u0434\u0430 \u043f\u0440\u0438\u0448\u0451\u043b."""
     kind = getattr(msg, "kind", None) if msg is not None else None
     if kind is None:
         kind = resale_last.get(int(uid))
@@ -29722,7 +29912,7 @@ RESALE_LIST_KINDS = ("normal", "npet", "custom", "pet", "house", "trade")
 
 
 def resale_show_section(chat_id, uid, kind, message_id=None, page=0):
-    """Открыть раздел рынка (дома/скины/петы) — правит сообщение или шлёт новое."""
+    """\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0440\u0430\u0437\u0434\u0435\u043b \u0440\u044b\u043d\u043a\u0430 (\u0434\u043e\u043c\u0430/\u0441\u043a\u0438\u043d\u044b/\u043f\u0435\u0442\u044b) \u2014 \u043f\u0440\u0430\u0432\u0438\u0442 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u0438\u043b\u0438 \u0448\u043b\u0451\u0442 \u043d\u043e\u0432\u043e\u0435."""
     kind = resale_kind_normalize(kind)
     try:
         resale_kind[int(uid)] = kind
@@ -29740,7 +29930,7 @@ def resale_show_section(chat_id, uid, kind, message_id=None, page=0):
 
 
 def resale_after_lot(chat_id, uid, text, kind=None):
-    """Итог по лоту: сообщение на 1 сек, потом возврат в раздел рынка."""
+    """\u0418\u0442\u043e\u0433 \u043f\u043e \u043b\u043e\u0442\u0443: \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435 \u043d\u0430 1 \u0441\u0435\u043a, \u043f\u043e\u0442\u043e\u043c \u0432\u043e\u0437\u0432\u0440\u0430\u0442 \u0432 \u0440\u0430\u0437\u0434\u0435\u043b \u0440\u044b\u043d\u043a\u0430."""
     mid = None
     try:
         msg = bot.send_message(chat_id, text)
@@ -29764,23 +29954,6 @@ def resale_after_lot(chat_id, uid, text, kind=None):
         t.start()
     except Exception:
         _done()
-
-
-def resale_my_markup(uid, msg=None):
-    markup = types.InlineKeyboardMarkup()
-    for lot in resale_my_lots(uid):
-        markup.row(types.InlineKeyboardButton(
-            "\u0421\u043d\u044f\u0442\u044c {}".format(lot_name(lot)),
-            callback_data="rsb:unlot:{}".format(lot["code"])))
-    markup.row(types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
-    markup.row(types.InlineKeyboardButton(
-        "⬅️ Назад", callback_data=resale_back_data(uid, msg)))
-    return markup
-
-
-def send_my_lots(chat_id, uid, msg=None):
-    bot.send_message(chat_id, resale_my_text(uid, msg),
-                     reply_markup=resale_my_markup(uid, msg))
 
 
 def send_resale_list(chat_id, page=0, kind="normal", uid=None):
@@ -30069,14 +30242,42 @@ def resale_confirm_markup(lot):
 def resale_confirm_text(uid, lot):
     seller = int(lot.get("seller") or 0)
     who = name_link(seller) if seller else "\u0431\u043e\u0442"
-    return ("\U0001f4b3 \u041f\u043e\u043a\u0443\u043f\u043a\u0430 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435\n\n"
+    text = ("\U0001f4b3 \u041f\u043e\u043a\u0443\u043f\u043a\u0430 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435\n\n"
             "{}\n"
             "\u0426\u0435\u043d\u0430: ${}\n"
             "\u041f\u0440\u043e\u0434\u0430\u0451\u0442: {}\n"
-            "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}\n\n"
-            "\u0422\u043e\u0447\u043d\u043e \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u043c?").format(
+            "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}\n").format(
         lot_name(lot), dotted(lot["price"]), who,
         dotted(balances.get(int(uid), 0)))
+    code = str(lot.get("code"))
+    if resale_house(code) is not None:
+        if code == "xmas":
+            text += "\n\u0424\u043e\u043d \u043f\u043e\u044f\u0432\u0438\u0442\u0441\u044f \u0432 \u0441\u043f\u0438\u0441\u043a\u0435 \u0444\u043e\u043d\u043e\u0432 \u0432 \u0434\u043e\u043c\u0435."
+        elif house_list(uid):
+            text += "\n\u0414\u043e\u043c \u043f\u043e\u044f\u0432\u0438\u0442\u0441\u044f \u0432 \u0441\u043f\u0438\u0441\u043a\u0435 \u0442\u0432\u043e\u0438\u0445 \u0434\u043e\u043c\u043e\u0432 (\u2b05\ufe0f \u27a1\ufe0f \u0432 \u043e\u043f\u0446\u0438\u044f\u0445 \u0434\u043e\u043c\u0430)."
+        else:
+            text += "\n\u0414\u043e\u043c \u0441\u0440\u0430\u0437\u0443 \u0441\u0442\u0430\u043d\u0435\u0442 \u0442\u0432\u043e\u0438\u043c."
+    elif pet_by_code(code) is not None:
+        place = pet_place_free(uid, pet_by_code(code))
+        if place == "wear":
+            text += "\n\u041f\u0435\u0442 \u0441\u0440\u0430\u0437\u0443 \u0432\u0441\u0442\u0430\u043d\u0435\u0442 \u043d\u0430 \u0442\u0435\u0431\u044f."
+        elif place == "store":
+            text += "\n\u041d\u0430 \u0442\u0435\u0431\u0435 \u0443\u0436\u0435 \u0441\u0442\u043e\u0438\u0442 \u043f\u0435\u0442 \u0441 \u044d\u0442\u043e\u0439 \u0441\u0442\u043e\u0440\u043e\u043d\u044b \u2014 \u043d\u043e\u0432\u044b\u0439 \u043b\u044f\u0436\u0435\u0442 \u0432 \u0448\u043a\u0430\u0444."
+        else:
+            text += "\n\U0001f6ab \u041d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430: \u043d\u0430 \u0442\u0435\u0431\u0435 \u0443\u0436\u0435 \u0441\u0442\u043e\u0438\u0442 \u043f\u0435\u0442 \u0441 \u044d\u0442\u043e\u0439 \u0441\u0442\u043e\u0440\u043e\u043d\u044b, \u0430 \u0432 \u0448\u043a\u0430\u0444\u0443 \u043c\u0435\u0441\u0442 \u043d\u0435\u0442."
+    elif market_item(code) is None:
+        if not skin_by_code(skin_now.get(uid)):
+            text += "\n\u0421\u043a\u0438\u043d \u0441\u0442\u0430\u043d\u0435\u0442 \u043d\u0430 \u0442\u0435\u0431\u044f."
+        else:
+            reason, _ = skin_purchase_note_probe(uid, code)
+            if reason == "no_slot":
+                text += "\n\U0001f6ab \u041d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430 \u0432 \u0448\u043a\u0430\u0444\u0443."
+            elif reason == "no_home":
+                text += "\n\U0001f6ab \u041d\u0435\u0442 \u0434\u043e\u043c\u0430 \u2014 \u0441\u043a\u0438\u043d \u043d\u0435\u043a\u0443\u0434\u0430 \u0443\u0431\u0440\u0430\u0442\u044c."
+            else:
+                text += "\n\u0421\u0442\u0430\u0440\u044b\u0439 \u0441\u043a\u0438\u043d \u0443\u0439\u0434\u0451\u0442 \u0432 \u0448\u043a\u0430\u0444, \u043d\u043e\u0432\u044b\u0439 \u043d\u0430\u0434\u0435\u043d\u0435\u0442\u0441\u044f \u0441\u0440\u0430\u0437\u0443."
+    text += "\n\u0422\u043e\u0447\u043d\u043e \u043f\u043e\u043a\u0443\u043f\u0430\u0435\u043c?"
+    return text
 
 
 def send_resale_confirm(chat_id, uid, lot):
@@ -30120,6 +30321,65 @@ def on_resale_buy(call):
     if action == "mylots":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
+        resale_my_sel[int(uid)] = set()
+        resale_my_page[int(uid)] = 0
+        resale_my_flash.pop(int(uid), None)
+        market_edit(chat_id, message_id, resale_my_text(uid),
+                    resale_my_markup(uid))
+        return
+
+    if action == "mypage":
+        try:
+            pg = int(parts[2]) if len(parts) > 2 else 0
+        except Exception:
+            pg = 0
+        resale_my_page[int(uid)] = max(0, min(pg, resale_my_pages(uid) - 1))
+        bot.answer_callback_query(call.id)
+        market_edit(chat_id, message_id, resale_my_text(uid),
+                    resale_my_markup(uid))
+        return
+
+    if action == "mytog":
+        try:
+            lid = int(parts[2])
+        except Exception:
+            lid = None
+        lots = resale_my_lots(uid)
+        sel = resale_my_sel_now(uid, lots)
+        if lid is not None and any(lot["id"] == lid for lot in lots):
+            if lid in sel:
+                sel.discard(lid)
+            else:
+                sel.add(lid)
+            resale_my_sel[int(uid)] = sel
+        bot.answer_callback_query(call.id)
+        market_edit(chat_id, message_id, resale_my_text(uid),
+                    resale_my_markup(uid))
+        return
+
+    if action == "myunlot":
+        lots = resale_my_lots(uid)
+        sel = resale_my_sel_now(uid, lots)
+        picked = [lot for lot in lots if lot["id"] in sel]
+        if not picked:
+            bot.answer_callback_query(
+                call.id, "\u041e\u0442\u043c\u0435\u0442\u044c \u043b\u043e\u0442\u044b \u0433\u0430\u043b\u043e\u0447\u043a\u043e\u0439",
+                show_alert=True)
+            return
+        text, ok = resale_take_many(uid, picked)
+        if ok:
+            resale_my_sel[int(uid)] = set()
+            pages = resale_my_pages(uid)
+            if resale_my_page.get(int(uid), 0) > pages - 1:
+                resale_my_page[int(uid)] = pages - 1
+            resale_my_flash[int(uid)] = text
+            bot.answer_callback_query(
+                call.id, "\u0421\u043d\u044f\u0442\u043e: {}".format(len(picked)))
+        else:
+            resale_my_flash[int(uid)] = text
+            bot.answer_callback_query(
+                call.id, "\u041d\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043c\u0435\u0441\u0442\u0430",
+                show_alert=True)
         market_edit(chat_id, message_id, resale_my_text(uid),
                     resale_my_markup(uid))
         return
@@ -30253,7 +30513,8 @@ def on_resale_buy(call):
             return
         chouse = resale_house(lot["code"])
         if chouse is None and pet_by_code(lot["code"]) is None:
-            error = skin_purchase_error(uid, lot["code"])
+            error = (None if not skin_by_code(skin_now.get(uid))
+                     else skin_purchase_error(uid, lot["code"]))
             if error:
                 bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u043c\u0435\u0441\u0442\u0430")
                 bot.send_message(chat_id, error, reply_markup=shop_back_keyboard())
@@ -30335,7 +30596,7 @@ def on_resale_buy(call):
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
             pet_take(uid, lot["code"])
             if place != "wear":
-                wardrobe.setdefault(uid, []).append(lot["code"])
+                wardrobe_put_cell(uid, lot["code"])
             resale.remove(lot)
             if pet.get("unique"):
                 burn_custom(pet["code"])
@@ -30365,7 +30626,11 @@ def on_resale_buy(call):
         resale.remove(lot)
         if lot["code"] not in owned_skins(uid):
             owned_skins(uid).append(lot["code"])
-        _, note = skin_purchase_note(uid, lot["code"])
+        if not skin_by_code(skin_now.get(uid)):
+            skin_now[uid] = lot["code"]
+            note = "\u0421\u043a\u0438\u043d \u0441\u0440\u0430\u0437\u0443 \u043d\u0430 \u0442\u0435\u0431\u0435."
+        else:
+            _, note = skin_purchase_note(uid, lot["code"])
         save_data()
 
         bot.answer_callback_query(call.id, "\u041a\u0443\u043f\u043b\u0435\u043d\u043e")
