@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1386"
+BUILD = "2026-12-19 war1387"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3934,6 +3934,9 @@ def send_menu(message, text=None):
         shop_screen.pop(uid, None)
         shop_try.pop(uid, None)
         shop_step.pop(uid, None)
+        sale_from.pop(uid, None)
+        resale_origin.pop(uid, None)
+        resale_choose_msg.pop(int(uid), None)
         donate_step.pop(uid, None)
         donate_forget(uid)
         house_step.discard(uid)
@@ -9829,7 +9832,12 @@ def on_job_back(message):
         step = shop_step.pop(uid, None)
         if step in ("price", "choose") and shop_screen.get(uid) == "resale":
             shop_skin.pop(uid, None)
-            start_resale(message.chat.id, uid, shop_msg.pop(uid, None))
+            if step == "price":
+                bot.send_message(message.chat.id, "\u2714\ufe0f \u041f\u0440\u043e\u0434\u0430\u0436\u0430 \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430.")
+            mid = resale_choose_msg.pop(int(uid), None)
+            if resale_back_to_origin(message.chat.id, uid, mid):
+                return
+            send_resale_menu(message.chat.id, uid)
             return
         if shop_screen.get(uid) in ("clothes", "resale", "view", "barber", "pets"):
             shop_screen[uid] = "menu"
@@ -27082,6 +27090,7 @@ def clothes_markup(uid=None, trying=False):
 shop_menu_msgs = {}
 resale_menu_msgs = {}
 resale_back_msgs = {}
+resale_choose_msg = {}
 
 
 def messages_drop(chat_id, ids):
@@ -27251,6 +27260,39 @@ def on_shop_return(message):
 
 
 
+def resale_back_to_origin(chat_id, uid, message_id=None):
+    """«Назад» из продажи: в раздел рынка, магазин или шкаф, где нажали «Продать»."""
+    uid = int(uid)
+    src = sale_from.get(uid)
+    if src == "wardrobe":
+        sale_from.pop(uid, None)
+        house_step.add(uid)
+        house_wardrobe_screen(chat_id, uid)
+        return True
+    if src == "house":
+        sale_from.pop(uid, None)
+        _house_sell_ui.discard(uid)
+        house_step.add(uid)
+        house_sell_menu(chat_id, uid, message_id)
+        return True
+    origin = resale_origin.get(uid)
+    if origin == "resale":
+        kind = resale_kind_normalize(resale_kind.get(uid)
+                                     or resale_last.get(uid) or "normal")
+        resale_show_section(chat_id, uid, kind, message_id)
+        return True
+    if origin == "pets":
+        shop_try.pop(uid, None)
+        shop_screen[uid] = "pets"
+        send_pets(chat_id, uid)
+        return True
+    if origin == "clothes":
+        shop_screen[uid] = "clothes"
+        send_clothes(chat_id, uid)
+        return True
+    return False
+
+
 @bot.message_handler(func=lambda m: not in_group(m)
                     and m.from_user.id in names
                     and (m.text or "").strip() == SHOP_BACK
@@ -27261,6 +27303,9 @@ def on_resale_back_choose(message):
     shop_step.pop(uid, None)
     shop_skin.pop(uid, None)
     resale_back_clear(chat_id, uid)
+    if resale_back_to_origin(chat_id, uid,
+                             resale_choose_msg.pop(int(uid), None)):
+        return
     send_resale_menu(chat_id, uid)
 
 
@@ -28211,8 +28256,7 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
             message_id = res.message_id
 
     if banner:
-        _out("\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.",
-             shop_return_keyboard())
+        _out("\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.")
 
     _kind = resale_kind.get(int(uid), "normal")
     _lot_type = {"normal": "normal", "custom": "custom",
@@ -28262,6 +28306,7 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
                 "\U0001f3e0 {}".format(item["name"]),
                 callback_data="rsl:{}".format(code)))
         _out("Выбери что хочешь продать:", markup)
+        resale_choose_msg[int(uid)] = message_id
         shop_back_stub(chat_id, uid)
         return
     _all_skins = list(owned_skins(uid)) + [
@@ -28310,6 +28355,7 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
             "{} {}".format(item["emoji"], item["name"]),
             callback_data="rsl:{}".format(code)))
     _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", markup)
+    resale_choose_msg[int(uid)] = message_id
     shop_back_stub(chat_id, uid)
 
 
@@ -28574,8 +28620,11 @@ def on_resale_price(message):
     if (message.text or "").strip() == SHOP_BACK:
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
-        sale_from.pop(uid, None)
         bot.send_message(chat_id, "\u2714\ufe0f \u041f\u0440\u043e\u0434\u0430\u0436\u0430 \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430.")
+        if resale_back_to_origin(chat_id, uid, target):
+            sale_from.pop(uid, None)
+            return
+        sale_from.pop(uid, None)
         send_resale_menu(chat_id, uid)
         return
 
