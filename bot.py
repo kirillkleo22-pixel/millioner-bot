@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1438"
+BUILD = "2026-12-19 war1439"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21668,6 +21668,7 @@ def slot_win_multiplier(value):
 
 DICE_COMMANDS = ("\u043a\u043e\u0441\u0442\u0438", "/dice", "/\u043a\u043e\u0441\u0442\u0438")
 duels = {}
+dice_busy = {}
 slot_spinning = {}
 
 
@@ -22795,7 +22796,10 @@ def duel_offer_text(uid, bet):
 @bot.message_handler(func=lambda m: is_dice_command(m.text))
 def on_dice_offer(message):
     if chat_casino_blocked(message.chat.id):
-        bot.reply_to(message, "Владелец чата выключил казино.")
+        bot.reply_to(message, "\u0412\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430 \u0432\u044b\u043a\u043b\u044e\u0447\u0438\u043b \u043a\u0430\u0437\u0438\u043d\u043e.")
+        return
+    if dice_busy.get(message.chat.id):
+        bot.reply_to(message, "\u231b \u041f\u043e\u0434\u043e\u0436\u0434\u0438 \u2014 \u0441\u0435\u0439\u0447\u0430\u0441 \u0432 \u044d\u0442\u043e\u043c \u0447\u0430\u0442\u0435 \u0443\u0436\u0435 \u0438\u0434\u0451\u0442 \u0438\u0433\u0440\u0430 \u0432 \u043a\u043e\u0441\u0442\u0438.")
         return
     error = bet_text_error(message.text)
     if error:
@@ -22848,6 +22852,7 @@ def on_dice_offer(message):
         print("DICE PHOTO FAIL: {}: {}".format(type(err).__name__, err), flush=True)
         sent = bot.reply_to(message, duel_offer_text(uid, amount),
                             reply_markup=duel_markup(), parse_mode="HTML")
+    dice_busy[chat_id] = True
     balances[uid] = max(0, balances.get(uid, 0) - amount)
     timer = threading.Timer(DUEL_EXPIRE_SECONDS, expire_duel,
                             args=(chat_id, sent.message_id))
@@ -22881,6 +22886,7 @@ def on_duel_button(call):
             return
         duels.pop(key, None)
         balances[creator] = balances.get(creator, 0) + bet
+        dice_busy.pop(chat_id, None)
         save_data()
         bot.answer_callback_query(call.id, "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e")
         try:
@@ -23001,6 +23007,8 @@ def duel_result(chat_id, creator, accepter, bet, first, second):
         bot.send_message(chat_id, "\n".join(lines), parse_mode="HTML")
     except Exception as err:
         print("DUEL RESULT FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+    finally:
+        dice_busy.pop(chat_id, None)
 
 
 
@@ -23892,6 +23900,7 @@ def ref_from_start(message):
 
 def expire_duel(chat_id, message_id):
     duel = duels.pop((chat_id, message_id), None)
+    dice_busy.pop(chat_id, None)
     if not duel:
         return
 
