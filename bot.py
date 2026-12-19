@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1392"
+BUILD = "2026-12-19 war1393"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5080,23 +5080,21 @@ def daily_give(message):
     amount = int(want) * 10 ** 9
     balances[target_uid] = int(balances.get(target_uid, 0)) + amount
     save_data()
-    tail = ("Остаток на сегодня: {}мк.".format(left) if left > 0
-            else "На сегодня лимит исчерпан — приходи после 00:00 по МСК.")
-    if int(target_uid) != int(uid):
-        bot.reply_to(
-            message,
-            "🎁 Выдано {} — {}мк (${})\n"
-            "Его баланс ${}\n\n{}".format(
-                name_soft_link(target_uid), want, dotted(amount),
-                dotted(balances.get(target_uid, 0)), tail),
-            parse_mode="HTML")
+    _who = name_soft_link(target_uid)
+    _if_other = int(target_uid) != int(uid)
+    _rest = ("Остаток {}мк ({})".format(left, dotted(left * 10 ** 9))
+             if left > 0
+             else "⏳ {}, на сегодня лимит исчерпан.".format(name_soft_link(uid)))
+    if _if_other:
+        _line = "🎁 Выдано {} — {}мк (${}).".format(
+            _who, want, dotted(amount))
     else:
-        bot.reply_to(
-            message,
-            "🎁 Ты забрал {}мк (${})\n"
-            "Твой баланс ${}\n\n{}".format(
-                want, dotted(amount), dotted(balances.get(uid, 0)), tail),
-            parse_mode="HTML")
+        _line = "🎁 Ты забрал {}мк (${}).".format(want, dotted(amount))
+    if left > 0:
+        _line = _line + "\n" + _rest
+    else:
+        _line = _line + "\n\n" + _rest
+    bot.reply_to(message, _line, parse_mode="HTML")
 
 
 @bot.message_handler(commands=["выдать", "забрать"])
