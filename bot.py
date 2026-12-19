@@ -3259,7 +3259,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1445"
+BUILD = "2026-12-20 war1446"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36499,7 +36499,7 @@ def on_house_skin_callback(call):
 
     if action == "back":
         bot.answer_callback_query(call.id)
-        house_wardrobe_screen(chat_id, uid, message_id)
+        wardrobe_fresh_screen(chat_id, uid, [message_id])
         return
 
     if bg_by_code(code) and action in ("wear", "store"):
