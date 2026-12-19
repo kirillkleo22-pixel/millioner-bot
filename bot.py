@@ -3244,7 +3244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1395"
+BUILD = "2026-12-19 war1396"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5945,6 +5945,37 @@ def on_donate_admin_amount(message):
         pass
 
 
+def donate_biz_offer(chat_id, uid):
+    """Карточка донатного бизнеса: 100₽ картой или звёздами."""
+    cant = biz_donate_cant(uid)
+    if cant:
+        sent = bot.send_message(chat_id, cant)
+        donate_track(uid, chat_id, sent)
+        return
+    biz = biz_by_code(DONATE_BIZ_CODE)
+    text = ("🚀 Бизнес «{}» — {}₽\n\n"
+            "Что внутри:\n{}\n\n"
+            "Переведи {}₽ на карту:\n"
+            "<code>{}</code>\n\n"
+            "Или оплати звёздами Telegram — {}⭐.\n"
+            "После оплаты картой напиши мне в личку — выдам бизнес.").format(
+                biz["name"], DONATE_BIZ_PRICE_RUB,
+                biz_donate_features(), DONATE_BIZ_PRICE_RUB,
+                donate_card_text(), DONATE_BIZ_STARS)
+    kb = types.InlineKeyboardMarkup()
+    copyb = donate_copy_button()
+    if copyb is not None:
+        kb.row(copyb)
+    kb.row(types.InlineKeyboardButton(
+        "⭐ Оплатить {} звёзд".format(DONATE_BIZ_STARS),
+        callback_data="don:dbizstar"))
+    kb.row(types.InlineKeyboardButton(
+        "✉️ Написать мне", url=donate_owner_url()))
+    sent = bot.send_message(chat_id, text, reply_markup=kb,
+                            parse_mode="HTML")
+    donate_track(uid, chat_id, sent)
+
+
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("don:"))
 def on_donate_action(call):
     uid = call.from_user.id
@@ -6149,33 +6180,7 @@ def on_donate_action(call):
 
     if call.data == "don:dbiz":
         bot.answer_callback_query(call.id)
-        cant = biz_donate_cant(uid)
-        if cant:
-            sent = bot.send_message(chat_id, cant)
-            donate_track(uid, chat_id, sent)
-            return
-        biz = biz_by_code(DONATE_BIZ_CODE)
-        text = ("🚀 Бизнес «{}» — {}₽\n\n"
-                "Что внутри:\n{}\n\n"
-                "Переведи {}₽ на карту:\n"
-                "<code>{}</code>\n\n"
-                "Или оплати звёздами Telegram — {}⭐.\n"
-                "После оплаты картой напиши мне в личку — выдам бизнес.").format(
-                    biz["name"], DONATE_BIZ_PRICE_RUB,
-                    biz_donate_features(), DONATE_BIZ_PRICE_RUB,
-                    donate_card_text(), DONATE_BIZ_STARS)
-        kb = types.InlineKeyboardMarkup()
-        copyb = donate_copy_button()
-        if copyb is not None:
-            kb.row(copyb)
-        kb.row(types.InlineKeyboardButton(
-            "⭐ Оплатить {} звёзд".format(DONATE_BIZ_STARS),
-            callback_data="don:dbizstar"))
-        kb.row(types.InlineKeyboardButton(
-            "✉️ Написать мне", url=donate_owner_url()))
-        sent = bot.send_message(chat_id, text, reply_markup=kb,
-                                parse_mode="HTML")
-        donate_track(uid, chat_id, sent)
+        donate_biz_offer(chat_id, uid)
         return
 
     if call.data == "don:dbizstar":
@@ -24575,6 +24580,7 @@ ADM_GIVESKIN = "🎁 Выдать скин"
 ADM_VIP = "💎 VIP"
 ADM_CASES = "🎁 Кейсы"
 ADM_SNOW = "❄️ Снежинки"
+ADM_BIZ = "🏢 Бизнесы"
 ADM_PROMO = "🎟 Промокод"
 ADM_TRANSFER = "🔄 Перенос аккаунта"
 ADM_EXIT = "Выйти"
@@ -24630,6 +24636,7 @@ def adm_keyboard():
     keyboard.row(types.KeyboardButton(ADM_CASES),
                  types.KeyboardButton(ADM_SNOW),
                  types.KeyboardButton(ADM_VIP))
+    keyboard.row(types.KeyboardButton(ADM_BIZ))
     keyboard.row(types.KeyboardButton(ADM_PROMO),
                  types.KeyboardButton(ADM_TRANSFER),
                  types.KeyboardButton(ADM_BROADCAST))
@@ -25464,6 +25471,264 @@ def on_adm_snow_cb(call):
             type(err).__name__, err), flush=True)
 
 
+
+def adm_biz_names():
+    out = []
+    for biz in BUSINESSES:
+        label = "{} {}".format(biz.get("emoji") or "🏢", biz["name"])
+        if biz.get("donate"):
+            label += " (донат)"
+        out.append((biz["code"], label))
+    return out
+
+
+def adm_biz_text(target, note=""):
+    target = int(target)
+    lines = ["🏢 <b>Бизнесы</b>", ""]
+    lines.append("Игрок: {}".format(name_soft_link(target)))
+    codes = biz_codes(target)
+    if codes:
+        lines.append("Его бизнесы:")
+        for code in codes:
+            biz = biz_by_code(code)
+            if biz is None:
+                continue
+            item = (business_owned.get(target) or {}).get(code) or {}
+            stock = int(item.get("stock", 0) or 0)
+            pending = int(item.get("pending", 0) or 0)
+            lines.append("• {} {} — склад {}/{} шт, на счету ${}".format(
+                biz.get("emoji") or "🏢", biz["name"],
+                dotted(stock), dotted(int(biz["cap"])), dotted(pending)))
+    else:
+        lines.append("Бизнесов нет.")
+    if note:
+        lines.append("")
+        lines.append(note)
+    lines.append("")
+    lines.append("Выбери действие:")
+    return "\n".join(lines)
+
+
+def adm_biz_markup(owner, target):
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(
+        types.InlineKeyboardButton(
+            "🔻 Забрать", callback_data="bizadm:take:{}:{}".format(owner, target)),
+        types.InlineKeyboardButton(
+            "🎁 Выдать", callback_data="bizadm:give:{}:{}".format(owner, target)))
+    return keyboard
+
+
+def adm_biz_take_markup(owner, target):
+    keyboard = types.InlineKeyboardMarkup()
+    for code in biz_codes(target):
+        biz = biz_by_code(code)
+        if biz is None:
+            continue
+        keyboard.row(types.InlineKeyboardButton(
+            "{} {}".format(biz.get("emoji") or "🏢", biz["name"]),
+            callback_data="bizadm:takeone:{}:{}:{}".format(owner, target, code)))
+    keyboard.row(types.InlineKeyboardButton(
+        "⬅️ Назад", callback_data="bizadm:panel:{}:{}".format(owner, target)))
+    return keyboard
+
+
+def adm_biz_give_markup(owner, target):
+    keyboard = types.InlineKeyboardMarkup()
+    row = []
+    for code, label in adm_biz_names():
+        row.append(types.InlineKeyboardButton(
+            label, callback_data="bizadm:giveone:{}:{}:{}".format(owner, target, code)))
+        if len(row) == 2:
+            keyboard.row(*row)
+            row = []
+    if row:
+        keyboard.row(*row)
+    keyboard.row(types.InlineKeyboardButton(
+        "⬅️ Назад", callback_data="bizadm:panel:{}:{}".format(owner, target)))
+    return keyboard
+
+
+def adm_biz_edit(call, text, markup):
+    try:
+        bot.edit_message_text(text, chat_id=call.message.chat.id,
+                              message_id=call.message.message_id,
+                              reply_markup=markup, parse_mode="HTML")
+    except Exception as err:
+        print("ADM BIZ EDIT FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+        bot.send_message(call.message.chat.id, text, reply_markup=markup,
+                         parse_mode="HTML")
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and (m.text or "").strip() == ADM_BIZ)
+def on_adm_biz(message):
+    adm_ask_target(message.chat.id, message.from_user.id, "biz")
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("bizadm:"))
+def on_adm_biz_cb(call):
+    uid = call.from_user.id
+    if uid not in admins and not is_owner(uid):
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    try:
+        owner = int(parts[2])
+        target = int(parts[3])
+    except Exception:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    code = parts[4] if len(parts) > 4 else ""
+    if owner != uid:
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    if target not in names:
+        bot.answer_callback_query(call.id, "Игрок не найден", show_alert=True)
+        return
+
+    if action == "panel":
+        bot.answer_callback_query(call.id)
+        adm_biz_edit(call, adm_biz_text(target), adm_biz_markup(owner, target))
+        return
+
+    if action == "take":
+        if not biz_codes(target):
+            bot.answer_callback_query(call.id, "У игрока нет бизнесов", show_alert=True)
+            adm_biz_edit(call, adm_biz_text(target), adm_biz_markup(owner, target))
+            return
+        bot.answer_callback_query(call.id)
+        text = ("🏢 <b>Забрать бизнес</b>\n\n"
+                "Игрок: {}\n\n"
+                "Выбери, какой бизнес забрать:").format(name_soft_link(target))
+        adm_biz_edit(call, text, adm_biz_take_markup(owner, target))
+        return
+
+    if action == "give":
+        bot.answer_callback_query(call.id)
+        text = ("🏢 <b>Выдать бизнес</b>\n\n"
+                "Игрок: {}\n\n"
+                "Выбери, какой бизнес выдать:").format(name_soft_link(target))
+        adm_biz_edit(call, text, adm_biz_give_markup(owner, target))
+        return
+
+    biz = biz_by_code(code)
+    if biz is None:
+        bot.answer_callback_query(call.id, "Бизнес не найден")
+        return
+    label = "{} {}".format(biz.get("emoji") or "🏢", biz["name"])
+
+    if action == "takeone":
+        if code not in (business_owned.get(target) or {}):
+            bot.answer_callback_query(call.id, "У игрока нет такого бизнеса",
+                                     show_alert=True)
+            adm_biz_edit(call, adm_biz_text(target), adm_biz_markup(owner, target))
+            return
+        item = (business_owned.get(target) or {}).get(code) or {}
+        kb = types.InlineKeyboardMarkup()
+        kb.row(
+            types.InlineKeyboardButton(
+                "✅ Да, забрать",
+                callback_data="bizadm:takeyes:{}:{}:{}".format(owner, target, code)),
+            types.InlineKeyboardButton(
+                "❌ Отмена",
+                callback_data="bizadm:panel:{}:{}".format(owner, target)))
+        text = ("⚠️ <b>Забрать бизнес?</b>\n\n"
+                "Игрок: {}\n"
+                "Бизнес: {}\n"
+                "Склад: {}/{} шт\n"
+                "На счету: ${}\n\n"
+                "Склад и накопленный доход сгорят. Точно?").format(
+                    name_soft_link(target), label,
+                    dotted(int(item.get("stock", 0) or 0)),
+                    dotted(int(biz["cap"])),
+                    dotted(int(item.get("pending", 0) or 0)))
+        bot.answer_callback_query(call.id)
+        adm_biz_edit(call, text, kb)
+        return
+
+    if action == "takeyes":
+        mine = business_owned.get(target) or {}
+        if code not in mine:
+            bot.answer_callback_query(call.id, "У игрока нет такого бизнеса",
+                                     show_alert=True)
+            adm_biz_edit(call, adm_biz_text(target), adm_biz_markup(owner, target))
+            return
+        mine.pop(code, None)
+        biz_product.pop(target, None)
+        biz_deposit.pop(target, None)
+        if not biz_codes(target):
+            biz_step.discard(target)
+        save_data()
+        bot.answer_callback_query(call.id, "Забрано")
+        try:
+            bot.send_message(
+                target, "🔻 Админ забрал у тебя бизнес «{}».".format(biz["name"]),
+                reply_markup=main_keyboard(target))
+        except Exception:
+            pass
+        adm_biz_edit(call, adm_biz_text(target, note="✅ Забрано: {}".format(label)),
+                     adm_biz_markup(owner, target))
+        return
+
+    if action == "giveone":
+        kb = types.InlineKeyboardMarkup()
+        kb.row(
+            types.InlineKeyboardButton(
+                "✅ Да, выдать",
+                callback_data="bizadm:giveyes:{}:{}:{}".format(owner, target, code)),
+            types.InlineKeyboardButton(
+                "❌ Отмена",
+                callback_data="bizadm:panel:{}:{}".format(owner, target)))
+        price_line = ("Цена: {}₽ в донате".format(DONATE_BIZ_PRICE_RUB)
+                      if biz.get("donate")
+                      else "Цена: ${}".format(dotted(int(biz["price"]))))
+        has_it = code in (business_owned.get(target) or {})
+        text = ("⚠️ <b>Выдать бизнес?</b>\n\n"
+                "Игрок: {}\n"
+                "Бизнес: {}\n"
+                "{}\n"
+                "Склад: {} шт\n\n"
+                "{}").format(
+                    name_soft_link(target), label, price_line,
+                    dotted(int(biz["cap"])),
+                    "⚠️ У игрока уже есть этот бизнес." if has_it
+                    else "Точно выдать?")
+        bot.answer_callback_query(call.id)
+        adm_biz_edit(call, text, kb)
+        return
+
+    if action == "giveyes":
+        store = business_owned.setdefault(target, {})
+        if code in store:
+            bot.answer_callback_query(call.id, "Уже есть этот бизнес", show_alert=True)
+            adm_biz_edit(call, adm_biz_text(target), adm_biz_markup(owner, target))
+            return
+        store[code] = {"stock": 0.0, "ts": time.time(),
+                       "pending": 0, "empty_notified": True}
+        codes = biz_codes(target)
+        if code in codes:
+            biz_page[target] = codes.index(code)
+        save_data()
+        bot.answer_callback_query(call.id, "Выдано")
+        try:
+            bot.send_message(
+                target,
+                "🎁 Админ выдал тебе бизнес «{}». Открой «🏢 Бизнес».".format(
+                    biz["name"]),
+                reply_markup=main_keyboard(target))
+        except Exception:
+            pass
+        adm_biz_edit(call, adm_biz_text(target, note="✅ Выдано: {}".format(label)),
+                     adm_biz_markup(owner, target))
+        return
+
+    bot.answer_callback_query(call.id)
+
+
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admvip:"))
 def on_adm_vip_cb(call):
     parts = (call.data or "").split(":")
@@ -26283,6 +26548,13 @@ def on_adm_target(message):
         return
 
     adm_target[uid] = target
+
+    if action == "biz":
+        adm_step[uid] = "panel"
+        bot.send_message(message.chat.id, adm_biz_text(target),
+                         reply_markup=adm_biz_markup(uid, target),
+                         parse_mode="HTML")
+        return
 
     if action == "cases":
         adm_step[uid] = "panel"
@@ -35727,6 +35999,9 @@ def biz_opts_leave(chat_id, delay=2):
         biz_delete(chat_id, mid)
 
 BUSINESSES = [
+    {"code": "space", "name": "Космодром", "emoji": "\U0001f680",
+     "price": 1_000_000_000_000, "income": 1_300_000_000, "per_hour": 50,
+     "unit": 12_500_000, "cap": 5000, "goods": "топливо", "donate": True},
     {"code": "coffee", "name": "\u041a\u043e\u0444\u0435\u0439\u043d\u044f", "emoji": "\u2615",
      "price": 3_000_000_000, "income": 21_000_000, "per_hour": 50,
      "unit": 320_000, "cap": 2000, "goods": "зёрна"},
@@ -35745,9 +36020,6 @@ BUSINESSES = [
     {"code": "oil", "name": "\u041d\u0435\u0444\u0442\u0435\u0432\u044b\u0448\u043a\u0430", "emoji": "\U0001f6e2",
      "price": 100_000_000_000, "income": 666_700_000, "per_hour": 50,
      "unit": 10_000_000, "cap": 2000, "goods": "нефть"},
-    {"code": "space", "name": "Космодром", "emoji": "\U0001f680",
-     "price": 1_000_000_000_000, "income": 1_300_000_000, "per_hour": 50,
-     "unit": 12_500_000, "cap": 5000, "goods": "топливо", "donate": True},
 ]
 
 BIZ_IMAGES = {
@@ -36217,7 +36489,7 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
     biz_products_purge(chat_id)
     biz_delete(chat_id, message_id)
     owned = business_owned.get(uid, {})
-    options = [biz for biz in BUSINESSES if biz["code"] not in owned and not biz.get("donate")]
+    options = [biz for biz in BUSINESSES if biz["code"] not in owned]
     if not options:
         biz_step.discard(uid)
         bot.send_message(chat_id, "\u0423 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0432\u0441\u0435 \u0431\u0438\u0437\u043d\u0435\u0441\u044b.",
@@ -36227,19 +36499,27 @@ def biz_catalog_screen(chat_id, uid, message_id=None):
     idx = biz_page.get(uid, 0) % len(options)
     biz = options[idx]
     lines = ["\U0001f3e2 {}".format(biz["name"]), ""]
-    lines.append("\u0426\u0435\u043d\u0430: ${}".format(dotted(biz["price"])))
+    if biz.get("donate"):
+        lines.append("\u0426\u0435\u043d\u0430: {} \u20bd \u0432 \u0434\u043e\u043d\u0430\u0442\u0435".format(DONATE_BIZ_PRICE_RUB))
+    else:
+        lines.append("\u0426\u0435\u043d\u0430: ${}".format(dotted(biz["price"])))
     lines.append("\u0414\u043e\u0445\u043e\u0434: ${}/30 \u043c\u0438\u043d".format(dotted(biz["income"])))
     lines.append("{}: <b>{} \u0448\u0442/30 \u043c\u0438\u043d</b>".format(biz_goods(biz, cap=True), biz["per_hour"]))
     lines.append("\u0421\u043a\u043b\u0430\u0434: <b>{} \u0448\u0442</b>".format(dotted(biz["cap"])))
-    lines.append("\u041e\u043a\u0443\u043f\u0430\u0435\u043c\u043e\u0441\u0442\u044c: ~{} \u0447".format(biz_payback(biz)))
+    if biz.get("donate"):
+        lines.append("\u0414\u043e\u043d\u0430\u0442\u043d\u044b\u0439 \u0431\u0438\u0437\u043d\u0435\u0441 — покупка только в донате.")
+    else:
+        lines.append("\u041e\u043a\u0443\u043f\u0430\u0435\u043c\u043e\u0441\u0442\u044c: ~{} \u0447".format(biz_payback(biz)))
     lines.append("")
     lines.append("\u0411\u0438\u0437\u043d\u0435\u0441 {} \u0438\u0437 {}".format(idx + 1, len(options)))
     lines.append("\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(dotted(balances.get(uid, 0))))
 
     markup = types.InlineKeyboardMarkup()
+    buy_label = ("\u041a\u0443\u043f\u0438\u0442\u044c \u0437\u0430 {} \u20bd".format(DONATE_BIZ_PRICE_RUB)
+                 if biz.get("donate") else "\u041a\u0443\u043f\u0438\u0442\u044c")
     markup.row(
         types.InlineKeyboardButton("\u2b05\ufe0f", callback_data="biz:prev"),
-        types.InlineKeyboardButton("\u041a\u0443\u043f\u0438\u0442\u044c", callback_data="biz:buy"),
+        types.InlineKeyboardButton(buy_label, callback_data="biz:buy"),
         types.InlineKeyboardButton("\u27a1\ufe0f", callback_data="biz:next"))
     markup.row(types.InlineKeyboardButton("\U0001f6aa \u0412\u044b\u0445\u043e\u0434",
                                          callback_data="biz:exit"))
@@ -37069,7 +37349,7 @@ def on_biz_callback(call):
 
     if action in ("prev", "next"):
         owned = business_owned.get(uid, {})
-        options = [biz for biz in BUSINESSES if biz["code"] not in owned and not biz.get("donate")]
+        options = [biz for biz in BUSINESSES if biz["code"] not in owned]
         if not options:
             bot.answer_callback_query(call.id, "\u0412\u0441\u0435 \u0431\u0438\u0437\u043d\u0435\u0441\u044b \u0443\u0436\u0435 \u043a\u0443\u043f\u043b\u0435\u043d\u044b")
             return
@@ -37084,11 +37364,15 @@ def on_biz_callback(call):
         if len(owned) >= BIZ_SLOTS:
             bot.answer_callback_query(call.id, "Можно купить только один бизнес.")
             return
-        options = [biz for biz in BUSINESSES if biz["code"] not in owned and not biz.get("donate")]
+        options = [biz for biz in BUSINESSES if biz["code"] not in owned]
         if not options:
             bot.answer_callback_query(call.id, "\u0412\u0441\u0435 \u0431\u0438\u0437\u043d\u0435\u0441\u044b \u0443\u0436\u0435 \u043a\u0443\u043f\u043b\u0435\u043d\u044b")
             return
         biz = options[biz_page.get(uid, 0) % len(options)]
+        if biz.get("donate"):
+            bot.answer_callback_query(call.id)
+            donate_biz_offer(chat_id, uid)
+            return
         if balances.get(uid, 0) < biz["price"]:
             bot.answer_callback_query(call.id, "\u041c\u0430\u043b\u043e \u0434\u0435\u043d\u0435\u0433")
             return
@@ -39758,7 +40042,7 @@ def is_admin_context(update_body, uid):
     if adm_step.get(uid):
         return True
     return text in (ADM_GIVE, ADM_WIPE, ADM_BAN, ADM_UNBAN, ADM_BROADCAST,
-                    ADM_DM, ADM_PLAYERS, ADM_EXIT, ADM_SNOW)
+                    ADM_DM, ADM_PLAYERS, ADM_EXIT, ADM_SNOW, ADM_BIZ)
 
 
 def banned_notice(update_body):
