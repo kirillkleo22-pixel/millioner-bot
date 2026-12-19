@@ -3259,7 +3259,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1447"
+BUILD = "2026-12-20 war1448"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24967,8 +24967,8 @@ def on_mlk_amount(message):
     bank_step[uid] = "mlk"
     bot.send_message(
         message.chat.id,
-        "\u2705 \u041f\u0440\u043e\u0434\u0430\u043b {} MLK \u0437\u0430 ${}\n"
-        "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})\n"
+        "\u2705 \u041f\u0440\u043e\u0434\u0430\u043b {} MLK \u0437\u0430 ${}\n\n"
+        "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})\n\n"
         "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
             dotted(qty), dotted(income), dotted(mlk_short(uid)), dotted(mlk_value(uid)),
             dotted(balances.get(uid, 0))),
