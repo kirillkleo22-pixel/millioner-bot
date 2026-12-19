@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1405"
+BUILD = "2026-12-19 war1406"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4439,23 +4439,67 @@ def settings_section_markup(uid, section="root"):
     return kb
 
 
+def settings_photo(uid):
+    """Картинка как в главном меню: свой дом/скин/питомец, иначе общая."""
+    if uid is not None:
+        try:
+            photo = (house_profile_photo(uid)
+                     or menu_scene_photo(uid)
+                     or set_photo(skin_now.get(int(uid))))
+            if photo is not None:
+                return photo
+        except Exception as err:
+            print("SETTINGS PHOTO BUILD FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    return menu_photo()
+
+
 def settings_show(chat_id, uid, section="root", message_id=None):
     text = settings_section_text(uid, section)
     markup = settings_section_markup(uid, section)
     mid = int(message_id or SETTINGS_MSG.get(int(uid)) or 0)
     if mid:
         try:
-            bot.edit_message_text(text, chat_id, mid,
-                                  reply_markup=markup, parse_mode="HTML")
+            bot.edit_message_media(
+                types.InputMediaPhoto(settings_photo(uid), caption=text,
+                                      parse_mode="HTML"),
+                chat_id, mid, reply_markup=markup)
             return mid
+        except Exception as err:
+            if "not modified" in str(err).lower():
+                return mid
+            print("SETTINGS MEDIA FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+            try:
+                bot.edit_message_caption(text, chat_id, mid,
+                                         reply_markup=markup,
+                                         parse_mode="HTML")
+                return mid
+            except Exception as err2:
+                if "not modified" in str(err2).lower():
+                    return mid
+    sent = None
+    try:
+        sent = bot.send_photo(chat_id, settings_photo(uid), caption=text,
+                              reply_markup=markup, parse_mode="HTML")
+    except Exception as err:
+        print("SETTINGS PHOTO FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        sent = bot.send_message(chat_id, text, reply_markup=markup,
+                                parse_mode="HTML")
+    new_mid = int(getattr(sent, "message_id", 0) or 0)
+    if mid and mid != new_mid:
+        try:
+            bot.delete_message(chat_id, mid)
         except Exception:
-            pass
-    sent = bot.send_message(chat_id, text, reply_markup=markup,
-                            parse_mode="HTML")
-    mid = int(getattr(sent, "message_id", 0) or 0)
-    if mid:
-        SETTINGS_MSG[int(uid)] = mid
-    return mid
+            try:
+                bot.edit_message_reply_markup(chat_id, mid,
+                                              reply_markup=None)
+            except Exception:
+                pass
+    if new_mid:
+        SETTINGS_MSG[int(uid)] = new_mid
+    return new_mid
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("st:"))
