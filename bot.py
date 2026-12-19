@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1391"
+BUILD = "2026-12-19 war1392"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40986,6 +40986,20 @@ def on_tg_admin_command(message):
                     print("TG TAG FAIL: {}: {}".format(
                         type(_terr).__name__, _terr), flush=True)
             else:
+                _cur_tag = ""
+                _cur_st = ""
+                try:
+                    _cm = bot.get_chat_member(chat_id, target)
+                    _cur_st = str(getattr(_cm, "status", "") or "").lower()
+                    _cur_tag = str(getattr(_cm, "tag", None) or "").strip()
+                except Exception:
+                    _cur_tag = ""
+                if _cur_st == "creator":
+                    bot.reply_to(message, "\u274c \u042d\u0442\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430.")
+                    return
+                if not _cur_tag:
+                    bot.reply_to(message, "\u274c {} \u0438 \u0442\u0430\u043a \u0431\u0435\u0437 \u0442\u0435\u0433\u0430.".format(who), parse_mode="HTML")
+                    return
                 try:
                     bot.set_chat_member_tag(chat_id, target, "")
                     bot.send_message(
@@ -41073,6 +41087,9 @@ def on_tg_admin_command(message):
                                  "status", "") or "").lower()
         except Exception:
             status = ""
+        if status != "administrator" and status != "creator":
+            bot.reply_to(message, "\u274c {} \u0438 \u0442\u0430\u043a \u043d\u0435 \u0430\u0434\u043c\u0438\u043d.".format(who), parse_mode="HTML")
+            return
         if status == "creator":
             bot.reply_to(message,
                          "\u274c \u042d\u0442\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430 \u2014 \u0441\u043d\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 \u043d\u0435\u043b\u044c\u0437\u044f.")
