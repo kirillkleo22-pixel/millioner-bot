@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1408"
+BUILD = "2026-12-19 war1409"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28824,8 +28824,6 @@ def on_chouse(call):
         bot.answer_callback_query(call.id, "Куплено")
         bot.send_message(chat_id, "\u2705 Ты купил {}.".format(house["name"]),
                          reply_markup=house_keyboard())
-        if lot and lot.get("seller"):
-            resale_notify_seller(lot["seller"], house["name"], price, uid)
         send_chouse(chat_id, uid, code)
         return
 
@@ -29093,7 +29091,7 @@ def on_resale_choose(call):
 
 
 def resale_notify_seller(seller, name, price, buyer=None):
-    """Пишет продавцу, что у него купили лот (скин, пет, дом).
+    """Пишет продавцу, что у него купили лот с рынка (скин, пет, дом).
     Имя покупателя — синим (ссылка), без @."""
     if not seller:
         return
@@ -29101,7 +29099,7 @@ def resale_notify_seller(seller, name, price, buyer=None):
         who = name_link(buyer) if buyer else "Игрок"
         bot.send_message(
             seller,
-            "💰 <b>{}</b> купил у тебя:\n{} за ${}.\n\nТвой баланс ${}.".format(
+            "💰 {} купил у тебя:\n{} за ${}.\n\nТвой баланс ${}.".format(
                 who, name, dotted(int(price)),
                 dotted(int(balances.get(int(seller), 0) or 0))),
             parse_mode="HTML")
@@ -29189,8 +29187,6 @@ def buy_lot(chat_id, uid, code, call=None):
     if note:
         text += "\n\n" + note
     bot.send_message(chat_id, text, reply_markup=shop_back_keyboard())
-    if seller:
-        resale_notify_seller(seller, name, price, uid)
 
 
 def take_lot(chat_id, uid, code, call=None):
