@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1430"
+BUILD = "2026-12-19 war1431"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -42669,6 +42669,18 @@ def on_mod_command(message):
                                   "\u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435 \u0447\u0430\u0442\u0430.")
             return
         opened = action in ("\u043e\u0442\u043a\u0440\u044b\u0442\u044c", "+\u0447\u0430\u0442")
+        try:
+            cur = bot.get_chat(chat_id).permissions
+            cur_open = bool(getattr(cur, "can_send_messages", True))
+        except Exception:
+            cur_open = None
+        if cur_open is not None and cur_open == opened:
+            bot.reply_to(
+                message,
+                "\u2705 \u0427\u0430\u0442 \u0443\u0436\u0435 \u0431\u044b\u043b \u043e\u0442\u043a\u0440\u044b\u0442."
+                if opened else
+                "\u2705 \u0427\u0430\u0442 \u0443\u0436\u0435 \u0431\u044b\u043b \u0437\u0430\u043a\u0440\u044b\u0442.")
+            return
         try:
             bot.set_chat_permissions(chat_id, mod_permissions(opened))
         except Exception as err:
