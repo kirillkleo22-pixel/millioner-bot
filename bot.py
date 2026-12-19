@@ -36226,13 +36226,26 @@ def biz_products_purge(chat_id):
 
 def biz_send(chat_id, photo, caption, markup, parse_mode=None):
     if photo is not None:
-        try:
-            bot.send_photo(chat_id, photo, caption=caption,
-                           reply_markup=markup, parse_mode=parse_mode)
-            return
-        except Exception as err:
-            print("BIZ PHOTO FAIL: {}: {}".format(type(err).__name__, err),
-                  flush=True)
+        raw = None
+        if isinstance(photo, io.BytesIO):
+            try:
+                raw = photo.getvalue()
+            except Exception:
+                raw = None
+        tries = [(parse_mode, caption)]
+        if isinstance(caption, str) and parse_mode:
+            plain = (caption.replace("<b>", "").replace("</b>", "")
+                     .replace("&amp;", "&"))
+            tries.append((None, plain))
+        for mode, cap in tries:
+            pic = io.BytesIO(raw) if raw is not None else photo
+            try:
+                bot.send_photo(chat_id, pic, caption=cap,
+                               reply_markup=markup, parse_mode=mode)
+                return
+            except Exception as err:
+                print("BIZ PHOTO FAIL mode={}: {}: {}".format(
+                    mode, type(err).__name__, err), flush=True)
     bot.send_message(chat_id, caption, reply_markup=markup,
                      parse_mode=parse_mode)
 
