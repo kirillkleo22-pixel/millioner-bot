@@ -3244,7 +3244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1399"
+BUILD = "2026-12-19 war1400"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36224,7 +36224,11 @@ def biz_products_purge(chat_id):
         biz_delete(chat_id, mid)
 
 
+BIZ_PHOTO_ERR_SEEN = {}
+
+
 def biz_send(chat_id, photo, caption, markup, parse_mode=None):
+    last_err = None
     if photo is not None:
         raw = None
         if isinstance(photo, io.BytesIO):
@@ -36244,8 +36248,22 @@ def biz_send(chat_id, photo, caption, markup, parse_mode=None):
                                reply_markup=markup, parse_mode=mode)
                 return
             except Exception as err:
-                print("BIZ PHOTO FAIL mode={}: {}: {}".format(
-                    mode, type(err).__name__, err), flush=True)
+                last_err = "{}: {}".format(type(err).__name__, err)
+                print("BIZ PHOTO FAIL mode={}: {}".format(
+                    mode, last_err), flush=True)
+        if last_err:
+            try:
+                if (isinstance(chat_id, int) and chat_id > 0
+                        and (is_owner(chat_id) or chat_id in admins)):
+                    seen = BIZ_PHOTO_ERR_SEEN.get(chat_id)
+                    now = time.time()
+                    if (not seen or seen[0] != last_err
+                            or now - seen[1] > 600):
+                        BIZ_PHOTO_ERR_SEEN[chat_id] = (last_err, now)
+                        bot.send_message(chat_id,
+                                         "⚠️ Фото не ушло: " + last_err)
+            except Exception:
+                pass
     bot.send_message(chat_id, caption, reply_markup=markup,
                      parse_mode=parse_mode)
 
