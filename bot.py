@@ -1507,6 +1507,7 @@ resale_view_ctx = {}
 resale_last = {}
 resale_screen = {}
 resale_home_kind = {}
+resale_view_msg = {}
 
 # ---------- новогодний ивент: босс, снежинки, кейс ----------
 
@@ -10290,9 +10291,16 @@ def on_job_back(message):
                 return
             send_resale_menu(message.chat.id, uid)
             return
-        if shop_screen.get(uid) == "view" and resale_origin.get(uid) == "resale":
+        if shop_screen.get(uid) == "view" and (resale_origin.get(uid) == "resale"
+                                               or resale_view_ctx.get(int(uid))):
             resale_screen[int(uid)] = "list"
             _home = resale_home_kind.get(int(uid)) or resale_last.get(int(uid)) or "normal"
+            _old = resale_view_msg.pop(int(uid), None)
+            if _old:
+                try:
+                    bot.delete_message(message.chat.id, _old)
+                except Exception:
+                    pass
             resale_show_section(message.chat.id, uid, _home)
             return
         if shop_screen.get(uid) in ("clothes", "view", "barber", "pets"):
@@ -30555,19 +30563,25 @@ def on_resale_buy(call):
     if action == "view":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "view"
+        resale_origin[uid] = "resale"
+        shop_active[uid] = True
         photo = lot_photo(lot["code"]) or set_photo(lot["code"])
         market_edit(chat_id, message_id, resale_view_text(lot),
                     resale_view_markup(lot, uid), photo)
+        resale_view_msg[int(uid)] = message_id
         return
 
     if action == "try":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "view"
+        resale_origin[uid] = "resale"
+        shop_active[uid] = True
         photo = lot_photo(lot["code"], uid, try_on=True)
         text = resale_view_text(lot) + "\n\n\U0001f464 \u041f\u0440\u0438\u043c\u0435\u0440\u043a\u0430"
         market_edit(chat_id, message_id, text,
                     resale_view_markup(lot, uid, trying=True),
                     photo or (lot_photo(lot["code"]) or set_photo(lot["code"])))
+        resale_view_msg[int(uid)] = message_id
         return
 
     if action == "buy":
@@ -30576,6 +30590,8 @@ def on_resale_buy(call):
             return
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "view"
+        resale_origin[uid] = "resale"
+        shop_active[uid] = True
         market_edit(chat_id, message_id, resale_confirm_text(uid, lot),
                     resale_confirm_markup(lot),
                     lot_photo(lot["code"], uid, try_on=True)
