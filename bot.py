@@ -29107,7 +29107,7 @@ def on_resale_choose(call):
     price_msg[uid] = message_id
     market_edit(chat_id, message_id,
                 "Хочешь выставить {}?\n"
-                "Напиши цену, например 1.000.000.000.\n\n"
+                "Напиши цену, например 100.\n\n"
                 "для отмены: /cancel.".format(name),
                 shop_back_keyboard(),
                 market_photo(code))
