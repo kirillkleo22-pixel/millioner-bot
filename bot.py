@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1431"
+BUILD = "2026-12-19 war1432"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39621,36 +39621,29 @@ def on_number_command(message):
         bot.reply_to(message, number_games_text(chat_id), parse_mode="HTML")
         return
 
-    def _moneyish(token):
-        low = token.lstrip("$").lower()
-        if low in ALL_WORDS:
-            return True
-        return any(low.endswith(suffix) and len(low) > len(suffix)
-                   for suffix in BET_SPLIT_UNITS)
+    tokens = parts[1:]
+    if len(tokens) != 2:
+        # строгий формат: «число сумма граница» — любой мусор или лишние
+        # слова, одна ставка и т.п. игнорируем, как «бонус»
+        return
 
-    limit_token = parts[2] if len(parts) > 2 else ""
-    if len(parts) > 2 and parts[1].isdigit() and _moneyish(limit_token):
-        # обратный порядок: число <граница> <сумма>
-        parts[1], parts[2] = parts[2], parts[1]
+    money_tokens = [t for t in tokens if not t.isdigit()]
+    digit_tokens = [t for t in tokens if t.isdigit()]
+    if len(money_tokens) != 1 or len(digit_tokens) != 1:
+        # нет ровно одной суммы и одной границы — болтовня, молчим
+        return
 
-    prize = parse_amount(parts[1].lstrip("$"))
+    prize = parse_amount(money_tokens[0].lstrip("$"))
     if prize == "all":
         prize = int(balances.get(uid, 0))
     if prize is None:
-        # слово после «число» не похоже на сумму — это просто болтовня, молчим
         return
     if int(prize) < 1:
         bot.reply_to(message, number_info_text())
         return
     prize = int(prize)
 
-    if len(parts) < 3:
-        bot.reply_to(message, number_limit_required())
-        return
-    if not parts[2].isdigit():
-        bot.reply_to(message, number_limit_error())
-        return
-    limit = int(parts[2])
+    limit = int(digit_tokens[0])
     if limit < NUMBER_MIN_LIMIT or limit > NUMBER_MAX:
         bot.reply_to(message, number_limit_error())
         return
