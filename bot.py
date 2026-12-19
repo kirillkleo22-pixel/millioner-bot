@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1428"
+BUILD = "2026-12-19 war1429"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5032,10 +5032,15 @@ def send_bonus_screen(message, now=None):
         caption = ("🎁 {}, бонус ждет тебя.\n\n"
                    "Жми «Собрать бонус»").format(name_soft_link(uid))
         photo = bonus_card_photo(0)
-        markup = donate_bonus_markup()
+        markup = donate_bonus_markup(uid)
     try:
-        bot.send_photo(chat_id, photo, caption=caption,
-                       parse_mode="HTML", reply_markup=markup)
+        if in_group(message):
+            bot.send_photo(chat_id, photo, caption=caption,
+                           parse_mode="HTML", reply_markup=markup,
+                           reply_to_message_id=message.message_id)
+        else:
+            bot.send_photo(chat_id, photo, caption=caption,
+                           parse_mode="HTML", reply_markup=markup)
     except Exception as err:
         print("BONUS SCREEN FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -5466,9 +5471,9 @@ def promo_button_markup():
     return keyboard
 
 
-def donate_bonus_markup():
+def donate_bonus_markup(uid):
     keyboard = types.InlineKeyboardMarkup()
-    keyboard.row(types.InlineKeyboardButton("\U0001f381 \u0421\u043e\u0431\u0440\u0430\u0442\u044c \u0431\u043e\u043d\u0443\u0441", callback_data="don:bonus"))
+    keyboard.row(types.InlineKeyboardButton("\U0001f381 \u0421\u043e\u0431\u0440\u0430\u0442\u044c \u0431\u043e\u043d\u0443\u0441", callback_data="don:bonus:{}".format(int(uid))))
     return keyboard
 
 
@@ -6035,7 +6040,7 @@ def donate_screen(message):
         caption = ("🎁 {}, бонус ждет тебя.\n\n"
                    "Жми «Собрать бонус»").format(
                        name_soft_link(uid))
-        markup = donate_bonus_markup()
+        markup = donate_bonus_markup(uid)
     else:
         done = bonus_day.get(uid, 0) or 1
         photo = bonus_photo(
@@ -6275,8 +6280,18 @@ def on_donate_action(call):
         bot.answer_callback_query(call.id, "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043d\u0430\u043f\u0438\u0448\u0438 \u0438\u043c\u044f \u0432 \u043b\u0441 \u0431\u043e\u0442\u0443")
         return
 
-    if call.data == "don:bonus":
-        ok, caption, day = apply_bonus(uid)
+    if call.data == "don:bonus" or call.data.startswith("don:bonus:"):
+        target_uid = uid
+        if call.data.startswith("don:bonus:"):
+            try:
+                target_uid = int(call.data.rsplit(":", 1)[-1])
+            except (ValueError, TypeError):
+                target_uid = uid
+        if target_uid != uid:
+            bot.answer_callback_query(
+                call.id, "\u042d\u0442\u043e \u043d\u0435 \u0442\u0432\u043e\u0439 \u0431\u043e\u043d\u0443\u0441")
+            return
+        ok, caption, day = apply_bonus(target_uid)
         bot.answer_callback_query(call.id, "\u0411\u043e\u043d\u0443\u0441 \u043f\u043e\u043b\u0443\u0447\u0435\u043d" if ok else "\u0411\u043e\u043d\u0443\u0441 \u0443\u0436\u0435 \u0441\u043e\u0431\u0440\u0430\u043d")
         # \u043c\u0435\u043d\u044f\u0435\u043c \u0438 \u043a\u0430\u0440\u0442\u0438\u043d\u043a\u0443 (\u0433\u0430\u043b\u043e\u0447\u043a\u0438 \u043d\u0430 \u0437\u0430\u0431\u0440\u0430\u043d\u043d\u044b\u0445 \u0434\u043d\u044f\u0445), \u0438 \u0442\u0435\u043a\u0441\u0442
         try:
