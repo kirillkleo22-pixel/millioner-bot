@@ -3244,7 +3244,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1396"
+BUILD = "2026-12-19 war1397"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36050,20 +36050,25 @@ def biz_donate_features():
     biz = biz_by_code(DONATE_BIZ_CODE)
     if biz is None:
         return ""
-    inc = dotted(biz["income"])
+    cap = int(biz["cap"])
+    unit = int(biz["unit"])
+    per = int(biz["per_hour"]) or 1
+    income = int(biz["income"])
+    net = int((cap / float(per)) * (income - per * unit))
     return ("• склад: {} шт {}\n"
-            "• доход: ${} за 30 мин (с VIP ×2 — ${})\n"
-            "• в выходные ×2 (${}, с VIP ×3 — ${})\n"
+            "• доход: ${} за 30 мин\n"
             "• 1.000 шт — ${}\n"
             "• полный склад — ${}\n"
             "• продажа в госс — ${}\n"
+            "• окупаемость 24 часа\n"
+            "• {} = ${}\n"
             "• можно продать игроку").format(
-                dotted(biz["cap"]), biz_goods(biz),
-                inc, dotted(biz["income"] * 2),
-                dotted(biz["income"] * 2), dotted(biz["income"] * 3),
-                dotted(int(biz["unit"]) * 1000),
-                dotted(int(biz["unit"]) * int(biz["cap"])),
-                dotted(int(biz["price"]) * BIZ_SELL_PERCENT // 100))
+                dotted(cap), biz_goods(biz),
+                dotted(income),
+                dotted(unit * 1000),
+                dotted(unit * cap),
+                dotted(int(biz["price"]) * BIZ_SELL_PERCENT // 100),
+                dotted(cap), dotted(net))
 
 
 def biz_donate_owned(uid):
