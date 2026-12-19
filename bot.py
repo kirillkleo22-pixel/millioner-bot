@@ -931,7 +931,8 @@ LETTERS = {"\u044f", "\u0431", "\u0447", "z"}
 PAY_COMMANDS = ("\u0434\u0430\u0442\u044c", "\u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c", "/pay", "\u043a\u0438\u043d\u0443\u0442\u044c")
 GROUP_TYPES = ("group", "supergroup")
 
-NAME_LIMIT = 20
+NAME_LIMIT = 10
+NAME_LIMIT_VIP = 14
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = (os.environ.get("DATA_DIR") or "").strip() or BASE_DIR
@@ -2500,6 +2501,11 @@ def load_data():
     mlk_day = data.get("mlk_day", {}) or {}
     mlk_history = [int(value) for value in data.get("mlk_history", [])][-60:]
     save_data()
+    try:
+        normalize_names_by_vip()
+    except Exception as err:
+        print("NAME NORMALIZE LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
 
 
 _TG_SEND_MESSAGE = bot.send_message
@@ -3170,7 +3176,7 @@ def remember_username(user):
 def register(user):
     uid = user.id
     if uid not in names:
-        auto = (getattr(user, "first_name", None) or "\u0418\u0433\u0440\u043e\u043a")[:NAME_LIMIT]
+        auto = name_truncate((getattr(user, "first_name", None) or "\u0418\u0433\u0440\u043e\u043a"), uid)
         if name_problem(auto):
             auto = "\u0418\u0433\u0440\u043e\u043a"
         names[uid] = auto
@@ -4570,6 +4576,44 @@ def name_problem(value, label="имени"):
     return None
 
 
+def name_nick_limit(uid):
+    """Лимит символов ника: 14 на время VIP, иначе 10."""
+    try:
+        if vip_active(int(uid)):
+            return NAME_LIMIT_VIP
+    except Exception:
+        pass
+    return NAME_LIMIT
+
+
+def name_truncate(text, uid=None):
+    """Обрезает ник до текущего лимита (14 с VIP, иначе 10)."""
+    text = (text or "").strip()
+    limit = name_nick_limit(uid) if uid is not None else NAME_LIMIT
+    return text[:limit]
+
+
+def normalize_names_by_vip():
+    """Обрезает ники длиннее лимита (10 — без VIP, 14 — с VIP).
+
+    Отдельно учитываются алмазы-эмодзи: они добавляются только при
+    отображении и в names не хранятся, поэтому их освобождать не нужно.
+    """
+    changed = False
+    for uid, name in list(names.items()):
+        try:
+            uid_int = int(uid)
+            limit = name_nick_limit(uid_int)
+            if len(name) > limit:
+                names[uid_int] = name[:limit]
+                changed = True
+        except Exception:
+            continue
+    if changed:
+        save_data()
+    return changed
+
+
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in nick_wait)
 def on_settings_nick(message):
     uid = message.from_user.id
@@ -4596,7 +4640,7 @@ def on_settings_nick(message):
         bot.send_message(message.chat.id, problem)
         return
 
-    names[uid] = text[:NAME_LIMIT]
+    names[uid] = name_truncate(text, uid)
     balances.setdefault(uid, 0)
     player_since.setdefault(uid, time.time())
     nick_wait.discard(uid)
@@ -5688,6 +5732,11 @@ def vip_notify_check(now=None):
                 changed = True
         else:
             if marks.get("over") != ts:
+                try:
+                    normalize_names_by_vip()
+                except Exception as err:
+                    print("VIP NAME SHRINK FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
                 try:
                     bot.send_message(
                         uid,
@@ -10240,6 +10289,11 @@ def on_job_back(message):
                 resale_show_section(message.chat.id, uid, _home)
                 return
             send_resale_menu(message.chat.id, uid)
+            return
+        if shop_screen.get(uid) == "view" and resale_origin.get(uid) == "resale":
+            resale_screen[int(uid)] = "list"
+            _home = resale_home_kind.get(int(uid)) or resale_last.get(int(uid)) or "normal"
+            resale_show_section(message.chat.id, uid, _home)
             return
         if shop_screen.get(uid) in ("clothes", "view", "barber", "pets"):
             shop_screen[uid] = "menu"
@@ -21695,12 +21749,12 @@ ROULETTE_COMMANDS = ("\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
 ROULETTE_STRAIGHT_CHANCE = 0.01
-ROULETTE_EVEN_CHANCE = 0.455
+ROULETTE_EVEN_CHANCE = 0.45
 ROULETTE_DOZEN = 3
 ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
-ROULETTE_RANGE_HIT = 0.34
+ROULETTE_RANGE_HIT = 1 / 3
 ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.01,
                     "range": ROULETTE_RANGE_HIT, "row": ROULETTE_RANGE_HIT,
                     "color": ROULETTE_EVEN_CHANCE, "parity": ROULETTE_EVEN_CHANCE, "half": ROULETTE_EVEN_CHANCE}
@@ -21712,6 +21766,8 @@ ROULETTE_RANGES = ((1, 12), (13, 24), (25, 36))
 # ставка на число/зеро выигрывает с шансом 1%, остальное — как выпадет
 ROULETTE_RICH_LIMIT = 5 * 10 ** 12
 ROULETTE_RANDOM_ZERO = 0.005
+# у богатых зеро выпадает редко (примерно раз в 100–300 ставок), когда на него не ставят
+ROULETTE_RICH_ZERO = 0.005
 
 
 ROULETTE_RED_WORDS = {"\u043a\u0440\u0430", "\u043a\u0440", "\u043a\u0440\u0430\u0441\u043d", "\u043a\u0440\u0430\u0441\u043d\u043e\u0435", "\u043a\u0440\u0430\u0441\u043d\u044b\u0439", "red"}
@@ -22102,8 +22158,9 @@ def roulette_spin(bet, uid=None):
 
     У кого всех денег не больше 5мм — колесо случайное: ноль 0.5%,
     ставка на число/зеро выигрывает с шансом 1%, остальное — рандом.
-    У кого больше 5мм — прежние шансы: цвет/чёт/больше-меньше 45.5%
-    (возврат 91%), число — 1%, дюжина и ряд — 34% (возврат 102%).
+    У кого больше 5мм — цвет/чёт/больше-меньше 45% (возврат 90%),
+    дюжина и ряд — 1/3 (возврат 100%), число — 1%. Зеро выпадает редко
+    (раз в 100–300 ставок), если на него не ставили.
     """
     kind = bet[0] if bet else ""
     if not roulette_is_rich(uid):
@@ -22126,22 +22183,27 @@ def roulette_spin(bet, uid=None):
             number = value
         else:
             number = random.choice([n for n in range(37) if n != value])
-    elif kind in ("range", "row"):
-        winners = roulette_range_numbers(bet)
-        if random.random() < ROULETTE_RANGE_HIT:
-            pool = sorted(winners)
-        else:
-            pool = [n for n in range(37) if n not in winners]
-        number = random.choice(pool)
-    elif kind in ("color", "parity", "half"):
-        winners = roulette_even_numbers(bet)
-        if random.random() < ROULETTE_EVEN_CHANCE:
-            pool = sorted(winners)
-        else:
-            pool = [n for n in range(37) if n not in winners]
-        number = random.choice(pool)
     else:
-        number = random.randint(0, 36)
+        # редкое зеро для богатых, когда на него не ставили
+        if random.random() < ROULETTE_RICH_ZERO:
+            number = 0
+        else:
+            if kind in ("range", "row"):
+                winners = roulette_range_numbers(bet)
+                if random.random() < ROULETTE_RANGE_HIT:
+                    pool = sorted(winners)
+                else:
+                    pool = [n for n in range(1, 37) if n not in winners]
+                number = random.choice(pool)
+            elif kind in ("color", "parity", "half"):
+                winners = roulette_even_numbers(bet)
+                if random.random() < ROULETTE_EVEN_CHANCE:
+                    pool = sorted(winners)
+                else:
+                    pool = [n for n in range(1, 37) if n not in winners]
+                number = random.choice(pool)
+            else:
+                number = random.randint(1, 36)
     if uid is not None:
         recent = ROULETTE_LAST.setdefault(int(uid), [])
         recent.append(number)
@@ -28412,6 +28474,7 @@ def on_shop_callback(call):
     if action == "resale":
         bot.answer_callback_query(call.id)
         shop_screen[uid] = "resale"
+        resale_origin[uid] = "resale"
         send_resale_menu(chat_id, uid, message_id)
         return
 
@@ -30224,6 +30287,7 @@ def on_resale_shop(call):
 
     shop_active[uid] = True
     shop_screen[uid] = "resale"
+    resale_origin[uid] = "resale"
     if action in ("normal", "npet", "custom", "pets", "houses", "house", "trade"):
         resale_kind[uid] = {"houses": "house", "pets": "pet"}.get(action, action)
     bot.answer_callback_query(call.id)
@@ -40571,7 +40635,7 @@ def on_text(message):
         bot.send_message(message.chat.id, problem)
         return
 
-    names[uid] = text[:NAME_LIMIT]
+    names[uid] = name_truncate(text, uid)
     balances.setdefault(uid, 0)
     player_since.setdefault(uid, time.time())
     remember_username(message.from_user)
