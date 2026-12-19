@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1426"
+BUILD = "2026-12-19 war1427"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39457,7 +39457,7 @@ def number_expire(chat_id, gid):
     try:
         bot.send_message(
             chat_id,
-            "⏰ Игра «число» (диапазон {}-{}, приз ${}, загадал {})\n"
+            "⏰ Игра «число» (диапазон {}-{}, приз ${}, загадал {}) "
             "сгорела — никто не угадал число за час.".format(
                 game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
                 dotted(game.get("prize", 0)), name_soft_link(game["creator"])),
