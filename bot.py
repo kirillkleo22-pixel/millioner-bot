@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1442"
+BUILD = "2026-12-20 war1443"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35268,7 +35268,16 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     text = "\n".join(lines)
     markup = house_wardrobe_markup(uid, page)
     mid = message_id or wardrobe_msg.get(uid)
+    photo = menu_photo()
     if mid:
+        try:
+            bot.edit_message_caption(caption=text, chat_id=chat_id,
+                                     message_id=mid, reply_markup=markup)
+            wardrobe_msg[uid] = mid
+            wardrobe_photo_msgs.discard(mid)
+            return
+        except Exception:
+            pass
         try:
             bot.edit_message_text(text, chat_id, mid, reply_markup=markup)
             wardrobe_msg[uid] = mid
@@ -35276,9 +35285,15 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
             return
         except Exception:
             pass
+        try:
+            bot.delete_message(chat_id, mid)
+        except Exception:
+            pass
     try:
-        sent = bot.send_message(chat_id, text, reply_markup=markup)
+        sent = bot.send_photo(chat_id, photo, caption=text,
+                              reply_markup=markup)
         wardrobe_msg[uid] = getattr(sent, "message_id", None)
+        wardrobe_photo_msgs.add(getattr(sent, "message_id", None))
     except Exception as err:
         print("WARDROBE SEND FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
