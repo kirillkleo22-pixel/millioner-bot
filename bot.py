@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1437"
+BUILD = "2026-12-19 war1438"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39485,6 +39485,7 @@ def on_exit_text(message):
 number_games = []
 number_seq = 0
 _number_guess_ticks = {}
+_number_spam_pending = {}
 NUMBER_MIN = 3
 NUMBER_MIN_LIMIT = 3
 NUMBER_MAX = 1000
@@ -39694,6 +39695,40 @@ def on_number_command(message):
     bot.reply_to(message, number_created_text(game), parse_mode="HTML")
 
 
+def _number_spam_warn(uid):
+    """Одно «не так быстро» в конце спама: шлём ответ на последнее
+    спам-сообщение и удаляем его через 2 сек."""
+    with _flood_lock:
+        pending = _number_spam_pending.pop(int(uid), None)
+    if pending is None:
+        return
+    msg = pending.get("msg")
+    chat_id = pending.get("chat_id")
+    if msg is None or chat_id is None:
+        return
+    try:
+        sent = bot.reply_to(msg, "⏳ Не так быстро, попробуй ещё раз.")
+    except Exception:
+        return
+    warn_mid = getattr(sent, "message_id", None)
+    if warn_mid and chat_id:
+        try:
+            cid = int(chat_id)
+            def _number_drop(c=cid, m=warn_mid):
+                try:
+                    bot.delete_message(c, m)
+                except Exception:
+                    pass
+            t = threading.Timer(2.0, _number_drop)
+            t.daemon = True
+            t.start()
+        except Exception:
+            try:
+                bot.delete_message(int(chat_id), warn_mid)
+            except Exception:
+                pass
+
+
 @bot.message_handler(func=lambda m: in_group(m)
                     and (m.text or "").strip().isdigit()
                     and len((m.text or "").strip()) <= 4)
@@ -39710,35 +39745,28 @@ def on_number_guess(message):
         return
 
     # антиспам: больше 2 голых чисел от одного игрока за 0.15 сек — спам.
-    # Выигрыш НЕ засчитывается на спаме: игроку, переславшему десятки чисел
-    # подряд (1..200), надо угадать только ручным одиночным сообщением.
+    # Выигрыш НЕ засчитывается на спаме. Отвечаем одно «не так быстро»
+    # в конце спама (дебаунс 0.5с), а не на каждое сообщение.
     now = time.time()
     ticks = _number_guess_ticks.setdefault(int(uid), [])
     cutoff = now - 0.15
     ticks[:] = [t for t in ticks if t > cutoff]
     ticks.append(now)
     if len(ticks) > 2:
-        try:
-            sent = bot.reply_to(message, "⏳ Не так быстро, попробуй ещё раз.")
-        except Exception:
-            return
-        mid = getattr(sent, "message_id", None)
-        if mid:
-            try:
-                cid = int(chat_id)
-                def _number_drop(c=cid, m=mid):
-                    try:
-                        bot.delete_message(c, m)
-                    except Exception:
-                        pass
-                t = threading.Timer(2.0, _number_drop)
-                t.daemon = True
-                t.start()
-            except Exception:
+        with _flood_lock:
+            old = _number_spam_pending.get(int(uid))
+            if old is not None and old.get("timer") is not None:
                 try:
-                    bot.delete_message(int(chat_id), mid)
+                    old["timer"].cancel()
                 except Exception:
                     pass
+        _number_spam_pending[int(uid)] = {
+            "msg": message, "chat_id": int(chat_id),
+            "mid": message.message_id}
+        timer = threading.Timer(0.5, _number_spam_warn, args=(int(uid),))
+        timer.daemon = True
+        _number_spam_pending[int(uid)]["timer"] = timer
+        timer.start()
         return
 
     # не спам — ищем выигрыш
