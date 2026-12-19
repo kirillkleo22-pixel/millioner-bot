@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1440"
+BUILD = "2026-12-19 war1441"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24520,8 +24520,9 @@ def ask_buy(chat_id, uid):
     can = balances.get(uid, 0) // mlk_price
     bot.send_message(
         chat_id,
-        "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043a\u0443\u043f\u0438\u0442\u044c \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432?\n"
-        "1 MLK \u2014 ${}. (\u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043d\u0430 {})\n"
+        "\u0421\u043a\u043e\u043b\u044c\u043a\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043a\u0443\u043f\u0438\u0442\u044c \u043c\u0438\u043b\u043b\u043a\u043e\u0438\u043d\u043e\u0432?\n\n"
+        "1 MLK \u2014 ${}.\n"
+        "(\u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043d\u0430 {})\n\n"
         "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(dotted(mlk_price), dotted(can),
                                   dotted(balances.get(uid, 0))),
         reply_markup=mlk_keyboard(),
@@ -24837,8 +24838,8 @@ def on_mlk_amount(message):
         bank_step[uid] = "mlk"
         bot.send_message(
             message.chat.id,
-            "\u2705 \u041a\u0443\u043f\u0438\u043b {} MLK \u0437\u0430 ${}\n"
-            "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})\n"
+            "\u2705 \u041a\u0443\u043f\u0438\u043b {} MLK \u0437\u0430 ${}\n\n"
+            "\u0423 \u0442\u0435\u0431\u044f: {} \u0448\u0442. (\u2248${})\n\n"
             "\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${}".format(
                 dotted(qty), dotted(cost), dotted(mlk_short(uid)), dotted(mlk_value(uid)),
                 dotted(balances.get(uid, 0))),
