@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1388"
+BUILD = "2026-12-19 war1389"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27279,7 +27279,12 @@ def resale_back_to_origin(chat_id, uid, message_id=None):
     if origin == "resale":
         kind = resale_kind_normalize(resale_kind.get(uid)
                                      or resale_last.get(uid) or "normal")
-        resale_show_section(chat_id, uid, kind, message_id)
+        resale_show_section(chat_id, uid, kind, None)
+        if message_id:
+            try:
+                bot.delete_message(chat_id, message_id)
+            except Exception:
+                pass
         return True
     if origin == "pets":
         shop_try.pop(uid, None)
