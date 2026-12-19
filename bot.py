@@ -29691,7 +29691,6 @@ def resale_list_markup(page, kind="normal", uid=None):
     markup.row(types.InlineKeyboardButton("\U0001f50d \u041f\u043e\u0438\u0441\u043a", callback_data="rsb:search"),
                types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
     markup.row(types.InlineKeyboardButton("\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", callback_data="rsb:mylots"))
-    markup.row(types.InlineKeyboardButton("⬅️ Назад", callback_data="rss:menu"))
     return markup
 
 
