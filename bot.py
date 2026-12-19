@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1385"
+BUILD = "2026-12-19 war1386"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40817,7 +40817,6 @@ def tg_admin_full_perms():
     perms = {}
     for _key, _label, field, _default in TG_ADMIN_RIGHTS:
         perms[field] = False
-    perms["can_pin_messages"] = True
     perms["can_promote_members"] = False
     perms["can_manage_chat"] = False
     perms["can_manage_video_chats"] = False
@@ -40912,7 +40911,32 @@ def on_tg_admin_command(message):
         try:
             if give:
                 start_perms = tg_admin_full_perms()
-                tg_admin_apply(chat_id, target, start_perms)
+                try:
+                    import inspect as _pi
+                    _ok_fields = set(
+                        _pi.signature(bot.promote_chat_member).parameters.keys())
+                except Exception:
+                    _ok_fields = set()
+                _tried = False
+                _last_err = None
+                for _f in ("can_send_welcome_messages", "can_pin_messages",
+                           "can_manage_topics", "can_invite_users"):
+                    if _f not in _ok_fields:
+                        continue
+                    _tried = True
+                    _p = dict(start_perms)
+                    _p[_f] = True
+                    try:
+                        tg_admin_apply(chat_id, target, _p)
+                        _last_err = None
+                        break
+                    except Exception as _e:
+                        _last_err = _e
+                        continue
+                if _last_err is not None:
+                    raise _last_err
+                if not _tried:
+                    raise RuntimeError("no suitable right for promote")
             else:
                 tg_admin_apply(chat_id, target,
                                dict((field, False) for _key, _label, field, _default
