@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1432"
+BUILD = "2026-12-19 war1433"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40856,7 +40856,8 @@ def is_bot_trigger(text):
     if low in BAN_TRIGGERS:
         return True
     return low.split()[0] in ("\u0434\u0430\u0442\u044c", "\u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c", "\u043a\u0438\u043d\u0443\u0442\u044c", "\u0433\u043b\u044f\u043d\u0443\u0442\u044c", "\u043e\u0433\u0440\u0430\u0431\u0438\u0442\u044c",
-                              "\u043a\u043e\u0441\u0442\u0438", "\u0430\u0432\u0442\u043e\u043c\u0430\u0442", "\u0441\u043b\u043e\u0442", "\u0442\u043e\u043f", "\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430")
+                              "\u043a\u043e\u0441\u0442\u0438", "\u0430\u0432\u0442\u043e\u043c\u0430\u0442", "\u0441\u043b\u043e\u0442", "\u0442\u043e\u043f", "\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430",
+                              "\u0447\u0438\u0441\u043b\u043e", "\u0447\u0438\u0441\u043b\u0430")
 
 
 def is_admin_context(update_body, uid):
@@ -43625,7 +43626,7 @@ def maintenance_notice(msg, call):
 
 
 FLOOD_ENABLED = True   # антифлуд включён
-FLOOD_HOLD = 0.45       # окно (сек): команда/кнопка чаще этого = спам, молчим пока спамит
+FLOOD_HOLD = 0.30      # окно (сек): команда/кнопка чаще этого = спам, молчим пока спамит
 FLOOD_QUIET_SECONDS = 0.5  # пауза перед отправкой «не так быстро»
 
 # Кнопки городских меню (Москва/Сочи/Н.Челны), которых нет в BAN_TRIGGERS,
