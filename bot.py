@@ -7899,6 +7899,8 @@ def on_inv_cb(call):
         resale_kind[uid] = "trade"
         shop_screen[uid] = "resale"
         resale_origin[uid] = "resale"
+        resale_home_kind[int(uid)] = "trade"
+        resale_screen[int(uid)] = "sell"
         start_resale(chat_id, uid, message_id)
         return
     else:
@@ -10233,7 +10235,7 @@ def on_job_back(message):
                 shop_screen[uid] = "menu"
                 send_shop_menu(message.chat.id, uid)
                 return
-            if _home and _scrn in ("search", "mylots", "view"):
+            if _home and _scrn in ("search", "mylots", "view", "sell"):
                 resale_screen[int(uid)] = "list"
                 resale_show_section(message.chat.id, uid, _home)
                 return
@@ -28536,16 +28538,20 @@ def on_shop_callback(call):
         if origin == "pets":
             resale_kind[uid] = "npet"
             resale_origin[uid] = "pets"
+            resale_home_kind[int(uid)] = "npet"
         elif origin == "resale":
             _ctxk = resale_view_ctx.get(uid)
             _rk = _ctxk[0] if _ctxk else resale_last.get(uid)
             if _rk:
                 resale_kind[uid] = resale_kind_normalize(_rk)
             resale_origin[uid] = "resale"
+            resale_home_kind[int(uid)] = resale_kind[uid]
         else:
             resale_kind[uid] = "normal"
             resale_origin[uid] = "clothes"
+            resale_home_kind[int(uid)] = "normal"
         shop_screen[uid] = "resale"
+        resale_screen[int(uid)] = "sell"
         start_resale(chat_id, uid, message_id)
         return
 
