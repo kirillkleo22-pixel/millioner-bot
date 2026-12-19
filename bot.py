@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1433"
+BUILD = "2026-12-19 war1434"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39484,6 +39484,7 @@ def on_exit_text(message):
 
 number_games = []
 number_seq = 0
+_number_guess_ticks = {}
 NUMBER_MIN = 3
 NUMBER_MIN_LIMIT = 3
 NUMBER_MAX = 1000
@@ -39685,6 +39686,7 @@ def on_number_guess(message):
         # просто число в чате — молчим, подсказку показываем только на «число»
         return
 
+    # сначала ищем выигрыш: редкость — если угадал, засчитываем сразу
     for game in list(games):
         if int(game["creator"]) == int(uid):
             continue
@@ -39701,6 +39703,20 @@ def on_number_guess(message):
                     dotted(balances.get(uid, 0))),
                 parse_mode="HTML")
             return
+
+    # антиспам: больше 2 голых чисел от одного игрока за 0.15 сек —
+    # на последнее сообщение отвечаем «не так быстро»
+    now = time.time()
+    ticks = _number_guess_ticks.setdefault(int(uid), [])
+    cutoff = now - 0.15
+    ticks[:] = [t for t in ticks if t > cutoff]
+    ticks.append(now)
+    if len(ticks) > 2:
+        try:
+            bot.reply_to(message, "⏳ Не так быстро, попробуй ещё раз.")
+        except Exception:
+            pass
+        return
 
     # не угадал — молчим, чтобы не спамить список на каждое число
 
