@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1429"
+BUILD = "2026-12-19 war1430"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3999,59 +3999,106 @@ def send_menu(message, text=None):
                     type(err3).__name__, err3), flush=True)
 
 
-TRANSFER_DICTS = (
-    "names", "balances", "accounts", "mlk", "usernames", "player_since",
-    "city_of", "last_bonus", "bonus_day", "bonus_sent", "case_bag",
-    "snowflakes", "skin_now", "skins_owned", "wardrobe", "wardrobe_slots",
-    "pet_of", "my_car", "house_owned", "business_owned", "gang_of",
-    "job_shifts", "job_ban", "notify_bonus", "notify_wheel", "ref_earned",
-    "ref_wait", "referrals", "vip_until", "vip_slot_extra", "rob_last", "rob_victim_last",
-    "last_chat", "PLAYER_GREET", "taxi_driver", "taxi_jobs",
-    "daily_claim", "resale_kind", "resale_origin",
+TRANSFER_ALWAYS = (
+    "names", "usernames", "player_since", "city_of", "PLAYER_GREET",
+    "last_chat", "notify_bonus", "notify_wheel", "vip_until", "vip_slot_extra",
 )
 
+TRANSFER_CATS = {
+    "money": ("balances", "accounts", "mlk", "ref_earned", "ref_wait",
+              "referrals", "daily_claim"),
+    "biz": ("business_owned",),
+    "house": ("house_owned",),
+    "items": ("skins_owned", "wardrobe", "wardrobe_slots", "skin_now",
+              "pet_of", "my_car", "case_bag", "snowflakes", "resale_kind",
+              "resale_origin"),
+    "gang": ("gang_of", "job_shifts", "job_ban"),
+}
 
-def account_transfer(src, dst):
-    """Переносит весь профиль игрока src на аккаунт dst."""
+TRANSFER_CAT_LABELS = {
+    "money": "\U0001f4b0 Деньги (карман, банк, мк)",
+    "biz": "\U0001f3ea Бизнес",
+    "house": "\U0001f3e1 Дома",
+    "items": "\U0001f455 Вещи (скины, шкаф, питомцы, машина, кейсы)",
+    "gang": "\U0001f465 Банда и работа",
+    "lots": "\U0001f340 Лоты на рынке",
+}
+
+TRANSFER_CATS_ORDER = ("money", "biz", "house", "items", "gang")
+
+
+def _transfer_dict(name, src, dst):
+    data = globals().get(name)
+    if not isinstance(data, dict):
+        return
+    if src in data:
+        data[dst] = data.pop(src)
+    else:
+        data.pop(dst, None)
+
+
+def account_transfer(src, dst, cats=None):
+    """Переносит профиль игрока src на аккаунт dst (по выбранным категориям).
+
+    cats — множество ключей из TRANSFER_CATS + "lots". Если None или пусто —
+    переносятся все категории."""
     src = int(src)
     dst = int(dst)
     if src == dst:
         return False
-    # снимаем dst из банды, чтобы не осталось двух записей
-    gid_old = gang_of.pop(dst, None)
-    if gid_old and gid_old in gangs:
-        gangs[gid_old].get("members", {}).pop(dst, None)
-        if gangs[gid_old].get("chief") == dst:
-            gangs[gid_old]["chief"] = 0
-    for name in TRANSFER_DICTS:
-        data = globals().get(name)
-        if not isinstance(data, dict):
+    if cats is None:
+        cats = set(TRANSFER_CATS) | {"lots"}
+    else:
+        cats = set(cats)
+
+    # идентичность и настройки переносим всегда (иначе акаунт ломается)
+    for name in TRANSFER_ALWAYS:
+        _transfer_dict(name, src, dst)
+
+    for cat in TRANSFER_CATS:
+        if cat not in cats:
             continue
-        if src in data:
-            data[dst] = data.pop(src)
-        else:
-            data.pop(dst, None)
-    try:
-        for lot in resale:
-            if isinstance(lot, dict) and int(lot.get("seller") or 0) == src:
-                lot["seller"] = dst
-    except Exception:
-        pass
-    for name in ("banned", "moderators", "house_hide"):
+        for name in TRANSFER_CATS[cat]:
+            _transfer_dict(name, src, dst)
+
+    if "house" in cats and "house_hide" in globals():
+        bucket = globals().get("house_hide")
+        if isinstance(bucket, set) and src in bucket:
+            bucket.discard(src)
+            bucket.add(dst)
+
+    if "lots" in cats:
+        try:
+            for lot in resale:
+                if isinstance(lot, dict) and int(lot.get("seller") or 0) == src:
+                    lot["seller"] = dst
+        except Exception:
+            pass
+
+    for name in ("banned", "moderators"):
         bucket = globals().get(name)
         if isinstance(bucket, set) and src in bucket:
             bucket.discard(src)
             bucket.add(dst)
-    for gang in gangs.values():
-        if not isinstance(gang, dict):
-            continue
-        members = gang.get("members")
-        if isinstance(members, dict):
-            rank = members.pop(src, None)
-            if rank is not None:
-                members[dst] = int(rank or 4)
-        if int(gang.get("chief") or 0) == src:
-            gang["chief"] = dst
+
+    if "gang" in cats:
+        # снимаем dst из банды, чтобы не осталось двух записей
+        gid_old = gang_of.pop(dst, None)
+        if gid_old and gid_old in gangs:
+            gangs[gid_old].get("members", {}).pop(dst, None)
+            if gangs[gid_old].get("chief") == dst:
+                gangs[gid_old]["chief"] = 0
+        for gang in gangs.values():
+            if not isinstance(gang, dict):
+                continue
+            members = gang.get("members")
+            if isinstance(members, dict):
+                rank = members.pop(src, None)
+                if rank is not None:
+                    members[dst] = int(rank or 4)
+            if int(gang.get("chief") or 0) == src:
+                gang["chief"] = dst
+
     save_data()
     return True
 
@@ -4109,16 +4156,34 @@ def on_adm_transfer_input(message):
             bot.send_message(message.chat.id, "❌ Это тот же аккаунт.")
             return
         data["dst"] = int(got)
+        data["cats"] = set(["lots"] + list(TRANSFER_CATS))
         adm_step[uid] = "panel"
-        kb = types.InlineKeyboardMarkup()
-        kb.row(types.InlineKeyboardButton("✅ Да", callback_data="admtr:yes"),
-               types.InlineKeyboardButton("❌ Нет", callback_data="admtr:no"))
         bot.send_message(
             message.chat.id,
-            "Ты переносишь аккаунт {} на аккаунт {}.\n\nВсё имущество, "
-            "деньги и прогресс перейдут на второй аккаунт, первый станет "
-            "пустым.".format(name_soft_link(src), name_soft_link(got)),
-            reply_markup=kb, parse_mode="HTML")
+            "Ты переносишь аккаунт {} на аккаунт {}.\n\n"
+            "Отметь галочками, что перенести, и нажми «Перенести».".format(
+                name_soft_link(src), name_soft_link(got)),
+            reply_markup=adm_transfer_markup(data["cats"]),
+            parse_mode="HTML")
+
+
+def adm_transfer_markup(cats):
+    cats = set(cats) if isinstance(cats, (set, list, tuple)) else set()
+    kb = types.InlineKeyboardMarkup()
+    for cat in TRANSFER_CATS_ORDER:
+        mark = "\u2705" if cat in cats else "\u2b1c"
+        kb.row(types.InlineKeyboardButton(
+            "{} {}".format(mark, TRANSFER_CAT_LABELS[cat]),
+            callback_data="admtr:cat:{}".format(cat)))
+    mark = "\u2705" if "lots" in cats else "\u2b1c"
+    kb.row(types.InlineKeyboardButton(
+        "{} {}".format(mark, TRANSFER_CAT_LABELS["lots"]),
+        callback_data="admtr:cat:lots"))
+    kb.row(types.InlineKeyboardButton(
+        "\U0001f504 Перенести", callback_data="admtr:yes"))
+    kb.row(types.InlineKeyboardButton(
+        "\u274c Отмена", callback_data="admtr:no"))
+    return kb
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admtr:"))
@@ -4127,11 +4192,12 @@ def on_adm_transfer_cb(call):
     if uid not in admins and not is_owner(uid):
         bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
         return
-    action = (call.data or "").split(":")[1] if ":" in (call.data or "") else ""
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
     data = adm_pending.get(uid) or {}
     src = int(data.get("src") or 0)
     dst = int(data.get("dst") or 0)
-    if action != "yes" or not src or not dst:
+    if action == "no" or not src or not dst:
         bot.answer_callback_query(call.id, "Отменено")
         adm_pending.pop(uid, None)
         try:
@@ -4141,7 +4207,40 @@ def on_adm_transfer_cb(call):
         except Exception:
             pass
         return
-    ok = account_transfer(src, dst)
+    if action == "cat":
+        # переключаем галочку категории
+        cat = parts[2] if len(parts) > 2 else ""
+        cur = data.get("cats")
+        if not isinstance(cur, set):
+            cur = set()
+        if cat in cur:
+            cur.discard(cat)
+        else:
+            cur.add(cat)
+        data["cats"] = cur
+        try:
+            bot.edit_message_reply_markup(
+                call.message.chat.id, call.message.message_id,
+                reply_markup=adm_transfer_markup(cur))
+        except Exception:
+            pass
+        bot.answer_callback_query(call.id)
+        return
+    if action != "yes":
+        bot.answer_callback_query(call.id, "Отменено")
+        adm_pending.pop(uid, None)
+        try:
+            bot.edit_message_reply_markup(call.message.chat.id,
+                                          call.message.message_id,
+                                          reply_markup=None)
+        except Exception:
+            pass
+        return
+    cats = data.get("cats")
+    if not isinstance(cats, set) or not cats:
+        bot.answer_callback_query(call.id, "Выбери хотя бы одну категорию")
+        return
+    ok = account_transfer(src, dst, cats)
     adm_pending.pop(uid, None)
     bot.answer_callback_query(call.id, "Готово" if ok else "Не получилось")
     try:
