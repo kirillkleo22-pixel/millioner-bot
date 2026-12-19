@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1427"
+BUILD = "2026-12-19 war1428"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5218,8 +5218,25 @@ def cmd_bonus(message):
     grant_bonus(message)
 
 
-@bot.message_handler(func=lambda m: re.search(r"\b\u0431\u043e\u043d\u0443\u0441\b",
-                                               (m.text or "").lower()))
+_BONUS_WORDS = {"\u0431\u043e\u043d\u0443\u0441": True, "bonus": True,
+                "\u0431\u043e\u043d\u0443\u0441\u044b": True, "bonuses": True}
+
+def _is_bonus_single_word(text):
+    """Бонус-карточку шлём, только если в сообщении ровно одно слово — «бонус».
+    Любые фразы вроде «гоу бонус заберем» или «бонус ну типа» игнорируем."""
+    raw = (text or "").strip(" \t\r\n\u200b")
+    if not raw:
+        return False
+    raw = raw.replace("\U0001f381", "").strip()
+    if not raw:
+        return False
+    words = raw.split()
+    if len(words) != 1:
+        return False
+    return words[0].lower() in _BONUS_WORDS
+
+
+@bot.message_handler(func=lambda m: _is_bonus_single_word(m.text))
 def on_bonus_word(message):
     grant_bonus(message)
 
