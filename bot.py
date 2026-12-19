@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1413"
+BUILD = "2026-12-19 war1414"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29660,6 +29660,10 @@ def resale_list_text(page, kind="normal", uid=None):
     if not chunk:
         lines.append("\u041f\u043e\u043a\u0430 \u043d\u0438\u043a\u0442\u043e \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u043b\u043e\u0436\u0438\u043b.")
         lines.append("")
+    else:
+        for lot in chunk:
+            lines.append("{} \u2014 ${}".format(lot_name(lot), dotted(lot["price"])))
+        lines.append("")
     lines.append("\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(page + 1, resale_pages(kind)))
     return "\n".join(lines)
 
@@ -29672,15 +29676,18 @@ def resale_list_markup(page, kind="normal", uid=None):
         markup.row(types.InlineKeyboardButton(
             "{}".format(lot_name(lot)),
             callback_data="rsb:view:{}".format(lot["id"])))
-    nav = []
-    if page > 0:
-        nav.append(types.InlineKeyboardButton(
-            "\u2b05\ufe0f", callback_data="rsb:page:{}:{}".format(kind, page - 1)))
-    if page + 1 < resale_pages(kind):
-        nav.append(types.InlineKeyboardButton(
-            "\u27a1\ufe0f", callback_data="rsb:page:{}:{}".format(kind, page + 1)))
-    if nav:
-        markup.row(*nav)
+    pages = resale_pages(kind)
+    if pages > 1:
+        markup.row(
+            types.InlineKeyboardButton(
+                "\u2b05\ufe0f",
+                callback_data="rsb:page:{}:{}".format(kind, (page - 1) % pages)),
+            types.InlineKeyboardButton(
+                "{} / {}".format(page + 1, pages),
+                callback_data="rsb:page:{}:{}".format(kind, page)),
+            types.InlineKeyboardButton(
+                "\u27a1\ufe0f",
+                callback_data="rsb:page:{}:{}".format(kind, (page + 1) % pages)))
     markup.row(types.InlineKeyboardButton("\U0001f50d \u041f\u043e\u0438\u0441\u043a", callback_data="rsb:search"),
                types.InlineKeyboardButton("\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
     markup.row(types.InlineKeyboardButton("\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", callback_data="rsb:mylots"))
@@ -29758,17 +29765,16 @@ def resale_my_markup(uid, msg=None, page=None):
             "{} {}".format(mark, lot_name(lot)),
             callback_data="rsb:mytog:{}".format(lot["id"])))
     if pages > 1:
-        nav = []
-        if page > 0:
-            nav.append(types.InlineKeyboardButton(
-                "\u2b05\ufe0f", callback_data="rsb:mypage:{}".format(page - 1)))
-        nav.append(types.InlineKeyboardButton(
-            "{} / {}".format(page + 1, pages),
-            callback_data="rsb:mypage:{}".format(page)))
-        if page + 1 < pages:
-            nav.append(types.InlineKeyboardButton(
-                "\u27a1\ufe0f", callback_data="rsb:mypage:{}".format(page + 1)))
-        markup.row(*nav)
+        markup.row(
+            types.InlineKeyboardButton(
+                "\u2b05\ufe0f",
+                callback_data="rsb:mypage:{}".format((page - 1) % pages)),
+            types.InlineKeyboardButton(
+                "{} / {}".format(page + 1, pages),
+                callback_data="rsb:mypage:{}".format(page)),
+            types.InlineKeyboardButton(
+                "\u27a1\ufe0f",
+                callback_data="rsb:mypage:{}".format((page + 1) % pages)))
     if lots:
         if len(sel) >= 2:
             label = "\u041e\u0442\u043c\u0435\u0447\u0435\u043d\u043e {}, \u0441\u043d\u044f\u0442\u044c \u043b\u043e\u0442\u044b".format(
