@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1403"
+BUILD = "2026-12-19 war1404"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5657,7 +5657,9 @@ def is_donate_button(text):
 
 
 def donate_edit_screen(chat_id, message_id, page, text, markup):
-    """Правит сообщение донат-раздела на месте (фото + подпись). True — вышло."""
+    """Правит сообщение донат-раздела на месте.
+    True — заменено (с фото), "text" — заменено как текст (фото не было),
+    False — не вышло."""
     if not message_id:
         return False
     photo = donate_page_photo(page) if page is not None else None
@@ -5684,10 +5686,10 @@ def donate_edit_screen(chat_id, message_id, page, text, markup):
     try:
         bot.edit_message_text(text, chat_id, message_id,
                               reply_markup=markup, parse_mode="HTML")
-        return True
+        return "text" if photo is not None else True
     except Exception as err:
         if "not modified" in str(err).lower():
-            return True
+            return "text" if photo is not None else True
         print("DONATE EDIT TEXT FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
     return False
@@ -5695,9 +5697,46 @@ def donate_edit_screen(chat_id, message_id, page, text, markup):
 
 def donate_paint(chat_id, message_id, page, text, markup, uid=None):
     """Экран доната: заменяет текущее сообщение, а если не вышло — шлёт новое."""
-    if message_id and donate_edit_screen(chat_id, message_id, page, text,
-                                         markup):
-        return True
+    if message_id:
+        res = donate_edit_screen(chat_id, message_id, page, text, markup)
+        if res is True:
+            return True
+        if res == "text":
+            photo = donate_page_photo(page) if page is not None else None
+            if photo is None:
+                return True
+            try:
+                sent = bot.send_photo(chat_id, photo, caption=text,
+                                      reply_markup=markup,
+                                      parse_mode="HTML")
+            except Exception as err:
+                print("DONATE PAINT SEND FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                _dp_err = "{}: {}".format(type(err).__name__, err)
+                try:
+                    if (isinstance(chat_id, int) and chat_id > 0
+                            and (is_owner(chat_id) or chat_id in admins)):
+                        _seek = BIZ_PHOTO_ERR_SEEN.get(chat_id)
+                        _tnow = time.time()
+                        if (not _seek or _seek[0] != _dp_err
+                                or _tnow - _seek[1] > 600):
+                            BIZ_PHOTO_ERR_SEEN[chat_id] = (_dp_err, _tnow)
+                            bot.send_message(chat_id,
+                                             "⚠️ Фото не ушло: " + _dp_err)
+                except Exception:
+                    pass
+                return True
+            if uid is not None:
+                donate_track(uid, chat_id, sent)
+            try:
+                bot.delete_message(chat_id, message_id)
+            except Exception:
+                try:
+                    bot.edit_message_reply_markup(chat_id, message_id,
+                                                  reply_markup=None)
+                except Exception:
+                    pass
+            return sent
     photo = donate_page_photo(page) if page is not None else None
     if photo is not None:
         try:
@@ -5709,6 +5748,19 @@ def donate_paint(chat_id, message_id, page, text, markup, uid=None):
         except Exception as err:
             print("DONATE PAINT SEND FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
+            _dp_err = "{}: {}".format(type(err).__name__, err)
+            try:
+                if (isinstance(chat_id, int) and chat_id > 0
+                        and (is_owner(chat_id) or chat_id in admins)):
+                    _seek = BIZ_PHOTO_ERR_SEEN.get(chat_id)
+                    _tnow = time.time()
+                    if (not _seek or _seek[0] != _dp_err
+                            or _tnow - _seek[1] > 600):
+                        BIZ_PHOTO_ERR_SEEN[chat_id] = (_dp_err, _tnow)
+                        bot.send_message(chat_id,
+                                         "⚠️ Фото не ушло: " + _dp_err)
+            except Exception:
+                pass
     sent = bot.send_message(chat_id, text, reply_markup=markup,
                             parse_mode="HTML")
     if uid is not None:
@@ -6103,28 +6155,9 @@ def on_donate_action(call):
         donate_step[uid] = "screen"
         donate_amount_msg.pop(uid, None)
         bot.answer_callback_query(call.id)
-        picture = donate_page_photo(page)
-        try:
-            bot.edit_message_media(
-                types.InputMediaPhoto(
-                    picture, caption=donate_shop_caption(page),
-                    parse_mode="HTML"),
-                chat_id, message_id,
-                reply_markup=donate_shop_markup(page))
-        except Exception as err:
-            print("SHOP PAGE MEDIA FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
-            try:
-                bot.edit_message_caption(
-                    donate_shop_caption(page), chat_id, message_id,
-                    reply_markup=donate_shop_markup(page),
-                    parse_mode="HTML")
-            except Exception:
-                sent = bot.send_photo(
-                    chat_id, donate_page_photo(page),
-                    caption=donate_shop_caption(page),
-                    reply_markup=donate_shop_markup(page))
-                donate_track(uid, chat_id, sent)
+        donate_paint(chat_id, message_id, page,
+                     donate_shop_caption(page),
+                     donate_shop_markup(page), uid)
         return
 
     if call.data == "don:pay500":
@@ -36320,6 +36353,8 @@ BIZ_PHOTO_ERR_SEEN = {}
 
 
 def biz_send(chat_id, photo, caption, markup, parse_mode=None):
+    """Карточка бизнеса с фото; если фото не ушло — пробует снова,
+    а в личку владельцу пишет причину. Текст — только крайний случай."""
     last_err = None
     if photo is not None:
         raw = None
