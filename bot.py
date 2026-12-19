@@ -3256,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1435"
+BUILD = "2026-12-19 war1436"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39489,6 +39489,7 @@ NUMBER_MIN = 3
 NUMBER_MIN_LIMIT = 3
 NUMBER_MAX = 1000
 NUMBER_LIFETIME = 3600
+NUMBER_DEFAULT_PRIZE = 10 ** 9
 
 
 def number_games_alive():
@@ -39623,28 +39624,50 @@ def on_number_command(message):
         return
 
     tokens = parts[1:]
-    if len(tokens) != 2:
-        # строгий формат: «число сумма граница» — любой мусор или лишние
-        # слова, одна ставка и т.п. игнорируем, как «бонус»
+    if not tokens or len(tokens) > 2:
+        # строго 1 или 2 параметра; лишние слова и болтовня — молчим
         return
+
+    def _amount(token):
+        prize = parse_amount(token.lstrip("$"))
+        if prize == "all":
+            prize = int(balances.get(uid, 0))
+        if prize is None:
+            return None
+        prize = int(prize)
+        if prize < 1:
+            return None
+        return prize
 
     money_tokens = [t for t in tokens if not t.isdigit()]
     digit_tokens = [t for t in tokens if t.isdigit()]
-    if len(money_tokens) != 1 or len(digit_tokens) != 1:
-        # нет ровно одной суммы и одной границы — болтовня, молчим
+
+    # больше одного «мусорного» параметра, который не число и не сумма — молчим
+    amounts = [_amount(t) for t in money_tokens]
+    if not all(a is not None for a in amounts):
         return
 
-    prize = parse_amount(money_tokens[0].lstrip("$"))
-    if prize == "all":
-        prize = int(balances.get(uid, 0))
-    if prize is None:
-        return
-    if int(prize) < 1:
-        bot.reply_to(message, number_info_text())
-        return
-    prize = int(prize)
+    prize = None
+    limit = None
 
-    limit = int(digit_tokens[0])
+    if digit_tokens and money_tokens:
+        # сумма и граница в любом порядке: число ... 100мк 100 / 100 100мк
+        prize = amounts[0]
+        limit = int(digit_tokens[0])
+    elif digit_tokens:
+        # только граница (одно или два голых числа): приз по умолчанию
+        prize = int(digit_tokens[0]) if len(digit_tokens) == 2 else NUMBER_DEFAULT_PRIZE
+        limit = int(digit_tokens[0])
+        if len(digit_tokens) == 2:
+            # два голых числа — первое приз (доллары), второе граница
+            limit = int(digit_tokens[1])
+    elif money_tokens:
+        # только сумма: граница по умолчанию 1000
+        prize = amounts[0]
+        limit = NUMBER_MAX
+
+    if prize is None or limit is None:
+        return
     if limit < NUMBER_MIN_LIMIT or limit > NUMBER_MAX:
         bot.reply_to(message, number_limit_error())
         return
