@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1407"
+BUILD = "2026-12-19 war1408"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28825,7 +28825,7 @@ def on_chouse(call):
         bot.send_message(chat_id, "\u2705 Ты купил {}.".format(house["name"]),
                          reply_markup=house_keyboard())
         if lot and lot.get("seller"):
-            resale_notify_seller(lot["seller"], house["name"], price)
+            resale_notify_seller(lot["seller"], house["name"], price, uid)
         send_chouse(chat_id, uid, code)
         return
 
@@ -29092,16 +29092,19 @@ def on_resale_choose(call):
                 shop_back_keyboard())
 
 
-def resale_notify_seller(seller, name, price):
-    """Пишет продавцу, что у него купили лот (скин, пет, дом)."""
+def resale_notify_seller(seller, name, price, buyer=None):
+    """Пишет продавцу, что у него купили лот (скин, пет, дом).
+    Имя покупателя — синим (ссылка), без @."""
     if not seller:
         return
     try:
+        who = name_link(buyer) if buyer else "Игрок"
         bot.send_message(
             seller,
-            "💰 У тебя купили:\n{} за ${}.\n\nТвой баланс ${}.".format(
-                name, dotted(int(price)),
-                dotted(int(balances.get(int(seller), 0) or 0))))
+            "💰 <b>{}</b> купил у тебя:\n{} за ${}.\n\nТвой баланс ${}.".format(
+                who, name, dotted(int(price)),
+                dotted(int(balances.get(int(seller), 0) or 0))),
+            parse_mode="HTML")
     except Exception as err:
         print("RESALE SELLER NOTIFY FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
@@ -29187,7 +29190,7 @@ def buy_lot(chat_id, uid, code, call=None):
         text += "\n\n" + note
     bot.send_message(chat_id, text, reply_markup=shop_back_keyboard())
     if seller:
-        resale_notify_seller(seller, name, price)
+        resale_notify_seller(seller, name, price, uid)
 
 
 def take_lot(chat_id, uid, code, call=None):
@@ -30245,7 +30248,7 @@ def on_resale_buy(call):
             bot.send_message(chat_id, "✅ Ты купил {} за ${}.".format(
                 trade["name"], dotted(price)), reply_markup=shop_back_keyboard())
             if lot.get("seller"):
-                resale_notify_seller(lot["seller"], trade["name"], price)
+                resale_notify_seller(lot["seller"], trade["name"], price, uid)
             return
         chouse = resale_house(lot["code"])
         if chouse is None and pet_by_code(lot["code"]) is None:
@@ -30279,7 +30282,7 @@ def on_resale_buy(call):
                 if lot.get("seller"):
                     resale_notify_seller(lot["seller"],
                                          "\U0001f3e0 {}".format(chouse["name"]),
-                                         price)
+                                         price, uid)
                 return
             if str(lot["code"]) in [str(c) for c in house_list(uid)]:
                 bot.answer_callback_query(call.id, "\u042d\u0442\u043e\u0442 \u0434\u043e\u043c \u0443 \u0442\u0435\u0431\u044f \u0443\u0436\u0435 \u0435\u0441\u0442\u044c")
@@ -30305,7 +30308,7 @@ def on_resale_buy(call):
             if lot.get("seller"):
                 resale_notify_seller(lot["seller"],
                                      "\U0001f3e0 {}".format(chouse["name"]),
-                                     price)
+                                     price, uid)
             return
 
         pet = pet_by_code(lot["code"])
@@ -30343,7 +30346,7 @@ def on_resale_buy(call):
             if lot.get("seller"):
                 resale_notify_seller(lot["seller"],
                                      "{} {}".format(pet["emoji"], pet["name"]),
-                                     price)
+                                     price, uid)
             return
 
         if balances.get(uid, 0) < price:
@@ -30374,7 +30377,7 @@ def on_resale_buy(call):
         if not seller:
             save_data()
             return
-        resale_notify_seller(seller, name, price)
+        resale_notify_seller(seller, name, price, uid)
         return
 
 
