@@ -3259,7 +3259,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1446"
+BUILD = "2026-12-20 war1447"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25147,6 +25147,7 @@ ADM_MONEY = "\U0001f4b0 Деньги игрока"
 ADM_RESET = "♻️ Сбросить стату"
 ADM_DELSKIN = "🗑 Удалить скин"
 ADM_GIVESKIN = "🎁 Выдать скин"
+ADM_GIVEPET = "🎁 Выдать пета"
 ADM_VIP = "💎 VIP"
 ADM_CASES = "🎁 Кейсы"
 ADM_SNOW = "❄️ Снежинки"
@@ -25203,6 +25204,7 @@ def adm_keyboard():
     keyboard.row(types.KeyboardButton(ADM_GIVESKIN),
                  types.KeyboardButton(ADM_DELSKIN),
                  types.KeyboardButton(ADM_WIPE))
+    keyboard.row(types.KeyboardButton(ADM_GIVEPET))
     keyboard.row(types.KeyboardButton(ADM_CASES),
                  types.KeyboardButton(ADM_SNOW),
                  types.KeyboardButton(ADM_VIP))
@@ -26451,12 +26453,15 @@ def _adm_action_of(text):
     for name, action in ((ADM_GIVE, "give"), (ADM_WIPE, "wipe"),
                          (ADM_BAN, "ban"), (ADM_UNBAN, "unban"),
                          (ADM_MONEY, "money"), (ADM_DELSKIN, "delskin"),
-                         (ADM_GIVESKIN, "giveskin")):
+                         (ADM_GIVESKIN, "giveskin"),
+                         (ADM_GIVEPET, "givepet")):
         if raw == name:
             return action
     low = raw.lower()
     if "выдать скин" in low:
         return "giveskin"
+    if "выдать пета" in low:
+        return "givepet"
     if "удалить скин" in low:
         return "delskin"
     if "выдать деньг" in low:
@@ -26933,6 +26938,109 @@ def on_adm_skin_give(call):
     send_adm_giveskins(chat_id, owner, target)
 
 
+def adm_givepet_markup(owner, target):
+    """Все петы, которых у игрока ещё нет."""
+    have = set(str(c) for c in pet_list(target))
+    markup = types.InlineKeyboardMarkup()
+    row = []
+    for pet in PETS:
+        code = str(pet["code"])
+        if code in have:
+            continue
+        row.append(types.InlineKeyboardButton(
+            "{} {}".format(pet.get("emoji", "\U0001f43e"), pet["name"]),
+            callback_data="admpet:{}:{}:{}".format(owner, target, code)))
+        if len(row) == 2:
+            markup.row(*row)
+            row = []
+    if row:
+        markup.row(*row)
+    return markup
+
+
+def send_adm_givepets(chat_id, owner, target):
+    markup = adm_givepet_markup(owner, target)
+    if not markup.keyboard:
+        bot.send_message(
+            chat_id,
+            "🎁 У игрока {} уже есть все питомцы.".format(name_soft_link(target)),
+            reply_markup=adm_keyboard(), parse_mode="HTML")
+        return
+    bot.send_message(
+        chat_id,
+        "🎁 Выдать питомца игроку {}\nЖми на пета — он сразу появится у игрока.".format(
+            name_soft_link(target)),
+        reply_markup=markup, parse_mode="HTML")
+
+
+def adm_give_pet(target, code):
+    """Выдаёт питомца игроку: добавляет в список его петов."""
+    code = str(code)
+    pet = pet_by_code(code)
+    if pet is None:
+        return None
+    if code not in pet_list(target):
+        pet_take(target, code)
+    note = None
+    try:
+        if pet_place_free(target, pet) is not None:
+            note = "Пет сразу надет."
+        else:
+            note = "Нет места на игроке — пет в списке, надень в меню «Питомцы»."
+    except Exception:
+        note = None
+    save_data()
+    return note
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admpet:"))
+def on_adm_givepet(call):
+    parts = (call.data or "").split(":")
+    if len(parts) < 4:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    try:
+        owner = int(parts[1])
+        target = int(parts[2])
+    except Exception:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    code = parts[3]
+
+    if call.from_user.id != owner or owner not in admins:
+        bot.answer_callback_query(call.id, "Это не твоя кнопка", show_alert=True)
+        return
+    if target not in names:
+        bot.answer_callback_query(call.id, "Игрок не найден")
+        return
+    chat_id = call.message.chat.id
+    pet = pet_by_code(code)
+    if pet is None:
+        bot.answer_callback_query(call.id, "Нет такого питомца")
+        return
+
+    if str(code) in pet_list(target):
+        bot.answer_callback_query(call.id, "Уже есть")
+        return
+
+    note = adm_give_pet(target, code)
+    bot.answer_callback_query(call.id, "Выдан")
+    name = "{} {}".format(pet.get("emoji", ""), pet["name"])
+    bot.send_message(
+        chat_id,
+        "🎁 Выдал {} игроку {}.{}".format(
+            name, name_soft_link(target),
+            "\n" + note if note else "\nПет положил в шкаф."),
+        reply_markup=adm_keyboard(), parse_mode="HTML")
+    try:
+        bot.send_message(
+            target,
+            "🎁 Вам выдали питомца {}. Проверьте меню → питомцы.".format(name))
+    except Exception:
+        pass
+    send_adm_givepets(chat_id, owner, target)
+
+
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admskin:"))
 def on_adm_skin_del(call):
     parts = (call.data or "").split(":")
@@ -27174,6 +27282,11 @@ def on_adm_target(message):
     if action == "giveskin":
         adm_step[uid] = "panel"
         send_adm_giveskins(message.chat.id, uid, target)
+        return
+
+    if action == "givepet":
+        adm_step[uid] = "panel"
+        send_adm_givepets(message.chat.id, uid, target)
         return
 
     if action == "vip":
