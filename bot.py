@@ -1508,6 +1508,8 @@ resale_last = {}
 resale_screen = {}
 resale_home_kind = {}
 resale_view_msg = {}
+resale_choose_page = {}
+RESALE_SELL_PAGE_SIZE = 5
 
 # ---------- новогодний ивент: босс, снежинки, кейс ----------
 
@@ -3254,7 +3256,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1425"
+BUILD = "2026-12-19 war1426"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29010,6 +29012,40 @@ def on_chouse(call):
 
 
 
+def _resale_sell_markup(available, page=0):
+    """Кнопки «что продать» по 5 + навигация ← N/N → по кругу."""
+    size = RESALE_SELL_PAGE_SIZE
+    page = max(0, page)
+    total = max(1, (len(available) + size - 1) // size)
+    page = min(page, total - 1) if available else 0
+    markup = types.InlineKeyboardMarkup()
+    chunk = available[page * size:(page + 1) * size]
+    for code in chunk:
+        item = (pet_by_code(code) or skin_by_code(code)
+                or market_item(code))
+        if not item:
+            continue
+        markup.row(types.InlineKeyboardButton(
+            "{} {}".format(item["emoji"], item["name"]),
+            callback_data="rsl:{}".format(code)))
+    if len(available) > size:
+        prev = (page - 1) % total
+        nxt = (page + 1) % total
+        markup.row(
+            types.InlineKeyboardButton("\u25c0", callback_data="rsl:page:{}".format(prev)),
+            types.InlineKeyboardButton("{} / {}".format(page + 1, total),
+                                       callback_data="rsl:page:{}".format(page)),
+            types.InlineKeyboardButton("\u25b6", callback_data="rsl:page:{}".format(nxt)))
+    return markup
+
+
+def _resale_sell_show(chat_id, uid, message_id, available, page=0):
+    mark = _resale_sell_markup(available, page)
+    return market_edit(chat_id, message_id,
+                       "\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c",
+                       mark)
+
+
 def start_resale(chat_id, uid, message_id=None, banner=True):
     def _out(text, markup=None):
         nonlocal message_id
@@ -29107,16 +29143,9 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
         return
 
     shop_step[uid] = "choose"
-    markup = types.InlineKeyboardMarkup()
-    for code in available:
-        item = (pet_by_code(code) or skin_by_code(code)
-                or market_item(code))
-        if not item:
-            continue
-        markup.row(types.InlineKeyboardButton(
-            "{} {}".format(item["emoji"], item["name"]),
-            callback_data="rsl:{}".format(code)))
-    _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c", markup)
+    _page = resale_choose_page.get(int(uid), 0)
+    _mid = _out("\u0412\u044b\u0431\u0435\u0440\u0438 \u0447\u0442\u043e \u0445\u043e\u0447\u0435\u0448\u044c \u043f\u0440\u043e\u0434\u0430\u0442\u044c",
+                _resale_sell_markup(available, _page))
     resale_choose_msg[int(uid)] = message_id
     shop_back_stub(chat_id, uid)
 
@@ -29138,6 +29167,16 @@ def on_resale_choose(call):
         bot.answer_callback_query(call.id)
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
+        start_resale(chat_id, uid, message_id, banner=False)
+        return
+
+    if len(parts) >= 3 and parts[1] == "page":
+        bot.answer_callback_query(call.id)
+        try:
+            _pg = int(parts[2])
+        except Exception:
+            _pg = 0
+        resale_choose_page[int(uid)] = max(0, _pg)
         start_resale(chat_id, uid, message_id, banner=False)
         return
 
