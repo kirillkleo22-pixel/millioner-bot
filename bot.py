@@ -3245,7 +3245,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1411"
+BUILD = "2026-12-19 war1412"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29723,11 +29723,15 @@ def resale_my_text(uid, msg=None, page=None):
     resale_my_page[uid] = page
     sel = resale_my_sel_now(uid, lots)
     chunk = lots[page * RESALE_PAGE_SIZE:(page + 1) * RESALE_PAGE_SIZE]
-    lines = ["\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b", ""]
+    lines = ["\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b"]
     flash = resale_my_flash.pop(uid, None)
     if flash:
-        lines.append(flash)
         lines.append("")
+        lines.append(flash)
+    lines.append("")
+    lines.append("\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
+        page + 1, pages))
+    lines.append("")
     if not lots:
         lines.append("\u0422\u044b \u043f\u043e\u043a\u0430 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u043b.")
         return "\n".join(lines)
@@ -29735,14 +29739,6 @@ def resale_my_text(uid, msg=None, page=None):
         mark = "\u2705" if lot["id"] in sel else "\u2b1c"
         lines.append("{} {} \u2014 ${}".format(
             mark, lot_name(lot), dotted(lot["price"])))
-    total = sum(lot["price"] for lot in lots)
-    lines.append("")
-    lines.append("\u0412\u0441\u0435\u0433\u043e \u043b\u043e\u0442\u043e\u0432: {} \u043d\u0430 ${}".format(
-        len(lots), dotted(total)))
-    lines.append("\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430 {} \u0438\u0437 {}".format(
-        page + 1, pages))
-    lines.append("\u041e\u0442\u043c\u0435\u0447\u0435\u043d\u043e: {}".format(
-        len(sel)))
     return "\n".join(lines)
 
 
@@ -29782,8 +29778,6 @@ def resale_my_markup(uid, msg=None, page=None):
             label = "\u0421\u043d\u044f\u0442\u044c \u043b\u043e\u0442"
         markup.row(types.InlineKeyboardButton(
             "\u2705 " + label, callback_data="rsb:myunlot"))
-    markup.row(types.InlineKeyboardButton(
-        "\u267b\ufe0f \u041f\u0440\u043e\u0434\u0430\u0442\u044c", callback_data="shop:sell"))
     markup.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f \u041d\u0430\u0437\u0430\u0434", callback_data=resale_back_data(uid, msg)))
     return markup
