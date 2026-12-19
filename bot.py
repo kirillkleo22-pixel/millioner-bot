@@ -10299,12 +10299,12 @@ def on_job_back(message):
             _page = max(0, int(_ctxp or 0))
             resale_screen[int(uid)] = "list"
             _old = resale_view_msg.pop(int(uid), None)
+            resale_show_section(message.chat.id, uid, _home, page=_page)
             if _old:
                 try:
                     bot.delete_message(message.chat.id, _old)
                 except Exception:
                     pass
-            resale_show_section(message.chat.id, uid, _home, page=_page)
             return
         if shop_screen.get(uid) in ("clothes", "view", "barber", "pets"):
             shop_screen[uid] = "menu"
