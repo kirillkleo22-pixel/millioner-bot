@@ -3236,7 +3236,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-19 war1382"
+BUILD = "2026-12-19 war1383"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -40788,6 +40788,9 @@ def tg_admin_full_perms():
     perms = {}
     for _key, _label, field, _default in TG_ADMIN_RIGHTS:
         perms[field] = False
+    perms["can_post_stories"] = True
+    perms["can_edit_stories"] = True
+    perms["can_delete_stories"] = True
     perms["can_promote_members"] = False
     perms["can_manage_chat"] = False
     perms["can_manage_video_chats"] = False
