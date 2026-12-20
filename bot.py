@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1452"
+BUILD = "2026-12-20 war1453"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24700,21 +24700,34 @@ def mlk_chart_png():
             x1c = x0c + card_w
             dr.rounded_rectangle(POS(x0c, sy0, x1c, sy1), radius=12,
                                  fill=(14, 26, 60), outline=(46, 66, 116), width=1)
-            vf = fnt(22)
-            while tlen(dr, val, vf) > card_w - 20 and vf.size > 8:
-                vf = top_font(max(8, int(vf.size) - 1))
             xm = int((x0c + x1c) / 2)
-            lf = fnt(10)
-            lb = dr.textbbox((0, 0), lab, font=lf)
-            vb = dr.textbbox((0, 0), val, font=vf)
-            lab_h = lb[3] - lb[1]
-            val_h = vb[3] - vb[1]
-            gap_y = 5
-            top_y = (sy0 + sy1) / 2.0 - (lab_h + gap_y + val_h) / 2.0
-            dr.text((xm, int(top_y + lab_h / 2.0)), lab,
-                    font=lf, fill=dim, anchor="mm")
-            dr.text((xm, int(top_y + lab_h + gap_y + val_h / 2.0)), val,
-                    font=vf, fill=col, anchor="mm")
+            probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+
+            # подпись: почти сверху карточки, растянута по ширине
+            lf = fnt(11)
+            lb = probe.textbbox((0, 0), lab, font=lf)
+            lw = max(1, lb[2] - lb[0])
+            lh = max(1, lb[3] - lb[1])
+            ltxt = Image.new("RGBA", (lw + 4, lh + 4), (0, 0, 0, 0))
+            ImageDraw.Draw(ltxt).text((2 - lb[0], 2 - lb[1]), lab, font=lf, fill=dim)
+            ltw = int(card_w * 0.72)
+            ltxt = ltxt.resize((ltw, lh + 4), Image.LANCZOS)
+            img.paste(ltxt, (int(xm - ltw / 2.0), sy0 + 6), ltxt)
+            dr = ImageDraw.Draw(img)
+
+            # значение: крупно и почти во всю ширину карточки
+            vf = fnt(30)
+            while tlen(dr, val, vf) > card_w - 30 and vf.size > 10:
+                vf = top_font(max(10, int(vf.size) - 2))
+            vb = probe.textbbox((0, 0), val, font=vf)
+            vw = max(1, vb[2] - vb[0])
+            vh = max(1, vb[3] - vb[1])
+            vimg = Image.new("RGBA", (vw + 4, vh + 4), (0, 0, 0, 0))
+            ImageDraw.Draw(vimg).text((2 - vb[0], 2 - vb[1]), val, font=vf, fill=col)
+            vtw = int(card_w * 0.9)
+            vimg = vimg.resize((vtw, vh + 4), Image.LANCZOS)
+            img.paste(vimg, (int(xm - vtw / 2.0), sy0 + 22), vimg)
+            dr = ImageDraw.Draw(img)
 
         fy = 570
         foot_txt = "График сбрасывается каждый день в 00:00"
