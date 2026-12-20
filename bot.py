@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1469"
+BUILD = "2026-12-20 war1470"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -25564,6 +25564,7 @@ ADM_GIVESKIN = "🎁 Выдать скин"
 ADM_GIVEPET = "🎁 Выдать пета"
 ADM_VIP = "💎 VIP"
 ADM_CASES = "🎁 Кейсы"
+ADM_STARTER = "🎁 Стартовый набор"
 ADM_SNOW = "❄️ Снежинки"
 ADM_BIZ = "🏢 Бизнесы"
 ADM_PROMO = "🎟 Промокод"
@@ -25622,7 +25623,8 @@ def adm_keyboard():
     keyboard.row(types.KeyboardButton(ADM_CASES),
                  types.KeyboardButton(ADM_SNOW),
                  types.KeyboardButton(ADM_VIP))
-    keyboard.row(types.KeyboardButton(ADM_BIZ))
+    keyboard.row(types.KeyboardButton(ADM_STARTER),
+                 types.KeyboardButton(ADM_BIZ))
     keyboard.row(types.KeyboardButton(ADM_PROMO),
                  types.KeyboardButton(ADM_TRANSFER),
                  types.KeyboardButton(ADM_BROADCAST))
@@ -26064,6 +26066,14 @@ def adm_cases_markup(owner, target):
 def on_adm_cases(message):
     uid = message.from_user.id
     adm_ask_target(message.chat.id, uid, "cases")
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and (m.text or "").strip() == ADM_STARTER)
+def on_adm_starter(message):
+    uid = message.from_user.id
+    adm_ask_target(message.chat.id, uid, "starter")
 
 
 def promo_norm(code):
@@ -27653,6 +27663,29 @@ def on_adm_target(message):
         bot.send_message(message.chat.id, adm_cases_text(target),
                          reply_markup=adm_cases_markup(uid, target),
                          parse_mode="HTML")
+        return
+
+    if action == "starter":
+        adm_step[uid] = "panel"
+        starter_grant(target)
+        bot.send_message(
+            message.chat.id,
+            "🎁 Стартовый набор выдан\n\nИгрок: {}\n+{}мк на карман\nVIP на {} день — до {}".format(
+                name_soft_link(target), STARTER_DM, STARTER_VIP_DAYS,
+                vip_until_text(target)),
+            reply_markup=adm_keyboard(), parse_mode="HTML")
+        try:
+            bot.send_message(
+                target,
+                "🎁 Тебе выдали стартовый набор!\n\n"
+                "• +{}мк на карман\n"
+                "• VIP на {} день — до {}\n\n"
+                "Баланс: ${}".format(
+                    STARTER_DM, STARTER_VIP_DAYS, vip_until_text(target),
+                    dotted(balances.get(target, 0))),
+                reply_markup=main_keyboard(target))
+        except Exception:
+            pass
         return
 
     if action == "snow":
@@ -41666,7 +41699,8 @@ def is_admin_context(update_body, uid):
     if adm_step.get(uid):
         return True
     return text in (ADM_GIVE, ADM_WIPE, ADM_BAN, ADM_UNBAN, ADM_BROADCAST,
-                    ADM_DM, ADM_PLAYERS, ADM_EXIT, ADM_SNOW, ADM_BIZ)
+                    ADM_DM, ADM_PLAYERS, ADM_EXIT, ADM_SNOW, ADM_BIZ,
+                    ADM_STARTER)
 
 
 def banned_notice(update_body):
