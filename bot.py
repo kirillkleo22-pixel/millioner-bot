@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1458"
+BUILD = "2026-12-20 war1459"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32783,6 +32783,37 @@ def on_trade_callback(call):
         bot.answer_callback_query(call.id, "\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043f\u0440\u0438\u043c\u0438 \u0442\u0440\u0435\u0439\u0434")
         return
 
+    if action == "ok":
+        key_ok = "a_ok" if uid == trade["a"] else "b_ok"
+        if trade.get(key_ok):
+            # повторное нажатие — снимаем подтверждение и отменяем запуск
+            trade[key_ok] = False
+            if trade.get("timer") is not None:
+                try:
+                    trade["timer"].cancel()
+                except Exception:
+                    pass
+                trade["timer"] = None
+            trade["stage"] = "choose"
+            bot.answer_callback_query(call.id, "\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u0435 \u0441\u043d\u044f\u0442\u043e")
+            trade_render(trade)
+            return
+
+        if uid == trade["a"]:
+            trade["a_ok"] = True
+        else:
+            trade["b_ok"] = True
+
+        bot.answer_callback_query(call.id, "\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u043e")
+
+        if trade["a_ok"] and trade["b_ok"]:
+            trade["stage"] = "final"
+            trade_render(trade)
+            trade_start_wait(trade)
+        else:
+            trade_render(trade)
+        return
+
     if trade["stage"] == "final":
         if action in ("skn", "mon", "hse", "inv", "pg", "men", "petv", "pet",
                         "pp", "add", "bnv", "bn", "snowq"):
@@ -32968,22 +32999,6 @@ def on_trade_callback(call):
             "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443, "
             "\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 5\u043c\u043a \u0438\u043b\u0438 \u0432\u0441\u0435.",
             parse_mode="HTML")
-        return
-
-    if action == "ok":
-        if uid == trade["a"]:
-            trade["a_ok"] = True
-        else:
-            trade["b_ok"] = True
-
-        bot.answer_callback_query(call.id, "\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u043e")
-
-        if trade["a_ok"] and trade["b_ok"]:
-            trade["stage"] = "final"
-            trade_render(trade)
-            trade_start_wait(trade)
-        else:
-            trade_render(trade)
         return
 
 
