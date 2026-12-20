@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1471"
+BUILD = "2026-12-20 war1472"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27636,6 +27636,61 @@ def on_adm_ban_cb(call):
         adm_ban_panel(call.message.chat.id, owner, target)
 
 
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admstarter:"))
+def on_adm_starter_cb(call):
+    parts = (call.data or "").split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    try:
+        owner = int(parts[2])
+    except Exception:
+        owner = 0
+    if call.from_user.id != owner or not (owner in admins or is_owner(owner)):
+        bot.answer_callback_query(call.id, "Это не твоя кнопка",
+                                  show_alert=True)
+        return
+    chat_id = call.message.chat.id
+    message_id = getattr(call.message, "message_id", 0)
+
+    def notice(text):
+        try:
+            bot.edit_message_text(text, chat_id, message_id, reply_markup=None,
+                                  parse_mode="HTML")
+        except Exception:
+            bot.send_message(chat_id, text, parse_mode="HTML")
+
+    if action != "yes":
+        bot.answer_callback_query(call.id, "Отменил")
+        notice("❌ Выдача стартового набора отменена.")
+        return
+
+    try:
+        target = int(parts[3])
+    except Exception:
+        bot.answer_callback_query(call.id, "Кнопка устарела")
+        return
+    if target not in names:
+        bot.answer_callback_query(call.id, "Игрок не найден",
+                                  show_alert=True)
+        return
+    starter_grant(target)
+    bot.answer_callback_query(call.id, "Выдан")
+    notice("🎁 Стартовый набор выдан\n\nИгрок: {}\n+{}мк на карман\nVIP на {} день — до {}".format(
+        name_soft_link(target), STARTER_DM, STARTER_VIP_DAYS,
+        vip_until_text(target)))
+    try:
+        bot.send_message(
+            target,
+            "🎁 Тебе выдали стартовый набор!\n\n"
+            "• +{}мк на карман\n"
+            "• VIP на {} день — до {}\n\n"
+            "Баланс: ${}".format(
+                STARTER_DM, STARTER_VIP_DAYS, vip_until_text(target),
+                dotted(balances.get(target, 0))),
+            reply_markup=main_keyboard(target))
+    except Exception:
+        pass
+
+
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
                     and adm_step.get(m.from_user.id) == "target")
 def on_adm_target(message):
@@ -27672,25 +27727,23 @@ def on_adm_target(message):
 
     if action == "starter":
         adm_step[uid] = "panel"
-        starter_grant(target)
+        kb = types.InlineKeyboardMarkup()
+        kb.row(
+            types.InlineKeyboardButton(
+                "✅ Да, выдать",
+                callback_data="admstarter:yes:{}:{}".format(uid, target)),
+            types.InlineKeyboardButton(
+                "❌ Отмена",
+                callback_data="admstarter:no:{}".format(uid)))
         bot.send_message(
             message.chat.id,
-            "🎁 Стартовый набор выдан\n\nИгрок: {}\n+{}мк на карман\nVIP на {} день — до {}".format(
-                name_soft_link(target), STARTER_DM, STARTER_VIP_DAYS,
-                vip_until_text(target)),
-            reply_markup=adm_keyboard(), parse_mode="HTML")
-        try:
-            bot.send_message(
-                target,
-                "🎁 Тебе выдали стартовый набор!\n\n"
-                "• +{}мк на карман\n"
-                "• VIP на {} день — до {}\n\n"
-                "Баланс: ${}".format(
-                    STARTER_DM, STARTER_VIP_DAYS, vip_until_text(target),
-                    dotted(balances.get(target, 0))),
-                reply_markup=main_keyboard(target))
-        except Exception:
-            pass
+            "⚠️ Выдать стартовый набор?\n\n"
+            "Игрок: {}\n"
+            "+{}мк на карман\n"
+            "VIP на {} день\n\n"
+            "Точно выдать?".format(
+                name_soft_link(target), STARTER_DM, STARTER_VIP_DAYS),
+            reply_markup=kb, parse_mode="HTML")
         return
 
     if action == "snow":
