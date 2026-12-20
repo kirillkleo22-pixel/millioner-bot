@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1456"
+BUILD = "2026-12-20 war1457"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24787,6 +24787,18 @@ def mlk_markup():
     return keyboard
 
 
+def send_mlk_graph_screen(chat_id, uid, force_refresh=False):
+    bank_step[uid] = "graph"
+    if force_refresh:
+        _mlk_graph_cache.clear()
+    chart = mlk_chart_png()
+    if chart:
+        bot.send_photo(chat_id, chart, caption=graph_text(),
+                       reply_markup=graph_markup())
+    else:
+        bot.send_message(chat_id, graph_text(), reply_markup=graph_markup())
+
+
 def send_bank_screen(chat_id, uid):
     bank_step[uid] = "bank"
     try:
@@ -24804,7 +24816,9 @@ def send_mlk_screen(chat_id, uid):
 
 def refresh_bank_screen(chat_id, uid):
     step = bank_step.get(uid)
-    if step == "bank":
+    if step == "graph":
+        send_mlk_graph_screen(chat_id, uid, force_refresh=True)
+    elif step == "bank":
         send_bank_screen(chat_id, uid)
     elif step in ("account", "acc_in", "acc_out"):
         send_account_screen(chat_id, uid)
@@ -24827,6 +24841,10 @@ def bank_back(message):
 
     if step in ("buy", "sell"):
         send_mlk_screen(message.chat.id, uid)
+        return
+
+    if step == "graph":
+        send_bank_screen(message.chat.id, uid)
         return
 
     send_bank_screen(message.chat.id, uid)
@@ -25054,14 +25072,7 @@ def on_mlk_graph_button(message):
     uid = message.from_user.id
     if uid not in names:
         return
-    bank_step[uid] = "mlk"
-    chart = mlk_chart_png()
-    if chart:
-        bot.send_photo(message.chat.id, chart,
-                       caption=graph_text(), reply_markup=graph_markup())
-    else:
-        bot.send_message(message.chat.id, graph_text(),
-                         reply_markup=graph_markup())
+    send_mlk_graph_screen(message.chat.id, uid)
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -25090,7 +25101,7 @@ def on_bank_callback(call):
     bot.answer_callback_query(call.id)
 
     if action == "graph":
-        bank_step[uid] = "mlk"
+        bank_step[uid] = "graph"
         text = graph_text()
         markup = graph_markup()
         chart = mlk_chart_png()
