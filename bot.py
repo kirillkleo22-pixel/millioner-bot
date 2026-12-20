@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1461"
+BUILD = "2026-12-20 war1462"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21921,6 +21921,8 @@ ROULETTE_ROW = 3
 ROULETTE_EVEN_MONEY = 2
 ROULETTE_WIN_CHANCE = 0.4
 ROULETTE_RANGE_HIT = 1 / 3
+# для богатых (>5мм) дюжина и ряд — как в настоящей рулетке: 12/37
+ROULETTE_RICH_RANGE_HIT = 12 / 37
 ROULETTE_CHANCES = {"straight": 0.01, "zero": 0.01,
                     "range": ROULETTE_RANGE_HIT, "row": ROULETTE_RANGE_HIT,
                     "color": ROULETTE_EVEN_CHANCE, "parity": ROULETTE_EVEN_CHANCE, "half": ROULETTE_EVEN_CHANCE}
@@ -22325,7 +22327,7 @@ def roulette_spin(bet, uid=None):
     У кого всех денег не больше 5мм — колесо случайное: ноль 0.5%,
     ставка на число/зеро выигрывает с шансом 1%, остальное — рандом.
     У кого больше 5мм — цвет/чёт/больше-меньше 45% (возврат 90%),
-    дюжина и ряд — 1/3 (возврат 100%), число — 1%. Зеро выпадает редко
+    дюжина и ряд — 12/37 как в настоящей рулетке, число — 1%. Зеро выпадает редко
     (раз в 100–300 ставок), если на него не ставили.
     """
     kind = bet[0] if bet else ""
@@ -22356,7 +22358,7 @@ def roulette_spin(bet, uid=None):
         else:
             if kind in ("range", "row"):
                 winners = roulette_range_numbers(bet)
-                if random.random() < ROULETTE_RANGE_HIT:
+                if random.random() < ROULETTE_RICH_RANGE_HIT:
                     pool = sorted(winners)
                 else:
                     pool = [n for n in range(1, 37) if n not in winners]
