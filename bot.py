@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1451"
+BUILD = "2026-12-20 war1452"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24700,13 +24700,21 @@ def mlk_chart_png():
             x1c = x0c + card_w
             dr.rounded_rectangle(POS(x0c, sy0, x1c, sy1), radius=12,
                                  fill=(14, 26, 60), outline=(46, 66, 116), width=1)
-            dr.text((int((x0c + x1c) / 2), sy0 + 8), lab,
-                    font=fnt(10), fill=dim, anchor="ma")
             vf = fnt(22)
             while tlen(dr, val, vf) > card_w - 20 and vf.size > 8:
                 vf = top_font(max(8, int(vf.size) - 1))
-            dr.text((int((x0c + x1c) / 2), sy1 - 8), val,
-                    font=vf, fill=col, anchor="mb")
+            xm = int((x0c + x1c) / 2)
+            lf = fnt(10)
+            lb = dr.textbbox((0, 0), lab, font=lf)
+            vb = dr.textbbox((0, 0), val, font=vf)
+            lab_h = lb[3] - lb[1]
+            val_h = vb[3] - vb[1]
+            gap_y = 5
+            top_y = (sy0 + sy1) / 2.0 - (lab_h + gap_y + val_h) / 2.0
+            dr.text((xm, int(top_y + lab_h / 2.0)), lab,
+                    font=lf, fill=dim, anchor="mm")
+            dr.text((xm, int(top_y + lab_h + gap_y + val_h / 2.0)), val,
+                    font=vf, fill=col, anchor="mm")
 
         fy = 570
         foot_txt = "График сбрасывается каждый день в 00:00"
