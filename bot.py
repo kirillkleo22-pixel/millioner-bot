@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1459"
+BUILD = "2026-12-20 war1460"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31867,8 +31867,11 @@ def trade_text(trade, viewer):
 
     lines = ["{} {}".format("⚔️ Трай —" if trade.get("trial") else "🤝 Обмен с", name_link(other)), ""]
     if stage == "final":
-        lines.append("\u23f3 \u0416\u0434\u0451\u043c {} \u0441\u0435\u043a\u0443\u043d\u0434 \u2014 \u043c\u043e\u0436\u043d\u043e \u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0432\u0435\u0449\u0438".format(
-            TRADE_WAIT_SECONDS))
+        left = int(trade.get("wait_left", TRADE_WAIT_SECONDS) or 0)
+        if left < 1:
+            left = 1
+        lines.append("\u23f3 \u0416\u0434\u0451\u043c {} {} \u2014 \u043c\u043e\u0436\u043d\u043e \u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0432\u0435\u0449\u0438".format(
+            left, ru_count(left, "\u0441\u0435\u043a\u0443\u043d\u0434\u0443", "\u0441\u0435\u043a\u0443\u043d\u0434\u044b", "\u0441\u0435\u043a\u0443\u043d\u0434")))
         lines.append("")
     lines.append("🎲 Что ставишь на кон?" if trade.get("trial") else "\U0001f440 \u0412\u044b\u0431\u0435\u0440\u0438, \u0447\u0442\u043e \u0436\u0435\u043b\u0430\u0435\u0448\u044c \u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c:")
     lines.append("")
@@ -32214,24 +32217,17 @@ def trade_close(trade, title, note=None, photo=False):
                     pass
 
     if photo:
-        # карточка итога: текст + фото персонажа того, кто получил предметы
+        # карточка итога: каждому игроку — его собственное фото
         try:
             parts = trade_result_parts(trade)
             card_text = trade_result_text(trade, title, note, parts)
-            if trade.get("a_pets") or trade.get("a_skins") or trade.get("a_money") \
-                    or trade.get("a_house") or trade.get("a_snow") \
-                    or trade.get("a_cusual") or trade.get("a_csnow"):
-                winner = trade["b"]
-            else:
-                winner = trade["a"]
         except Exception as err:
             print("TRADE RESULT CARD FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
             card_text = finish
-            winner = trade["a"]
         for uid in (trade["a"], trade["b"]):
             try:
-                bot.send_photo(uid, trial_photo(winner), caption=card_text,
+                bot.send_photo(uid, trial_photo(uid), caption=card_text,
                                parse_mode="HTML")
             except Exception as err:
                 print("TRADE PHOTO FAIL: {}: {}".format(
@@ -32508,10 +32504,9 @@ def trial_close(trade, text, photo_uid=None):
                                               reply_markup=None)
             except Exception:
                 pass
-    who = photo_uid if photo_uid is not None else trade["a"]
     for uid in (trade["a"], trade["b"]):
         try:
-            bot.send_photo(uid, trial_photo(who), caption=text,
+            bot.send_photo(uid, trial_photo(uid), caption=text,
                            parse_mode="HTML")
             continue
         except Exception:
@@ -32604,8 +32599,31 @@ def trade_offer_expire(tid):
     trade_close(trade, "\u231b \u041f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u043d\u0435\u0430\u043a\u0442\u0438\u0432\u043d\u043e")
 
 
+def trade_wait_tick(tid):
+    """Обратный отсчёт в финальном сообщении: 5, 4, 3, 2, 1."""
+    trade = trades.get(tid)
+    if trade is None or trade.get("stage") != "final":
+        return
+    left = int(trade.get("wait_left", TRADE_WAIT_SECONDS) or 0) - 1
+    if left <= 0:
+        trade["wait_left"] = 0
+        trade_finish(tid)
+        return
+    trade["wait_left"] = left
+    try:
+        trade_render(trade)
+    except Exception as err:
+        print("TRADE TICK RENDER FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    timer = threading.Timer(1.0, trade_wait_tick, args=(tid,))
+    timer.daemon = True
+    trade["timer"] = timer
+    timer.start()
+
+
 def trade_start_wait(trade):
-    timer = threading.Timer(TRADE_WAIT_SECONDS, trade_finish, args=(trade["id"],))
+    trade["wait_left"] = TRADE_WAIT_SECONDS
+    timer = threading.Timer(1.0, trade_wait_tick, args=(trade["id"],))
     timer.daemon = True
     trade["timer"] = timer
     timer.start()
@@ -32808,6 +32826,7 @@ def on_trade_callback(call):
 
         if trade["a_ok"] and trade["b_ok"]:
             trade["stage"] = "final"
+            trade["wait_left"] = TRADE_WAIT_SECONDS
             trade_render(trade)
             trade_start_wait(trade)
         else:
