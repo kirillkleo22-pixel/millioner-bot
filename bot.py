@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1475"
+BUILD = "2026-12-20 war1476"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -6332,8 +6332,10 @@ def on_donate_amount(message):
         bot.send_message(
             message.chat.id,
             "\u274c \u041c\u0438\u043d\u0438\u043c\u0443\u043c {}\u20bd ({}\u043c\u043a).\n"
-            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 500\u043c\u043a \u0438\u043b\u0438 100\u20bd".format(
-                donate_rubles(DONATE_MIN_DM), DONATE_MIN_DM))
+            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0441\u0443\u043c\u043c\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437,\n"
+            "\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: 500\u043c\u043a \u0438\u043b\u0438 {}\u20bd".format(
+                donate_rubles(DONATE_MIN_DM), DONATE_MIN_DM,
+                donate_rubles(DONATE_MIN_DM)))
         return
 
     donate_step[uid] = "screen"
