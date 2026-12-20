@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1455"
+BUILD = "2026-12-20 war1456"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24713,9 +24713,9 @@ def mlk_chart_png():
             top_y = (sy0 + sy1) / 2.0 - (lab_h + gap_y + val_h) / 2.0 - 6
             dr.text((xm, int(top_y + lab_h / 2.0)), lab,
                     font=lf, fill=dim, anchor="mm")
-            # цифры — по середине между подписью и низом карточки
+            # цифры — по середине между подписью и низом карточки, чуть выше
             label_bottom = top_y + lab_h
-            dr.text((xm, int((label_bottom + sy1) / 2.0)), val,
+            dr.text((xm, int((label_bottom + sy1) / 2.0 - 3)), val,
                     font=vf, fill=col, anchor="mm")
 
         fy = 570
