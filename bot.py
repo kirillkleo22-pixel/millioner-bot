@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1467"
+BUILD = "2026-12-20 war1468"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24379,10 +24379,6 @@ MLK_GRAPH = "\U0001f4c8 \u0413\u0440\u0430\u0444\u0430 MLK"
 MLK_TICK_SECONDS = 60
 MLK_START_PRICE = 5000
 MLK_MOVES = [(15, 0.25), (10, 0.25), (-10, 0.25), (-15, 0.25)]
-# выше этой цены курс падает на 15 или 10 каждый тик (случайно),
-# а на ней и ниже возвращаются обычные ходы ±10/±15
-MLK_FALL_PRICE = 35000
-MLK_FALL_STEPS = (-15, -10)
 
 
 def mlk_short(uid):
@@ -25235,9 +25231,7 @@ def mlk_roll_day():
 
 
 def mlk_pick_step():
-    # выше $35 000 — случайно −15 или −10; на $35 000 и ниже ±10/±15 по 25%
-    if mlk_price > MLK_FALL_PRICE:
-        return random.choice(MLK_FALL_STEPS)
+    # всегда обычные ходы: +15/+10/−10/−15 по 25%
     roll = random.random()
     total = 0.0
     for step, chance in MLK_MOVES:
@@ -25253,11 +25247,7 @@ def mlk_tick():
     mlk_roll_day()
 
     step = mlk_pick_step()
-    if step in MLK_FALL_STEPS and mlk_price > MLK_FALL_PRICE:
-        # падаем на 15 или 10, но не ниже $35 000 — там ровно останавливаемся
-        mlk_price = max(MLK_FALL_PRICE, mlk_price + step)
-    else:
-        mlk_price = max(0, mlk_price + step)
+    mlk_price = max(0, mlk_price + step)
     if step > 0:
         mlk_dir = 1
     else:
