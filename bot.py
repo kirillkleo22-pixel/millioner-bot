@@ -1194,11 +1194,29 @@ def gh_code_download(path=None):
         return resp.read()
 
 
+_RESTARTING = [False]
+
+
 def self_restart():
     """Перезапускаем сами себя тем же способом, каким нас запустили."""
     try:
         sys.stdout.flush()
         sys.stderr.flush()
+    except Exception:
+        pass
+    # Новые апдейты не начинаем обрабатывать: они остаются в очереди Telegram
+    # (при старте skip_pending=False, поэтому не теряются).
+    _RESTARTING[0] = True
+    # Даём дообработаться тому, что уже выполняется, чтобы не оборвать ответ.
+    try:
+        wait_updates_idle(8.0)
+    except Exception:
+        pass
+    try:
+        save_data()
+        save_stats(force=True)
+        if gh_enabled():
+            gh_push_data()
     except Exception:
         pass
     try:
@@ -3259,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1448"
+BUILD = "2026-12-20 war1450"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44171,6 +44189,35 @@ def seed_custom_lots():
         save_data()
 _orig_process_updates = bot.process_new_updates
 
+# Сколько обработчиков апдейтов сейчас выполняется. Нужно для плавного
+# обновления: перед перезапуском ждём, пока текущие запросы дообработаются,
+# а новые апдейты остаются в очереди Telegram и не теряются.
+_UPDATE_BUSY_COND = threading.Condition(threading.Lock())
+_UPDATE_BUSY = [0]
+
+
+def _process_tracked(updates):
+    with _UPDATE_BUSY_COND:
+        _UPDATE_BUSY[0] += 1
+    try:
+        return _orig_process_updates(updates)
+    finally:
+        with _UPDATE_BUSY_COND:
+            _UPDATE_BUSY[0] -= 1
+            _UPDATE_BUSY_COND.notify_all()
+
+
+def wait_updates_idle(timeout=8.0):
+    """Ждёт завершения текущих обработчиков перед перезапуском."""
+    deadline = time.time() + timeout
+    with _UPDATE_BUSY_COND:
+        while _UPDATE_BUSY[0] > 0:
+            left = deadline - time.time()
+            if left <= 0:
+                return False
+            _UPDATE_BUSY_COND.wait(left)
+    return True
+
 
 def maintenance_notice(msg, call):
     """Говорим игроку про техработы — в обход блокировки отправки."""
@@ -44562,6 +44609,9 @@ def _war_leave_on_commands(updates):
 
 
 def process_updates_with_maintenance(updates):
+    if _RESTARTING[0]:
+        # идёт перезапуск: апдейты не подтверждаем, после старта они придут снова
+        return
     updates = _war_leave_on_commands(updates)
     try:
         remember_users_from_updates(updates)
@@ -44606,7 +44656,7 @@ def maint_is_action(msg):
 
 def _process_after_flood(updates, blocked=None):
     if not MAINTENANCE["on"]:
-        return _orig_process_updates(updates)
+        return _process_tracked(updates)
     allowed = []
     now = time.time()
     for update in updates:
@@ -44651,7 +44701,7 @@ def _process_after_flood(updates, blocked=None):
     _maint_advance_offset(updates)
     if not allowed:
         return
-    return _orig_process_updates(allowed)
+    return _process_tracked(allowed)
 
 
 bot.process_new_updates = process_updates_with_maintenance
@@ -44919,7 +44969,9 @@ if __name__ == "__main__":
     except Exception:
         pass
     try:
-        bot.polling(non_stop=True, skip_pending=True)
+        # skip_pending=False: сообщения и нажатия, пришедшие во время обновления,
+        # остаются в очереди Telegram и обрабатываются сразу после старта.
+        bot.polling(non_stop=True, skip_pending=False)
     except Exception as err:
         print("POLLING CRASH: {}: {}".format(type(err).__name__, err), flush=True)
         raise
