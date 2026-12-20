@@ -11516,14 +11516,14 @@ def _pillow_autoinstall():
 
 
 try:
-    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
     GANG_PIL = True
 except Exception:
     GANG_PIL = False
     GANG_PIL_AUTO = _pillow_autoinstall()
     if GANG_PIL_AUTO:
         try:
-            from PIL import Image, ImageDraw, ImageFont, ImageFilter
+            from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
             GANG_PIL = True
         except Exception:
             GANG_PIL = False
@@ -24444,91 +24444,302 @@ def mlk_day_date():
     return datetime.now(MSK).strftime("%d.%m.%Y")
 
 
+_mlk_graph_cache = {}
+
+
 def mlk_chart_png():
-    """Рисует белую картинку-график MLK за текущий день: зелёные свечи (вверх),
-    красные (вниз). Подписи времени дня по нижней оси.
-
-    Возвращает io.BytesIO с PNG или None, если PIL недоступен.
-    """
+    """Красивое фото графика MLK за текущий день (сброс в 00:00, только график)."""
+    if not GANG_PIL:
+        return None
     try:
-        if not GANG_PIL:
-            return None
-        from PIL import Image, ImageDraw
         mlk_roll_day()
-        today = [int(v) for v, t in mlk_today] or [mlk_price]
-        h = today[-1440:]
-        if len(h) < 2:
-            return None
+        now = datetime.now(MSK)
+        points = []
+        for item in (mlk_today or []):
+            try:
+                val = int(item[0])
+                label = str(item[1]) if len(item) > 1 else ""
+                parts = label.split(":")
+                hh = int(parts[0]) if len(parts) > 0 and parts[0] != "" else 0
+                mm = int(parts[1]) if len(parts) > 1 and parts[1] != "" else 0
+                points.append((val, hh * 60 + mm))
+            except Exception:
+                continue
+        cur = int(mlk_price)
+        if not points:
+            points = [(cur, max(0, now.hour * 60 + now.minute - 1)),
+                      (cur, now.hour * 60 + now.minute)]
+        elif len(points) == 1:
+            m0 = points[0][1]
+            points = [(points[0][0], max(0, m0 - 1)), (points[0][0], max(0, m0))]
+        points = points[-1440:]
+        values = [v for v, m in points]
+        start = int(points[0][0])
+        low = min(int(mlk_day.get("min", min(values))), min(values), cur)
+        high = max(int(mlk_day.get("max", max(values))), max(values), cur)
+        pct = ((cur - start) / float(start) * 100.0) if start else 0.0
+        up = pct >= 0
+        day = str(mlk_day.get("date") or now.strftime("%d.%m.%Y"))
+        now_min = now.hour * 60 + now.minute
+        key = (tuple(points[-200:]), len(points), cur, low, high, day, now_min)
+        hit = _mlk_graph_cache.get(key)
+        if hit and time.time() - hit[0] < 20:
+            return io.BytesIO(hit[1])
 
-        W, H = 900, 620
-        pad_l, pad_r, pad_t, pad_b = 120, 50, 80, 110
-        img = Image.new("RGB", (W, H), (255, 255, 255))
-        d = ImageDraw.Draw(img)
+        S = 2
+        W, H = 1440, 1350
+        PW, PH = W * S, H * S
+        MX = 64
+        CX = W / 2.0
+        RX = W - MX
 
-        lo, hi = min(h), max(h)
-        span = (hi - lo) or 1
-        plot_w = W - pad_l - pad_r
-        plot_h = H - pad_t - pad_b
-        n = len(h)
-        step_x = plot_w / float(max(1, n - 1))
+        def POS(*v):
+            return tuple(int(round(x * S)) for x in v)
 
-        def x_of(i):
-            return pad_l + i * step_x
+        def fnt(size):
+            return top_font(int(round(size * S)))
 
-        def y_of(v):
-            return pad_t + plot_h - (v - lo) * plot_h / float(span)
+        def tlen(draw, text, f):
+            box = draw.textbbox((0, 0), text, font=f)
+            return box[2] - box[0]
 
-        grid_font = gang_map_font(24) or ImageFont.load_default()
-        for k in range(6):
-            v = lo + (hi - lo) * k / 5
-            yy = y_of(v)
-            d.line([pad_l, yy, W - pad_r, yy], fill=(225, 225, 225), width=1)
-            d.text((pad_l - 8, yy), "$" + format(int(round(v)), ","),
-                   fill=(120, 120, 120), font=grid_font, anchor="rs")
+        rnd = random.Random(20261220 + len(points) * 7 + cur)
+        gold = (255, 214, 120)
+        ice = (232, 241, 255)
+        dim = (146, 170, 220)
+        dim2 = (108, 132, 184)
+        accent = (72, 228, 168) if up else (255, 112, 112)
 
-        rise_color = (30, 160, 60)
-        fall_color = (220, 50, 50)
-        prev = h[0]
-        for i in range(1, n):
-            cur = h[i]
-            color = rise_color if cur >= prev else fall_color
-            xtmp = x_of(i)
-            wick = max(7, step_x * 0.35)
-            cx = (x_of(i - 1) + xtmp) / 2
-            y0 = y_of(prev)
-            y1 = y_of(cur)
-            top = min(y0, y1)
-            bot = max(y0, y1)
-            d.line([cx, top - 3, cx, bot + 3], fill=color, width=3)
-            d.rectangle([cx - wick / 2, top, cx + wick / 2, bot], fill=color)
-            prev = cur
+        img = Image.new("RGBA", (PW, PH), (6, 12, 34, 255))
+        dr = ImageDraw.Draw(img)
+        for yy in range(PH):
+            k = yy / float(PH - 1)
+            dr.line([(0, yy), (PW, yy)],
+                    fill=(int(6 + 11 * k), int(12 + 18 * k), int(34 + 40 * k), 255))
 
-        font_t = gang_map_font(40) or ImageFont.load_default()
-        date = mlk_day.get("date", "")
-        d.text((pad_l, 18), "\u0413\u0440\u0430\u0444\u0438\u043a\u0430 MLK \u2014 \u0437\u0430 \u0434\u0435\u043d\u044c ({})".format(date),
-               fill=(20, 20, 20), font=font_t)
+        glow = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse(POS(CX - 380, 380, CX + 380, 1040), fill=(46, 98, 196, 115))
+        gd.ellipse(POS(-160, -200, 560, 380), fill=(36, 70, 150, 85))
+        gd.ellipse(POS(CX + 180, 40, CX + 840, 680), fill=(36, 60, 130, 65))
+        glow = glow.filter(ImageFilter.GaussianBlur(70 * S))
+        img = Image.alpha_composite(img, glow)
+        dr = ImageDraw.Draw(img)
 
-        cur_price = h[-1]
-        sub = "\u0421\u0435\u0439\u0447\u0430\u0441: ${}   \u00b7   \u043c\u0438\u043d ${}   \u00b7   \u043c\u0430\u043a\u0441 ${}".format(
-            format(int(round(cur_price)), ","), format(lo, ","), format(hi, ","))
-        d.text((W / 2, H - 30), sub, fill=(90, 90, 90),
-               font=gang_map_font(26) or ImageFont.load_default(), anchor="mm")
+        for _ in range(130):
+            sx = rnd.randint(0, PW - 1)
+            sy = rnd.randint(0, int(PH * 0.42))
+            r = rnd.choice((1, 1, 1, 2)) * (S // 2) + 1
+            sh = rnd.randint(150, 235)
+            dr.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(sh, sh, 255, 200))
 
-        day_font = gang_map_font(22) or ImageFont.load_default()
-        ts = [t for v, t in mlk_today]
-        for i in range(0, n, max(1, n // 5)):
-            label = ts[i] if i < len(ts) and ts[i] else ""
-            d.text((max(x_of(i), pad_l + 40), pad_t + plot_h + 8),
-                   label, fill=(120, 120, 120),
-                   font=day_font, anchor="ms")
+        date_txt = "КУРС ЗА СЕГОДНЯ  ·  " + day
+        cf = fnt(22)
+        widths = [tlen(dr, ch, cf) for ch in date_txt]
+        tr = 2.0
+        total = sum(widths) + tr * S * (len(date_txt) - 1)
+        tx = CX * S - total / 2.0
+        for ch, wch in zip(date_txt, widths):
+            dr.text((tx, 66 * S), ch, font=cf, fill=dim)
+            tx += wch + tr * S
 
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        buf.seek(0)
-        return buf
+        title = "ГРАФА MLK"
+        tf = fnt(82)
+        tl = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        td = ImageDraw.Draw(tl)
+        td.text((int(CX * S), int(118 * S)), title, font=tf, fill=(255, 190, 70, 150), anchor="ma")
+        td.text((int(CX * S + 3 * S), int(112 * S)), title, font=tf, fill=(0, 0, 0, 130), anchor="ma")
+        tl = tl.filter(ImageFilter.GaussianBlur(16 * S))
+        img = Image.alpha_composite(img, tl)
+        dr = ImageDraw.Draw(img)
+        dr.text((int(CX * S), int(112 * S)), title, font=tf, fill=gold, anchor="ma")
+
+        ul = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        ud = ImageDraw.Draw(ul)
+        lx0, lx1, ly = int(CX - 240), int(CX + 240), 214
+        for x in range(lx0 * S, lx1 * S):
+            k = 1.0 - abs((x - (lx0 + lx1) * S / 2.0) / float(((lx1 - lx0) * S / 2.0)))
+            ud.point((x, ly * S), fill=(255, 214, 120, int(150 * k)))
+            ud.point((x, ly * S + 1), fill=(255, 214, 120, int(110 * k)))
+        img = Image.alpha_composite(img, ul)
+        dr = ImageDraw.Draw(img)
+
+        dr.text(POS(MX, 252), "ЦЕНА СЕЙЧАС", font=fnt(21), fill=dim)
+        price_txt = "${}".format(dotted(cur))
+        dr.text((MX * S, 278 * S), price_txt, font=fnt(96), fill=ice)
+
+        sign_txt = "+" if up else "−"
+        pct_txt = "{}{:.2f}%".format(sign_txt, abs(pct)).replace(".", ",")
+        chip_txt = ("▲ " if up else "▼ ") + pct_txt
+        chf = fnt(34)
+        cw = tlen(dr, chip_txt, chf) / S
+        cx1 = RX
+        cx0 = cx1 - cw - 44
+        cy0, cy1 = 286, 352
+        chip_bg = (int(accent[0] * 0.2), int(accent[1] * 0.2), int(accent[2] * 0.2))
+        dr.rounded_rectangle(POS(cx0, cy0, cx1, cy1), radius=16 * S,
+                             fill=chip_bg, outline=accent, width=2 * S)
+        dr.text((int((cx0 + cx1) / 2 * S), int((cy0 + cy1) / 2 * S)), chip_txt,
+                font=chf, fill=accent, anchor="mm")
+        dr.text(POS(cx1, 258), "ЗА ДЕНЬ", font=fnt(19), fill=dim2, anchor="ra")
+
+        gx0, gy0, gx1, gy1 = MX, 420, RX, 1000
+        dr.rounded_rectangle(POS(gx0, gy0, gx1, gy1), radius=30 * S,
+                             fill=(10, 20, 50), outline=(56, 78, 132), width=2 * S)
+        hl_top = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        ImageDraw.Draw(hl_top).rounded_rectangle(POS(gx0 + 2, gy0 + 2, gx1 - 2, gy0 + 34),
+                                                 radius=28 * S, fill=(120, 160, 230, 22))
+        img = Image.alpha_composite(img, hl_top)
+        dr = ImageDraw.Draw(img)
+
+        L, R, T, B = 148, W - 96, 486, 916
+        pad = (high - low) * 0.14 or 100
+        y_lo, y_hi = low - pad, high + pad
+        n = len(points)
+
+        def PY(v):
+            return B - (v - y_lo) / float(y_hi - y_lo) * (B - T)
+
+        def PX(mins):
+            frac = max(0.0, min(1.0, mins / 1440.0))
+            return L + frac * (R - L)
+
+        for gi in range(5):
+            val = y_lo + (y_hi - y_lo) * gi / 4.0
+            gy = PY(val)
+            dr.line([L * S, int(gy * S), R * S, int(gy * S)],
+                    fill=(44, 64, 112), width=1 * S)
+            dr.text(((L - 16) * S, int(gy * S)), "${}".format(dotted(round(val))),
+                    font=fnt(21), fill=dim2, anchor="rm")
+
+        for frac, lab in ((0.0, "00:00"), (0.25, "06:00"), (0.5, "12:00"),
+                          (0.75, "18:00"), (1.0, "24:00")):
+            gx = L + frac * (R - L)
+            if 0 < frac < 1:
+                dr.line([int(gx * S), T * S, int(gx * S), B * S],
+                        fill=(38, 56, 100), width=1 * S)
+            anchor = "la" if frac == 0.0 else ("ra" if frac == 1.0 else "ma")
+            dr.text((int(gx * S), (B + 16) * S), lab, font=fnt(21), fill=dim2, anchor=anchor)
+
+        pts = [(int(PX(points[i][1]) * S), int(PY(points[i][0]) * S)) for i in range(n)]
+        mask = Image.new("L", (PW, PH), 0)
+        md = ImageDraw.Draw(mask)
+        poly = [(pts[0][0], int(B * S))] + pts + [(pts[-1][0], int(B * S))]
+        md.polygon(poly, fill=255)
+        grad = Image.new("L", (PW, PH), 0)
+        gd2 = ImageDraw.Draw(grad)
+        for yy in range(int(T * S), int(B * S) + 1):
+            k = 1.0 - (yy - T * S) / float((B - T) * S)
+            gd2.line([(0, yy), (PW, yy)], fill=int(120 * (k ** 1.5)))
+        mask = ImageChops.multiply(mask, grad)
+        fill_layer = Image.new("RGBA", (PW, PH), accent + (255,))
+        fill_layer.putalpha(mask)
+        img = Image.alpha_composite(img, fill_layer)
+        dr = ImageDraw.Draw(img)
+
+        ll = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(ll)
+        ld.line(pts, fill=accent + (110,), width=20 * S, joint="curve")
+        ll = ll.filter(ImageFilter.GaussianBlur(14 * S))
+        img = Image.alpha_composite(img, ll)
+        dr = ImageDraw.Draw(img)
+        dr.line(pts, fill=accent, width=6 * S, joint="curve")
+
+        lx, ly = PX(points[-1][1]), PY(cur)
+        for r, a in ((34, 40), (22, 80)):
+            hl = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+            hd = ImageDraw.Draw(hl)
+            hd.ellipse([int((lx - r) * S), int((ly - r) * S),
+                        int((lx + r) * S), int((ly + r) * S)], fill=accent + (a,))
+            hl = hl.filter(ImageFilter.GaussianBlur(8 * S))
+            img = Image.alpha_composite(img, hl)
+        dr = ImageDraw.Draw(img)
+        dr.ellipse([int((lx - 13) * S), int((ly - 13) * S),
+                    int((lx + 13) * S), int((ly + 13) * S)], fill=(10, 20, 50))
+        dr.ellipse([int((lx - 10) * S), int((ly - 10) * S),
+                    int((lx + 10) * S), int((ly + 10) * S)], fill=ice)
+        dr.ellipse([int((lx - 5) * S), int((ly - 5) * S),
+                    int((lx + 5) * S), int((ly + 5) * S)], fill=accent)
+
+        bt = "$" + dotted(cur)
+        bf = fnt(30)
+        bw = tlen(dr, bt, bf) / S + 36
+        bh = 52
+        bx0 = lx - bw / 2.0
+        if bx0 < L:
+            bx0 = L
+        if bx0 + bw > R:
+            bx0 = R - bw
+        bx1 = bx0 + bw
+        by0 = ly - bh - 26
+        if by0 < T + 6:
+            by0 = ly + 26
+        by1 = by0 + bh
+        dr.rounded_rectangle(POS(bx0, by0, bx1, by1), radius=14 * S,
+                             fill=(22, 36, 74), outline=gold, width=2 * S)
+        dr.text((int((bx0 + bx1) / 2 * S), int((by0 + by1) / 2 * S)), bt,
+                font=bf, fill=gold, anchor="mm")
+
+        stats = [("МИН ЗА ДЕНЬ", "$" + dotted(low), (156, 200, 255)),
+                 ("МАКС ЗА ДЕНЬ", "$" + dotted(high), gold),
+                 ("ИЗМЕНЕНИЕ", (sign_txt + "{:.1f}%".format(abs(pct))).replace(".", ","), accent)]
+        gap = 20
+        card_w = (RX - MX - 2 * gap) / 3.0
+        sy0, sy1 = 1028, 1150
+        for idx, (lab, val, col) in enumerate(stats):
+            x0c = MX + idx * (card_w + gap)
+            x1c = x0c + card_w
+            dr.rounded_rectangle(POS(x0c, sy0, x1c, sy1), radius=22 * S,
+                                 fill=(14, 26, 60), outline=(46, 66, 116), width=2 * S)
+            dr.text((int((x0c + x1c) / 2 * S), (sy0 + 24) * S), lab,
+                    font=fnt(19), fill=dim, anchor="ma")
+            vf = fnt(40)
+            while tlen(dr, val, vf) / S > card_w - 36 and vf.size > 12 * S:
+                vf = top_font(int(vf.size * 0.9))
+            dr.text((int((x0c + x1c) / 2 * S), (sy1 - 24) * S), val,
+                    font=vf, fill=col, anchor="mb")
+
+        fy = 1218
+        foot_txt = "График сбрасывается каждый день в 00:00"
+        foot_f = fnt(24)
+        foot_w = tlen(dr, foot_txt, foot_f) / S
+        start_x = CX - (40 + foot_w) / 2.0
+        cxk, cyk, rk = start_x + 15, fy + 16, 15
+        dr.ellipse(POS(cxk - rk, cyk - rk, cxk + rk, cyk + rk), outline=dim, width=2 * S)
+        dr.line(POS(cxk, cyk, cxk, cyk - 8), fill=dim, width=2 * S)
+        dr.line(POS(cxk, cyk, cxk + 6, cyk + 3), fill=dim, width=2 * S)
+        dr.text((int((start_x + 40) * S), int(fy * S)), foot_txt, font=foot_f, fill=dim)
+
+        sub_txt = "MLK  ·  МИЛЛИКОИН  ·  КУРС ОБНОВЛЯЕТСЯ КАЖДУЮ МИНУТУ"
+        sf = fnt(17)
+        sw = [tlen(dr, ch, sf) for ch in sub_txt]
+        st = 2.0
+        stotal = sum(sw) + st * S * (len(sub_txt) - 1)
+        sx = CX * S - stotal / 2.0
+        for ch, wch in zip(sub_txt, sw):
+            dr.text((sx, 1276 * S), ch, font=sf, fill=dim2)
+            sx += wch + st * S
+
+        snow = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(snow)
+        for _ in range(180):
+            sx2 = rnd.randint(0, PW)
+            sy2 = rnd.randint(0, PH)
+            r = rnd.choice((1, 1, 2, 2, 3)) * S
+            sd.ellipse([sx2 - r, sy2 - r, sx2 + r, sy2 + r],
+                       fill=(255, 255, 255, rnd.randint(35, 120)))
+        snow = snow.filter(ImageFilter.GaussianBlur(1.2 * S))
+        img = Image.alpha_composite(img, snow)
+
+        out_img = img.convert("RGB").resize((W, H), Image.LANCZOS)
+        out = io.BytesIO()
+        out_img.save(out, "JPEG", quality=90)
+        data_bytes = out.getvalue()
+        _mlk_graph_cache.clear()
+        _mlk_graph_cache[key] = (time.time(), data_bytes)
+        return io.BytesIO(data_bytes)
     except Exception as err:
-        print("MLK CHART FAIL: {}: {}".format(type(err).__name__, err),
-              flush=True)
+        print("MLK CHART FAIL: {}: {}".format(type(err).__name__, err), flush=True)
         return None
 
 
@@ -25081,6 +25292,16 @@ def send_public_bank(chat_id, uid, view):
             print("BANK PUBLIC PHOTO FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
 
+    if view == "graph":
+        chart = mlk_chart_png()
+        if chart:
+            try:
+                bot.send_photo(chat_id, chart, caption=text, reply_markup=markup)
+                return
+            except Exception as err:
+                print("MLK GRAPH PUBLIC FAIL: {}: {}".format(type(err).__name__, err),
+                      flush=True)
+
     bot.send_message(chat_id, text, reply_markup=markup)
 
 
@@ -25120,6 +25341,14 @@ def on_bank_public(call):
     message_id = call.message.message_id
     text = public_bank_text(owner, view)
     markup = bank_inline_markup(owner, view)
+
+    if view == "graph":
+        try:
+            bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
+        send_public_bank(chat_id, owner, view)
+        return
 
     try:
         bot.edit_message_caption(text, chat_id, message_id, reply_markup=markup)
