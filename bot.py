@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1450"
+BUILD = "2026-12-20 war1451"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24466,7 +24466,7 @@ _mlk_graph_cache = {}
 
 
 def mlk_chart_png():
-    """Красивое фото графика MLK за текущий день (сброс в 00:00, только график)."""
+    """Фото графика MLK за текущий день (900x620, сброс в 00:00, только график)."""
     if not GANG_PIL:
         return None
     try:
@@ -24485,11 +24485,11 @@ def mlk_chart_png():
                 continue
         cur = int(mlk_price)
         if not points:
-            points = [(cur, max(0, now.hour * 60 + now.minute - 1)),
-                      (cur, now.hour * 60 + now.minute)]
+            m_now = now.hour * 60 + now.minute
+            points = [(cur, max(0, m_now - 1)), (cur, m_now)]
         elif len(points) == 1:
             m0 = points[0][1]
-            points = [(points[0][0], max(0, m0 - 1)), (points[0][0], max(0, m0))]
+            points = [(points[0][0], max(0, m0 - 1)), (points[0][0], m0)]
         points = points[-1440:]
         values = [v for v, m in points]
         start = int(points[0][0])
@@ -24501,21 +24501,19 @@ def mlk_chart_png():
         now_min = now.hour * 60 + now.minute
         key = (tuple(points[-200:]), len(points), cur, low, high, day, now_min)
         hit = _mlk_graph_cache.get(key)
-        if hit and time.time() - hit[0] < 20:
+        if hit and time.time() - hit[0] < 55:
             return io.BytesIO(hit[1])
 
-        S = 2
-        W, H = 1440, 1350
-        PW, PH = W * S, H * S
-        MX = 64
+        W, H = 900, 620
+        MX = 30
         CX = W / 2.0
         RX = W - MX
 
         def POS(*v):
-            return tuple(int(round(x * S)) for x in v)
+            return tuple(int(round(x)) for x in v)
 
         def fnt(size):
-            return top_font(int(round(size * S)))
+            return top_font(int(round(size)))
 
         def tlen(draw, text, f):
             box = draw.textbbox((0, 0), text, font=f)
@@ -24528,89 +24526,87 @@ def mlk_chart_png():
         dim2 = (108, 132, 184)
         accent = (72, 228, 168) if up else (255, 112, 112)
 
-        img = Image.new("RGBA", (PW, PH), (6, 12, 34, 255))
+        img = Image.new("RGBA", (W, H), (6, 12, 34, 255))
         dr = ImageDraw.Draw(img)
-        for yy in range(PH):
-            k = yy / float(PH - 1)
-            dr.line([(0, yy), (PW, yy)],
+        for yy in range(H):
+            k = yy / float(H - 1)
+            dr.line([(0, yy), (W, yy)],
                     fill=(int(6 + 11 * k), int(12 + 18 * k), int(34 + 40 * k), 255))
 
-        glow = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         gd = ImageDraw.Draw(glow)
-        gd.ellipse(POS(CX - 380, 380, CX + 380, 1040), fill=(46, 98, 196, 115))
-        gd.ellipse(POS(-160, -200, 560, 380), fill=(36, 70, 150, 85))
-        gd.ellipse(POS(CX + 180, 40, CX + 840, 680), fill=(36, 60, 130, 65))
-        glow = glow.filter(ImageFilter.GaussianBlur(70 * S))
+        gd.ellipse(POS(CX - 250, 180, CX + 250, 520), fill=(46, 98, 196, 115))
+        gd.ellipse(POS(-110, -120, 360, 240), fill=(36, 70, 150, 85))
+        gd.ellipse(POS(CX + 120, 20, CX + 560, 460), fill=(36, 60, 130, 65))
+        glow = glow.filter(ImageFilter.GaussianBlur(46))
         img = Image.alpha_composite(img, glow)
         dr = ImageDraw.Draw(img)
 
-        for _ in range(130):
-            sx = rnd.randint(0, PW - 1)
-            sy = rnd.randint(0, int(PH * 0.42))
-            r = rnd.choice((1, 1, 1, 2)) * (S // 2) + 1
+        for _ in range(70):
+            sx = rnd.randint(0, W - 1)
+            sy = rnd.randint(0, int(H * 0.42))
+            r = rnd.choice((1, 1, 1, 2))
             sh = rnd.randint(150, 235)
             dr.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(sh, sh, 255, 200))
 
         date_txt = "КУРС ЗА СЕГОДНЯ  ·  " + day
-        cf = fnt(22)
+        cf = fnt(13)
         widths = [tlen(dr, ch, cf) for ch in date_txt]
-        tr = 2.0
-        total = sum(widths) + tr * S * (len(date_txt) - 1)
-        tx = CX * S - total / 2.0
+        tr = 1.2
+        total = sum(widths) + tr * (len(date_txt) - 1)
+        tx = CX - total / 2.0
         for ch, wch in zip(date_txt, widths):
-            dr.text((tx, 66 * S), ch, font=cf, fill=dim)
-            tx += wch + tr * S
+            dr.text((tx, 20), ch, font=cf, fill=dim)
+            tx += wch + tr
 
         title = "ГРАФА MLK"
-        tf = fnt(82)
-        tl = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        tf = fnt(40)
+        tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         td = ImageDraw.Draw(tl)
-        td.text((int(CX * S), int(118 * S)), title, font=tf, fill=(255, 190, 70, 150), anchor="ma")
-        td.text((int(CX * S + 3 * S), int(112 * S)), title, font=tf, fill=(0, 0, 0, 130), anchor="ma")
-        tl = tl.filter(ImageFilter.GaussianBlur(16 * S))
+        td.text((int(CX), 42), title, font=tf, fill=(255, 190, 70, 150), anchor="ma")
+        td.text((int(CX + 2), 38), title, font=tf, fill=(0, 0, 0, 130), anchor="ma")
+        tl = tl.filter(ImageFilter.GaussianBlur(8))
         img = Image.alpha_composite(img, tl)
         dr = ImageDraw.Draw(img)
-        dr.text((int(CX * S), int(112 * S)), title, font=tf, fill=gold, anchor="ma")
+        dr.text((int(CX), 38), title, font=tf, fill=gold, anchor="ma")
 
-        ul = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        ul = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ud = ImageDraw.Draw(ul)
-        lx0, lx1, ly = int(CX - 240), int(CX + 240), 214
-        for x in range(lx0 * S, lx1 * S):
-            k = 1.0 - abs((x - (lx0 + lx1) * S / 2.0) / float(((lx1 - lx0) * S / 2.0)))
-            ud.point((x, ly * S), fill=(255, 214, 120, int(150 * k)))
-            ud.point((x, ly * S + 1), fill=(255, 214, 120, int(110 * k)))
+        ux0, ux1, uy = int(CX - 120), int(CX + 120), 94
+        for x in range(ux0, ux1):
+            k = 1.0 - abs((x - (ux0 + ux1) / 2.0) / float((ux1 - ux0) / 2.0))
+            ud.point((x, uy), fill=(255, 214, 120, int(150 * k)))
         img = Image.alpha_composite(img, ul)
         dr = ImageDraw.Draw(img)
 
-        dr.text(POS(MX, 252), "ЦЕНА СЕЙЧАС", font=fnt(21), fill=dim)
-        price_txt = "${}".format(dotted(cur))
-        dr.text((MX * S, 278 * S), price_txt, font=fnt(96), fill=ice)
+        dr.text(POS(MX, 106), "ЦЕНА СЕЙЧАС", font=fnt(11), fill=dim)
+        dr.text((MX, 120), "${}".format(dotted(cur)), font=fnt(44), fill=ice)
 
         sign_txt = "+" if up else "−"
         pct_txt = "{}{:.2f}%".format(sign_txt, abs(pct)).replace(".", ",")
         chip_txt = ("▲ " if up else "▼ ") + pct_txt
-        chf = fnt(34)
-        cw = tlen(dr, chip_txt, chf) / S
+        chf = fnt(16)
+        cw = tlen(dr, chip_txt, chf)
         cx1 = RX
-        cx0 = cx1 - cw - 44
-        cy0, cy1 = 286, 352
+        cx0 = cx1 - cw - 24
+        cy0, cy1 = 116, 150
         chip_bg = (int(accent[0] * 0.2), int(accent[1] * 0.2), int(accent[2] * 0.2))
-        dr.rounded_rectangle(POS(cx0, cy0, cx1, cy1), radius=16 * S,
-                             fill=chip_bg, outline=accent, width=2 * S)
-        dr.text((int((cx0 + cx1) / 2 * S), int((cy0 + cy1) / 2 * S)), chip_txt,
+        dr.rounded_rectangle(POS(cx0, cy0, cx1, cy1), radius=10,
+                             fill=chip_bg, outline=accent, width=1)
+        dr.text((int((cx0 + cx1) / 2), int((cy0 + cy1) / 2)), chip_txt,
                 font=chf, fill=accent, anchor="mm")
-        dr.text(POS(cx1, 258), "ЗА ДЕНЬ", font=fnt(19), fill=dim2, anchor="ra")
+        dr.text(POS(cx1, 100), "ЗА ДЕНЬ", font=fnt(10), fill=dim2, anchor="ra")
 
-        gx0, gy0, gx1, gy1 = MX, 420, RX, 1000
-        dr.rounded_rectangle(POS(gx0, gy0, gx1, gy1), radius=30 * S,
-                             fill=(10, 20, 50), outline=(56, 78, 132), width=2 * S)
-        hl_top = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
-        ImageDraw.Draw(hl_top).rounded_rectangle(POS(gx0 + 2, gy0 + 2, gx1 - 2, gy0 + 34),
-                                                 radius=28 * S, fill=(120, 160, 230, 22))
+        gx0, gy0, gx1, gy1 = MX, 182, RX, 470
+        dr.rounded_rectangle(POS(gx0, gy0, gx1, gy1), radius=16,
+                             fill=(10, 20, 50), outline=(56, 78, 132), width=1)
+        hl_top = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(hl_top).rounded_rectangle(POS(gx0 + 2, gy0 + 2, gx1 - 2, gy0 + 20),
+                                                 radius=15, fill=(120, 160, 230, 22))
         img = Image.alpha_composite(img, hl_top)
         dr = ImageDraw.Draw(img)
 
-        L, R, T, B = 148, W - 96, 486, 916
+        L, R, T, B = 96, W - 54, 204, 430
         pad = (high - low) * 0.14 or 100
         y_lo, y_hi = low - pad, high + pad
         n = len(points)
@@ -24625,131 +24621,126 @@ def mlk_chart_png():
         for gi in range(5):
             val = y_lo + (y_hi - y_lo) * gi / 4.0
             gy = PY(val)
-            dr.line([L * S, int(gy * S), R * S, int(gy * S)],
-                    fill=(44, 64, 112), width=1 * S)
-            dr.text(((L - 16) * S, int(gy * S)), "${}".format(dotted(round(val))),
-                    font=fnt(21), fill=dim2, anchor="rm")
+            dr.line([L, int(gy), R, int(gy)], fill=(44, 64, 112), width=1)
+            dr.text((L - 10, int(gy)), "${}".format(dotted(round(val))),
+                    font=fnt(11), fill=dim2, anchor="rm")
 
         for frac, lab in ((0.0, "00:00"), (0.25, "06:00"), (0.5, "12:00"),
                           (0.75, "18:00"), (1.0, "24:00")):
             gx = L + frac * (R - L)
             if 0 < frac < 1:
-                dr.line([int(gx * S), T * S, int(gx * S), B * S],
-                        fill=(38, 56, 100), width=1 * S)
+                dr.line([int(gx), T, int(gx), B], fill=(38, 56, 100), width=1)
             anchor = "la" if frac == 0.0 else ("ra" if frac == 1.0 else "ma")
-            dr.text((int(gx * S), (B + 16) * S), lab, font=fnt(21), fill=dim2, anchor=anchor)
+            dr.text((int(gx), B + 8), lab, font=fnt(11), fill=dim2, anchor=anchor)
 
-        pts = [(int(PX(points[i][1]) * S), int(PY(points[i][0]) * S)) for i in range(n)]
-        mask = Image.new("L", (PW, PH), 0)
+        pts = [(int(PX(points[i][1])), int(PY(points[i][0]))) for i in range(n)]
+        mask = Image.new("L", (W, H), 0)
         md = ImageDraw.Draw(mask)
-        poly = [(pts[0][0], int(B * S))] + pts + [(pts[-1][0], int(B * S))]
+        poly = [(pts[0][0], B)] + pts + [(pts[-1][0], B)]
         md.polygon(poly, fill=255)
-        grad = Image.new("L", (PW, PH), 0)
+        grad = Image.new("L", (W, H), 0)
         gd2 = ImageDraw.Draw(grad)
-        for yy in range(int(T * S), int(B * S) + 1):
-            k = 1.0 - (yy - T * S) / float((B - T) * S)
-            gd2.line([(0, yy), (PW, yy)], fill=int(120 * (k ** 1.5)))
+        for yy in range(T, B + 1):
+            k = 1.0 - (yy - T) / float(B - T)
+            gd2.line([(0, yy), (W, yy)], fill=int(120 * (k ** 1.5)))
         mask = ImageChops.multiply(mask, grad)
-        fill_layer = Image.new("RGBA", (PW, PH), accent + (255,))
+        fill_layer = Image.new("RGBA", (W, H), accent + (255,))
         fill_layer.putalpha(mask)
         img = Image.alpha_composite(img, fill_layer)
         dr = ImageDraw.Draw(img)
 
-        ll = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        ll = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ld = ImageDraw.Draw(ll)
-        ld.line(pts, fill=accent + (110,), width=20 * S, joint="curve")
-        ll = ll.filter(ImageFilter.GaussianBlur(14 * S))
+        ld.line(pts, fill=accent + (110,), width=10, joint="curve")
+        ll = ll.filter(ImageFilter.GaussianBlur(7))
         img = Image.alpha_composite(img, ll)
         dr = ImageDraw.Draw(img)
-        dr.line(pts, fill=accent, width=6 * S, joint="curve")
+        dr.line(pts, fill=accent, width=3, joint="curve")
 
         lx, ly = PX(points[-1][1]), PY(cur)
-        for r, a in ((34, 40), (22, 80)):
-            hl = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        for r, a in ((16, 40), (10, 80)):
+            hl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             hd = ImageDraw.Draw(hl)
-            hd.ellipse([int((lx - r) * S), int((ly - r) * S),
-                        int((lx + r) * S), int((ly + r) * S)], fill=accent + (a,))
-            hl = hl.filter(ImageFilter.GaussianBlur(8 * S))
+            hd.ellipse([int(lx - r), int(ly - r), int(lx + r), int(ly + r)],
+                       fill=accent + (a,))
+            hl = hl.filter(ImageFilter.GaussianBlur(4))
             img = Image.alpha_composite(img, hl)
         dr = ImageDraw.Draw(img)
-        dr.ellipse([int((lx - 13) * S), int((ly - 13) * S),
-                    int((lx + 13) * S), int((ly + 13) * S)], fill=(10, 20, 50))
-        dr.ellipse([int((lx - 10) * S), int((ly - 10) * S),
-                    int((lx + 10) * S), int((ly + 10) * S)], fill=ice)
-        dr.ellipse([int((lx - 5) * S), int((ly - 5) * S),
-                    int((lx + 5) * S), int((ly + 5) * S)], fill=accent)
+        dr.ellipse([int(lx - 6), int(ly - 6), int(lx + 6), int(ly + 6)], fill=(10, 20, 50))
+        dr.ellipse([int(lx - 4.5), int(ly - 4.5), int(lx + 4.5), int(ly + 4.5)], fill=ice)
+        dr.ellipse([int(lx - 2.5), int(ly - 2.5), int(lx + 2.5), int(ly + 2.5)], fill=accent)
 
         bt = "$" + dotted(cur)
-        bf = fnt(30)
-        bw = tlen(dr, bt, bf) / S + 36
-        bh = 52
+        bf = fnt(14)
+        bw = tlen(dr, bt, bf) + 18
+        bh = 26
         bx0 = lx - bw / 2.0
         if bx0 < L:
             bx0 = L
         if bx0 + bw > R:
             bx0 = R - bw
         bx1 = bx0 + bw
-        by0 = ly - bh - 26
-        if by0 < T + 6:
-            by0 = ly + 26
+        by0 = ly - bh - 10
+        if by0 < T + 3:
+            by0 = ly + 10
         by1 = by0 + bh
-        dr.rounded_rectangle(POS(bx0, by0, bx1, by1), radius=14 * S,
-                             fill=(22, 36, 74), outline=gold, width=2 * S)
-        dr.text((int((bx0 + bx1) / 2 * S), int((by0 + by1) / 2 * S)), bt,
+        dr.rounded_rectangle(POS(bx0, by0, bx1, by1), radius=8,
+                             fill=(22, 36, 74), outline=gold, width=1)
+        dr.text((int((bx0 + bx1) / 2), int((by0 + by1) / 2)), bt,
                 font=bf, fill=gold, anchor="mm")
 
         stats = [("МИН ЗА ДЕНЬ", "$" + dotted(low), (156, 200, 255)),
                  ("МАКС ЗА ДЕНЬ", "$" + dotted(high), gold),
                  ("ИЗМЕНЕНИЕ", (sign_txt + "{:.1f}%".format(abs(pct))).replace(".", ","), accent)]
-        gap = 20
+        gap = 12
         card_w = (RX - MX - 2 * gap) / 3.0
-        sy0, sy1 = 1028, 1150
+        sy0, sy1 = 486, 556
         for idx, (lab, val, col) in enumerate(stats):
             x0c = MX + idx * (card_w + gap)
             x1c = x0c + card_w
-            dr.rounded_rectangle(POS(x0c, sy0, x1c, sy1), radius=22 * S,
-                                 fill=(14, 26, 60), outline=(46, 66, 116), width=2 * S)
-            dr.text((int((x0c + x1c) / 2 * S), (sy0 + 24) * S), lab,
-                    font=fnt(19), fill=dim, anchor="ma")
-            vf = fnt(40)
-            while tlen(dr, val, vf) / S > card_w - 36 and vf.size > 12 * S:
-                vf = top_font(int(vf.size * 0.9))
-            dr.text((int((x0c + x1c) / 2 * S), (sy1 - 24) * S), val,
+            dr.rounded_rectangle(POS(x0c, sy0, x1c, sy1), radius=12,
+                                 fill=(14, 26, 60), outline=(46, 66, 116), width=1)
+            dr.text((int((x0c + x1c) / 2), sy0 + 8), lab,
+                    font=fnt(10), fill=dim, anchor="ma")
+            vf = fnt(22)
+            while tlen(dr, val, vf) > card_w - 20 and vf.size > 8:
+                vf = top_font(max(8, int(vf.size) - 1))
+            dr.text((int((x0c + x1c) / 2), sy1 - 8), val,
                     font=vf, fill=col, anchor="mb")
 
-        fy = 1218
+        fy = 570
         foot_txt = "График сбрасывается каждый день в 00:00"
-        foot_f = fnt(24)
-        foot_w = tlen(dr, foot_txt, foot_f) / S
-        start_x = CX - (40 + foot_w) / 2.0
-        cxk, cyk, rk = start_x + 15, fy + 16, 15
-        dr.ellipse(POS(cxk - rk, cyk - rk, cxk + rk, cyk + rk), outline=dim, width=2 * S)
-        dr.line(POS(cxk, cyk, cxk, cyk - 8), fill=dim, width=2 * S)
-        dr.line(POS(cxk, cyk, cxk + 6, cyk + 3), fill=dim, width=2 * S)
-        dr.text((int((start_x + 40) * S), int(fy * S)), foot_txt, font=foot_f, fill=dim)
+        foot_f = fnt(13)
+        foot_w = tlen(dr, foot_txt, foot_f)
+        start_x = CX - (24 + foot_w) / 2.0
+        cxk, cyk, rk = start_x + 8, fy + 8, 8
+        dr.ellipse(POS(cxk - rk, cyk - rk, cxk + rk, cyk + rk), outline=dim, width=1)
+        dr.line(POS(cxk, cyk, cxk, cyk - 4), fill=dim, width=1)
+        dr.line(POS(cxk, cyk, cxk + 3, cyk + 2), fill=dim, width=1)
+        dr.text((int(start_x + 24), int(fy)), foot_txt, font=foot_f, fill=dim)
 
         sub_txt = "MLK  ·  МИЛЛИКОИН  ·  КУРС ОБНОВЛЯЕТСЯ КАЖДУЮ МИНУТУ"
-        sf = fnt(17)
+        sf = fnt(10)
         sw = [tlen(dr, ch, sf) for ch in sub_txt]
-        st = 2.0
-        stotal = sum(sw) + st * S * (len(sub_txt) - 1)
-        sx = CX * S - stotal / 2.0
+        st = 1.2
+        stotal = sum(sw) + st * (len(sub_txt) - 1)
+        sx = CX - stotal / 2.0
         for ch, wch in zip(sub_txt, sw):
-            dr.text((sx, 1276 * S), ch, font=sf, fill=dim2)
-            sx += wch + st * S
+            dr.text((sx, 594), ch, font=sf, fill=dim2)
+            sx += wch + st
 
-        snow = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        snow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         sd = ImageDraw.Draw(snow)
-        for _ in range(180):
-            sx2 = rnd.randint(0, PW)
-            sy2 = rnd.randint(0, PH)
-            r = rnd.choice((1, 1, 2, 2, 3)) * S
+        for _ in range(90):
+            sx2 = rnd.randint(0, W)
+            sy2 = rnd.randint(0, H)
+            r = rnd.choice((1, 1, 2, 2, 3))
             sd.ellipse([sx2 - r, sy2 - r, sx2 + r, sy2 + r],
-                       fill=(255, 255, 255, rnd.randint(35, 120)))
-        snow = snow.filter(ImageFilter.GaussianBlur(1.2 * S))
+                       fill=(255, 255, 255, rnd.randint(35, 115)))
+        snow = snow.filter(ImageFilter.GaussianBlur(1.0))
         img = Image.alpha_composite(img, snow)
 
-        out_img = img.convert("RGB").resize((W, H), Image.LANCZOS)
+        out_img = img.convert("RGB")
         out = io.BytesIO()
         out_img.save(out, "JPEG", quality=90)
         data_bytes = out.getvalue()
