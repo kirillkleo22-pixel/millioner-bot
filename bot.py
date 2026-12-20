@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1457"
+BUILD = "2026-12-20 war1458"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33042,6 +33042,9 @@ def on_trade_money(message):
         if amount < 1:
             bot.send_message(message.chat.id,
                              "У тебя в кармане нет денег.")
+            # возвращаем экран трейда/трая свежим, старый удаляется
+            trade_send_fresh_one(trade, uid)
+            trade_render(trade)
             return
     if amount is None or amount < 1:
         bot.send_message(message.chat.id,
@@ -33053,7 +33056,9 @@ def on_trade_money(message):
         bot.send_message(message.chat.id,
                          "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0441\u0440\u0435\u0434\u0441\u0442\u0432. \u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}.".format(
                              dotted(balances.get(uid, 0))))
-        trade_input[uid] = tid
+        # возвращаем экран трейда/трая свежим, старый удаляется
+        trade_send_fresh_one(trade, uid)
+        trade_render(trade)
         return
 
     if uid == trade["a"]:
