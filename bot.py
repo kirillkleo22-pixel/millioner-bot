@@ -2515,7 +2515,7 @@ def load_data():
     weekend_state["sent"] = str(_wk.get("sent") or "")
     weekend_state["over"] = str(_wk.get("over") or "")
 
-    global mlk_price, mlk_dir, mlk_day, mlk_history
+    global mlk_price, mlk_dir, mlk_day, mlk_history, mlk_today
     mlk_price = int(data.get("mlk_price", 0))
     if mlk_price < 1:
         mlk_price = MLK_START_PRICE
@@ -3277,7 +3277,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1460"
+BUILD = "2026-12-20 war1461"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
