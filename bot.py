@@ -1638,6 +1638,36 @@ chat_day_msgs = {}
 _bot_username = None
 
 
+def dice_refund_pending(data, balances):
+    """Возвращает ставки куба/дуэли, не завершённые до перезапуска."""
+    refunded = 0
+    for item in data.get("cube_pending") or []:
+        try:
+            uid = int(item.get("uid"))
+            bet = int(item.get("bet", 0))
+        except Exception:
+            continue
+        if uid and bet > 0:
+            balances[uid] = balances.get(uid, 0) + bet
+            refunded += 1
+            print("CUBE REFUND ON LOAD: uid={} bet={}".format(uid, bet),
+                  flush=True)
+    for item in data.get("dice_pending") or []:
+        try:
+            creator = int(item.get("creator"))
+            accepter = int(item.get("accepter"))
+            bet = int(item.get("bet", 0))
+        except Exception:
+            continue
+        if creator and accepter and bet > 0:
+            balances[creator] = balances.get(creator, 0) + bet
+            balances[accepter] = balances.get(accepter, 0) + bet
+            refunded += 1
+            print("DICE REFUND ON LOAD: creator={} accepter={} bet={}".format(
+                creator, accepter, bet), flush=True)
+    return refunded
+
+
 def load_data():
     if not gh_pull_data():
         seed_data_snapshot()
@@ -1727,6 +1757,16 @@ def load_data():
         except Exception:
             continue
         balances[creator] = balances.get(creator, 0) + bet
+    for _pending_name in ("cube_pending", "dice_pending"):
+        try:
+            globals().setdefault(_pending_name, {}).clear()
+        except Exception:
+            pass
+    try:
+        dice_refund_pending(data, balances)
+    except Exception as err:
+        print("DICE REFUND LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
     _daily = globals().setdefault("daily_claim", {})
     for _k, _v in (data.get("daily_claim") or {}).items():
         try:
@@ -2769,6 +2809,19 @@ def _save_data_write():
             "duels": {"{}:{}".format(k[0], k[1]): {
                 "creator": v.get("creator"), "bet": v.get("bet", 0)}
                 for k, v in (globals().get("duels") or {}).items()},
+            "cube_pending": [{
+                "chat": int(v.get("chat", 0) or 0),
+                "uid": int(v.get("uid", k) or 0),
+                "bet": int(v.get("bet", 0) or 0),
+                "ts": float(v.get("ts", 0) or 0)}
+                for k, v in (globals().get("cube_pending") or {}).items()],
+            "dice_pending": [{
+                "chat": int(v.get("chat", 0) or 0),
+                "creator": int(v.get("creator", 0) or 0),
+                "accepter": int(v.get("accepter", 0) or 0),
+                "bet": int(v.get("bet", 0) or 0),
+                "ts": float(v.get("ts", 0) or 0)}
+                for v in (globals().get("dice_pending") or {}).values()],
             "blackjack": {str(uid): {"bet": int(v.get("bet", 0)),
                                      "deck": [str(c) for c in v.get("deck", [])],
                                      "player": [str(c) for c in v.get("player", [])],
@@ -3280,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1501"
+BUILD = "2026-12-21 war1502"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21872,6 +21925,7 @@ def slot_win_multiplier(value):
 DICE_COMMANDS = ("\u043a\u043e\u0441\u0442\u0438", "/dice", "/\u043a\u043e\u0441\u0442\u0438")
 duels = {}
 dice_busy = {}
+dice_pending = {}
 slot_spinning = {}
 
 
@@ -23135,6 +23189,9 @@ def on_duel_button(call):
     chat_busy = dice_busy.setdefault(chat_id, {})
     chat_busy[int(creator)] = "roll"
     chat_busy[int(uid)] = "roll"
+    dice_pending[(int(chat_id), int(creator), int(uid))] = {
+        "chat": int(chat_id), "creator": int(creator),
+        "accepter": int(uid), "bet": int(bet), "ts": time.time()}
     save_data()
     bot.answer_callback_query(call.id, "\u041f\u0440\u0438\u043d\u044f\u0442\u043e")
     closed = "\U0001f3b2 {}, \u0445\u043e\u0447\u0435\u0442 \u0441\u044b\u0433\u0440\u0430\u0442\u044c \u0432 \u043a\u043e\u0441\u0442\u0438.\n\u0421\u0442\u0430\u0432\u043a\u0430 \u2014 ${}.\n\u0418\u0433\u0440\u0430 \u043e\u043a\u043e\u043d\u0447\u0435\u043d\u0430".format(
@@ -23186,12 +23243,14 @@ def duel_second_roll(chat_id, creator, accepter, bet, first):
 
 
 def duel_result(chat_id, creator, accepter, bet, first, second):
+    pkey = (int(chat_id), int(creator), int(accepter))
     try:
         lines = []
 
         if first == second:
             balances[creator] = balances.get(creator, 0) + bet
             balances[accepter] = balances.get(accepter, 0) + bet
+            dice_pending.pop(pkey, None)
             save_data()
             lines.append("\U0001f3b2 {} \u0438 {} \u2014 \u043d\u0438\u0447\u044c\u044f".format(
                 name_link(creator), name_link(accepter)))
@@ -23206,6 +23265,7 @@ def duel_result(chat_id, creator, accepter, bet, first, second):
 
             balances[winner] = balances.get(winner, 0) + bet * 2
             stats_dice(chat_id, winner, loser, bet)
+            dice_pending.pop(pkey, None)
             save_data()
             lines.append("\U0001f3b2 {} \u0432\u044b\u0438\u0433\u0440\u0430\u043b \u0443 {}".format(
                 name_link(winner), name_link(loser)))
@@ -23244,6 +23304,7 @@ CUBE_WORDS = {
 CUBE_MULT = {"low": 2, "high": 2, "number": 5}
 
 cube_rolling = {}
+cube_pending = {}
 CUBE_FLY_LINES = (
     "\u0434\u043e\u0436\u0434\u0438\u0441\u044c \u043e\u043a\u043e\u043d\u0447\u0430\u043d\u0438\u044f \u043a\u0440\u0443\u0447\u0435\u043d\u0438\u044f \u043a\u0443\u0431\u0438\u043a\u0430.",
     "\u043a\u0443\u0431\u0438\u043a \u0435\u0449\u0451 \u043b\u0435\u0442\u0438\u0442 \u2014 \u0441\u0435\u043a\u0443\u043d\u0434\u0443.",
@@ -23347,9 +23408,11 @@ def on_cube_bet(message):
         return
 
     balances[uid] = max(0, balances.get(uid, 0) - amount)
-    save_data()
-
     cube_rolling[uid] = time.time()
+    cube_pending[uid] = {
+        "chat": chat_id, "uid": uid, "bet": amount, "ts": time.time(),
+        "mode": mode, "number": number or 0}
+    save_data()
 
     value = None
     try:
@@ -23381,7 +23444,6 @@ def cube_result(chat_id, uid, mode, number, bet, value):
         if win:
             profit = bet * (mult - 1)
             balances[uid] = balances.get(uid, 0) + bet * mult
-            save_data()
             text = ("\U0001f3b2 {}, \u043f\u043e\u0437\u0434\u0440\u0430\u0432\u043b\u044f\u044e \u0442\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u043b "
                     "<b>${}</b> (x{}).\n\n\u0443 \u0442\u0435\u0431\u044f <b>${}</b>").format(
                         name_link(uid), dotted(profit), mult,
@@ -23392,6 +23454,8 @@ def cube_result(chat_id, uid, mode, number, bet, value):
                         name_link(uid), dotted(bet),
                         dotted(balances.get(uid, 0)))
 
+        cube_pending.pop(uid, None)
+        save_data()
         bot.send_message(chat_id, text, parse_mode="HTML")
     except Exception as err:
         print("CUBE RESULT FAIL: {}: {}".format(type(err).__name__, err), flush=True)
