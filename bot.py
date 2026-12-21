@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1492"
+BUILD = "2026-12-21 war1493"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30516,6 +30516,7 @@ def on_resale_price(message):
                 pet["name"], dotted(amount)),
             reply_markup=house_keyboard(uid) if wardrobe_done else shop_back_keyboard())
         if wardrobe_done:
+            wardrobe_msg.pop(int(uid), None)
             wardrobe_fresh_screen(chat_id, uid)
         return
 
@@ -30566,6 +30567,7 @@ def on_resale_price(message):
         reply_markup=house_keyboard(uid) if wardrobe_done else shop_back_keyboard(),
     )
     if wardrobe_done:
+        wardrobe_msg.pop(int(uid), None)
         wardrobe_fresh_screen(chat_id, uid)
 
 
@@ -35883,8 +35885,7 @@ def _pair_label(layer, cx, text, kind="left"):
 
 
 def _pair_pet_layer(canvas, code, side, char_left, char_right, char_h,
-                    behind=False, flip_x=None):
-    """Пет на стороне половины: как на рынке, левый пет всегда у левого края."""
+                    behind=False):
     data = PET_CUT_B64.get(pet_cut_code(code))
     if not data:
         return canvas
@@ -35899,17 +35900,6 @@ def _pair_pet_layer(canvas, code, side, char_left, char_right, char_h,
     h = max(30, int(char_h * float(pet.get("scale", 1))))
     w = max(1, int(im.width * h / float(im.height)))
     margin = 30
-    if flip_x is not None:
-        room = max(1, (flip_x - margin) if side == "left"
-                   else (canvas.width - margin - flip_x))
-        if w > room:
-            w = room
-            h = max(1, int(im.height * w / float(im.width)))
-        im2 = im.resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
-        x = margin + (room - im2.width) // 2
-        canvas.alpha_composite(
-            im2, (max(0, int(x)), max(0, int(PAIR_BASE - im2.height))))
-        return canvas
     if behind:
         if side == "left":
             x = char_left - w + max(8, int(w * 0.35))
@@ -35949,12 +35939,8 @@ def _pair_empty_man():
         return Image.new("RGBA", (254, 390), (0, 0, 0, 0))
 
 
-def _pair_scene(costume="none", pets=None, pet_only=None, pet_edge=False):
-    """Половина картинки 540x528: человечек в скине и петы на сторонах.
-
-    pet_edge=True — пет слота стоит у своего края половины (как на рынке),
-    даже если его сторона не совпадает с левой стороной «шкафа».
-    """
+def _pair_scene(costume="none", pets=None, pet_only=None):
+    """Половина картинки 540x528: человечек в скине и петы на сторонах."""
     W, H = 540, PAIR_H
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -36018,14 +36004,12 @@ def _pair_scene(costume="none", pets=None, pet_only=None, pet_edge=False):
     for pet in behind:
         layer = _pair_pet_layer(layer, pet.get("code"),
                                 pet.get("side") or "right",
-                                char_left, char_right, char_h, behind=True,
-                                flip_x=char_left if pet_edge else None)
+                                char_left, char_right, char_h, behind=True)
     layer.alpha_composite(cut, (char_x, PAIR_BASE - cut.height))
     for pet in front:
         layer = _pair_pet_layer(layer, pet.get("code"),
                                 pet.get("side") or "right",
-                                char_left, char_right, char_h, behind=False,
-                                flip_x=char_left if pet_edge else None)
+                                char_left, char_right, char_h, behind=False)
     return layer
 
 
@@ -36053,7 +36037,7 @@ def house_pair_photo(uid, left_code="", left_empty=False, right_pets=None):
         if hit is not None:
             return io.BytesIO(hit)
         if left_pet is not None:
-            left_layer = _pair_scene("__empty__", [left_pet], pet_edge=True)
+            left_layer = _pair_scene("__empty__", [left_pet])
         elif left_code and skin_by_code(left_code):
             left_layer = _pair_scene(left_code)
         else:
@@ -37331,7 +37315,7 @@ def on_house_skin_callback(call):
         house_card_show(chat_id,
                         "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 ${}?".format(
                             pet["name"], dotted(refund)),
-                        markup, None, message_id)
+                        markup, market_photo(code), message_id)
         return
 
     if action == "petstateok":
@@ -37365,12 +37349,13 @@ def on_house_skin_callback(call):
         shop_step[uid] = "price"
         shop_skin[uid] = code
         sale_from[uid] = "wardrobe"
-        sent = bot.send_message(chat_id,
-                         "\u0425\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
-                         "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.\n\n"
-                         "\u0434\u043b\u044f \u043e\u0442\u043c\u0435\u043d\u044b: /cancel.".format(pet["name"]),
-                         reply_markup=shop_back_keyboard())
-        price_msg[uid] = getattr(sent, "message_id", None)
+        shop_msg[uid] = message_id
+        price_msg[uid] = message_id
+        market_edit(chat_id, message_id,
+                    "\u0425\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
+                    "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.\n\n"
+                    "\u0434\u043b\u044f \u043e\u0442\u043c\u0435\u043d\u044b: /cancel.".format(pet["name"]),
+                    shop_back_keyboard(), market_photo(code))
         return
 
     if action in ("petstore", "petshow"):
@@ -37662,14 +37647,13 @@ def on_house_skin_callback(call):
         shop_step[uid] = "price"
         shop_skin[uid] = code
         sale_from[uid] = "wardrobe"
-        sent = bot.send_message(
-            chat_id,
-            "\U0001f4b0 \u0425\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
-            "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1\u043c\u043a.\n\n"
-            "\u0434\u043b\u044f \u043e\u0442\u043c\u0435\u043d\u044b: /cancel.".format(skin["name"]),
-            reply_markup=shop_back_keyboard(),
-        )
-        price_msg[uid] = getattr(sent, "message_id", None)
+        shop_msg[uid] = message_id
+        price_msg[uid] = message_id
+        market_edit(chat_id, message_id,
+                    "\U0001f4b0 \u0425\u043e\u0447\u0435\u0448\u044c \u0432\u044b\u0441\u0442\u0430\u0432\u0438\u0442\u044c {}?\n"
+                    "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 1\u043c\u043a.\n\n"
+                    "\u0434\u043b\u044f \u043e\u0442\u043c\u0435\u043d\u044b: /cancel.".format(skin["name"]),
+                    shop_back_keyboard(), market_photo(code))
         return
 
     if action == "state":
@@ -37686,7 +37670,7 @@ def on_house_skin_callback(call):
         house_card_show(chat_id,
                         "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 {}?".format(
                             skin["name"], gain),
-                        markup, None, message_id)
+                        markup, market_photo(code), message_id)
         return
 
     if action == "stateok":
