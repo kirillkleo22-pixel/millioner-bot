@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1494"
+BUILD = "2026-12-21 war1495"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10566,6 +10566,8 @@ def on_job_back(message):
 
     if uid in sale_from:
         origin = sale_from.pop(uid, None)
+        _sale_code = shop_skin.get(uid)
+        _sale_mid = price_msg.get(uid) or shop_msg.get(uid)
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         shop_msg.pop(uid, None)
@@ -10573,7 +10575,7 @@ def on_job_back(message):
         _house_sell_ui.discard(int(uid))
         if origin == "wardrobe":
             house_step.add(uid)
-            wardrobe_fresh_screen(message.chat.id, uid)
+            wardrobe_return_card(message.chat.id, uid, _sale_code, _sale_mid)
             return
         if origin == "house":
             house_step.add(uid)
@@ -14270,7 +14272,7 @@ def cmd_cancel(message):
             bot.reply_to(message, "Отменено.")
         if origin == "wardrobe":
             house_step.add(uid)
-            house_wardrobe_screen(message.chat.id, uid)
+            wardrobe_return_card(message.chat.id, uid, _shop_code, prompt_mid)
         else:
             _kind = (resale_section_kind(_shop_code)
                      or resale_last.get(int(uid))
@@ -37229,6 +37231,23 @@ def skin_undress(uid):
         owned_skins(uid).remove(worn)
     wardrobe_put_cell(uid, worn)
     return worn
+
+
+def wardrobe_return_card(chat_id, uid, code, message_id=None):
+    """Вернуть из отмены продажи карточку той же вещи (в то же сообщение)."""
+    uid = int(uid)
+    code = str(code or "")
+    if code:
+        idx = wardrobe_cell_index(uid, code)
+        if idx is not None:
+            wardrobe_view_slot[uid] = idx
+            house_slot_card(chat_id, uid, idx, message_id)
+            return
+        if pet_by_code(code) is not None or skin_by_code(code) is not None:
+            wardrobe_view_slot.pop(uid, None)
+            house_skin_card(chat_id, uid, code, message_id)
+            return
+    house_wardrobe_screen(chat_id, uid, message_id)
 
 
 def house_bg_card(chat_id, uid, code, message_id=None):
