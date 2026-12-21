@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1490"
+BUILD = "2026-12-21 war1491"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -42016,6 +42016,20 @@ def gang_muster_left_text(left):
     return "{} сек".format(sec)
 
 
+def chat_member_in_chat(chat_id, uid):
+    """Игрок всё ещё в чате (вышедших и кикнутых в сбор не берём)."""
+    try:
+        member = bot.get_chat_member(int(chat_id), int(uid))
+    except Exception:
+        return False
+    status = str(getattr(member, "status", "") or "").lower()
+    if status in ("left", "kicked"):
+        return False
+    if status == "restricted":
+        return bool(getattr(member, "is_member", False))
+    return status in ("creator", "administrator", "member")
+
+
 def chat_muster_members(chat_id):
     chat_id = int(chat_id)
     found = set()
@@ -42042,7 +42056,7 @@ def chat_muster_members(chat_id):
                 found.add(int(user.id))
     except Exception:
         pass
-    return sorted(found)
+    return sorted(uid for uid in found if chat_member_in_chat(chat_id, uid))
 
 
 @bot.message_handler(func=lambda m: is_gang_muster_command(m.text))
