@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1497"
+BUILD = "2026-12-21 war1498"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28290,9 +28290,16 @@ XMAS_NORMAL_MARKET_CODES = ("dmor", "olen", "grnch")
 
 
 def lot_kind(code):
-    if str(code) in XMAS_NORMAL_MARKET_CODES:
+    code = str(code)
+    if resale_house(code) is not None:
+        return "house"
+    if market_item(code) is not None:
+        return "trade"
+    if pet_by_code(code) is not None:
+        return "pet"
+    if code in XMAS_NORMAL_MARKET_CODES:
         return "normal"
-    return "custom" if (is_custom_skin(code) or is_custom_pet(code)) else "normal"
+    return "custom" if is_custom_skin(code) else "normal"
 
 
 custom_burned = set()
@@ -29951,21 +29958,19 @@ def start_resale(chat_id, uid, message_id=None, banner=True):
     if banner:
         _out("\u267b\ufe0f \u0422\u044b \u043f\u043e\u043f\u0430\u043b \u043d\u0430 \u0440\u044b\u043d\u043e\u043a.")
 
-    _kind = resale_kind.get(int(uid), "normal")
-    _lot_type = {"normal": "normal", "custom": "custom",
-                 "npet": "pet", "pet": "pet", "pets": "pet",
-                 "house": "house", "trade": "trade"}.get(_kind, "normal")
+    _kind = resale_kind_normalize(resale_kind.get(int(uid), "normal"))
     lots = [lot for lot in resale if lot["seller"] == uid
-            and (lot.get("kind") or lot_kind(lot["code"])) == _lot_type]
+            and resale_section_kind(lot["code"]) == _kind]
     if lots:
         markup = types.InlineKeyboardMarkup()
-        lines = ["\u0422\u0432\u043e\u0438 \u043b\u043e\u0442\u044b:"]
+        lines = ["Твои лоты:"]
         for lot in lots:
             item = (pet_by_code(lot["code"]) or skin_by_code(lot["code"])
-                    or market_item(lot["code"]))
+                    or resale_house(lot["code"]) or market_item(lot["code"]))
             if not item:
                 continue
-            lines.append("{} {} \u2014 ${}".format(item["emoji"], item["name"],
+            lines.append("{} {} — ${}".format(item.get("emoji", "🏠"),
+                                              item["name"],
                                               dotted(lot["price"])))
             markup.row(types.InlineKeyboardButton(
                 "\u0421\u043d\u044f\u0442\u044c {}".format(item["name"]),
@@ -30508,7 +30513,8 @@ def on_resale_price(message):
         if code in wardrobe.get(uid, []):
             wardrobe[uid].remove(code)
         resale.append({"seller": uid, "code": code, "price": int(amount),
-                       "id": next_lot_id(), "kind": "pet"})
+                       "id": next_lot_id(),
+                       "kind": "npet" if (pet.get("shop") and not pet.get("custom_resale")) else "pet"})
         shop_step.pop(uid, None)
         shop_skin.pop(uid, None)
         save_data()
@@ -30586,32 +30592,26 @@ def next_lot_id():
 
 
 def resale_sorted(kind="normal"):
+    kind = resale_kind_normalize(kind)
     lots = []
     for lot in resale:
-        lot_type = lot.get("kind") or lot_kind(lot["code"])
-        if lot_type == "custom" and lot_kind(lot["code"]) == "normal":
-            lot_type = "normal"
+        code = str(lot.get("code") or "")
+        lot_type = resale_section_kind(code)
         if lot_type == "trade":
-            if kind == "trade" and not is_burned(lot["code"]):
+            if kind == "trade" and not is_burned(code):
                 lots.append(lot)
             continue
         if lot_type == "house":
             if kind != "house":
                 continue
-            code = lot["code"]
             if is_burned(code):
                 continue
             if not lot.get("seller") and code in house_owned.values():
                 continue
             lots.append(lot)
             continue
-        if lot_type == "pet":
-            # обычные петы — те, что продаются в магазине, кастомные — остальные
-            pet = pet_by_code(lot["code"])
-            is_shop = bool(pet and pet.get("shop")) and not pet.get("custom_resale")
-            if kind == "npet" and is_shop:
-                lots.append(lot)
-            elif kind == "pet" and not is_shop:
+        if lot_type in ("pet", "npet"):
+            if lot_type == kind:
                 lots.append(lot)
             continue
         if lot_type == kind:
