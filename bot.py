@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1498"
+BUILD = "2026-12-21 war1499"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30744,8 +30744,25 @@ resale_my_page = {}
 resale_my_flash = {}
 
 
-def resale_my_lots(uid):
-    return sorted([lot for lot in resale if lot["seller"] == uid],
+def resale_my_kind(uid):
+    uid = int(uid)
+    kind = resale_home_kind.get(uid)
+    if not kind:
+        ctx = resale_view_ctx.get(uid)
+        kind = ctx[0] if ctx else None
+    if not kind:
+        kind = resale_last.get(uid) or resale_kind.get(uid, "normal")
+    return resale_kind_normalize(kind)
+
+
+def resale_my_lots(uid, kind=None):
+    uid = int(uid)
+    if kind is None:
+        kind = resale_my_kind(uid)
+    kind = resale_kind_normalize(kind)
+    return sorted([lot for lot in resale
+                   if lot["seller"] == uid
+                   and resale_section_kind(lot["code"]) == kind],
                   key=lambda lot: (lot["price"], lot["id"]))
 
 
@@ -30766,7 +30783,8 @@ def resale_my_pages(uid):
 
 def resale_my_text(uid, msg=None, page=None):
     uid = int(uid)
-    lots = resale_my_lots(uid)
+    mk = resale_my_kind(uid)
+    lots = resale_my_lots(uid, mk)
     pages = max(1, (len(lots) + RESALE_PAGE_SIZE - 1) // RESALE_PAGE_SIZE)
     if page is None:
         page = resale_my_page.get(uid, 0)
@@ -30774,7 +30792,14 @@ def resale_my_text(uid, msg=None, page=None):
     resale_my_page[uid] = page
     sel = resale_my_sel_now(uid, lots)
     chunk = lots[page * RESALE_PAGE_SIZE:(page + 1) * RESALE_PAGE_SIZE]
-    lines = ["\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b"]
+    _titles = {"normal": "\u041e\u0431\u044b\u0447. \u0432\u0435\u0449\u0438",
+               "npet": "\u041e\u0431\u044b\u0447. \u043f\u0435\u0442\u044b",
+               "custom": "\u041a\u0430\u0441\u0442\u043e\u043c \u0432\u0435\u0449\u0438",
+               "pet": "\u041a\u0430\u0441\u0442\u043e\u043c \u043f\u0435\u0442\u044b",
+               "house": "\u0414\u043e\u043c\u0430",
+               "trade": "\u0422\u0440\u0435\u0439\u0434"}
+    lines = ["\U0001f4e6 \u041c\u043e\u0438 \u043b\u043e\u0442\u044b \u2014 {}".format(
+        _titles.get(mk, mk))]
     flash = resale_my_flash.pop(uid, None)
     if flash:
         lines.append("")
@@ -31370,7 +31395,9 @@ def on_resale_buy(call):
         shop_screen[uid] = "resale"
         resale_screen[int(uid)] = "mylots"
         _vk = resale_view_ctx.get(uid, ("normal", 0))
-        resale_home_kind[int(uid)] = _vk[0] if _vk else "normal"
+        _mk = _vk[0] if _vk and _vk[0] else (resale_last.get(int(uid))
+                                             or resale_kind.get(int(uid), "normal"))
+        resale_home_kind[int(uid)] = resale_kind_normalize(_mk)
         resale_my_sel[int(uid)] = set()
         resale_my_page[int(uid)] = 0
         resale_my_flash.pop(int(uid), None)
