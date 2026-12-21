@@ -1601,6 +1601,7 @@ chouse_sold = set()
 one_shot = set()
 house_step = set()
 house_opts = set()
+wardrobe_open = set()
 house_page = {}
 house_try = {}
 wardrobe = {}
@@ -3279,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1485"
+BUILD = "2026-12-21 war1486"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3983,6 +3984,7 @@ def send_menu(message, text=None):
         donate_step.pop(uid, None)
         donate_forget(uid)
         house_step.discard(uid)
+        wardrobe_open.discard(uid)
         biz_step.discard(uid)
         biz_deposit.pop(uid, None)
         biz_product.pop(uid, None)
@@ -35644,6 +35646,7 @@ def house_main_screen(chat_id, uid, message_id=None):
     house_opts.discard(int(uid))
     garage_open.discard(int(uid))
     garage_ask.discard(int(uid))
+    wardrobe_open.discard(int(uid))
     house = house_by_code(house_effective_code(uid))
     if house is None:
         house_catalog_screen(chat_id, uid, message_id)
@@ -36206,6 +36209,7 @@ def wardrobe_fix_dupes(uid):
 
 def house_wardrobe_screen(chat_id, uid, message_id=None):
     house_step.add(uid)
+    wardrobe_open.add(int(uid))
     vip_slots_sync(uid)
     wardrobe_clean(uid)
     wardrobe_fix_dupes(uid)
@@ -36612,9 +36616,10 @@ def on_house_settings_button(message):
 def on_house_back_button(message):
     uid = message.from_user.id
     house_step.discard(uid)
-    if uid in garage_open or uid in house_opts:
+    if uid in garage_open or uid in house_opts or uid in wardrobe_open:
         garage_open.discard(uid)
         house_opts.discard(uid)
+        wardrobe_open.discard(uid)
         garage_ask.discard(uid)
         house_main_screen(message.chat.id, uid)
         return
