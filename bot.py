@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1486"
+BUILD = "2026-12-21 war1487"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -30493,6 +30493,9 @@ def on_resale_price(message):
                              "\u041d\u0430\u043f\u0438\u0448\u0438 \u0446\u0435\u043d\u0443 \u0446\u0438\u0444\u0440\u043e\u0439, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 75\u043c\u043a.",
                              reply_markup=shop_back_keyboard())
             return
+        wardrobe_done = sale_from.get(uid) == "wardrobe"
+        if wardrobe_done:
+            sale_from.pop(uid, None)
         pet_remove(uid, code)
         if code in wardrobe.get(uid, []):
             wardrobe[uid].remove(code)
@@ -30506,7 +30509,9 @@ def on_resale_price(message):
             "\u0417\u0430 ${}.\n\n"
             "\u041f\u0438\u0442\u043e\u043c\u0435\u0446 \u0443\u0448\u0451\u043b \u0441 \u0442\u0435\u0431\u044f.".format(
                 pet["name"], dotted(amount)),
-            reply_markup=shop_back_keyboard())
+            reply_markup=house_keyboard(uid) if wardrobe_done else shop_back_keyboard())
+        if wardrobe_done:
+            house_wardrobe_screen(chat_id, uid)
         return
 
     if skin is None or (code not in owned_skins(uid) and code not in wardrobe.get(uid, [])):
@@ -30533,6 +30538,9 @@ def on_resale_price(message):
                          reply_markup=shop_back_keyboard())
         return
 
+    wardrobe_done = sale_from.get(uid) == "wardrobe"
+    if wardrobe_done:
+        sale_from.pop(uid, None)
     if code in owned_skins(uid):
         owned_skins(uid).remove(code)
     if code in wardrobe.get(uid, []):
@@ -30550,8 +30558,10 @@ def on_resale_price(message):
         "\u0417\u0430 ${}.\n\n"
         "\u0421\u043a\u0438\u043d \u0441\u043d\u044f\u0442 \u0441 \u0442\u0435\u0431\u044f.".format(
             skin["name"], dotted(amount)),
-        reply_markup=shop_back_keyboard(),
+        reply_markup=house_keyboard(uid) if wardrobe_done else shop_back_keyboard(),
     )
+    if wardrobe_done:
+        house_wardrobe_screen(chat_id, uid)
 
 
 # ---------- \u043f\u043e\u043a\u0443\u043f\u043a\u0430 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435 ----------
