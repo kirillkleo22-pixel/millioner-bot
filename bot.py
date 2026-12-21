@@ -3279,7 +3279,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1483"
+BUILD = "2026-12-21 war1484"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29874,10 +29874,8 @@ def on_chouse(call):
                        "\u274c Нет", callback_data="chs:open:{}".format(code)))
         bot.answer_callback_query(call.id)
         bot.send_message(chat_id,
-                         ("\U0001f3db Сдать {} государству?\n\n"
-                          "Ты получишь ${} — {}% от цены.").format(
-                                 house["name"], dotted(refund),
-                                 chouse_sell_percent(house)),
+                         "\U0001f3db Сдать {} за ${}?".format(
+                             house["name"], dotted(refund)),
                          reply_markup=markup)
         return
 
@@ -37280,9 +37278,8 @@ def on_house_skin_callback(call):
         bot.answer_callback_query(call.id)
         house_delete(chat_id, message_id)
         house_send(chat_id, None,
-                   "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0433\u043e\u0441\u0443\u0434\u0430\u0440\u0441\u0442\u0432\u0443?\n\n"
-                   "\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c ${} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.".format(
-                       pet["name"], dotted(refund), HOUSE_SELL_PERCENT), markup)
+                   "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 ${}?".format(
+                       pet["name"], dotted(refund)), markup)
         return
 
     if action == "petstateok":
@@ -37636,10 +37633,8 @@ def on_house_skin_callback(call):
         else:
             gain = "${}".format(dotted(refund))
         house_send(chat_id, None,
-                   "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0433\u043e\u0441\u0443\u0434\u0430\u0440\u0441\u0442\u0432\u0443?\n\n"
-                   "\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u0448\u044c {} \u2014 {}% \u043e\u0442 \u0446\u0435\u043d\u044b.".format(
-                       skin["name"], gain, HOUSE_SELL_PERCENT),
-                   markup)
+                   "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 {}?".format(
+                       skin["name"], gain), markup)
         return
 
     if action == "stateok":
