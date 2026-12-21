@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1487"
+BUILD = "2026-12-21 war1488"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10573,7 +10573,7 @@ def on_job_back(message):
         _house_sell_ui.discard(int(uid))
         if origin == "wardrobe":
             house_step.add(uid)
-            house_wardrobe_screen(message.chat.id, uid)
+            wardrobe_fresh_screen(message.chat.id, uid)
             return
         if origin == "house":
             house_step.add(uid)
@@ -10627,6 +10627,11 @@ def on_job_back(message):
         shop_screen.pop(uid, None)
         if uid in names:
             send_menu(message)
+        return
+
+    if uid in wardrobe_open:
+        house_step.add(uid)
+        wardrobe_fresh_screen(message.chat.id, uid)
         return
 
     if uid in bank_step:
@@ -28912,7 +28917,7 @@ def resale_back_to_origin(chat_id, uid, message_id=None):
     if src == "wardrobe":
         sale_from.pop(uid, None)
         house_step.add(uid)
-        house_wardrobe_screen(chat_id, uid)
+        wardrobe_fresh_screen(chat_id, uid)
         return True
     if src == "house":
         sale_from.pop(uid, None)
@@ -30511,7 +30516,7 @@ def on_resale_price(message):
                 pet["name"], dotted(amount)),
             reply_markup=house_keyboard(uid) if wardrobe_done else shop_back_keyboard())
         if wardrobe_done:
-            house_wardrobe_screen(chat_id, uid)
+            wardrobe_fresh_screen(chat_id, uid)
         return
 
     if skin is None or (code not in owned_skins(uid) and code not in wardrobe.get(uid, [])):
@@ -30561,7 +30566,7 @@ def on_resale_price(message):
         reply_markup=house_keyboard(uid) if wardrobe_done else shop_back_keyboard(),
     )
     if wardrobe_done:
-        house_wardrobe_screen(chat_id, uid)
+        wardrobe_fresh_screen(chat_id, uid)
 
 
 # ---------- \u043f\u043e\u043a\u0443\u043f\u043a\u0430 \u043d\u0430 \u0440\u044b\u043d\u043a\u0435 ----------
