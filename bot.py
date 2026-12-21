@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1491"
+BUILD = "2026-12-21 war1492"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35883,7 +35883,8 @@ def _pair_label(layer, cx, text, kind="left"):
 
 
 def _pair_pet_layer(canvas, code, side, char_left, char_right, char_h,
-                    behind=False):
+                    behind=False, flip_x=None):
+    """Пет на стороне половины: как на рынке, левый пет всегда у левого края."""
     data = PET_CUT_B64.get(pet_cut_code(code))
     if not data:
         return canvas
@@ -35898,6 +35899,17 @@ def _pair_pet_layer(canvas, code, side, char_left, char_right, char_h,
     h = max(30, int(char_h * float(pet.get("scale", 1))))
     w = max(1, int(im.width * h / float(im.height)))
     margin = 30
+    if flip_x is not None:
+        room = max(1, (flip_x - margin) if side == "left"
+                   else (canvas.width - margin - flip_x))
+        if w > room:
+            w = room
+            h = max(1, int(im.height * w / float(im.width)))
+        im2 = im.resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
+        x = margin + (room - im2.width) // 2
+        canvas.alpha_composite(
+            im2, (max(0, int(x)), max(0, int(PAIR_BASE - im2.height))))
+        return canvas
     if behind:
         if side == "left":
             x = char_left - w + max(8, int(w * 0.35))
@@ -35937,8 +35949,12 @@ def _pair_empty_man():
         return Image.new("RGBA", (254, 390), (0, 0, 0, 0))
 
 
-def _pair_scene(costume="none", pets=None, pet_only=None):
-    """Половина картинки 540x528: человечек в скине и петы на сторонах."""
+def _pair_scene(costume="none", pets=None, pet_only=None, pet_edge=False):
+    """Половина картинки 540x528: человечек в скине и петы на сторонах.
+
+    pet_edge=True — пет слота стоит у своего края половины (как на рынке),
+    даже если его сторона не совпадает с левой стороной «шкафа».
+    """
     W, H = 540, PAIR_H
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -36002,12 +36018,14 @@ def _pair_scene(costume="none", pets=None, pet_only=None):
     for pet in behind:
         layer = _pair_pet_layer(layer, pet.get("code"),
                                 pet.get("side") or "right",
-                                char_left, char_right, char_h, behind=True)
+                                char_left, char_right, char_h, behind=True,
+                                flip_x=char_left if pet_edge else None)
     layer.alpha_composite(cut, (char_x, PAIR_BASE - cut.height))
     for pet in front:
         layer = _pair_pet_layer(layer, pet.get("code"),
                                 pet.get("side") or "right",
-                                char_left, char_right, char_h, behind=False)
+                                char_left, char_right, char_h, behind=False,
+                                flip_x=char_left if pet_edge else None)
     return layer
 
 
@@ -36035,7 +36053,7 @@ def house_pair_photo(uid, left_code="", left_empty=False, right_pets=None):
         if hit is not None:
             return io.BytesIO(hit)
         if left_pet is not None:
-            left_layer = _pair_scene("__empty__", [left_pet])
+            left_layer = _pair_scene("__empty__", [left_pet], pet_edge=True)
         elif left_code and skin_by_code(left_code):
             left_layer = _pair_scene(left_code)
         else:
