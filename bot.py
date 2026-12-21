@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1499"
+BUILD = "2026-12-21 war1500"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9893,6 +9893,21 @@ def on_new_members(message):
                                   or "гость", quote=False))
     if not members:
         return
+    _mute_now = int(time.time())
+    for member in members:
+        try:
+            _muid = int(member.id)
+        except Exception:
+            continue
+        _until = int(chat_mutes.get((chat_id, _muid), 0) or 0)
+        if _until > _mute_now:
+            try:
+                bot.restrict_chat_member(
+                    chat_id, _muid, permissions=mod_permissions(False),
+                    until_date=_until)
+            except Exception as err:
+                print("REJOIN MUTE FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
     if chat_antibot_on(chat_id):
         for member in members:
             try:
