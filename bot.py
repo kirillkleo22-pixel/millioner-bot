@@ -3279,7 +3279,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1478"
+BUILD = "2026-12-21 war1479"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3990,11 +3990,7 @@ def send_menu(message, text=None):
         promo_input_drop(uid)
     caption = text or greeting(message.from_user.id,
                                with_city=not in_group(message))
-    worn = None
-    if uid is not None:
-        worn = (house_profile_photo(uid) or menu_scene_photo(uid)
-                or set_photo(skin_now.get(uid)))
-    photo = worn or menu_photo()
+    photo = market_self_photo(uid)
 
     extra = {}
     if in_group(message):
@@ -36197,25 +36193,17 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
             return
         except Exception:
             pass
-        try:
-            bot.edit_message_caption(caption=text, chat_id=chat_id,
-                                     message_id=mid, reply_markup=markup)
-            wardrobe_msg[uid] = mid
-            wardrobe_photo_msgs.discard(mid)
-            return
-        except Exception:
-            pass
-        try:
-            bot.edit_message_text(text, chat_id, mid, reply_markup=markup)
-            wardrobe_msg[uid] = mid
-            wardrobe_photo_msgs.discard(mid)
-            return
-        except Exception:
-            pass
+        # медиа не поменялось — старое сообщение (например, карточка слота)
+        # удаляем и шлём шкаф заново с фотографией из /m
         try:
             bot.delete_message(chat_id, mid)
         except Exception:
             pass
+        wardrobe_photo_msgs.discard(mid)
+    try:
+        photo.seek(0)
+    except Exception:
+        pass
     try:
         sent = bot.send_photo(chat_id, photo, caption=text,
                               reply_markup=markup)
@@ -37213,7 +37201,7 @@ def on_house_skin_callback(call):
             idx = 0
         wardrobe_move_cell(uid, idx, parts[3])
         wardrobe_view_slot.pop(int(uid), None)
-        house_wardrobe_screen(chat_id, uid, message_id)
+        wardrobe_fresh_screen(chat_id, uid, [message_id])
         return
 
     if action == "item":
