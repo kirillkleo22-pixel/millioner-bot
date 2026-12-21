@@ -3279,7 +3279,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1481"
+BUILD = "2026-12-21 war1482"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36019,7 +36019,7 @@ def house_pair_photo(uid, left_code="", left_empty=False, right_pets=None):
         if hit is not None:
             return io.BytesIO(hit)
         if left_pet is not None:
-            left_layer = _pair_scene(pet_only=left_pet)
+            left_layer = _pair_scene("__empty__", [left_pet])
         elif left_code and skin_by_code(left_code):
             left_layer = _pair_scene(left_code)
         else:
