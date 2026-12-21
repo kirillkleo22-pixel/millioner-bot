@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1500"
+BUILD = "2026-12-21 war1501"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -45091,6 +45091,71 @@ FLOOD_CITY_BUTTONS = (
 _flood_state = {}
 _flood_lock = threading.Lock()
 _FLOOD_SEEN = set()
+_flood_tls = threading.local()
+
+
+def _flood_ctx_spam():
+    st = getattr(_flood_tls, "ctx", None)
+    return bool(st is not None and st.get("spam"))
+
+
+def _flood_wrap_send(fn, name):
+    def wrapped(*args, **kwargs):
+        if _flood_ctx_spam():
+            print("FLOOD SUPPRESS: {}".format(name), flush=True)
+            if name == "send_media_group":
+                return []
+            if name.startswith("send_"):
+                return _DeferredMessage()
+            return None
+        return fn(*args, **kwargs)
+
+    return wrapped
+
+
+for _flood_mname in (
+        "send_message", "send_photo", "send_document", "send_animation",
+        "send_video", "send_video_note", "send_voice", "send_audio",
+        "send_sticker", "send_media_group", "send_location", "send_contact",
+        "send_poll", "send_dice", "send_invoice", "reply_to",
+        "edit_message_text", "edit_message_caption", "edit_message_media",
+        "edit_message_reply_markup"):
+    _flood_fn = getattr(bot, _flood_mname, None)
+    if _flood_fn is not None:
+        setattr(bot, _flood_mname, _flood_wrap_send(_flood_fn, _flood_mname))
+
+
+_orig_run_middlewares_and_handler = bot._run_middlewares_and_handler
+
+
+def _flood_run_middlewares_and_handler(message, *args, **kwargs):
+    uid = getattr(getattr(message, "from_user", None), "id", None)
+    st = None
+    if uid is not None:
+        with _flood_lock:
+            cur = _flood_state.get(int(uid))
+            if (cur is not None and cur.get("firing")
+                    and not cur.get("handler_done")
+                    and cur.get("fired_mid") == getattr(message, "message_id", None)
+                    and cur.get("fired_chat") == getattr(
+                        getattr(message, "chat", None), "id", None)):
+                st = cur
+                cur["handler_started"] = True
+    if st is None:
+        return _orig_run_middlewares_and_handler(message, *args, **kwargs)
+    _flood_tls.ctx = st
+    try:
+        return _orig_run_middlewares_and_handler(message, *args, **kwargs)
+    finally:
+        _flood_tls.ctx = None
+        with _flood_lock:
+            st["handler_done"] = True
+            if (not st.get("spam")
+                    and _flood_state.get(int(uid)) is st):
+                _flood_state.pop(int(uid), None)
+
+
+bot._run_middlewares_and_handler = _flood_run_middlewares_and_handler
 
 
 def _flood_private_only(chat_type):
@@ -45139,19 +45204,36 @@ def _flood_pending_fire(uid):
         update = st.get("pending")
         if update is None:
             return
+        msg = getattr(update, "message", None)
         st["pending"] = None
         st["firing"] = True
+        st["fired_mid"] = getattr(msg, "message_id", None)
+        st["fired_chat"] = getattr(getattr(msg, "chat", None), "id", None)
+        st["handler_started"] = False
+        st["handler_done"] = False
     print("FLOOD OK: uid={}".format(uid), flush=True)
     try:
         _process_after_flood([update], [])
     except Exception as err:
         print("FLOOD FIRE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
-    finally:
+        with _flood_lock:
+            if _flood_state.get(uid) is st:
+                _flood_state.pop(uid, None)
+        return
+
+    def _stale():
         with _flood_lock:
             cur = _flood_state.get(uid)
-            if cur is st and not cur.get("spam"):
+            if (cur is st and cur.get("firing")
+                    and not cur.get("handler_started")):
                 _flood_state.pop(uid, None)
+    try:
+        t = threading.Timer(10.0, _stale)
+        t.daemon = True
+        t.start()
+    except Exception:
+        pass
 
 
 def _flood_spam_timer(uid):
@@ -45214,10 +45296,14 @@ def _flood_target(update):
         # Админские команды владельца (/adm update и т.п.) не тормозим.
         if text.lower().startswith("/adm"):
             return None
-        low = text.lower()
-        is_city_btn = low in [b.lower() for b in FLOOD_CITY_BUTTONS]
-        if text and not is_bot_trigger(text) and not is_city_btn:
+        if not text:
             return None
+        chat_type = str(getattr(chat, "type", "") or "")
+        if chat_type != "private":
+            low = text.lower()
+            is_city_btn = low in [b.lower() for b in FLOOD_CITY_BUTTONS]
+            if not is_bot_trigger(text) and not is_city_btn:
+                return None
     if not _flood_private_only(getattr(chat, "type", "")):
         return None
     return int(uid), chat.id, call
