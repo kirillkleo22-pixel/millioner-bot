@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1495"
+BUILD = "2026-12-21 war1496"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37369,7 +37369,9 @@ def on_house_skin_callback(call):
         bot.send_message(chat_id, "\U0001f3db \u041f\u0438\u0442\u043e\u043c\u0435\u0446 {} \u0441\u0434\u0430\u043d \u0433\u043e\u0441\u0443\u0434\u0430\u0440\u0441\u0442\u0432\u0443. "
                                   "\u0422\u044b \u043f\u043e\u043b\u0443\u0447\u0438\u043b ${}.".format(
                                       pet["name"], dotted(refund)),
-                         reply_markup=house_wardrobe_keyboard(uid))
+                         reply_markup=types.ReplyKeyboardRemove())
+        wardrobe_msg.pop(int(uid), None)
+        wardrobe_fresh_screen(chat_id, uid)
         return
 
     if action == "petsell":
