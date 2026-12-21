@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1493"
+BUILD = "2026-12-21 war1494"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -10631,7 +10631,8 @@ def on_job_back(message):
 
     if uid in wardrobe_open:
         house_step.add(uid)
-        wardrobe_fresh_screen(message.chat.id, uid)
+        wardrobe_open.discard(int(uid))
+        house_main_screen(message.chat.id, uid)
         return
 
     if uid in bank_step:
@@ -35664,6 +35665,7 @@ def house_main_screen(chat_id, uid, message_id=None):
     garage_open.discard(int(uid))
     garage_ask.discard(int(uid))
     wardrobe_open.discard(int(uid))
+    wardrobe_msg.pop(int(uid), None)
     house = house_by_code(house_effective_code(uid))
     if house is None:
         house_catalog_screen(chat_id, uid, message_id)
@@ -36119,7 +36121,10 @@ def house_slot_card(chat_id, uid, index, message_id=None):
                     "💰 Продать", callback_data="hsk:petsell:{}".format(code)))
         markup.row(types.InlineKeyboardButton(
             "⬅️ Назад", callback_data="hsk:back"))
-        house_card_show(chat_id, "\n".join(lines), markup, photo, message_id)
+        _mid = house_card_show(chat_id, "\n".join(lines), markup, photo,
+                               message_id)
+        if _mid:
+            wardrobe_msg[int(uid)] = _mid
         return
 
     if skin is not None:
@@ -36156,7 +36161,10 @@ def house_slot_card(chat_id, uid, index, message_id=None):
                     "💰 Продать", callback_data="hsk:sell:{}".format(code)))
         markup.row(types.InlineKeyboardButton(
             "⬅️ Назад", callback_data="hsk:back"))
-        house_card_show(chat_id, "\n".join(lines), markup, photo, message_id)
+        _mid = house_card_show(chat_id, "\n".join(lines), markup, photo,
+                               message_id)
+        if _mid:
+            wardrobe_msg[int(uid)] = _mid
         return
 
     photo = house_pair_photo(uid, "", left_empty=True)
@@ -36183,7 +36191,10 @@ def house_slot_card(chat_id, uid, index, message_id=None):
         lines.append("Пусто. На тебе ничего не надето — снимать нечего.")
     markup.row(types.InlineKeyboardButton(
         "⬅️ Назад", callback_data="hsk:back"))
-    house_card_show(chat_id, "\n".join(lines), markup, photo, message_id)
+    _mid = house_card_show(chat_id, "\n".join(lines), markup, photo,
+                           message_id)
+    if _mid:
+        wardrobe_msg[int(uid)] = _mid
 
 
 def house_wardrobe_empty(chat_id, uid, index, message_id=None):
@@ -37035,11 +37046,12 @@ def on_house_item_button(message):
     if code is None:
         return
     idx = wardrobe_cell_index(uid, code)
+    _mid = wardrobe_msg.get(int(uid))
     if idx is not None:
         wardrobe_view_slot[int(uid)] = idx
-        house_slot_card(message.chat.id, uid, idx)
+        house_slot_card(message.chat.id, uid, idx, _mid)
     else:
-        house_skin_card(message.chat.id, uid, code)
+        house_skin_card(message.chat.id, uid, code, _mid)
 
 
 def house_card_show(chat_id, text, markup, photo, message_id,
@@ -37147,8 +37159,10 @@ def house_skin_card(chat_id, uid, code, message_id=None):
         markup.row(types.InlineKeyboardButton("⬅️ Назад",
                                               callback_data="hsk:back"))
         pair = house_pair_photo(uid, wardrobe_card_left_code(uid, code))
-        house_card_show(chat_id, "\n".join(lines), markup,
-                        pair or market_photo(code), message_id)
+        _mid = house_card_show(chat_id, "\n".join(lines), markup,
+                               pair or market_photo(code), message_id)
+        if _mid:
+            wardrobe_msg[int(uid)] = _mid
         return
 
     skin = skin_by_code(code)
@@ -37190,9 +37204,11 @@ def house_skin_card(chat_id, uid, code, message_id=None):
                                           callback_data="hsk:back"))
 
     pair = house_pair_photo(uid, wardrobe_card_left_code(uid, code))
-    house_card_show(chat_id, "\n".join(lines), markup,
-                    pair or set_photo(code) or market_photo(code),
-                    message_id)
+    _mid = house_card_show(chat_id, "\n".join(lines), markup,
+                           pair or set_photo(code) or market_photo(code),
+                           message_id)
+    if _mid:
+        wardrobe_msg[int(uid)] = _mid
 
 
 def house_skin_drop(uid, code):
