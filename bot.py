@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1502"
+BUILD = "2026-12-21 war1503"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3908,6 +3908,9 @@ def cmd_backup(message):
 
 
 MAINTENANCE = {"on": False, "warned": {}}
+MAINT_OFF_TEXT = ("\u23f8 Бот выключен для игроков. "
+                  "Балансы зафиксированы и выгружены. "
+                  "Теперь /bak, потом /adm on.")
 
 # подписи всех кнопок нижней клавиатуры, которые бот когда-либо показывал
 REPLY_LABELS = set()
@@ -25796,13 +25799,11 @@ def maint_switch(chat_id, turn_on):
     MAINTENANCE["on"] = bool(turn_on)
     maintenance_save()
     if turn_on:
-        bot.send_message(
-            chat_id,
-            "⏸ Бот выключен "
-            "для игроков. "
-            "Балансы зафиксированы "
-            "и выгружены. "
-            "Теперь /bak, потом /on.")
+        try:
+            _inner_send_message(chat_id, MAINT_OFF_TEXT)
+        except Exception as err:
+            print("MAINT OFF NOTICE FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
     else:
         bot.send_message(
             chat_id,
@@ -25888,14 +25889,11 @@ def cmd_adm(message):
         if _arg in ("off", "\u0432\u044b\u043a\u043b"):
             MAINTENANCE["on"] = True
             maintenance_save()
-            bot.send_message(
-                message.chat.id,
-                "\u23f8 \u0411\u043e\u0442 \u0432\u044b\u043a\u043b\u044e\u0447\u0435\u043d "
-                "\u0434\u043b\u044f \u0438\u0433\u0440\u043e\u043a\u043e\u0432. "
-                "\u0411\u0430\u043b\u0430\u043d\u0441\u044b \u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u044b "
-                "\u0438 \u0432\u044b\u0433\u0440\u0443\u0436\u0435\u043d\u044b. "
-                "\u0422\u0435\u043f\u0435\u0440\u044c /bak, \u043f\u043e\u0442\u043e\u043c "
-                "/adm on.")
+            try:
+                _inner_send_message(message.chat.id, MAINT_OFF_TEXT)
+            except Exception as err:
+                print("MAINT OFF NOTICE FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
         else:
             MAINTENANCE["on"] = False
             maintenance_save()
@@ -45088,8 +45086,7 @@ def wait_updates_idle(timeout=8.0):
 
 def maintenance_notice(msg, call):
     """Говорим игроку про техработы — в обход блокировки отправки."""
-    text = ("\U0001f6e0 Бот на техобслуживании.\n"
-            "Зайди чуть позже.")
+    text = MAINT_OFF_TEXT
     chat_id = None
     reply_to = None
     if call is not None:
@@ -45357,8 +45354,14 @@ def _flood_target(update):
     if msg is not None:
         text = (getattr(msg, "text", None)
                 or getattr(msg, "caption", None) or "").strip()
-        # Админские команды владельца (/adm update и т.п.) не тормозим.
+        # Админские команды владельца (/adm, /on, /off, /bak и т.п.) не тормозим.
+        try:
+            _is_owner_cmd = is_owner(int(uid))
+        except Exception:
+            _is_owner_cmd = False
         if text.lower().startswith("/adm"):
+            return None
+        if text.startswith("/") and _is_owner_cmd:
             return None
         if not text:
             return None
@@ -45561,10 +45564,59 @@ def _war_leave_on_commands(updates):
     return updates
 
 
+def _maint_notify_target_text(msg):
+    if msg is None:
+        return False
+    chat = getattr(msg, "chat", None)
+    ctype = str(getattr(chat, "type", "") or "")
+    if ctype == "private":
+        return True
+    text = (getattr(msg, "text", None)
+            or getattr(msg, "caption", None) or "").strip()
+    if not text:
+        return False
+    if text.startswith("/"):
+        return True
+    try:
+        return maint_is_action(msg)
+    except Exception:
+        return False
+
+
+def _maint_filter_updates(updates):
+    """В режиме /adm off: игрокам текст на команды/кнопки, админов пропускаем."""
+    rest = []
+    _maint_advance_offset(updates)
+    for update in updates:
+        msg = getattr(update, "message", None)
+        call = getattr(update, "callback_query", None)
+        user = None
+        if msg is not None:
+            user = getattr(msg, "from_user", None)
+        elif call is not None:
+            user = getattr(call, "from_user", None)
+        uid = getattr(user, "id", None) if user is not None else None
+        if uid is not None and is_owner(uid):
+            rest.append(update)
+            continue
+        if user is not None and getattr(user, "is_bot", False):
+            continue
+        if call is not None:
+            maintenance_notice(None, call)
+            continue
+        if msg is not None and _maint_notify_target_text(msg):
+            maintenance_notice(msg, None)
+    return rest
+
+
 def process_updates_with_maintenance(updates):
     if _RESTARTING[0]:
         # идёт перезапуск: апдейты не подтверждаем, после старта они придут снова
         return
+    if MAINTENANCE.get("on"):
+        updates = _maint_filter_updates(updates)
+        if not updates:
+            return
     updates = _war_leave_on_commands(updates)
     try:
         remember_users_from_updates(updates)
