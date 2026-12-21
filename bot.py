@@ -3280,7 +3280,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1488"
+BUILD = "2026-12-21 war1489"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37288,17 +37288,16 @@ def on_house_skin_callback(call):
 
     if action == "govback":
         bot.answer_callback_query(call.id)
-        house_delete(chat_id, message_id)
         if pet_by_code(code) is None and skin_by_code(code) is None:
-            house_wardrobe_screen(chat_id, uid)
+            house_wardrobe_screen(chat_id, uid, message_id)
             return
         idx = wardrobe_cell_index(uid, code)
         if idx is not None:
             wardrobe_view_slot[int(uid)] = idx
-            house_slot_card(chat_id, uid, idx)
+            house_slot_card(chat_id, uid, idx, message_id)
         else:
             wardrobe_view_slot.pop(int(uid), None)
-            house_skin_card(chat_id, uid, code)
+            house_skin_card(chat_id, uid, code, message_id)
         return
 
     if action == "petstate":
@@ -37311,10 +37310,10 @@ def on_house_skin_callback(call):
         markup.row(types.InlineKeyboardButton("\u2705 \u0414\u0430", callback_data="hsk:petstateok:{}".format(code)),
                    types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:govback:{}".format(code)))
         bot.answer_callback_query(call.id)
-        house_delete(chat_id, message_id)
-        house_send(chat_id, None,
-                   "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 ${}?".format(
-                       pet["name"], dotted(refund)), markup)
+        house_card_show(chat_id,
+                        "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 ${}?".format(
+                            pet["name"], dotted(refund)),
+                        markup, None, message_id)
         return
 
     if action == "petstateok":
@@ -37662,14 +37661,14 @@ def on_house_skin_callback(call):
             types.InlineKeyboardButton("\u2705 \u0414\u0430", callback_data="hsk:stateok:{}".format(code)),
             types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:govback:{}".format(code)))
         bot.answer_callback_query(call.id)
-        house_delete(chat_id, message_id)
         if sell_cur == "snow":
             gain = "{} \u2744\ufe0f".format(dotted(refund))
         else:
             gain = "${}".format(dotted(refund))
-        house_send(chat_id, None,
-                   "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 {}?".format(
-                       skin["name"], gain), markup)
+        house_card_show(chat_id,
+                        "\U0001f3db \u0421\u0434\u0430\u0442\u044c {} \u0437\u0430 {}?".format(
+                            skin["name"], gain),
+                        markup, None, message_id)
         return
 
     if action == "stateok":
