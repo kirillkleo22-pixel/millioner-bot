@@ -3279,7 +3279,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1484"
+BUILD = "2026-12-21 war1485"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37266,6 +37266,21 @@ def on_house_skin_callback(call):
                 house_skin_card(chat_id, uid, code, message_id)
         return
 
+    if action == "govback":
+        bot.answer_callback_query(call.id)
+        house_delete(chat_id, message_id)
+        if pet_by_code(code) is None and skin_by_code(code) is None:
+            house_wardrobe_screen(chat_id, uid)
+            return
+        idx = wardrobe_cell_index(uid, code)
+        if idx is not None:
+            wardrobe_view_slot[int(uid)] = idx
+            house_slot_card(chat_id, uid, idx)
+        else:
+            wardrobe_view_slot.pop(int(uid), None)
+            house_skin_card(chat_id, uid, code)
+        return
+
     if action == "petstate":
         pet = pet_by_code(code)
         if pet is None or not has_pet_anywhere(uid, code):
@@ -37274,7 +37289,7 @@ def on_house_skin_callback(call):
         refund = int(pet["price"]) * HOUSE_SELL_PERCENT // 100
         markup = types.InlineKeyboardMarkup()
         markup.row(types.InlineKeyboardButton("\u2705 \u0414\u0430", callback_data="hsk:petstateok:{}".format(code)),
-                   types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:back"))
+                   types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:govback:{}".format(code)))
         bot.answer_callback_query(call.id)
         house_delete(chat_id, message_id)
         house_send(chat_id, None,
@@ -37625,7 +37640,7 @@ def on_house_skin_callback(call):
         markup = types.InlineKeyboardMarkup()
         markup.row(
             types.InlineKeyboardButton("\u2705 \u0414\u0430", callback_data="hsk:stateok:{}".format(code)),
-            types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:back"))
+            types.InlineKeyboardButton("\u274c \u041d\u0435\u0442", callback_data="hsk:govback:{}".format(code)))
         bot.answer_callback_query(call.id)
         house_delete(chat_id, message_id)
         if sell_cur == "snow":
