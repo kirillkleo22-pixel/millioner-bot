@@ -3279,7 +3279,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1480"
+BUILD = "2026-12-21 war1481"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37365,12 +37365,26 @@ def on_house_skin_callback(call):
                     wardrobe_place_at(uid, idx, info["code"])
                     if not told:
                         told = True
-                        bot.send_message(
-                            chat_id,
-                            "\U0001f455 \u041d\u0430 \u044d\u0442\u043e\u0439 \u0441\u0442\u043e\u0440\u043e\u043d\u0435 "
-                            "\u0443\u0436\u0435 \u0441\u0442\u043e\u044f\u043b {} {} \u2014 "
-                            "\u043e\u043d \u0443\u0431\u0440\u0430\u043d \u0432 \u0448\u043a\u0430\u0444.".format(
-                                info["emoji"], info["name"]))
+                        sent_note = None
+                        try:
+                            sent_note = bot.send_message(
+                                chat_id,
+                                "\U0001f455 \u041d\u0430 \u044d\u0442\u043e\u0439 \u0441\u0442\u043e\u0440\u043e\u043d\u0435 "
+                                "\u0443\u0436\u0435 \u0441\u0442\u043e\u044f\u043b {} {} \u2014 "
+                                "\u043e\u043d \u0443\u0431\u0440\u0430\u043d \u0432 \u0448\u043a\u0430\u0444.".format(
+                                    info["emoji"], info["name"]))
+                        except Exception:
+                            sent_note = None
+                        note_mid = getattr(sent_note, "message_id", None)
+                        if note_mid:
+                            def _drop_note(c=chat_id, m=note_mid):
+                                try:
+                                    bot.delete_message(c, m)
+                                except Exception:
+                                    pass
+                            _note_timer = threading.Timer(2.0, _drop_note)
+                            _note_timer.daemon = True
+                            _note_timer.start()
         save_data()
         if card_idx is not None:
             wardrobe_view_slot[int(uid)] = card_idx
