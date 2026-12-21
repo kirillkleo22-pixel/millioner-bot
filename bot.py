@@ -1607,6 +1607,8 @@ wardrobe = {}
 wardrobe_slots = {}
 wardrobe_page = {}
 wardrobe_msg = {}
+wardrobe_view_slot = {}
+wardrobe_pair_cache = {}
 wear_order = {}
 bg_owned = {}
 bg_now = {}
@@ -3277,7 +3279,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-20 war1477"
+BUILD = "2026-12-21 war1478"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -35822,6 +35824,271 @@ def house_wardrobe_markup(uid, page):
     return markup
 
 
+PAIR_W, PAIR_H = 1080, 528
+PAIR_BASE = 474
+PAIR_CHAR_H = 336
+PAIR_FONT_PATHS = ("C:/Windows/Fonts/arialbd.ttf",
+                   "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                   "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+                   "arialbd.ttf", "DejaVuSans-Bold.ttf")
+
+
+def _pair_font(size):
+    try:
+        return ImageFont.truetype(io.BytesIO(base64.b64decode(TOP_FONT_B64)),
+                                  size)
+    except Exception:
+        pass
+    for path in PAIR_FONT_PATHS:
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def _pair_label(layer, cx, text, kind="left"):
+    """Плашка-подпись «шкаф» / «ты» вверху своей половины."""
+    d = ImageDraw.Draw(layer)
+    f = _pair_font(32)
+    tw = int(d.textlength(text, font=f))
+    w = tw + 64
+    h = 58
+    x0 = cx - w // 2
+    y0 = 42
+    if kind == "left":
+        fill, outline = (213, 245, 231, 255), (96, 200, 156, 255)
+    else:
+        fill, outline = (255, 235, 183, 255), (238, 176, 63, 255)
+    d.rounded_rectangle([x0, y0 + 4, x0 + w, y0 + h + 4],
+                        radius=h // 2, fill=(180, 192, 212, 80))
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=h // 2,
+                        fill=fill, outline=outline, width=3)
+    d.text((cx, y0 + h // 2 - 2), text, font=f, fill=(20, 34, 62, 255),
+           anchor="mm")
+    return layer
+
+
+def _pair_pet_layer(canvas, code, side, char_left, char_right, char_h,
+                    behind=False):
+    data = PET_CUT_B64.get(pet_cut_code(code))
+    if not data:
+        return canvas
+    pet = pet_by_code(code) or {}
+    try:
+        im = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA")
+    except Exception:
+        return canvas
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    h = max(30, int(char_h * float(pet.get("scale", 1))))
+    w = max(1, int(im.width * h / float(im.height)))
+    margin = 30
+    if behind:
+        if side == "left":
+            x = char_left - w + max(8, int(w * 0.35))
+        else:
+            x = char_right - max(8, int(w * 0.35))
+        x = max(margin, min(x, canvas.width - margin - w))
+        im2 = im.resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
+        canvas.alpha_composite(
+            im2, (max(0, int(x)), max(0, int(PAIR_BASE - im2.height))))
+        return canvas
+    if side == "left":
+        x0, x1 = margin, max(margin + 20, char_left - 4)
+    else:
+        x0 = min(canvas.width - margin - 20, char_right + 4)
+        x1 = canvas.width - margin
+    room = max(1, int(x1 - x0))
+    if w > room:
+        w = room
+        h = max(1, int(im.height * w / float(im.width)))
+    im2 = im.resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
+    x = x0 + (room - im2.width) // 2
+    canvas.alpha_composite(
+        im2, (max(0, int(x)), max(0, int(PAIR_BASE - im2.height))))
+    return canvas
+
+
+def _pair_empty_man():
+    """Простой пустой человечек для пустого слота шкафа."""
+    S = 2
+    W, H = 360 * S, 640 * S
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    BLACK = (25, 25, 28, 255)
+    WHITE = (255, 255, 255, 255)
+    ow = 10 * S
+
+    def limb(x1, y1, x2, y2, w):
+        d.line([(x1 * S, y1 * S), (x2 * S, y2 * S)], fill=BLACK,
+               width=w * S + 2 * ow)
+        r = (w * S) // 2 + ow
+        for x, y in ((x1, y1), (x2, y2)):
+            d.ellipse([x * S - r, y * S - r, x * S + r, y * S + r],
+                      fill=BLACK)
+        d.line([(x1 * S, y1 * S), (x2 * S, y2 * S)], fill=WHITE,
+               width=w * S)
+        r2 = (w * S) // 2
+        for x, y in ((x1, y1), (x2, y2)):
+            d.ellipse([x * S - r2, y * S - r2, x * S + r2, y * S + r2],
+                      fill=WHITE)
+
+    limb(152, 398, 126, 578, 40)
+    limb(208, 398, 234, 578, 40)
+    for box in ((72, 560, 176, 628), (184, 560, 288, 628)):
+        d.ellipse([box[0] * S, box[1] * S, box[2] * S, box[3] * S],
+                  fill=WHITE, outline=BLACK, width=ow)
+    limb(128, 235, 58, 372, 34)
+    limb(232, 235, 302, 372, 34)
+    for cx, cy in ((50, 388), (310, 388)):
+        r = 27 * S
+        d.ellipse([cx * S - r, cy * S - r, cx * S + r, cy * S + r],
+                  fill=WHITE, outline=BLACK, width=ow)
+    d.rounded_rectangle([112 * S, 190 * S, 248 * S, 415 * S],
+                        radius=46 * S, fill=WHITE, outline=BLACK, width=ow)
+    cx, cy, r = 180, 116, 78
+    d.ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S],
+              fill=WHITE, outline=BLACK, width=ow)
+    for ex in (152, 208):
+        rr = 10 * S
+        d.ellipse([ex * S - rr, 102 * S - rr, ex * S + rr, 102 * S + rr],
+                  fill=BLACK)
+    d.arc([152 * S, 112 * S, 208 * S, 162 * S], start=20, end=160,
+          fill=BLACK, width=6 * S)
+    return img.resize((360, 640), Image.LANCZOS)
+
+
+def _pair_scene(costume="none", pets=None, pet_only=None):
+    """Половина картинки 540x528: человечек в скине и петы на сторонах."""
+    W, H = 540, PAIR_H
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    if pet_only is not None:
+        code = pet_only.get("code") or ""
+        data = PET_CUT_B64.get(pet_cut_code(code))
+        if data:
+            try:
+                im = Image.open(io.BytesIO(
+                    base64.b64decode(data))).convert("RGBA")
+                bbox = im.getbbox()
+                if bbox:
+                    im = im.crop(bbox)
+                k = min(float(PAIR_CHAR_H) / im.height, 360.0 / im.width)
+                im = im.resize((max(1, int(im.width * k)),
+                                max(1, int(im.height * k))), Image.LANCZOS)
+                cx = W // 2
+                span = max(44, im.width // 2 + 12)
+                d.ellipse([cx - span, PAIR_BASE - 8,
+                           cx + span, PAIR_BASE + 14],
+                          fill=(224, 232, 244, 160))
+                layer.alpha_composite(
+                    im, (cx - im.width // 2, PAIR_BASE - im.height))
+            except Exception:
+                pass
+        return layer
+    char_h = PAIR_CHAR_H
+    if str(costume) == "__empty__":
+        cut = _pair_empty_man()
+    else:
+        cut_data = SKIN_CUT_B64.get(str(costume)) or SKIN_CUT_B64.get("none")
+        if not cut_data:
+            return layer
+        try:
+            cut = Image.open(io.BytesIO(
+                base64.b64decode(cut_data))).convert("RGBA")
+        except Exception:
+            return layer
+    bbox = cut.getbbox()
+    if bbox:
+        cut = cut.crop(bbox)
+    cw = max(1, int(cut.width * char_h / float(cut.height)))
+    ch = max(1, int(cut.height * cw / float(cut.width)))
+    if cw > 400:
+        cw = 400
+        ch = max(1, int(cut.height * cw / float(cut.width)))
+    cut = cut.resize((cw, ch), Image.LANCZOS)
+    cx = W // 2
+    char_x = cx - cw // 2
+    char_left = char_x
+    char_right = char_x + cw
+    span = max(cw, int(cw * 1.16))
+    if span // 2 > 220:
+        span = 440
+    d.ellipse([cx - span // 2, PAIR_BASE - 8,
+               cx + span // 2, PAIR_BASE + 14],
+              fill=(224, 232, 244, 160))
+    pets = pets or []
+    behind = [p for p in pets if p.get("behind")]
+    front = [p for p in pets if not p.get("behind")]
+    for pet in behind:
+        layer = _pair_pet_layer(layer, pet.get("code"),
+                                pet.get("side") or "right",
+                                char_left, char_right, char_h, behind=True)
+    layer.alpha_composite(cut, (char_x, PAIR_BASE - cut.height))
+    for pet in front:
+        layer = _pair_pet_layer(layer, pet.get("code"),
+                                pet.get("side") or "right",
+                                char_left, char_right, char_h, behind=False)
+    return layer
+
+
+def house_pair_photo(uid, left_code="", left_empty=False):
+    """Картинка слота «шкаф | ты»: слева вещь из слота, справа что на тебе."""
+    if not GANG_PIL:
+        return None
+    try:
+        uid = int(uid)
+        left_code = str(left_code or "")
+        if left_code and bg_by_code(left_code):
+            return None
+        right_skin = house_costume(uid)
+        right_pets = player_pets(uid)
+        left_pet = pet_by_code(left_code) if left_code else None
+        right_key = tuple(sorted(
+            (str(p.get("code")), str(p.get("side"))) for p in right_pets))
+        key = (left_pet.get("code") if left_pet else left_code,
+               "<empty>" if left_empty else "",
+               right_skin, right_key)
+        hit = wardrobe_pair_cache.get(key)
+        if hit is not None:
+            return io.BytesIO(hit)
+        if left_pet is not None:
+            left_layer = _pair_scene(pet_only=left_pet)
+        elif left_code and skin_by_code(left_code):
+            left_layer = _pair_scene(left_code)
+        else:
+            left_layer = _pair_scene("__empty__")
+        right_layer = _pair_scene(right_skin, right_pets)
+        left = _pair_label(left_layer, 270, "шкаф", "left")
+        right = _pair_label(right_layer, 270, "ты", "right")
+        canvas = Image.new("RGB", (PAIR_W, PAIR_H), (242, 247, 253))
+        cd = ImageDraw.Draw(canvas)
+        for y in range(PAIR_H):
+            t = y / float(PAIR_H - 1)
+            c = (int(245 - 16 * t), int(249 - 15 * t), int(255 - 4 * t))
+            cd.line([(0, y), (PAIR_W, y)], fill=c)
+        for x0, x1 in ((16, 524), (556, 1064)):
+            cd.rounded_rectangle([x0, 22, x1, 520], radius=30,
+                                 fill=(208, 220, 238))
+            cd.rounded_rectangle([x0, 14, x1, 512], radius=30,
+                                 fill=(255, 255, 255))
+        canvas.paste(left, (0, 0), left)
+        canvas.paste(right, (540, 0), right)
+        out = io.BytesIO()
+        canvas.save(out, "JPEG", quality=90)
+        data = out.getvalue()
+        if len(wardrobe_pair_cache) > 150:
+            wardrobe_pair_cache.clear()
+        wardrobe_pair_cache[key] = data
+        return io.BytesIO(data)
+    except Exception as err:
+        print("WARDROBE PAIR FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return None
+
+
 def house_wardrobe_empty(chat_id, uid, index, message_id=None):
     """Пустой слот: что положить в него из своих вещей."""
     cells = wardrobe_cell_list(uid)
@@ -35832,6 +36099,8 @@ def house_wardrobe_empty(chat_id, uid, index, message_id=None):
     if index < 0 or index >= len(cells) or cells[index]:
         house_wardrobe_screen(chat_id, uid, message_id)
         return
+    wardrobe_view_slot[int(uid)] = index
+    photo = house_pair_photo(uid, "", left_empty=True)
     codes = []
     for code in wardrobe_worn_list(uid):
         code = str(code)
@@ -35859,7 +36128,7 @@ def house_wardrobe_empty(chat_id, uid, index, message_id=None):
         markup = types.InlineKeyboardMarkup()
         markup.row(types.InlineKeyboardButton(
             "⬅️ В шкаф", callback_data="hsk:back"))
-    house_card_show(chat_id, text, markup, None, message_id)
+    house_card_show(chat_id, text, markup, photo, message_id)
 
 
 def wear_mark(uid, code):
@@ -35915,6 +36184,19 @@ def house_wardrobe_screen(chat_id, uid, message_id=None):
     mid = message_id or wardrobe_msg.get(uid)
     photo = market_self_photo(uid)
     if mid:
+        try:
+            photo.seek(0)
+        except Exception:
+            pass
+        try:
+            bot.edit_message_media(
+                media=types.InputMediaPhoto(photo, caption=text),
+                chat_id=chat_id, message_id=mid, reply_markup=markup)
+            wardrobe_msg[uid] = mid
+            wardrobe_photo_msgs.discard(mid)
+            return
+        except Exception:
+            pass
         try:
             bot.edit_message_caption(caption=text, chat_id=chat_id,
                                      message_id=mid, reply_markup=markup)
@@ -36698,6 +36980,9 @@ def on_house_item_button(message):
     code = house_item_by_label(uid, (message.text or "").strip())
     if code is None:
         return
+    idx = wardrobe_cell_index(uid, code)
+    if idx is not None:
+        wardrobe_view_slot[int(uid)] = idx
     house_skin_card(message.chat.id, uid, code)
 
 
@@ -36762,6 +37047,24 @@ def skin_sell_refund(skin):
     return "money", int(skin.get("price", 0) or 0) * HOUSE_SELL_PERCENT // 100
 
 
+def wardrobe_card_left_code(uid, code):
+    """Что показать слева («шкаф») в карточке вещи из слота."""
+    uid = int(uid)
+    code = str(code or "")
+    idx = wardrobe_view_slot.get(uid)
+    if idx is not None:
+        try:
+            idx = int(idx)
+        except Exception:
+            idx = -1
+        cells = wardrobe_cell_list(uid)
+        if 0 <= idx < len(cells):
+            return str(cells[idx] or "")
+    if code and code in [str(c) for c in wardrobe.get(uid, [])]:
+        return code
+    return ""
+
+
 def house_skin_card(chat_id, uid, code, message_id=None):
     photo = None
     pet = pet_by_code(code)
@@ -36787,8 +37090,9 @@ def house_skin_card(chat_id, uid, code, message_id=None):
                                        callback_data="hsk:petsell:{}".format(code)))
         markup.row(types.InlineKeyboardButton("⬅️ Назад",
                                               callback_data="hsk:back"))
+        pair = house_pair_photo(uid, wardrobe_card_left_code(uid, code))
         house_card_show(chat_id, "\n".join(lines), markup,
-                        market_photo(code), message_id)
+                        pair or market_photo(code), message_id)
         return
 
     skin = skin_by_code(code)
@@ -36829,8 +37133,9 @@ def house_skin_card(chat_id, uid, code, message_id=None):
     markup.row(types.InlineKeyboardButton("⬅️ Назад",
                                           callback_data="hsk:back"))
 
+    pair = house_pair_photo(uid, wardrobe_card_left_code(uid, code))
     house_card_show(chat_id, "\n".join(lines), markup,
-                    set_photo(code) or market_photo(code),
+                    pair or set_photo(code) or market_photo(code),
                     message_id)
 
 
@@ -36907,6 +37212,7 @@ def on_house_skin_callback(call):
         except Exception:
             idx = 0
         wardrobe_move_cell(uid, idx, parts[3])
+        wardrobe_view_slot.pop(int(uid), None)
         house_wardrobe_screen(chat_id, uid, message_id)
         return
 
@@ -36914,8 +37220,14 @@ def on_house_skin_callback(call):
         bot.answer_callback_query(call.id)
         wardrobe_photo_msgs.discard(message_id)
         if bg_by_code(code):
+            wardrobe_view_slot.pop(int(uid), None)
             house_bg_card(chat_id, uid, code, message_id)
         elif skin_by_code(code) or pet_by_code(code):
+            idx = wardrobe_cell_index(uid, code)
+            if idx is not None:
+                wardrobe_view_slot[int(uid)] = idx
+            else:
+                wardrobe_view_slot.pop(int(uid), None)
             house_skin_card(chat_id, uid, code, message_id)
         return
 
@@ -36993,9 +37305,14 @@ def on_house_skin_callback(call):
                                               "\u0438\u043b\u0438 \u043a\u0443\u043f\u0438 \u0441\u043b\u043e\u0442.")
                     return
                 wardrobe_put_cell(uid, code)
+                new_idx = wardrobe_cell_index(uid, code)
+                if new_idx is not None:
+                    wardrobe_view_slot[int(uid)] = new_idx
         else:
             if stored:
                 idx = wardrobe_cell_index(uid, code)
+                if idx is not None:
+                    wardrobe_view_slot[int(uid)] = idx
                 wardrobe_take_cell(uid, code)
                 wear_mark(uid, code)
                 store_list = wardrobe.setdefault(uid, [])
@@ -37132,6 +37449,7 @@ def on_house_skin_callback(call):
 
     if action == "back":
         bot.answer_callback_query(call.id)
+        wardrobe_view_slot.pop(int(uid), None)
         wardrobe_fresh_screen(chat_id, uid, [message_id])
         return
 
@@ -37187,6 +37505,8 @@ def on_house_skin_callback(call):
                 reply_markup=house_wardrobe_keyboard(uid))
             return
         idx = wardrobe_cell_index(uid, code)
+        if idx is not None:
+            wardrobe_view_slot[int(uid)] = idx
         wardrobe_take_cell(uid, code)
         if cur and cur != code and cur not in stored_now:
             wardrobe_place_at(uid, idx, cur)
@@ -37216,6 +37536,9 @@ def on_house_skin_callback(call):
         if skin_now.get(uid) == code:
             skin_now.pop(uid, None)
         wardrobe_put_cell(uid, code)
+        new_idx = wardrobe_cell_index(uid, code)
+        if new_idx is not None:
+            wardrobe_view_slot[int(uid)] = new_idx
         save_data()
         bot.answer_callback_query(call.id, "В шкафу")
         house_skin_card(chat_id, uid, code, message_id)
