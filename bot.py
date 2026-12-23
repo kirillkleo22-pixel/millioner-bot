@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1509"
+BUILD = "2026-12-21 war1510"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32918,7 +32918,7 @@ def trade_apply(trade):
 
 
 def trial_photo(uid):
-    return (menu_scene_photo(uid) or house_profile_photo(uid)
+    return (house_profile_photo(uid) or menu_scene_photo(uid)
             or set_photo(skin_now.get(uid)) or menu_photo())
 
 
@@ -35133,10 +35133,10 @@ def house_owned_remove(uid, code):
     if code in lst:
         lst.remove(code)
     if house_owned.get(uid) == code:
-        if lst:
-            house_owned[uid] = lst[0]
-        else:
-            house_owned.pop(uid, None)
+        house_owned.pop(uid, None)
+        opts = [str(c) for c in house_list(uid) if str(c) != code]
+        if opts:
+            house_owned[uid] = opts[0]
     house_view[uid] = 0
     if not house_list(uid):
         house_clear(uid)
