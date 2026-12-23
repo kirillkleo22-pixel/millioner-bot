@@ -3371,7 +3371,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1518"
+BUILD = "2026-12-21 war1519"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22275,7 +22275,7 @@ def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target
 # ---------- \u0440\u0443\u043b\u0435\u0442\u043a\u0430 ----------
 
 ROULETTE_EMOJI = "\U0001f3a1"
-ROULETTE_COMMANDS = ("рул", "руль", "рулет", "рулетка", "рулетку", "/рул", "/руль", "/рулетка", "/roulette")
+ROULETTE_COMMANDS = ("рул", "рулет", "рулетка", "рулетку", "/рул", "/рулетка", "/roulette")
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
 ROULETTE_STRAIGHT_CHANCE = 0.01
@@ -23466,7 +23466,7 @@ def duel_result(chat_id, creator, accepter, bet, first, second):
 
 # ---------- \u043a\u0443\u0431: \u0441\u0442\u0430\u0432\u043a\u0430 \u043d\u0430 \u0441\u0432\u043e\u0439 \u0431\u0440\u043e\u0441\u043e\u043a ----------
 
-CUBE_COMMANDS = ("куб", "кубик", "ккубик", "/куб", "/кубик", "/ккубик", "/cube", "/kyb")
+CUBE_COMMANDS = ("куб", "кубик", "/куб", "/кубик", "/cube", "/kyb")
 CUBE_WORDS = {
     "мал": "low", "мало": "low", "мел": "low", "меньше": "low", "мень": "low",
     "low": "low",
