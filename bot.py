@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1532"
+BUILD = "2026-12-21 war1533"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23848,33 +23848,37 @@ def sport_mult_text(mult):
     return text
 
 
-def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult):
+def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult,
+                  roll_value=None):
     bet = int(bet)
     emoji = SPORT_EMOJI.get(game_key, "🎮")
     label = SPORT_OUTCOME_LABELS.get(game_key, {}).get(outcome, outcome)
+    roll_note = " (кубик: {})".format(int(roll_value)) if roll_value is not None else ""
     if choice == outcome:
         payout = int(round(bet * float(mult)))
         balances[uid] = int(balances.get(uid, 0)) + payout
         profit = payout - bet
-        text = ("{} {}, {}!\n"
+        text = ("{} {}, {}!{}\n"
                 "Поздравляю, ты выиграл <b>${}</b> (x{}).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, name_link(uid), label, dotted(profit),
+                    emoji, name_link(uid), label, roll_note, dotted(profit),
                     sport_mult_text(mult), dotted(balances.get(uid, 0)))
     else:
-        text = ("{} {}, {}.\n"
+        text = ("{} {}, {}.{}\n"
                 "Ты проиграл <b>${}</b> (x0).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, name_link(uid), label, dotted(bet),
+                    emoji, name_link(uid), label, roll_note, dotted(bet),
                     dotted(balances.get(uid, 0)))
     save_data()
     bot.send_message(chat_id, text, parse_mode="HTML")
 
 
-def sports_result(chat_id, uid, game_key, bet, choice, outcome, mult):
+def sports_result(chat_id, uid, game_key, bet, choice, outcome, mult,
+                  roll_value=None):
     sports_rolling.pop(uid, None)
     try:
-        sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult)
+        sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult,
+                      roll_value=roll_value)
     except Exception as err:
         print("SPORT RESULT FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
@@ -23929,7 +23933,13 @@ def _sport_bet(message, game_key):
     except Exception as err:
         print("SPORT DICE FAIL: {}: {}".format(type(err).__name__, err), flush=True)
     if value is None:
-        value = random.randint(1, 6 if game_key == "darts" else 5)
+        balances[uid] = int(balances.get(uid, 0)) + amount
+        sports_rolling.pop(uid, None)
+        save_data()
+        bot.send_message(
+            chat_id,
+            "⚠️ Не удалось получить результат кубика — ставка возвращена.")
+        return
     outcome = sport_outcome_from_roll(game_key, value)
     if game_key == "basket":
         mult = BASKET_MULT[choice]
@@ -23937,9 +23947,11 @@ def _sport_bet(message, game_key):
         mult = FOOTBALL_MULT[choice]
     else:
         mult = DARTS_MULT[choice]
+    print("SPORT ROLL: game={} value={} outcome={}".format(
+        game_key, value, outcome), flush=True)
     timer = threading.Timer(
         4, sports_result,
-        args=(chat_id, uid, game_key, amount, choice, outcome, mult))
+        args=(chat_id, uid, game_key, amount, choice, outcome, mult, value))
     timer.daemon = True
     timer.start()
 
