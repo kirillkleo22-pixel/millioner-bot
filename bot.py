@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1525"
+BUILD = "2026-12-21 war1526"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23887,7 +23887,8 @@ def _sport_bet(message, game_key):
         return
     rolling = sports_rolling.get(uid)
     if rolling and time.time() - rolling < 20:
-        bot.reply_to(message, "⏳ Подожди, бросок ещё летит.")
+        bot.reply_to(message, "❌ {}, дождись пока автомат остановится.".format(
+            names.get(uid, "Игрок")))
         return
     if game_key == "darts":
         parsed = darts_parse(message.text)
