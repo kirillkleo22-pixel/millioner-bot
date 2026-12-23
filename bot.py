@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1531"
+BUILD = "2026-12-21 war1532"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23834,8 +23834,6 @@ def sport_outcome_from_roll(game_key, value):
         if value >= 2:
             return "white"
         return "miss"
-    if game_key == "football":
-        return "yes" if 1 <= value <= 3 else "no"
     return "yes" if value >= 4 else "no"
 
 
