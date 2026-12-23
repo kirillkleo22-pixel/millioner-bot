@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1537"
+BUILD = "2026-12-21 war1538"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4273,8 +4273,10 @@ def on_adm_transfer(message):
         reply_markup=types.ReplyKeyboardRemove())
 
 
-@bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
-                    and adm_step.get(m.from_user.id) in ("tr_src", "tr_dst"))
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and adm_step.get(m.from_user.id) in ("tr_src", "tr_dst")
+                    and not (m.text or "").strip().lower().startswith("/m"))
 def on_adm_transfer_input(message):
     uid = message.from_user.id
     step = adm_step.get(uid)
@@ -5027,6 +5029,14 @@ def gang_invite_code(message):
 @bot.message_handler(commands=['m'])
 def cmd_menu(message):
     uid = message.from_user.id
+    transfer = adm_pending.get(uid)
+    if adm_step.get(uid) in ("tr_src", "tr_dst") or (
+            isinstance(transfer, dict) and transfer.get("src")
+            and transfer.get("dst")):
+        adm_step.pop(uid, None)
+        adm_action.pop(uid, None)
+        adm_target.pop(uid, None)
+        adm_pending.pop(uid, None)
 
     order = taxi_orders.get(uid)
     if order is not None and order.get("car"):
