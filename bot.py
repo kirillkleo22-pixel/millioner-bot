@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1506"
+BUILD = "2026-12-21 war1507"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22933,9 +22933,9 @@ def _roulette_send_photo(chat_id, number, loser, caption, reply_to_id):
     fid = cache.get(key) or ""
     if fid:
         try:
-            return bot.send_photo(chat_id, fid, caption=caption,
-                                  parse_mode="HTML",
-                                  reply_to_message_id=reply_to_id)
+            return _group_safe_send_photo(chat_id, fid, caption=caption,
+                                          parse_mode="HTML",
+                                          reply_to_message_id=reply_to_id)
         except Exception as err:
             low = str(err).lower()
             if "retry after" in low or "too many" in low:
@@ -22944,9 +22944,9 @@ def _roulette_send_photo(chat_id, number, loser, caption, reply_to_id):
     photo = roulette_loser_photo(number) if loser else roulette_photo(number)
     if photo is None:
         return None
-    sent = bot.send_photo(chat_id, photo, caption=caption,
-                          parse_mode="HTML",
-                          reply_to_message_id=reply_to_id)
+    sent = _group_safe_send_photo(chat_id, photo, caption=caption,
+                                  parse_mode="HTML",
+                                  reply_to_message_id=reply_to_id)
     try:
         photos = getattr(sent, "photo", None) or []
         if photos:
@@ -45521,6 +45521,87 @@ def _flood_target(update):
     return int(uid), chat.id, call
 
 
+CASINO_CHAT_GAP = 4.0  # не чаще 1 игровой команды казино в 4с на один чат
+CASINO_CHAT_WARN_QUIET = 0.5
+_casino_chat_state = {}
+_casino_chat_lock = threading.Lock()
+
+
+def _casino_chat_warn(cid):
+    """После спама в группе один раз пишем «не так быстро»."""
+    with _casino_chat_lock:
+        st = _casino_chat_state.get(cid)
+        if st is None:
+            return
+        update = st.get("warn_update")
+        st["warn_update"] = None
+        st["timer"] = None
+    if update is None:
+        return
+    print("CASINO CHAT SPAM END: chat={}".format(cid), flush=True)
+    try:
+        _flood_send_warn(update)
+    except Exception as err:
+        print("CASINO CHAT WARN FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
+def _casino_chat_filter(updates):
+    """Лимит казино в группе: Telegram не даёт боту больше 20 сообщений/мин
+    в один чат. Принятые команды обрабатываются сразу, лишний спам отсекаем,
+    чтобы не получать 429 и не досылать старые фото через 10–15 секунд."""
+    now = time.time()
+    keep = []
+    for update in updates:
+        msg = getattr(update, "message", None)
+        chat = getattr(msg, "chat", None) if msg is not None else None
+        if chat is None or str(getattr(chat, "type", "")) not in GROUP_TYPES:
+            keep.append(update)
+            continue
+        text = (getattr(msg, "text", None) or "").strip()
+        if not text or not is_game_command_text(text):
+            keep.append(update)
+            continue
+        cid = int(chat.id)
+        with _casino_chat_lock:
+            st = _casino_chat_state.get(cid)
+            if st is None:
+                st = {"last": 0.0, "timer": None, "warn_update": None}
+                _casino_chat_state[cid] = st
+            if now - st.get("last", 0.0) >= CASINO_CHAT_GAP:
+                st["last"] = now
+                old = st.get("timer")
+                if old is not None:
+                    try:
+                        old.cancel()
+                    except Exception:
+                        pass
+                st["timer"] = None
+                st["warn_update"] = None
+                keep.append(update)
+                continue
+            st["warn_update"] = update
+            old = st.get("timer")
+            if old is not None:
+                try:
+                    old.cancel()
+                except Exception:
+                    pass
+            timer = threading.Timer(CASINO_CHAT_WARN_QUIET,
+                                    _casino_chat_warn, args=(cid,))
+            timer.daemon = True
+            st["timer"] = timer
+            timer.start()
+        _maint_advance_offset([update])
+        print("CASINO CHAT BLOCK: chat={} text={!r}".format(cid, text[:40]),
+              flush=True)
+    if len(_casino_chat_state) > 3000:
+        with _casino_chat_lock:
+            if len(_casino_chat_state) > 3000:
+                _casino_chat_state.clear()
+    return keep
+
+
 def _flood_filter(updates):
     """0.45-секундная проверка: 2-я команда в окне — спам.
 
@@ -45768,6 +45849,9 @@ def process_updates_with_maintenance(updates):
     except Exception as err:
         print("USERNAME CACHE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+    updates = _casino_chat_filter(updates)
+    if not updates:
+        return
     updates = _dedupe_callbacks(updates)
     if FLOOD_ENABLED:
         updates = _flood_filter(updates)
