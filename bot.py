@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1536"
+BUILD = "2026-12-21 war1537"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24498,7 +24498,8 @@ def on_pay_confirm(call):
     bot.answer_callback_query(call.id, "\u0413\u043e\u0442\u043e\u0432\u043e")
 
 
-@bot.message_handler(func=lambda m: is_letter(m.text))
+@bot.message_handler(func=lambda m: is_letter(m.text)
+                     and adm_step.get(m.from_user.id) != "target")
 def on_letter(message):
     uid = message.from_user.id
     refresh_username(message.from_user)
