@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1526"
+BUILD = "2026-12-21 war1527"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23743,6 +23743,11 @@ SPORT_EXAMPLES = {
     "football": "футбол все да\nфут нет все\nфут 1мк да",
     "darts": "дартс все центр\nда бел все\nдарт 1мк кра",
 }
+SPORT_WAIT_TEXT = {
+    "basket": "❌ {}, дождись пока мяч долетит до кольца.",
+    "football": "❌ {}, дождись пока мяч долетит до ворот.",
+    "darts": "❌ {}, дождись пока дротик долетит до мишени.",
+}
 
 
 def _sport_command(text, commands):
@@ -23887,7 +23892,9 @@ def _sport_bet(message, game_key):
         return
     rolling = sports_rolling.get(uid)
     if rolling and time.time() - rolling < 20:
-        bot.reply_to(message, "❌ {}, дождись пока автомат остановится.".format(
+        wait_text = SPORT_WAIT_TEXT.get(
+            game_key, "❌ {}, дождись пока бросок закончится.")
+        bot.reply_to(message, wait_text.format(
             names.get(uid, "Игрок")))
         return
     if game_key == "darts":
