@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1529"
+BUILD = "2026-12-21 war1530"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23712,8 +23712,8 @@ FOOTBALL_COMMANDS = ("фут", "футбол", "/фут", "/футбол",
                      "/football", "/soccer")
 DARTS_COMMANDS = ("да", "дарт", "дартс", "/да", "/дарт", "/дартс", "/darts")
 
-SPORT_YES_WORDS = {"да", "yes"}
-SPORT_NO_WORDS = {"нет", "no"}
+SPORT_YES_WORDS = {"да", "yes", "гол"}
+SPORT_NO_WORDS = {"нет", "no", "промах", "мимо"}
 
 BASKET_MULT = {"yes": 1.8, "no": 1.8}
 FOOTBALL_MULT = {"yes": 1.8, "no": 1.8}
