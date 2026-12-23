@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1521"
+BUILD = "2026-12-21 war1522"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3971,7 +3971,7 @@ def cmd_backup(message):
 
 
 MAINTENANCE = {"on": False, "warned": {}}
-MAINT_OFF_TEXT = "⏸ Бот находится на тех. перерыве. Зайди чуть позже."
+MAINT_OFF_TEXT = "🛠️ Бот на коротком техническом перерыве.\n\n⏳ Загляни чуть позже — скоро всё снова заработает! ✨"
 
 # подписи всех кнопок нижней клавиатуры, которые бот когда-либо показывал
 REPLY_LABELS = set()
