@@ -3194,10 +3194,27 @@ def join_bet_units(text):
     return " ".join(out)
 
 
+GAME_BET_FILLERS = {"на", "ставка", "ставку", "ставлю", "поставь", "поставить", "за", "по", "и"}
+
+
+def game_bet_tokens(text):
+    joined = join_bet_units(text)
+    out = []
+    for raw in (joined or "").split()[1:]:
+        token = raw.strip(".,!?:;")
+        if not token:
+            continue
+        if token.lower() in GAME_BET_FILLERS:
+            continue
+        out.append(token)
+    return out
+
+
 def bet_text_error(text, allowed_after=()):
     """Ошибка формата ставки: лишний текст после ставки."""
     text = join_bet_units(text)
-    tokens = (text or "").split()[1:]
+    tokens = [token.strip(".,!?:;") for token in (text or "").split()[1:]]
+    tokens = [token for token in tokens if token and token.lower() not in GAME_BET_FILLERS]
     if not tokens:
         return None
     bet_index = None
@@ -3354,7 +3371,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1517"
+BUILD = "2026-12-21 war1518"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21985,7 +22002,7 @@ def on_city_callback(call):
 
 SLOT_EMOJI = "\U0001f3b0"
 SLOT_ANIMATION_SECONDS = 1.7
-SLOT_COMMANDS = ("\u0430\u0432\u0442\u043e\u043c\u0430\u0442", "/slot", "/\u0430\u0432\u0442\u043e\u043c\u0430\u0442")
+SLOT_COMMANDS = ("автомат", "автоматы", "слот", "слоты", "/slot", "/автомат", "/слот")
 SLOT_SYMBOLS = ["BAR", "\U0001f347", "\U0001f34b", "7\ufe0f\u20e3"]
 SLOT_MULTIPLIERS = {3: 15, 0: 15, 1: 15, 2: 15}
 
@@ -22258,7 +22275,7 @@ def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target
 # ---------- \u0440\u0443\u043b\u0435\u0442\u043a\u0430 ----------
 
 ROULETTE_EMOJI = "\U0001f3a1"
-ROULETTE_COMMANDS = ("\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430", "/\u0440\u0443\u043b", "/\u0440\u0443\u043b\u0435\u0442\u043a\u0430", "/roulette")
+ROULETTE_COMMANDS = ("рул", "руль", "рулет", "рулетка", "рулетку", "/рул", "/руль", "/рулетка", "/roulette")
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
 ROULETTE_STRAIGHT_CHANCE = 0.01
@@ -22285,14 +22302,13 @@ ROULETTE_RANDOM_ZERO = 0.005
 ROULETTE_RICH_ZERO = 0.005
 
 
-ROULETTE_RED_WORDS = {"\u043a\u0440\u0430", "\u043a\u0440", "\u043a\u0440\u0430\u0441\u043d", "\u043a\u0440\u0430\u0441\u043d\u043e\u0435", "\u043a\u0440\u0430\u0441\u043d\u044b\u0439", "red"}
-ROULETTE_BLACK_WORDS = {"\u0447\u0435\u0440", "\u0447\u0451\u0440", "\u0447\u043d", "\u0447\u0435\u0440\u043d", "\u0447\u0435\u0440\u043d\u043e\u0435", "\u0447\u0451\u0440\u043d\u043e\u0435",
-                        "\u0447\u0435\u0440\u043d\u044b\u0439", "\u0447\u0451\u0440\u043d\u044b\u0439", "black"}
+ROULETTE_RED_WORDS = {"кра", "кр", "красн", "красное", "красный", "красная", "red"}
+ROULETTE_BLACK_WORDS = {"чер", "чёр", "чн", "черн", "черное", "чёрное", "черный", "чёрный", "черная", "чёрная", "black"}
 ROULETTE_EVEN_WORDS = {"\u0447\u0435\u0442", "\u0447\u0451\u0442", "\u0447\u0435\u0442\u043d", "\u0447\u0435\u0442\u043d\u043e\u0435", "\u0447\u0451\u0442\u043d\u043e\u0435", "even"}
 ROULETTE_ODD_WORDS = {"\u043d\u0435\u0447", "\u043d\u0435\u0447\u0451\u0442", "\u043d\u0435\u0447\u0435\u0442", "\u043d\u0435\u0447\u0435\u0442\u043d", "\u043d\u0435\u0447\u0435\u0442\u043d\u043e\u0435",
                       "\u043d\u0435\u0447\u0451\u0442\u043d\u043e\u0435", "odd"}
-ROULETTE_LOW_WORDS = {"\u043c\u0430\u043b", "\u043c\u0430\u043b\u043e", "\u043c\u0430\u043b\u043e\u0435", "\u043c\u0430\u043b\u0435\u043d\u044c\u043a\u043e\u0435", "low"}
-ROULETTE_HIGH_WORDS = {"\u0431\u043e\u043b", "\u0431o\u043b", "\u0431\u043e\u043b\u044c\u0448\u043e\u0435", "\u0431\u043e\u043b\u044c\u0448", "\u0431\u043e\u043b\u044c\u0448\u043e\u0439", "high"}
+ROULETTE_LOW_WORDS = {"мал", "мало", "малое", "маленькое", "меньше", "low"}
+ROULETTE_HIGH_WORDS = {"бол", "бoл", "большое", "больш", "большой", "больше", "high"}
 ROULETTE_ZERO_WORDS = {"\u0437\u0435\u0440\u043e", "\u0437\u0435\u0440", "\u043d\u0443\u043b\u044c", "\u043d\u043e\u043b\u044c", "zero", "0"}
 
 ROULETTE_PHOTOS = {
@@ -22453,9 +22469,8 @@ def roulette_bet_from_words(words):
 
 
 def roulette_parse(text):
-    text = join_bet_units(text)
-    """\u0412\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 (amount, bet). amount \u043c\u043e\u0436\u0435\u0442 \u0431\u044b\u0442\u044c 'all'."""
-    tokens = (text or "").split()[1:]
+    """Возвращает (amount, bet). amount может быть 'all'."""
+    tokens = game_bet_tokens(text)
 
     merged = []
     index = 0
@@ -23451,11 +23466,11 @@ def duel_result(chat_id, creator, accepter, bet, first, second):
 
 # ---------- \u043a\u0443\u0431: \u0441\u0442\u0430\u0432\u043a\u0430 \u043d\u0430 \u0441\u0432\u043e\u0439 \u0431\u0440\u043e\u0441\u043e\u043a ----------
 
-CUBE_COMMANDS = ("\u043a\u0443\u0431", "\u043a\u0443\u0431\u0438\u043a", "/\u043a\u0443\u0431", "/\u043a\u0443\u0431\u0438\u043a", "/cube", "/kyb")
+CUBE_COMMANDS = ("куб", "кубик", "ккубик", "/куб", "/кубик", "/ккубик", "/cube", "/kyb")
 CUBE_WORDS = {
-    "\u043c\u0430\u043b": "low", "\u043c\u0435\u043b": "low", "\u043c\u0435\u043d\u044c\u0448\u0435": "low",
+    "мал": "low", "мало": "low", "мел": "low", "меньше": "low", "мень": "low",
     "low": "low",
-    "\u0431\u043e\u043b": "high", "\u0431\u043e\u043b\u044c": "high", "\u0431\u043e\u043b\u044c\u0448\u0435": "high",
+    "бол": "high", "боль": "high", "больше": "high", "большой": "high",
     "high": "high",
 }
 CUBE_MULT = {"low": 2, "high": 2, "number": 5}
@@ -23477,26 +23492,61 @@ def is_cube_command(text):
 
 
 def cube_parse(text):
-    """Ставка куба: только число 1–6, мал или бол.
+    """Ставка куба: число 1–6, мал или бол; сумму и выбор можно писать в любом порядке."""
+    raw_tokens = game_bet_tokens(text)
+    if not raw_tokens:
+        return None
+    tokens = [t.lower().replace("$", "") for t in raw_tokens]
+    mode = None
+    number = None
+    rest = []
+    i = 0
+    while i < len(tokens):
+        low = tokens[i]
+        if low == "число" and i + 1 < len(tokens):
+            nxt = tokens[i + 1]
+            if nxt.isdigit() and 1 <= int(nxt) <= 6 and mode is None:
+                mode, number = "number", int(nxt)
+                i += 2
+                continue
+            return None
+        if low in CUBE_WORDS:
+            if mode is not None:
+                return None
+            mode = CUBE_WORDS[low]
+            i += 1
+            continue
+        rest.append(low)
+        i += 1
+    if mode is not None:
+        amounts = []
+        for token in rest:
+            value = parse_amount(token)
+            if value is None:
+                return None
+            amounts.append(value)
+        if len(amounts) != 1:
+            return None
+        return mode, number, amounts[0]
+    if len(rest) != 2:
+        return None
+    first, last = rest[0], rest[1]
 
-    Строгий формат: «куб <выбор> <сумма>» — ничего после суммы.
-    Выбор: число 1–6, мал, бол (и их синонимы) или «число N».
-    """
-    tokens = join_bet_units(text).split()[1:]
-    if not tokens:
-        return None
-    bet_token = tokens[-1].lower().replace("$", "")
-    bet = parse_amount(bet_token)
-    if bet is None:
-        return None
-    pre = tokens[:-1]
-    if len(pre) == 1 and pre[0].isdigit() and 1 <= int(pre[0]) <= 6:
-        return "number", int(pre[0]), bet
-    if len(pre) == 1 and pre[0].lower().replace("$", "") in CUBE_WORDS:
-        return CUBE_WORDS[pre[0].lower().replace("$", "")], None, bet
-    if (len(pre) == 2 and pre[0].lower().replace("$", "") == "число"
-            and pre[1].isdigit() and 1 <= int(pre[1]) <= 6):
-        return "number", int(pre[1]), bet
+    def is_choice(token):
+        return token.isdigit() and 1 <= int(token) <= 6
+
+    if is_choice(first) and is_choice(last):
+        return "number", int(first), int(last)
+    if is_choice(first):
+        amount = parse_amount(last)
+        if amount is None:
+            return None
+        return "number", int(first), amount
+    if is_choice(last):
+        amount = parse_amount(first)
+        if amount is None:
+            return None
+        return "number", int(last), amount
     return None
 
 
