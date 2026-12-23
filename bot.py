@@ -3354,7 +3354,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1514"
+BUILD = "2026-12-21 war1515"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8853,6 +8853,27 @@ LINK_REASON = "ссылки ТГ"
 FORWARD_REASON = "пересылки из каналов запрещены"
 BOT_FORWARD_REASON = "пересылки от ботов запрещены"
 USER_FORWARD_REASON = "пересылки запрещены"
+
+
+def link_guard_notes(who, muted, warns, reason):
+    """Текст для авто-мута/варна за ссылки: сначала наказание, потом причина."""
+    reason_text = (reason or "").strip()
+    if reason_text:
+        reason_text = reason_text[0].upper() + reason_text[1:]
+        if not reason_text.endswith("."):
+            reason_text += "."
+    notes = []
+    if muted:
+        notes.append("🔇 {} замучен на 1 час.".format(who))
+    if warns:
+        notes.append(chat_warn_text(who, warns))
+    if notes:
+        if reason_text:
+            notes.append("")
+            notes.append("причина: {}".format(reason_text))
+    elif reason_text:
+        notes = [reason_text]
+    return notes
 WARN_LIMIT = 3
 WARN_TTL = 7 * 86400
 WARN_BAN_TTL = WARN_LIMIT * WARN_TTL
@@ -45053,12 +45074,7 @@ def on_chat_link_guard(message):
             chat_link_kick(chat_id, uid, who, reason=reason,
                            from_warns=bool(warns))
             return
-        notes = [reason[0].upper() + reason[1:] + ".", ""]
-        if muted:
-            notes.append("🔇 {} замучен "
-                         "на 1 час.".format(who))
-        if warns:
-            notes.append(chat_warn_text(who, warns))
+        notes = link_guard_notes(who, muted, warns, reason)
         save_data()
         if notes:
             while notes and notes[-1] == "":
