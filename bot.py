@@ -3354,7 +3354,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1516"
+BUILD = "2026-12-21 war1517"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -42470,8 +42470,8 @@ def on_gang_muster(message):
         bot.reply_to(message, "Команда «общий сбор» работает только в чате.")
         return
     rank = mod_rank(chat_id, uid)
-    if rank < 3:
-        bot.reply_to(message, "🚫 Общий сбор доступен с 3 ранга (младший админ и выше).")
+    if rank < 4:
+        bot.reply_to(message, "🚫 Общий сбор доступен с 4 ранга (модератор и выше).")
         return
     now = int(time.time())
     last = int(muster_cooldown.get(int(chat_id), 0) or 0)
