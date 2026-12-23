@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1522"
+BUILD = "2026-12-21 war1523"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3971,7 +3971,10 @@ def cmd_backup(message):
 
 
 MAINTENANCE = {"on": False, "warned": {}}
-MAINT_OFF_TEXT = "🛠️ Бот на коротком техническом перерыве.\n\n⏳ Загляни чуть позже — скоро всё снова заработает! ✨"
+MAINT_OFF_TEXT = "🛠️ Бот на техническом перерыве.\nЗайди чуть позже."
+MAINT_OFF_ADMIN_TEXT = ("⏸ Бот выключен для игроков. "
+                        "Балансы зафиксированы и выгружены. "
+                        "Теперь /bak, потом /adm on.")
 
 # подписи всех кнопок нижней клавиатуры, которые бот когда-либо показывал
 REPLY_LABELS = set()
@@ -26114,7 +26117,7 @@ def cmd_adm(message):
             MAINTENANCE["on"] = True
             maintenance_save()
             try:
-                _inner_send_message(message.chat.id, MAINT_OFF_TEXT)
+                _inner_send_message(int(uid), MAINT_OFF_ADMIN_TEXT)
             except Exception as err:
                 print("MAINT OFF NOTICE FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
