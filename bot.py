@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1507"
+BUILD = "2026-12-21 war1508"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -45521,7 +45521,7 @@ def _flood_target(update):
     return int(uid), chat.id, call
 
 
-CASINO_CHAT_GAP = 4.0  # не чаще 1 игровой команды казино в 4с на один чат
+CASINO_CHAT_GAP = 0.35  # не чаще 1 игровой команды казино в 0.35с на один чат
 CASINO_CHAT_WARN_QUIET = 0.5
 _casino_chat_state = {}
 _casino_chat_lock = threading.Lock()
