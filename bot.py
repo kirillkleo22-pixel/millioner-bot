@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1534"
+BUILD = "2026-12-21 war1535"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23855,21 +23855,20 @@ def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult,
     bet = int(bet)
     emoji = SPORT_EMOJI.get(game_key, "🎮")
     label = SPORT_OUTCOME_LABELS.get(game_key, {}).get(outcome, outcome)
-    roll_note = " (кубик: {})".format(int(roll_value)) if roll_value is not None else ""
     if choice == outcome:
         payout = int(round(bet * float(mult)))
         balances[uid] = int(balances.get(uid, 0)) + payout
         profit = payout - bet
-        text = ("{} {}, {}!{}\n"
+        text = ("{} {}, {}!\n"
                 "Поздравляю, ты выиграл <b>${}</b> (x{}).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, name_link(uid), label, roll_note, dotted(profit),
+                    emoji, name_link(uid), label, dotted(profit),
                     sport_mult_text(mult), dotted(balances.get(uid, 0)))
     else:
-        text = ("{} {}, {}.{}\n"
+        text = ("{} {}, {}.\n"
                 "Ты проиграл <b>${}</b> (x0).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, name_link(uid), label, roll_note, dotted(bet),
+                    emoji, name_link(uid), label, dotted(bet),
                     dotted(balances.get(uid, 0)))
     save_data()
     bot.send_message(chat_id, text, parse_mode="HTML")
