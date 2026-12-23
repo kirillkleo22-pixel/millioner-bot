@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1504"
+BUILD = "2026-12-21 war1505"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22121,6 +22121,48 @@ def on_slot_bet(message):
     timer.start()
 
 
+def _slot_send_result(chat_id, reply_to_id, uid, text, spin_id=None, attempt=0):
+    """Шлёт итог автомата с повтором при 429, чтобы ответ не терялся."""
+    try:
+        bot.send_message(chat_id, text, reply_to_message_id=reply_to_id)
+    except Exception as err:
+        low = str(err).lower()
+        if "retry after" in low or "too many" in low:
+            wait_sec = _telegram_retry_seconds(err) or 3
+            if attempt < _ROULETTE_MAX_TRIES:
+                print("SLOT RESULT 429: повтор через {} сек (попытка {})".format(
+                    wait_sec, attempt + 1), flush=True)
+                t = threading.Timer(
+                    wait_sec + 0.5, _slot_send_result,
+                    args=(chat_id, reply_to_id, uid, text, spin_id, attempt + 1))
+                t.daemon = True
+                t.start()
+                return
+        else:
+            print("SLOT SEND FAIL: {}: {}".format(type(err).__name__, err),
+                  flush=True)
+        try:
+            bot.send_message(chat_id, text)
+        except Exception as err2:
+            low2 = str(err2).lower()
+            if ("retry after" in low2 or "too many" in low2) and attempt < _ROULETTE_MAX_TRIES:
+                wait_sec = _telegram_retry_seconds(err2) or 3
+                print("SLOT RESULT 429: повтор через {} сек (попытка {})".format(
+                    wait_sec, attempt + 1), flush=True)
+                t = threading.Timer(
+                    wait_sec + 0.5, _slot_send_result,
+                    args=(chat_id, reply_to_id, uid, text, spin_id, attempt + 1))
+                t.daemon = True
+                t.start()
+                return
+            print("SLOT RESULT FAIL: {}: {}".format(type(err2).__name__, err2),
+                  flush=True)
+    key = (int(chat_id), int(uid))
+    if spin_id is None or slot_spinning.get(key) == spin_id:
+        slot_spinning.pop(key, None)
+        print("SLOT FREE {}: {}".format(chat_id, uid), flush=True)
+
+
 def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target=None):
     name = names.get(uid, "\u0418\u0433\u0440\u043e\u043a")
     note = ""
@@ -22133,18 +22175,8 @@ def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target
     else:
         text = "\U0001f3b0 {}, \u0442\u044b \u043f\u0440\u043e\u0438\u0433\u0440\u0430\u043b\n${} (x0)\n\n\u0422\u0432\u043e\u0439 \u0431\u0430\u043b\u0430\u043d\u0441 ${}".format(
             name, dotted(amount), dotted(balance)) + note
-
-    try:
-        bot.send_message(chat_id, text, reply_to_message_id=reply_to_id)
-    except Exception:
-        try:
-            bot.send_message(chat_id, text)
-        except Exception as err:
-            print("SLOT RESULT FAIL: {}: {}".format(type(err).__name__, err),
-                  flush=True)
-    finally:
-        slot_spinning.pop((int(chat_id), int(uid)), None)
-        print("SLOT FREE {}: {}".format(chat_id, uid), flush=True)
+    spin_id = slot_spinning.get((int(chat_id), int(uid)))
+    _slot_send_result(chat_id, reply_to_id, uid, text, spin_id=spin_id)
 
 
 # ---------- \u0440\u0443\u043b\u0435\u0442\u043a\u0430 ----------
@@ -22924,29 +22956,8 @@ def _roulette_send_photo(chat_id, number, loser, caption, reply_to_id):
     return sent
 
 
-def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
-    """Фото-результат рулетки. При 429 — повтор в фоне, без time.sleep в потоке."""
-    wait_sec = 0
-    try:
-        sent = _roulette_send_photo(chat_id, number, loser, text, reply_to_id)
-        if sent is not None:
-            return
-    except Exception as err:
-        low = str(err).lower()
-        if "retry after" in low or "too many" in low:
-            wait_sec = _telegram_retry_seconds(err) or 3
-            print("ROULETTE PHOTO 429: повтор через {} сек (попытка {})".format(
-                wait_sec, attempt + 1), flush=True)
-        else:
-            print("ROULETTE PHOTO FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
-    if wait_sec > 0 and attempt < _ROULETTE_MAX_TRIES:
-        t = threading.Timer(wait_sec + 0.5, roulette_result_send,
-                            args=(chat_id, reply_to_id, text, number, loser,
-                                  attempt + 1))
-        t.daemon = True
-        t.start()
-        return
+def roulette_text_send(chat_id, reply_to_id, text, attempt=0):
+    """Шлёт текст результата рулетки, при 429 повторяет в фоне."""
     try:
         bot.send_message(chat_id, text, parse_mode="HTML",
                          reply_to_message_id=reply_to_id)
@@ -22955,9 +22966,10 @@ def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
         low = str(err).lower()
         if ("retry after" in low or "too many" in low) and attempt < _ROULETTE_MAX_TRIES:
             wait_sec = _telegram_retry_seconds(err) or 3
-            t = threading.Timer(wait_sec + 0.5, roulette_result_send,
-                                args=(chat_id, reply_to_id, text, number,
-                                      loser, attempt + 1))
+            print("ROULETTE TEXT 429: повтор через {} сек (попытка {})".format(
+                wait_sec, attempt + 1), flush=True)
+            t = threading.Timer(wait_sec + 0.5, roulette_text_send,
+                                args=(chat_id, reply_to_id, text, attempt + 1))
             t.daemon = True
             t.start()
             return
@@ -22966,6 +22978,23 @@ def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
     except Exception as err:
         print("ROULETTE RESULT FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
+
+
+def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
+    """Фото-результат рулетки. Если фото не ушло (429/сбой) — сразу шлём текст,
+    не держа игрока 10–15 секунд в ожидании повтора фото."""
+    try:
+        sent = _roulette_send_photo(chat_id, number, loser, text, reply_to_id)
+        if sent is not None:
+            return
+    except Exception as err:
+        low = str(err).lower()
+        if "retry after" in low or "too many" in low:
+            print("ROULETTE PHOTO 429: шлю результат текстом", flush=True)
+        else:
+            print("ROULETTE PHOTO FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    roulette_text_send(chat_id, reply_to_id, text)
 
 
 def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
