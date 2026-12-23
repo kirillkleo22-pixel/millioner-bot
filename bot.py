@@ -2557,6 +2557,21 @@ def load_data():
     _wk = data.get("weekend") or {}
     weekend_state["sent"] = str(_wk.get("sent") or "")
     weekend_state["over"] = str(_wk.get("over") or "")
+    _rm = data.get("roulette_media") or {}
+    try:
+        _win_ids = globals().get("_ROULETTE_FILE_IDS")
+        _lose_ids = globals().get("_ROULETTE_LOSER_FILE_IDS")
+        if isinstance(_win_ids, dict):
+            for k, v in (_rm.get("win") or {}).items():
+                if v:
+                    _win_ids[int(k)] = str(v)
+        if isinstance(_lose_ids, dict):
+            for k, v in (_rm.get("lose") or {}).items():
+                if v:
+                    _lose_ids[int(k)] = str(v)
+    except Exception as err:
+        print("ROULETTE MEDIA LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
 
     global mlk_price, mlk_dir, mlk_day, mlk_history, mlk_today
     mlk_price = int(data.get("mlk_price", 0))
@@ -2798,6 +2813,12 @@ def _save_data_write():
                 "score": {str(k): int(v) for k, v in
                           ((globals().get("roulette") or {}).get(
                               "score") or {}).items()}},
+            "roulette_media": {
+                "win": {str(k): str(v) for k, v in
+                        (globals().get("_ROULETTE_FILE_IDS") or {}).items() if v},
+                "lose": {str(k): str(v) for k, v in
+                         (globals().get("_ROULETTE_LOSER_FILE_IDS") or {}).items() if v},
+            },
             "weekend": {"sent": str(
                 (globals().get("weekend_state") or {}).get("sent", "")),
                            "over": str(
@@ -3333,7 +3354,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1513"
+BUILD = "2026-12-21 war1514"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22949,7 +22970,10 @@ def _roulette_fire_run(uid):
     if multiplier:
         balances[uid] = balances.get(uid, 0) + amount * multiplier
     stats_roulette(chat_id, uid, amount, multiplier)
-    save_data()
+    try:
+        threading.Thread(target=save_data, daemon=True).start()
+    except Exception:
+        save_data()
 
     roulette_announce(chat_id, message.message_id, uid, number, multiplier,
                       amount, balances[uid])
@@ -22985,7 +23009,13 @@ def _roulette_send_photo(chat_id, number, loser, caption, reply_to_id):
     try:
         photos = getattr(sent, "photo", None) or []
         if photos:
-            cache[key] = photos[-1].file_id
+            new_fid = photos[-1].file_id
+            if cache.get(key) != new_fid:
+                cache[key] = new_fid
+                try:
+                    threading.Thread(target=save_data, daemon=True).start()
+                except Exception:
+                    pass
     except Exception:
         pass
     return sent
