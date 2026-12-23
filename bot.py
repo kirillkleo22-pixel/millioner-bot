@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1511"
+BUILD = "2026-12-21 war1512"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22924,6 +22924,7 @@ def _roulette_fire_run(uid):
 _ROULETTE_FILE_IDS = {}
 _ROULETTE_LOSER_FILE_IDS = {}
 _ROULETTE_MAX_TRIES = 3
+_ROULETTE_PHOTO_TRIES = 25
 
 
 def _roulette_send_photo(chat_id, number, loser, caption, reply_to_id):
@@ -22981,18 +22982,19 @@ def roulette_text_send(chat_id, reply_to_id, text, attempt=0):
 
 
 def _roulette_photo_retry_wait(err):
-    """Сколько ждать до повтора фото: 429 -> retry_after, сеть -> 3с, иначе 0."""
+    """Сколько ждать до повтора фото: 429 -> retry_after, сеть -> 2с, иначе 0."""
     low = str(err).lower()
     if "retry after" in low or "too many" in low:
-        return _telegram_retry_seconds(err) or 3
+        wait = _telegram_retry_seconds(err) or 3
+        return min(wait, 30)
     if _bot_is_net_error(err):
-        return 3
+        return 2
     return 0
 
 
 def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
-    """Фото-результат рулетки. Повторяем фото при 429 и сетевых сбоях;
-    текст — только если фото так и не ушло после всех попыток."""
+    """Фото-результат рулетки. При 429/сетевых сбоях фото повторяется много раз
+    (не заменяется текстом), текст — только после исчерпания всех попыток."""
     wait_sec = 0
     try:
         sent = _roulette_send_photo(chat_id, number, loser, text, reply_to_id)
@@ -23000,6 +23002,7 @@ def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
             return
         print("ROULETTE PHOTO EMPTY: попытка {}".format(attempt + 1),
               flush=True)
+        wait_sec = 1
     except Exception as err:
         wait_sec = _roulette_photo_retry_wait(err)
         if wait_sec:
@@ -23015,6 +23018,7 @@ def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
                     return
                 print("ROULETTE PHOTO EMPTY (без reply): попытка {}".format(
                     attempt + 1), flush=True)
+                wait_sec = 1
             except Exception as err2:
                 wait_sec = _roulette_photo_retry_wait(err2)
                 if wait_sec:
@@ -23023,7 +23027,7 @@ def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
                 else:
                     print("ROULETTE PHOTO FAIL (без reply): {}: {}".format(
                         type(err2).__name__, err2), flush=True)
-    if wait_sec > 0 and attempt < _ROULETTE_MAX_TRIES:
+    if wait_sec > 0 and attempt < _ROULETTE_PHOTO_TRIES:
         t = threading.Timer(wait_sec + 0.5, roulette_result_send,
                             args=(chat_id, reply_to_id, text, number, loser,
                                   attempt + 1))
