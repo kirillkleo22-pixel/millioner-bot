@@ -882,6 +882,29 @@ _inner_send_message = bot.send_message
 _inner_send_photo = bot.send_photo
 
 
+MAINT_ALLOW_UNTIL = {}
+
+
+def _maint_allow_chat(chat_id, ttl=10):
+    try:
+        MAINT_ALLOW_UNTIL[int(chat_id)] = time.time() + float(ttl)
+    except Exception:
+        pass
+
+
+def _maint_chat_allowed(chat_id):
+    try:
+        cid = int(chat_id)
+    except Exception:
+        return False
+    until = float(MAINT_ALLOW_UNTIL.get(cid, 0) or 0)
+    if until and until >= time.time():
+        return True
+    if cid in MAINT_ALLOW_UNTIL:
+        MAINT_ALLOW_UNTIL.pop(cid, None)
+    return False
+
+
 def _maint_blocks(chat_id):
     """Во время техработ пишем только владельцу и админам."""
     try:
@@ -892,6 +915,8 @@ def _maint_blocks(chat_id):
     try:
         cid = int(chat_id)
     except Exception:
+        return False
+    if _maint_chat_allowed(cid):
         return False
     owners = set(globals().get("OWNER_IDS") or ())
     for extra in (admins,):
@@ -3371,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1519"
+BUILD = "2026-12-21 war1520"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -45925,6 +45950,86 @@ def _maint_notify_target_text(msg):
         return False
 
 
+MAINT_CHSET_ACTIONS = {"greet", "greet_edit", "greet_clear", "rules",
+                       "edit", "clear", "back", "close"}
+
+
+def _maint_message_allowed(msg):
+    chat = getattr(msg, "chat", None)
+    if chat is None:
+        return False
+    chat_id = getattr(chat, "id", None)
+    ctype = str(getattr(chat, "type", "") or "")
+    text = (getattr(msg, "text", None)
+            or getattr(msg, "caption", None) or "").strip()
+    if ctype in GROUP_TYPES:
+        if getattr(msg, "new_chat_members", None):
+            _maint_allow_chat(chat_id, 15)
+            return True
+        if not text:
+            return False
+        low = text.lower().split("@")[0]
+        if low == "правила" or is_chat_settings_command(text):
+            _maint_allow_chat(chat_id, 10)
+            return True
+        try:
+            if is_mod_command(msg) or is_tg_admin_command(msg):
+                _maint_allow_chat(chat_id, 10)
+                return True
+        except Exception:
+            return False
+        return False
+    if ctype == "private":
+        uid = getattr(getattr(msg, "from_user", None), "id", None)
+        if uid is None:
+            return False
+        if uid in RULES_WAIT or uid in CHAT_GREET_WAIT or uid in DM_GREET_WAIT:
+            _maint_allow_chat(chat_id, 15)
+            return True
+        if int(uid) not in names:
+            low = text.lower()
+            first = low.split()[0].split("@")[0] if low else ""
+            if first == "/start" or (text and not text.startswith("/")):
+                _maint_allow_chat(chat_id, 15)
+                return True
+    return False
+
+
+def _maint_callback_allowed(call):
+    data = str(getattr(call, "data", "") or "")
+    uid = getattr(getattr(call, "from_user", None), "id", None)
+    inner = getattr(call, "message", None)
+    chat = getattr(inner, "chat", None) if inner is not None else None
+    chat_id = getattr(chat, "id", None) if chat is not None else None
+    if data.startswith("mdl:") or data.startswith("modl:"):
+        _maint_allow_chat(chat_id, 15)
+        return True
+    if data.startswith("chset:"):
+        parts = data.split(":")
+        action = parts[1] if len(parts) > 1 else ""
+        if action in MAINT_CHSET_ACTIONS:
+            _maint_allow_chat(chat_id, 15)
+            _maint_allow_chat(uid, 15)
+            return True
+        return False
+    if data.startswith("st:greet"):
+        _maint_allow_chat(uid, 15)
+        return True
+    return False
+
+
+def _maint_update_allowed(update, msg, call):
+    try:
+        if call is not None:
+            return _maint_callback_allowed(call)
+        if msg is not None:
+            return _maint_message_allowed(msg)
+    except Exception as err:
+        print("MAINT ALLOW CHECK FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    return False
+
+
 def _maint_filter_updates(updates):
     """В режиме /adm off: игрокам текст на команды/кнопки, админов пропускаем."""
     rest = []
@@ -45942,6 +46047,9 @@ def _maint_filter_updates(updates):
             rest.append(update)
             continue
         if user is not None and getattr(user, "is_bot", False):
+            continue
+        if _maint_update_allowed(update, msg, call):
+            rest.append(update)
             continue
         if call is not None:
             maintenance_notice(None, call)
@@ -45984,6 +46092,11 @@ def maint_is_action(msg):
         return False
     if text.lower() in LETTERS:
         return True
+    try:
+        if is_bot_trigger(text) or city_command_like(text):
+            return True
+    except Exception:
+        pass
     checks = (is_play_command, is_gang_command, is_roulette_command,
               is_dice_command, is_cube_command, is_slot_command,
               is_taxi_job_command, is_auto_command, is_city_command,
@@ -46015,6 +46128,9 @@ def _process_after_flood(updates, blocked=None):
         elif call is not None and getattr(call, "from_user", None) is not None:
             uid = call.from_user.id
         if uid is not None and is_owner(uid):
+            allowed.append(update)
+            continue
+        if _maint_update_allowed(update, msg, call):
             allowed.append(update)
             continue
         chat_id = None
