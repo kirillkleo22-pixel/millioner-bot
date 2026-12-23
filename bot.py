@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1520"
+BUILD = "2026-12-21 war1521"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3971,9 +3971,7 @@ def cmd_backup(message):
 
 
 MAINTENANCE = {"on": False, "warned": {}}
-MAINT_OFF_TEXT = ("\u23f8 Бот выключен для игроков. "
-                  "Балансы зафиксированы и выгружены. "
-                  "Теперь /bak, потом /adm on.")
+MAINT_OFF_TEXT = "⏸ Бот находится на тех. перерыве. Зайди чуть позже."
 
 # подписи всех кнопок нижней клавиатуры, которые бот когда-либо показывал
 REPLY_LABELS = set()
