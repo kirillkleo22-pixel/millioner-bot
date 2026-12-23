@@ -3354,7 +3354,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1515"
+BUILD = "2026-12-21 war1516"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -45023,12 +45023,12 @@ def on_chat_link_guard(message):
         if forward and not has_link and not foreign_bot and not from_chat:
             # пересылка обычного игрока без ссылок — не трогаем и не пишем
             return
-        if has_link:
-            reason = LINK_REASON
-        elif foreign_bot:
+        if foreign_bot:
             reason = BOT_FORWARD_REASON
         elif from_chat:
             reason = FORWARD_REASON
+        elif has_link:
+            reason = LINK_REASON
         else:
             reason = USER_FORWARD_REASON
         policy = chat_links_policy(chat_id)
