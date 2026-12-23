@@ -3333,7 +3333,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1512"
+BUILD = "2026-12-21 war1513"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9977,9 +9977,43 @@ def on_new_members(message):
     try:
         bot.send_message(
             chat_id,
-            "👋 {}, добро пожаловать!\n\n{}".format(", ".join(people), greet))
+            "\U0001f44b {}, \u0434\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c!\n\n{}".format(", ".join(people), greet))
     except Exception as err:
         print("NEW MEMBER GREET FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
+@bot.chat_member_handler()
+def on_chat_member_rejoin(event):
+    """Telegram chat_member: если замученный вышел и вернулся — молча мутим
+    до старого срока, даже если new_chat_members не пришло."""
+    chat = getattr(event, "chat", None)
+    if chat is None or str(getattr(chat, "type", "")) not in GROUP_TYPES:
+        return
+    old = getattr(event, "old_chat_member", None)
+    new = getattr(event, "new_chat_member", None)
+    old_status = str(getattr(old, "status", "") or "")
+    new_status = str(getattr(new, "status", "") or "")
+    if new_status not in ("member", "restricted", "administrator", "creator"):
+        return
+    if old_status not in ("left", "kicked", ""):
+        return
+    user = getattr(new, "user", None)
+    if user is None or getattr(user, "is_bot", False):
+        return
+    uid = int(user.id)
+    now = int(time.time())
+    until = int(chat_mutes.get((chat.id, uid), 0) or 0)
+    if until <= now:
+        return
+    try:
+        bot.restrict_chat_member(chat.id, uid,
+                                 permissions=mod_permissions(False),
+                                 until_date=until)
+        print("MUTE REJOIN CHAT_MEMBER: chat={} uid={} until={}".format(
+            chat.id, uid, until), flush=True)
+    except Exception as err:
+        print("MUTE REJOIN CHAT_MEMBER FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
 
 
@@ -45008,9 +45042,46 @@ def on_chat_link_guard(message):
               flush=True)
 
 
+_mute_reapply_last = {}
+
+
+@bot.message_handler(func=lambda m: in_group(m)
+                     and getattr(m, "from_user", None) is not None
+                     and not getattr(m.from_user, "is_bot", False)
+                     and chat_mutes.get((m.chat.id, m.from_user.id), 0) > int(time.time()))
+def on_mute_guard(message):
+    """Если замученный вышел/зашёл и снова пишет — удаляем и возвращаем мут."""
+    chat_id = message.chat.id
+    uid = int(message.from_user.id)
+    now = int(time.time())
+    until = int(chat_mutes.get((chat_id, uid), 0) or 0)
+    if until <= now:
+        return
+    try:
+        bot.delete_message(chat_id, message.message_id)
+    except Exception as err:
+        print("MUTE GUARD DELETE FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    key = (int(chat_id), uid)
+    last = _mute_reapply_last.get(key, 0)
+    if now - last >= 5:
+        _mute_reapply_last[key] = now
+        try:
+            bot.restrict_chat_member(chat_id, uid,
+                                     permissions=mod_permissions(False),
+                                     until_date=until)
+            print("MUTE REAPPLY: chat={} uid={} until={}".format(
+                chat_id, uid, until), flush=True)
+        except Exception as err:
+            print("MUTE REAPPLY FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if len(_mute_reapply_last) > 3000:
+        _mute_reapply_last.clear()
+
+
 # диспетчер telebot останавливается на первом совпавшем обработчике,
 # а on_text перехватывает любой текст в чате — модерацию ставим первой
-_ORDER = (on_mod_command, on_chat_link_guard, on_tg_admin_command)
+_ORDER = (on_mute_guard, on_mod_command, on_chat_link_guard, on_tg_admin_command)
 _first = [h for h in bot.message_handlers if h["function"] in _ORDER]
 _first.sort(key=lambda h: _ORDER.index(h["function"]))
 bot.message_handlers[:] = _first + [h for h in bot.message_handlers
@@ -46121,6 +46192,13 @@ def da_loop():
         time.sleep(DA_POLL_SECONDS)
 
 
+POLL_ALLOWED_UPDATES = [
+    "message", "edited_message", "channel_post", "edited_channel_post",
+    "inline_query", "chosen_inline_result", "callback_query",
+    "shipping_query", "pre_checkout_query", "poll", "poll_answer",
+    "my_chat_member", "chat_member", "chat_join_request",
+]
+
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
@@ -46151,7 +46229,8 @@ if __name__ == "__main__":
     try:
         # skip_pending=False: сообщения и нажатия, пришедшие во время обновления,
         # остаются в очереди Telegram и обрабатываются сразу после старта.
-        bot.polling(non_stop=True, skip_pending=False)
+        bot.polling(non_stop=True, skip_pending=False,
+                    allowed_updates=POLL_ALLOWED_UPDATES)
     except Exception as err:
         print("POLLING CRASH: {}: {}".format(type(err).__name__, err), flush=True)
         raise
