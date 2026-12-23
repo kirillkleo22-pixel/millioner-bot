@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1524"
+BUILD = "2026-12-21 war1525"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23816,14 +23816,23 @@ def darts_parse(text):
     return amounts[0], choice
 
 
-def darts_roll():
-    roll = random.random()
-    acc = 0.0
-    for outcome, weight in DARTS_WEIGHTS:
-        acc += weight
-        if roll < acc:
-            return outcome
-    return "miss"
+def sport_outcome_from_roll(game_key, value):
+    try:
+        value = int(value)
+    except Exception:
+        value = 0
+    if game_key == "darts":
+        if value >= 6:
+            return "center"
+        if value >= 4:
+            return "red"
+        if value >= 2:
+            return "white"
+        return "miss"
+    return "yes" if value >= 4 else "no"
+
+
+sports_rolling = {}
 
 
 def sport_mult_text(mult):
@@ -23857,6 +23866,14 @@ def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult):
     bot.send_message(chat_id, text, parse_mode="HTML")
 
 
+def sports_result(chat_id, uid, game_key, bet, choice, outcome, mult):
+    sports_rolling.pop(uid, None)
+    try:
+        sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult)
+    except Exception as err:
+        print("SPORT RESULT FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+
+
 def _sport_bet(message, game_key):
     if chat_casino_blocked(message.chat.id):
         bot.reply_to(message, "Владелец чата выключил казино.")
@@ -23867,6 +23884,10 @@ def _sport_bet(message, game_key):
     chat_id = message.chat.id
     if uid not in names:
         reply_no_kb(message, go_to_dm())
+        return
+    rolling = sports_rolling.get(uid)
+    if rolling and time.time() - rolling < 20:
+        bot.reply_to(message, "⏳ Подожди, бросок ещё летит.")
         return
     if game_key == "darts":
         parsed = darts_parse(message.text)
@@ -23892,16 +23913,27 @@ def _sport_bet(message, game_key):
             dotted(balances.get(uid, 0))))
         return
     balances[uid] = max(0, int(balances.get(uid, 0)) - amount)
+    sports_rolling[uid] = time.time()
+    value = None
+    try:
+        rolled = bot.send_dice(chat_id, emoji=SPORT_EMOJI.get(game_key, "🎲"))
+        value = getattr(getattr(rolled, "dice", None), "value", None)
+    except Exception as err:
+        print("SPORT DICE FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+    if value is None:
+        value = random.randint(1, 6 if game_key == "darts" else 5)
+    outcome = sport_outcome_from_roll(game_key, value)
     if game_key == "basket":
-        outcome = "yes" if random.random() < 0.5 else "no"
         mult = BASKET_MULT[choice]
     elif game_key == "football":
-        outcome = "yes" if random.random() < 0.5 else "no"
         mult = FOOTBALL_MULT[choice]
     else:
-        outcome = darts_roll()
         mult = DARTS_MULT[choice]
-    sports_settle(chat_id, uid, game_key, amount, choice, outcome, mult)
+    timer = threading.Timer(
+        4, sports_result,
+        args=(chat_id, uid, game_key, amount, choice, outcome, mult))
+    timer.daemon = True
+    timer.start()
 
 
 @bot.message_handler(func=lambda m: is_basket_command(m.text))
