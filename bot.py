@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1535"
+BUILD = "2026-12-21 war1536"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -28291,7 +28291,9 @@ def on_adm_target(message):
     raw = (message.text or "").strip().lstrip("@").lower()
 
     target = None
-    if raw.isdigit():
+    if raw in ("мне", "я", "себя", "себе", "me", "owner"):
+        target = int(uid)
+    elif raw.isdigit():
         target = int(raw)
     else:
         target = uid_by_username(raw)
