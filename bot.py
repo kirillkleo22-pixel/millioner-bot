@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1523"
+BUILD = "2026-12-21 war1524"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3921,6 +3921,12 @@ def play_text():
         "\U0001f3b2 \u041a\u0443\u0431\n"
         "\u00ab\u043a\u0443\u0431 \u043c\u0430\u043b 1\u043c\u043a\u00bb\n"
         "\u00ab\u043a\u0443\u0431 4 1\u043c\u043a\u00bb\n\n"
+        "\U0001f3c0 \u0411\u0430\u0441\u043a\u0435\u0442\u0431\u043e\u043b\n"
+        "\u00ab\u0431\u0430\u0441\u043a\u0435\u0442 \u0432\u0441\u0435 \u0434\u0430\u00bb\n\n"
+        "\u26bd \u0424\u0443\u0442\u0431\u043e\u043b\n"
+        "\u00ab\u0444\u0443\u0442\u0431\u043e\u043b \u043d\u0435\u0442 \u0432\u0441\u0435\u00bb\n\n"
+        "\U0001f3af \u0414\u0430\u0440\u0442\u0441\n"
+        "\u00ab\u0434\u0430\u0440\u0442\u0441 \u0432\u0441\u0435 \u0446\u0435\u043d\u0442\u0440\u00bb\n\n"
         "\U0001f3d9 \u041a\u0430\u0437\u0438\u043d\u043e \u043e\u0442\u043a\u0440\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u0432 \u041c\u043e\u0441\u043a\u0432\u0435"
     )
 
@@ -9325,7 +9331,8 @@ def chat_link_kick(chat_id, target, who, reason=LINK_REASON, from_warns=False,
 
 GAME_TEXT_COMMAND_DETECTORS = (
     "is_roulette_command", "is_bj_command", "is_mines_command",
-    "is_slot_command", "is_dice_command", "is_cube_command", "is_play_command")
+    "is_slot_command", "is_dice_command", "is_cube_command", "is_play_command",
+    "is_basket_command", "is_football_command", "is_darts_command")
 
 
 def is_game_command_text(text):
@@ -20778,6 +20785,7 @@ CITY_GAME_WORDS = (
     "перевод", "пей", "pay", "трейд", "trade", "реф", "реферал", "бонус",
     "казино", "рул", "руль", "рулетка", "автомат", "автоматы", "кости",
     "мины", "мина", "блэкджек", "бж", "млк",
+    "баскет", "ба", "бас", "баскетбол", "фут", "футбол", "дарт", "дартс",
     "миллионер", "б", "ш", "кр", "все", "всё", "all",
 )
 
@@ -23692,6 +23700,223 @@ def cube_result(chat_id, uid, mode, number, bet, value):
         bot.send_message(chat_id, text, parse_mode="HTML")
     except Exception as err:
         print("CUBE RESULT FAIL: {}: {}".format(type(err).__name__, err), flush=True)
+
+
+
+# ---------- баскетбол, футбол, дартс ----------
+
+BASKET_COMMANDS = ("баскет", "ба", "бас", "баскетбол",
+                   "/баскет", "/ба", "/бас", "/баскетбол",
+                   "/basket", "/basketball")
+FOOTBALL_COMMANDS = ("фут", "футбол", "/фут", "/футбол",
+                     "/football", "/soccer")
+DARTS_COMMANDS = ("да", "дарт", "дартс", "/да", "/дарт", "/дартс", "/darts")
+
+SPORT_YES_WORDS = {"да", "yes"}
+SPORT_NO_WORDS = {"нет", "no"}
+
+BASKET_MULT = {"yes": 1.8, "no": 1.8}
+FOOTBALL_MULT = {"yes": 1.8, "no": 1.8}
+DARTS_MULT = {"center": 5.0, "white": 2.0, "red": 2.0, "miss": 2.0}
+
+DARTS_CHOICES = {
+    "бел": "white", "белое": "white", "белый": "white",
+    "белая": "white", "white": "white",
+    "кра": "red", "красное": "red", "красный": "red",
+    "красная": "red", "red": "red",
+    "центр": "center", "центре": "center", "center": "center",
+    "мимо": "miss", "промах": "miss", "miss": "miss",
+}
+
+DARTS_WEIGHTS = (("center", 0.10), ("white", 0.30),
+                 ("red", 0.30), ("miss", 0.30))
+
+SPORT_EMOJI = {"basket": "🏀", "football": "⚽", "darts": "🎯"}
+SPORT_OUTCOME_LABELS = {
+    "basket": {"yes": "попадание", "no": "промах"},
+    "football": {"yes": "гол", "no": "мимо"},
+    "darts": {"center": "центр", "white": "белое",
+              "red": "красное", "miss": "мимо"},
+}
+SPORT_EXAMPLES = {
+    "basket": "баскет все да\nбаскетбол нет все\nба 1мк да",
+    "football": "футбол все да\nфут нет все\nфут 1мк да",
+    "darts": "дартс все центр\nда бел все\nдарт 1мк кра",
+}
+
+
+def _sport_command(text, commands):
+    parts = (text or "").split()
+    if not parts:
+        return False
+    return parts[0].lower().split("@")[0] in commands
+
+
+def is_basket_command(text):
+    return _sport_command(text, BASKET_COMMANDS)
+
+
+def is_football_command(text):
+    return _sport_command(text, FOOTBALL_COMMANDS)
+
+
+def is_darts_command(text):
+    parts = (text or "").split()
+    if not parts:
+        return False
+    first = parts[0].lower().split("@")[0]
+    if first in ("да", "/да"):
+        return any(p.lower().strip(".,!?:;") in DARTS_CHOICES for p in parts[1:])
+    return first in DARTS_COMMANDS
+
+
+def sport_yes_no_parse(text):
+    tokens = [t.lower().replace("$", "") for t in game_bet_tokens(text)]
+    if not tokens:
+        return None
+    choice = None
+    amounts = []
+    for token in tokens:
+        if token in SPORT_YES_WORDS:
+            if choice is not None:
+                return None
+            choice = "yes"
+        elif token in SPORT_NO_WORDS:
+            if choice is not None:
+                return None
+            choice = "no"
+        else:
+            amount = parse_amount(token)
+            if amount is None:
+                return None
+            amounts.append(amount)
+    if choice is None or len(amounts) != 1:
+        return None
+    return amounts[0], choice
+
+
+def darts_parse(text):
+    tokens = [t.lower().replace("$", "") for t in game_bet_tokens(text)]
+    if not tokens:
+        return None
+    choice = None
+    amounts = []
+    for token in tokens:
+        if token in DARTS_CHOICES:
+            if choice is not None:
+                return None
+            choice = DARTS_CHOICES[token]
+        else:
+            amount = parse_amount(token)
+            if amount is None:
+                return None
+            amounts.append(amount)
+    if choice is None or len(amounts) != 1:
+        return None
+    return amounts[0], choice
+
+
+def darts_roll():
+    roll = random.random()
+    acc = 0.0
+    for outcome, weight in DARTS_WEIGHTS:
+        acc += weight
+        if roll < acc:
+            return outcome
+    return "miss"
+
+
+def sport_mult_text(mult):
+    value = float(mult)
+    if value.is_integer():
+        return str(int(value))
+    text = ("{:.2f}".format(value)).rstrip("0").rstrip(".")
+    return text
+
+
+def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult):
+    bet = int(bet)
+    emoji = SPORT_EMOJI.get(game_key, "🎮")
+    label = SPORT_OUTCOME_LABELS.get(game_key, {}).get(outcome, outcome)
+    if choice == outcome:
+        payout = int(round(bet * float(mult)))
+        balances[uid] = int(balances.get(uid, 0)) + payout
+        profit = payout - bet
+        text = ("{} {}, {}!\n"
+                "Поздравляю, ты выиграл <b>${}</b> (x{}).\n\n"
+                "У тебя <b>${}</b>").format(
+                    emoji, name_link(uid), label, dotted(profit),
+                    sport_mult_text(mult), dotted(balances.get(uid, 0)))
+    else:
+        text = ("{} {}, {}.\n"
+                "Ты проиграл <b>${}</b> (x0).\n\n"
+                "У тебя <b>${}</b>").format(
+                    emoji, name_link(uid), label, dotted(bet),
+                    dotted(balances.get(uid, 0)))
+    save_data()
+    bot.send_message(chat_id, text, parse_mode="HTML")
+
+
+def _sport_bet(message, game_key):
+    if chat_casino_blocked(message.chat.id):
+        bot.reply_to(message, "Владелец чата выключил казино.")
+        return
+    if is_forwarded(message):
+        return
+    uid = message.from_user.id
+    chat_id = message.chat.id
+    if uid not in names:
+        reply_no_kb(message, go_to_dm())
+        return
+    if game_key == "darts":
+        parsed = darts_parse(message.text)
+    else:
+        parsed = sport_yes_no_parse(message.text)
+    if parsed is None:
+        reply_no_kb(message, "❌ Ставка не понята.\n\nПримеры:\n" +
+                    SPORT_EXAMPLES.get(game_key, ""))
+        return
+    amount, choice = parsed
+    if amount == "all":
+        amount = int(balances.get(uid, 0))
+        if amount < 1:
+            reply_no_kb(message, "Недостаточно средств. Твой баланс: ${}".format(
+                dotted(balances.get(uid, 0))))
+            return
+    amount = int(amount)
+    if amount < 1:
+        reply_no_kb(message, "Минимальная ставка — $1.")
+        return
+    if amount > balances.get(uid, 0):
+        reply_no_kb(message, "Недостаточно средств. Твой баланс: ${}".format(
+            dotted(balances.get(uid, 0))))
+        return
+    balances[uid] = max(0, int(balances.get(uid, 0)) - amount)
+    if game_key == "basket":
+        outcome = "yes" if random.random() < 0.5 else "no"
+        mult = BASKET_MULT[choice]
+    elif game_key == "football":
+        outcome = "yes" if random.random() < 0.5 else "no"
+        mult = FOOTBALL_MULT[choice]
+    else:
+        outcome = darts_roll()
+        mult = DARTS_MULT[choice]
+    sports_settle(chat_id, uid, game_key, amount, choice, outcome, mult)
+
+
+@bot.message_handler(func=lambda m: is_basket_command(m.text))
+def on_basket_bet(message):
+    _sport_bet(message, "basket")
+
+
+@bot.message_handler(func=lambda m: is_football_command(m.text))
+def on_football_bet(message):
+    _sport_bet(message, "football")
+
+
+@bot.message_handler(func=lambda m: is_darts_command(m.text))
+def on_darts_bet(message):
+    _sport_bet(message, "darts")
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("top:"))
@@ -42653,6 +42878,8 @@ def is_bot_trigger(text):
         return True
     if low in BAN_TRIGGERS:
         return True
+    if is_game_command_text(low):
+        return True
     return low.split()[0] in ("\u0434\u0430\u0442\u044c", "\u043f\u0435\u0440\u0435\u0434\u0430\u0442\u044c", "\u043a\u0438\u043d\u0443\u0442\u044c", "\u0433\u043b\u044f\u043d\u0443\u0442\u044c", "\u043e\u0433\u0440\u0430\u0431\u0438\u0442\u044c",
                               "\u043a\u043e\u0441\u0442\u0438", "\u0430\u0432\u0442\u043e\u043c\u0430\u0442", "\u0441\u043b\u043e\u0442", "\u0442\u043e\u043f", "\u0440\u0443\u043b", "\u0440\u0443\u043b\u0435\u0442\u043a\u0430",
                               "\u0447\u0438\u0441\u043b\u043e", "\u0447\u0438\u0441\u043b\u0430")
@@ -46103,6 +46330,7 @@ def maint_is_action(msg):
               is_taxi_job_command, is_auto_command, is_city_command,
               is_pay_command, is_rob_command, is_view_command,
               is_trade_command, is_bj_command, is_mines_command,
+              is_basket_command, is_football_command, is_darts_command,
               is_biz_button, is_house_button, _is_bonus_text)
     for check in checks:
         try:
