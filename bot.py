@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1540"
+BUILD = "2026-12-21 war1541"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26719,6 +26719,29 @@ def promo_redeem(uid, code, chat_id):
     bot.send_message(chat_id,
                      "🎟 Промокод активирован! Тебе начислено ${}.".format(
                          dotted(amount)))
+
+
+def _is_chat_promo_command(message):
+    if not in_group(message):
+        return False
+    parts = (message.text or "").split()
+    if not parts:
+        return False
+    return parts[0].lower().split("@")[0] == "/promo"
+
+
+@bot.message_handler(func=_is_chat_promo_command)
+def cmd_promo_chat(message):
+    uid = int(message.from_user.id)
+    parts = (message.text or "").split(maxsplit=1)
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    if not arg:
+        bot.reply_to(message, "Напиши код: /promo КОД")
+        return
+    if uid not in names:
+        bot.reply_to(message, "Сначала зайди в игру: /start")
+        return
+    promo_redeem(uid, arg.split()[0], message.chat.id)
 
 
 def promo_list_text():
