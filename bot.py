@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1550"
+BUILD = "2026-12-21 war1551"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44184,21 +44184,26 @@ def moder_list_text(chat_id, page=0):
     page = max(0, min(int(page), pages - 1))
     lines = []
     if not rows:
-        lines.append("\u0410\u0434\u043c\u0438\u043d\u043e\u0432 \u0438 "
-                     "\u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u043e\u0432 \u043d\u0435\u0442.")
+        lines.append("Админов и модераторов нет.")
+    numbers = []
+    counts = {}
+    for rank_now, _is_owner, _name_html in rows:
+        counts[rank_now] = counts.get(rank_now, 0) + 1
+        numbers.append(counts[rank_now])
     start = page * MODER_LIST_PAGE
     current = None
-    for rank_now, _is_owner, name_html in rows[start:start + MODER_LIST_PAGE]:
+    for idx in range(start, min(start + MODER_LIST_PAGE, len(rows))):
+        rank_now, _is_owner, name_html = rows[idx]
         if rank_now != current:
             current = rank_now
             if lines:
                 lines.append("")
             lines.append(MODER_RANK_TITLES.get(
-                rank_now, "\U0001f396\ufe0f {}".format(rank_now)))
-        lines.append(name_html)
+                rank_now, "🎖️ {}".format(rank_now)))
+        lines.append("{}. {}".format(numbers[idx], name_html))
     if pages > 1:
         lines.append("")
-        lines.append("\u0441\u0442\u0440. {}/{}".format(page + 1, pages))
+        lines.append("стр. {}/{}".format(page + 1, pages))
     return "\n".join(lines)
 
 
