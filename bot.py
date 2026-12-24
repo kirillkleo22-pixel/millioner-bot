@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1547"
+BUILD = "2026-12-21 war1548"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44127,17 +44127,6 @@ MODER_RANK_TITLES = {
     2: "🎖️🎖️ младший модератор",
     1: "🎖️ модератор",
 }
-MODER_RANK_EMOJI = {
-    6: "🥇",
-    5: "🏐",
-    4: "➖",
-    3: "➖",
-    2: "➖",
-    1: "➖",
-}
-MODER_OWNER_EMOJI = "🥇"
-
-
 def moder_list_rows(chat_id):
     """[(\u0440\u0430\u043d\u0433, \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446_\u0447\u0430\u0442\u0430, HTML-\u0438\u043c\u044f)]."""
     scores = {}
@@ -44188,15 +44177,14 @@ def moder_list_text(chat_id, page=0):
                      "\u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u043e\u0432 \u043d\u0435\u0442.")
     start = page * MODER_LIST_PAGE
     current = None
-    for rank_now, is_owner, name_html in rows[start:start + MODER_LIST_PAGE]:
+    for rank_now, _is_owner, name_html in rows[start:start + MODER_LIST_PAGE]:
         if rank_now != current:
             current = rank_now
             if lines:
                 lines.append("")
             lines.append(MODER_RANK_TITLES.get(
                 rank_now, "\U0001f396\ufe0f {}".format(rank_now)))
-        emoji = MODER_OWNER_EMOJI if is_owner else MODER_RANK_EMOJI.get(rank_now, "\u2796")
-        lines.append("{} {}".format(emoji, name_html))
+        lines.append(name_html)
     if pages > 1:
         lines.append("")
         lines.append("\u0441\u0442\u0440. {}/{}".format(page + 1, pages))
