@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1544"
+BUILD = "2026-12-21 war1545"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43021,6 +43021,18 @@ def on_text(message):
     remember_username(message.from_user)
     save_data()
     pay_referral(uid)
+    if MAINTENANCE.get("on"):
+        hello_text = greeting(uid)
+        try:
+            bot.send_message(message.chat.id, hello_text, parse_mode="HTML")
+        except Exception as err:
+            print("MAINT GREETING FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+            plain = (hello_text.replace("<b>", "").replace("</b>", "")
+                     .replace("&lt;", "<").replace("&gt;", ">")
+                     .replace("&quot;", '"').replace("&amp;", "&"))
+            bot.send_message(message.chat.id, plain)
+        return
     code = gang_join_pending.pop(int(uid), None)
     if code:
         gang_ask_join(message.chat.id, uid, code)
@@ -46415,6 +46427,9 @@ def _maint_callback_allowed(call):
         return False
     if data.startswith("st:greet"):
         _maint_allow_chat(uid, 15)
+        return True
+    if data.startswith("cap:"):
+        _maint_allow_chat(chat_id, 15)
         return True
     return False
 
