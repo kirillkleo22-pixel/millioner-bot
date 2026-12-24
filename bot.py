@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1538"
+BUILD = "2026-12-21 war1539"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7085,7 +7085,7 @@ def on_donate_stars_paid(message):
                 type(err).__name__, err), flush=True)
         text = "🎁 Покупка стартового набора\n\nИгрок: {} (ID {})\nза {}⭐".format(
             name_link(uid), uid, stars)
-        for admin_id in list(admins) | set(OWNER_IDS):
+        for admin_id in set(admins) | set(OWNER_IDS):
             try:
                 bot.send_message(admin_id, text, parse_mode="HTML")
             except Exception:
@@ -7111,7 +7111,7 @@ def on_donate_stars_paid(message):
                   flush=True)
         text = "🎄 Покупка набора\n\nИгрок: {} (ID {})\nза {}⭐".format(
             name_link(uid), uid, stars)
-        for admin_id in list(admins) | set(OWNER_IDS):
+        for admin_id in set(admins) | set(OWNER_IDS):
             try:
                 bot.send_message(admin_id, text, parse_mode="HTML")
             except Exception:
@@ -7135,7 +7135,7 @@ def on_donate_stars_paid(message):
                   flush=True)
         text = "💎 Покупка VIP\n\nИгрок: {} (ID {})\n{} дней за {}⭐".format(
             name_link(uid), uid, VIP_DAYS, stars)
-        for admin_id in list(admins) | set(OWNER_IDS):
+        for admin_id in set(admins) | set(OWNER_IDS):
             try:
                 bot.send_message(admin_id, text, parse_mode="HTML")
             except Exception:
@@ -7173,7 +7173,7 @@ def on_donate_stars_paid(message):
             text = ("⚠️ Оплата бизнеса прошла, но выдать не вышло "
                     "(у игрока уже есть бизнес)\n\nИгрок: {} (ID {})\nза {}⭐").format(
                         name_link(uid), uid, stars)
-        for admin_id in list(admins) | set(OWNER_IDS):
+        for admin_id in set(admins) | set(OWNER_IDS):
             try:
                 bot.send_message(admin_id, text, parse_mode="HTML")
             except Exception:
