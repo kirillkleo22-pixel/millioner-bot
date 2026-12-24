@@ -1951,7 +1951,7 @@ def load_data():
             [(user_id, 1) for user_id in (users or [])]
         for user_id, rank in items:
             try:
-                store[int(user_id)] = max(1, min(5, int(rank)))
+                store[int(user_id)] = max(1, min(6, int(rank)))
             except Exception:
                 continue
     for key, info in (data.get("chat_mute_info") or {}).items():
@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1545"
+BUILD = "2026-12-21 war1546"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9765,7 +9765,7 @@ def chat_settings_text(chat_id):
             "🤖 Антибот — {}\n"
             "\n"
             "Доступно владельцу чата "
-            "и рангу 5.").format(
+            "и рангу 6.").format(
                 greet, rules, casino, chat_links_mark(chat_id), antibot)
 
 
@@ -9868,7 +9868,7 @@ def cmd_chat_settings(message):
         bot.reply_to(message,
                      "Настройки чата "
                      "доступны только "
-                     "владельцу и рангу 5.")
+                     "владельцу и рангу 6.")
         return
     sent = bot.send_message(chat_id, chat_settings_text(chat_id),
                             reply_markup=chat_settings_markup(chat_id),
@@ -23819,7 +23819,7 @@ SPORT_YES_WORDS = {"да", "yes", "гол"}
 SPORT_NO_WORDS = {"нет", "no", "промах", "мимо"}
 
 BASKET_MULT = {"yes": 1.8, "no": 1.8}
-FOOTBALL_MULT = {"yes": 1.8, "no": 1.8}
+FOOTBALL_MULT = {"yes": 1.5, "no": 1.5}
 DARTS_MULT = {"center": 5.0, "white": 2.0, "red": 2.0, "miss": 2.0}
 
 DARTS_CHOICES = {
@@ -44043,13 +44043,14 @@ def mod_norm_action(text):
         return "\u0431\u0430\u043d\u043b\u0438\u0441\u0442"
     return first
 
-MOD_RANK_MAX = 5
+MOD_RANK_MAX = 6
 MOD_RANK_TITLES = {
     1: "\u0441\u043f\u0438\u0441\u043a\u0438",
     2: "\u0441\u043f\u0438\u0441\u043a\u0438",
     3: "\u0437\u0430\u043a\u0440\u044b\u0442\u0438\u0435 \u0447\u0430\u0442\u0430",
-    4: "\u043c\u0443\u0442 \u0438 \u0431\u0430\u043d",
-    5: "\u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u043c\u043e\u0434\u0435\u0440\u0430\u043c\u0438",
+    4: "\u043c\u0443\u0442 \u0438 \u0431\u0430\u043d \u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u043e\u0432",
+    5: "\u043c\u0443\u0442 \u0438 \u0431\u0430\u043d \u0430\u0434\u043c\u0438\u043d\u043e\u0432",
+    6: "\u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446",
 }
 
 
@@ -44066,7 +44067,7 @@ def mod_fail_text(err, action_word):
 
 
 def mod_rank(chat_id, uid):
-    """0 — нет прав, 1-5 — ранг. Владелец бота, владелец чата и админы = 5."""
+    """0 — нет прав, 1-6 — ранг. Владелец бота, владелец чата и админы = 6."""
     uid = int(uid)
     if uid in admins or uid in (globals().get("OWNER_IDS") or ()):
         return MOD_RANK_MAX
@@ -44082,10 +44083,7 @@ def is_chat_moderator(chat_id, uid):
 
 
 def mod_rank_title(rank):
-    if rank >= MOD_RANK_MAX:
-        return "\u0432\u0441\u0451"
-    return MOD_RANK_TITLES.get(int(rank), "\u043d\u0435\u0442 \u043f\u0440\u0430\u0432")
-
+    return MOD_RANK_TITLES.get(int(rank), "нет прав")
 
 def mod_permissions(send=True):
     data = {field: send for field in MOD_PERM_FIELDS}
@@ -44122,20 +44120,22 @@ def chat_member_present(chat_id, uid):
 
 
 MODER_RANK_TITLES = {
-    5: "\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f \u0421\u043e\u0437\u0434\u0430\u0442\u0435\u043b\u0438",
-    4: "\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f \u0421\u0442\u0430\u0440\u0448\u0438\u0439 \u0430\u0434\u043c\u0438\u043d",
-    3: "\U0001f396\ufe0f\U0001f396\ufe0f\U0001f396\ufe0f \u041c\u043b\u0430\u0434\u0448\u0438\u0439 \u0430\u0434\u043c\u0438\u043d",
-    2: "\U0001f396\ufe0f\U0001f396\ufe0f \u0421\u0442\u0430\u0440\u0448\u0438\u0439 \u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440",
-    1: "\U0001f396\ufe0f \u041c\u043b\u0430\u0434\u0448\u0438\u0439 \u043c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440",
+    6: "🎖️🎖️🎖️🎖️🎖️🎖️ Создатели",
+    5: "🎖️🎖️🎖️🎖️🎖️ Старший админ",
+    4: "🎖️🎖️🎖️🎖️ младший админ",
+    3: "🎖️🎖️🎖️ старший модератор",
+    2: "🎖️🎖️ младший модератор",
+    1: "🎖️ модератор",
 }
 MODER_RANK_EMOJI = {
-    5: "\U0001f9ff",
-    4: "\U0001f3d0",
-    3: "\u2796",
-    2: "\u2796",
-    1: "\u2796",
+    6: "🥇",
+    5: "🏐",
+    4: "➖",
+    3: "➖",
+    2: "➖",
+    1: "➖",
 }
-MODER_OWNER_EMOJI = "\U0001f947"
+MODER_OWNER_EMOJI = "🥇"
 
 
 def moder_list_rows(chat_id):
@@ -44761,7 +44761,7 @@ def on_mod_command(message):
         if rank < MOD_RANK_MAX:
             bot.reply_to(message, "\U0001f6ab \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440\u0430\u043c\u0438 "
                                   "\u0443\u043f\u0440\u0430\u0432\u043b\u044f\u0435\u0442 "
-                                  "\u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0430\u043d\u0433 5.")
+                                  "\u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0430\u043d\u0433 6.")
             return
         store = chat_mods.setdefault(chat_id, {})
         target, target_user = mod_target(message, chat_id)
@@ -44953,14 +44953,14 @@ def on_mod_command(message):
         return
 
     def _prepare_admin_target(for_ban=False):
-        """Если цель — админ чата: только ранг 5, админка снимается до наказания."""
+        """Если цель — админ чата: ранг 5 или 6, админка снимается до наказания."""
         st = chat_member_status(chat_id, target)
         if st != "creator" and st != "administrator":
             return True
-        if st == "creator" or rank < MOD_RANK_MAX:
+        if st == "creator" or rank < 5:
             bot.reply_to(message, "\u274c {} \u2014 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 "
                                   "\u0447\u0430\u0442\u0430 \u2014 \u0441\u043d\u044f\u0442\u044c \u0430\u0434\u043c\u0438\u043d\u043a\u0443 "
-                                  "\u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0430\u043d\u0433 5.".format(who),
+                                  "\u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0430\u043d\u0433 5 \u0438\u043b\u0438 6.".format(who),
                              parse_mode="HTML")
             return False
         try:
