@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1542"
+BUILD = "2026-12-21 war1543"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46339,10 +46339,6 @@ def _war_leave_on_commands(updates):
 def _maint_notify_target_text(msg):
     if msg is None:
         return False
-    chat = getattr(msg, "chat", None)
-    ctype = str(getattr(chat, "type", "") or "")
-    if ctype == "private":
-        return True
     text = (getattr(msg, "text", None)
             or getattr(msg, "caption", None) or "").strip()
     if not text:
@@ -46563,7 +46559,7 @@ def _process_after_flood(updates, blocked=None):
         chat = getattr(msg, "chat", None)
         chat_type = getattr(chat, "type", "") if chat is not None else ""
         if chat_type == "private":
-            if chat_id is not None:
+            if chat_id is not None and _maint_notify_target_text(msg):
                 _maint_notice_once(update, msg, None)
             continue
         continue
