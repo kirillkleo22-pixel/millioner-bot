@@ -3396,7 +3396,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1539"
+BUILD = "2026-12-21 war1540"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4776,7 +4776,7 @@ def on_settings_callback(call):
         return
     if action == "promo":
         bot.answer_callback_query(
-            call.id, "Напиши в чат: /promo КОД", show_alert=True)
+            call.id, "Нажми «🎟 Промокод» в разделе Донат.", show_alert=True)
         return
     if action == "close":
         bot.answer_callback_query(call.id)
@@ -26725,7 +26725,7 @@ def promo_list_text():
     if not promocodes:
         return ("🎟 <b>Промокоды</b>\n\n"
                 "Кодов пока нет.\n"
-                "Создать новый: <code>/promo КОД</code>")
+                "Нажми «➕ Создать промокод» ниже.")
     codes = sorted(promocodes.items(),
                    key=lambda x: -int(x[1].get("ts", 0)))
     lines = ["🎟 <b>Промокоды</b>", ""]
@@ -26736,12 +26736,14 @@ def promo_list_text():
                 int(item.get("left", 0)), int(item.get("total", 0)),
                 int(item.get("uses", 0))))
     lines.append("")
-    lines.append("Создать новый: <code>/promo КОД</code>")
+    lines.append("Нажми «➕ Создать промокод» ниже.")
     return "\n".join(lines)
 
 
 def promo_list_markup():
     keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "➕ Создать промокод", callback_data="admpromo:new"))
     codes = sorted(promocodes,
                    key=lambda c: -int(promocodes[c].get("ts", 0)))
     for code in codes[:20]:
@@ -26776,6 +26778,14 @@ def on_adm_promo_cb(call):
     action = parts[1] if len(parts) > 1 else ""
     code = promo_norm(parts[2]) if len(parts) > 2 else ""
     chat_id = call.message.chat.id
+    if action == "new":
+        promo_create[uid] = {}
+        adm_step[uid] = "promo_code"
+        bot.answer_callback_query(call.id)
+        bot.send_message(
+            chat_id,
+            "🎟 Напиши код промокода (2–32 символа, буквы и цифры).")
+        return
     if not code or code not in promocodes:
         bot.answer_callback_query(call.id, "Код уже удалён", show_alert=True)
         return
@@ -26805,44 +26815,31 @@ def on_adm_promo_cb(call):
         adm_promo_panel(chat_id, uid)
 
 
-@bot.message_handler(commands=["promo"])
-def cmd_promo(message):
-    uid = int(message.from_user.id)
-    parts = (message.text or "").split(maxsplit=1)
-    arg = parts[1].strip() if len(parts) > 1 else ""
-    is_adm = (uid in admins or is_owner(uid)) and not in_group(message)
-
-    if is_adm:
-        if not arg:
-            adm_promo_panel(message.chat.id, uid)
-            return
-        code = promo_norm(arg.split()[0])
-        if not promo_valid_code(code):
-            bot.reply_to(message,
-                         "Код: 2–32 символа, буквы и цифры. "
-                         "Пример: /promo NEWYEAR")
-            return
-        if code in promocodes:
-            bot.reply_to(message,
-                         "Такой код уже есть. Удали его в списке "
-                         "промокодов и создай заново.")
-            return
-        promo_create[uid] = {"code": code}
-        adm_step[uid] = "promo_amount"
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and adm_step.get(m.from_user.id) == "promo_code")
+def on_adm_promo_code(message):
+    uid = message.from_user.id
+    raw = (message.text or "").strip()
+    token = raw.split()[0] if raw.split() else ""
+    code = promo_norm(token)
+    if not promo_valid_code(code):
         bot.send_message(
             message.chat.id,
-            "💰 Сколько денег давать за код <code>{}</code>?".format(
-                html.escape(code)),
-            parse_mode="HTML")
+            "Код: 2–32 символа, буквы и цифры. Напиши код ещё раз.")
         return
-
-    if not arg:
-        bot.reply_to(message, "Напиши код: /promo КОД")
+    if code in promocodes:
+        bot.send_message(
+            message.chat.id,
+            "Такой код уже есть. Напиши другой код.")
         return
-    if uid not in names:
-        bot.reply_to(message, "Сначала зайди в игру: /start")
-        return
-    promo_redeem(uid, arg.split()[0], message.chat.id)
+    promo_create[uid] = {"code": code}
+    adm_step[uid] = "promo_amount"
+    bot.send_message(
+        message.chat.id,
+        "💰 Сколько денег давать за код <code>{}</code>?".format(
+            html.escape(code)),
+        parse_mode="HTML")
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -26920,7 +26917,6 @@ def on_promo_enter(call):
     bot.send_message(
         call.message.chat.id,
         "🎟 Введи промокод.\n"
-        "Можно просто код или /promo КОД.\n"
         "/cancel — отмена.")
 
 
@@ -26938,8 +26934,7 @@ def _promo_input_match(m):
     if not text:
         return False
     if text.startswith("/"):
-        if not text.lower().startswith("/promo"):
-            promo_input_drop(uid)
+        promo_input_drop(uid)
         return False
     return True
 
