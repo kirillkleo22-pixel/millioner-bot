@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1548"
+BUILD = "2026-12-21 war1549"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43892,7 +43892,7 @@ def on_mod_list_page(call):
         page = int(parts[2])
     except Exception:
         page = 0
-    if mod_rank(chat_id, uid) < 4:
+    if mod_rank(chat_id, uid) < 1:
         bot.answer_callback_query(call.id, "\u041d\u0435\u0442 \u043f\u0440\u0430\u0432",
                                   show_alert=True)
         return
@@ -44900,8 +44900,9 @@ def on_mod_command(message):
         bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
         return
 
-    # ---- мут и бан: с ранга 4 (списки тоже с 4) ----
-    need = 4
+    # ---- списки — с 1 ранга, сами мут и бан — с 4 ----
+    need = 1 if action in ("\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
+                           "\u0431\u0430\u043d\u043b\u0438\u0441\u0442") else 4
     if rank < need:
         bot.reply_to(message, "\U0001f6ab \u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e "
                               "\u043f\u0440\u0430\u0432: \u043d\u0443\u0436\u0435\u043d \u0440\u0430\u043d\u0433 {}.".format(need))
