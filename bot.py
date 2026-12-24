@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1543"
+BUILD = "2026-12-21 war1544"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46481,30 +46481,31 @@ def process_updates_with_maintenance(updates):
 
 
 def maint_is_action(msg):
-    """Техработы: в чате реагируем на всё, что бот умеет в игре.
-
-    Слэш-команды, подписи кнопок, «я топ», «б» и прочие игровые слова.
-    """
+    """Техработы: отвечаем на любую команду бота, но не на обычную болтовню."""
     if maint_is_command(msg):
         return True
     text = (getattr(msg, "text", None)
             or getattr(msg, "caption", None) or "").strip()
     if not text:
         return False
-    if text.lower() in LETTERS:
+    low = text.lower()
+    if low in LETTERS:
         return True
     try:
         if is_bot_trigger(text) or city_command_like(text):
             return True
     except Exception:
         pass
-    checks = (is_play_command, is_gang_command, is_roulette_command,
-              is_dice_command, is_cube_command, is_slot_command,
-              is_taxi_job_command, is_auto_command, is_city_command,
-              is_pay_command, is_rob_command, is_view_command,
-              is_trade_command, is_bj_command, is_mines_command,
-              is_basket_command, is_football_command, is_darts_command,
-              is_biz_button, is_house_button, _is_bonus_text)
+    checks = (is_play_command, is_gang_command, is_gang_button,
+              is_roulette_command, is_roulette_typo, is_dice_command,
+              is_cube_command, is_slot_command, is_taxi_job_command,
+              is_auto_command, is_city_command, is_pay_command,
+              is_rob_command, is_view_command, is_trade_command,
+              is_bj_command, is_mines_command, is_basket_command,
+              is_football_command, is_darts_command, is_biz_button,
+              is_biz_buy_text, is_house_button, is_donate_button,
+              is_number_command, is_gang_muster_command,
+              _is_bonus_text, _is_bonus_single_word)
     for check in checks:
         try:
             if check(text):
@@ -46513,6 +46514,49 @@ def maint_is_action(msg):
             print("MAINT CHECK FAIL {}: {}: {}".format(
                 getattr(check, "__name__", "?"),
                 type(err).__name__, err), flush=True)
+    try:
+        if is_trial_text(msg):
+            return True
+    except Exception as err:
+        print("MAINT CHECK FAIL is_trial_text: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    try:
+        if _typo_target(text) is not None:
+            return True
+    except Exception:
+        pass
+    # команды, которые распознаются простыми словами/кнопками, без отдельной is_* функции
+    commands = {
+        "кейс", "кейсы", "case", "cases",
+        "инв", "инвентарь", "inv", "inventory",
+        "колесо", "колесофортуны", "фортуна",
+        "милликоин", "миллкоин", "mlk",
+        "электрик", "реферал", "реф",
+        "трай", "try", "число", "числа", "сбор",
+        "общий сбор", "общсбор", "общийсбор",
+        "выдать", "забрать", "выйти", "выход",
+        "назад", "выйти в меню", "вернуться обратно",
+        "положить", "снять", "купить милликоин",
+        "продать милликоин", "+ 1 слот",
+        "зимний лес", "крафт", "скрафтить", "собирать", "в лес",
+        "чинить", "обновить", "отменить", "покинуть", "надеть",
+        "подселить", "жильцы", "гараж", "опции", "шкаф",
+    }
+    words = low.split()
+    first = words[0].split("@")[0].strip(".,!?:;") if words else ""
+    bare = re.sub(r"^[^\w]+", "", low).strip()
+    bare_words = bare.split()
+    bare_first = (bare_words[0].split("@")[0].strip(".,!?:;")
+                  if bare_words else "")
+    if (first in commands or low in commands or bare in commands
+            or bare_first in commands):
+        return True
+    if first in ("выдать", "забрать") or bare_first in ("выдать", "забрать"):
+        return True
+    if low.startswith(("💸 продать", "❌ отменить заказ", "🚪 покинуть",
+                       "➕ подселить", "👥 подселить", "✅ надеть",
+                       "+ 1 слот")):
+        return True
     return False
 
 
