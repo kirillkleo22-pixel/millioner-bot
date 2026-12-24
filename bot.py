@@ -3489,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1549"
+BUILD = "2026-12-21 war1550"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -9348,20 +9348,27 @@ def chat_warns_of(chat_id, uid, now=None):
     cid = int(chat_id)
     user_id = int(uid)
     store = chat_warns.get(cid) or {}
+    raw = list(store.get(user_id) or [])
     alive = []
-    for stamp in (store.get(user_id) or []):
+    for stamp in raw:
         try:
             stamp = int(stamp)
         except Exception:
             continue
         if now - stamp < WARN_TTL:
             alive.append(stamp)
+    changed = len(alive) != len(raw)
     if alive:
         chat_warns.setdefault(cid, {})[user_id] = alive
     else:
         store.pop(user_id, None)
         if not store:
             chat_warns.pop(cid, None)
+    if changed:
+        try:
+            save_data()
+        except Exception:
+            pass
     return alive
 
 
@@ -9370,6 +9377,10 @@ def chat_warn_add(chat_id, uid, now=None):
     alive = chat_warns_of(chat_id, uid, now)
     alive.append(now)
     chat_warns.setdefault(int(chat_id), {})[int(uid)] = alive
+    try:
+        save_data()
+    except Exception:
+        pass
     return len(alive)
 
 
@@ -9512,17 +9523,6 @@ def chat_warn_watch():
             chat_bans.get(chat_id, {}).pop(int(uid), None)
             chat_ban_info.pop((chat_id, int(uid)), None)
             changed = True
-            try:
-                bot.send_message(
-                    chat_id,
-                    "♻️ {} разбанен — "
-                    "варны слетели. "
-                    "Теперь его можно "
-                    "добавить в чат.".format(
-                        chat_user_who(uid)),
-                    parse_mode="HTML")
-            except Exception:
-                pass
         if not users:
             chat_warn_bans.pop(chat_id, None)
     if changed:
@@ -43515,6 +43515,8 @@ MOD_WORDS = ("\u043c\u0443\u0442", "\u0431\u0430\u043d",
              "warn", "varn", "\u0432\u0430\u0440\u043d",
              "unwarn", "unvarn", "\u0430\u043d\u0432\u0430\u0440\u043d",
              "\u0441\u043d\u044f\u0442\u044c\u0432\u0430\u0440\u043d",
+             "предупреждение", "предупреждения", "предупреждений",
+             "снятьпредупреждение", "снятьпредупреждения",
              "unmut", "unmyt", "admins", "\u0430\u0434\u043c\u0438\u043d\u044b",
              "\u0430\u0434\u043c\u0438\u043d", "\u0430\u0434\u043c\u0438\u043d\u043b\u0438\u0441\u0442",
              "\u0430\u0434\u043c",
@@ -44006,6 +44008,11 @@ MOD_ALIASES = {
     "unwarn": "\u0430\u043d\u0432\u0430\u0440\u043d",
     "unvarn": "\u0430\u043d\u0432\u0430\u0440\u043d",
     "\u0441\u043d\u044f\u0442\u044c\u0432\u0430\u0440\u043d": "\u0430\u043d\u0432\u0430\u0440\u043d",
+    "предупреждение": "варн",
+    "предупреждения": "варн",
+    "предупреждений": "варн",
+    "снятьпредупреждение": "анварн",
+    "снятьпредупреждения": "анварн",
     "mutlist": "\u043c\u0443\u0442\u043b\u0438\u0441\u0442",
     "banlist": "\u0431\u0430\u043d\u043b\u0438\u0441\u0442",
     "moder": "\u043c\u043e\u0434\u0435\u0440",
@@ -44037,6 +44044,10 @@ def mod_norm_action(text):
     first = mod_first_word(words[0])
     second = words[1].split("@")[0].lstrip("/") if len(words) > 1 else ""
     first = MOD_ALIASES.get(first, first)
+    if first == "снять" and second in (
+            "предупреждение", "предупреждения", "предупреждений",
+            "варн", "варны", "варнов"):
+        return "анварн"
     if first == "\u043c\u0443\u0442" and second in MOD_LIST_FORMS:
         return "\u043c\u0443\u0442\u043b\u0438\u0441\u0442"
     if first == "\u0431\u0430\u043d" and second in MOD_LIST_FORMS:
