@@ -1134,7 +1134,7 @@ def gh_push_data():
 def gh_flush_on_exit(*_args):
     """Перед остановкой сохраняем и выгружаем базу."""
     try:
-        save_data()
+        save_data(force=True)
         save_stats(force=True)
     except Exception:
         pass
@@ -1170,6 +1170,7 @@ def gh_loop():
     while True:
         try:
             if gh_enabled():
+                save_data(force=True)
                 gh_push_data()
         except Exception as err:
             print("GH LOOP FAIL: {}: {}".format(type(err).__name__, err),
@@ -1238,7 +1239,7 @@ def self_restart():
     except Exception:
         pass
     try:
-        save_data()
+        save_data(force=True)
         save_stats(force=True)
         if gh_enabled():
             gh_push_data()
@@ -1327,7 +1328,7 @@ def self_update_check(notify_chat=None):
         return "syntax"
     # база должна уехать в GitHub до перезапуска, иначе старт её откатит
     try:
-        save_data()
+        save_data(force=True)
         save_stats(force=True)
     except Exception as err:
         print("SELF UPDATE SAVE FAIL: {}: {}".format(type(err).__name__, err),
@@ -2658,13 +2659,105 @@ bot.send_photo = _guarded_send_photo
 
 
 _SAVE_LOCK = threading.RLock()
+_SAVE_STATE_LOCK = threading.Lock()
+_SAVE_DIRTY = [False]
+_SAVE_GENERATION = [0]
+_SAVE_FIRST_DIRTY = [0.0]
+_SAVE_LAST_DIRTY = [0.0]
+_SAVE_WAKE = threading.Event()
+_SAVE_WORKER = [None]
+_SAVE_DEBOUNCE = 2.0
+_SAVE_MAX_DELAY = 10.0
 
 
-def save_data():
+def _save_worker_loop():
+    """Единственный фоновый писатель базы: копит изменения и пишет пачкой."""
+    while True:
+        _SAVE_WAKE.wait(1.0)
+        _SAVE_WAKE.clear()
+        while True:
+            with _SAVE_STATE_LOCK:
+                if not _SAVE_DIRTY[0]:
+                    break
+                now = time.monotonic()
+                left = _SAVE_DEBOUNCE - (now - _SAVE_LAST_DIRTY[0])
+                cap = _SAVE_MAX_DELAY - (now - _SAVE_FIRST_DIRTY[0])
+                wait = min(left, cap)
+            if wait > 0:
+                _SAVE_WAKE.wait(min(wait, 1.0))
+                _SAVE_WAKE.clear()
+                continue
+            ok = False
+            with _SAVE_LOCK:
+                with _SAVE_STATE_LOCK:
+                    if not _SAVE_DIRTY[0]:
+                        break
+                    gen = _SAVE_GENERATION[0]
+                try:
+                    _save_data_write()
+                    ok = True
+                except Exception as err:
+                    print("SAVE WORKER FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+                    time.sleep(1.0)
+            if not ok:
+                continue
+            with _SAVE_STATE_LOCK:
+                if _SAVE_GENERATION[0] == gen:
+                    _SAVE_DIRTY[0] = False
+                    _SAVE_FIRST_DIRTY[0] = 0.0
+                    break
+
+
+def _ensure_save_worker():
+    if _SAVE_WORKER[0] is not None and _SAVE_WORKER[0].is_alive():
+        return
+    with _SAVE_STATE_LOCK:
+        if _SAVE_WORKER[0] is not None and _SAVE_WORKER[0].is_alive():
+            return
+        worker = threading.Thread(target=_save_worker_loop,
+                                  name="save-writer", daemon=True)
+        _SAVE_WORKER[0] = worker
+        worker.start()
+
+
+def _flush_save_data():
     if not MODULE_READY:
         return
+    with _SAVE_STATE_LOCK:
+        gen = _SAVE_GENERATION[0]
+    ok = False
     with _SAVE_LOCK:
-        _save_data_write()
+        try:
+            _save_data_write()
+            ok = True
+        except Exception as err:
+            print("SAVE FLUSH FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+    if not ok:
+        return
+    with _SAVE_STATE_LOCK:
+        if _SAVE_GENERATION[0] == gen:
+            _SAVE_DIRTY[0] = False
+            _SAVE_FIRST_DIRTY[0] = 0.0
+
+
+def save_data(force=False):
+    """Планирует сохранение: один писатель, не чаще раза в 2 сек."""
+    if not MODULE_READY:
+        return
+    if force:
+        _flush_save_data()
+        return
+    now = time.monotonic()
+    with _SAVE_STATE_LOCK:
+        _SAVE_GENERATION[0] += 1
+        _SAVE_DIRTY[0] = True
+        if not _SAVE_FIRST_DIRTY[0]:
+            _SAVE_FIRST_DIRTY[0] = now
+        _SAVE_LAST_DIRTY[0] = now
+    _ensure_save_worker()
+    _SAVE_WAKE.set()
 
 
 def _save_data_write():
@@ -3396,7 +3489,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1541"
+BUILD = "2026-12-21 war1542"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -3939,7 +4032,7 @@ def cmd_backup(message):
         bot.reply_to(message, "\u042d\u0442\u0430 \u043a\u043e\u043c\u0430\u043d\u0434\u0430 \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u0430\u0434\u043c\u0438\u043d\u043e\u0432.")
         return
     try:
-        save_data()
+        save_data(force=True)
     except Exception:
         pass
     if not os.path.exists(DATA_FILE):
@@ -4031,7 +4124,7 @@ def maint_is_command(msg):
 def maintenance_save():
     """Фиксируем балансы: пишем базу, статистику и сразу выгружаем в GitHub."""
     try:
-        save_data()
+        save_data(force=True)
     except Exception as err:
         print("MAINT SAVE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
@@ -36810,7 +36903,7 @@ def house_pair_photo(uid, left_code="", left_empty=False, right_pets=None):
         out = io.BytesIO()
         canvas.save(out, "JPEG", quality=90)
         data = out.getvalue()
-        if len(wardrobe_pair_cache) > 150:
+        if len(wardrobe_pair_cache) >= 16:
             wardrobe_pair_cache.clear()
         wardrobe_pair_cache[key] = data
         return io.BytesIO(data)
@@ -41432,7 +41525,7 @@ def on_restore_data(message):
                     type(err).__name__, err), flush=True)
         else:
             load_data()
-            save_data()
+            save_data(force=True)
         try:
             gh_push_data()
         except Exception:
@@ -46487,7 +46580,7 @@ def shutdown_save(*_args):
     """Перед остановкой контейнера успеваем записать и выгрузить базу."""
     try:
         print("SHUTDOWN: сохраняю базу", flush=True)
-        save_data()
+        save_data(force=True)
         save_stats(force=True)
         gh_push_data()
         print("SHUTDOWN: сохранено и выгружено", flush=True)
@@ -46717,6 +46810,65 @@ def da_loop():
         time.sleep(DA_POLL_SECONDS)
 
 
+
+CACHE_LIMITS = {
+    "top_podium_cache": 8,
+    "CASE_FRAME_CACHE": 24,
+    "_GANG_EMBLEM_CACHE": 64,
+    "_gang_font_cache": 64,
+    "_gang_card_cache": 2,
+    "_gang_top_cache": 2,
+    "_city_map_cache": 6,
+    "_mlk_graph_cache": 2,
+    "market_cache": 24,
+    "house_photo_cache": 12,
+    "wardrobe_pair_cache": 16,
+    "_BONUS_CARD_CACHE": 8,
+    "BONUS_BANNER_CACHE": 4,
+}
+CACHE_CLEAN_SECONDS = 45
+
+
+def _cache_trim_dict(cache, limit):
+    if not isinstance(cache, dict):
+        return 0
+    removed = 0
+    try:
+        while len(cache) > int(limit):
+            try:
+                cache.pop(next(iter(cache)))
+            except (StopIteration, KeyError, RuntimeError):
+                break
+            removed += 1
+    except Exception:
+        pass
+    return removed
+
+
+def cache_cleanup_once():
+    removed = 0
+    for name, limit in CACHE_LIMITS.items():
+        removed += _cache_trim_dict(globals().get(name), limit)
+    for name in ("_FLOOD_SEEN", "_NOTICED_UPDATES"):
+        seen = globals().get(name)
+        if isinstance(seen, set) and len(seen) > 5000:
+            seen.clear()
+            removed += 1
+    if removed:
+        print("CACHE CLEAN: removed {} entries".format(removed), flush=True)
+    return removed
+
+
+def cache_cleanup_loop():
+    while True:
+        time.sleep(CACHE_CLEAN_SECONDS)
+        try:
+            cache_cleanup_once()
+        except Exception as err:
+            print("CACHE CLEAN FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+
+
 POLL_ALLOWED_UPDATES = [
     "message", "edited_message", "channel_post", "edited_channel_post",
     "inline_query", "chosen_inline_result", "callback_query",
@@ -46726,6 +46878,7 @@ POLL_ALLOWED_UPDATES = [
 
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
+    threading.Thread(target=cache_cleanup_loop, daemon=True).start()
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
     threading.Thread(target=biz_loop, daemon=True).start()
     threading.Thread(target=mlk_loop, daemon=True).start()
