@@ -33,7 +33,7 @@ try:
     # свои повторы в _bot_retry_wrap: telebot при повторе шлёт тот же
     # BytesIO, который уже прочитан до конца — выходит пустой файл
     apihelper.RETRY_ON_ERROR = False
-    apihelper.CONNECT_TIMEOUT = 20
+    apihelper.CONNECT_TIMEOUT = 10
     apihelper.READ_TIMEOUT = 30
 except Exception:
     pass
@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1565"
+BUILD = "2026-12-21 war1566"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8095,7 +8095,31 @@ def case_open(uid, kind):
     return "${}".format(dotted(value)), None
 
 
-MEDIA_LOCK = threading.RLock()
+MEDIA_LOCKS_GUARD = threading.Lock()
+MEDIA_CHAT_LOCKS = {}
+MEDIA_CHAT_LAST = {}
+MEDIA_CHAT_GAP = 1.0
+
+
+def _media_lock_for(chat_id):
+    try:
+        cid = int(chat_id)
+    except Exception:
+        cid = str(chat_id)
+    with MEDIA_LOCKS_GUARD:
+        lock = MEDIA_CHAT_LOCKS.get(cid)
+        if lock is None:
+            lock = threading.RLock()
+            MEDIA_CHAT_LOCKS[cid] = lock
+    return cid, lock
+
+
+def _media_pace(cid):
+    last = MEDIA_CHAT_LAST.get(cid, 0.0)
+    wait = MEDIA_CHAT_GAP - (time.time() - last)
+    if wait > 0:
+        time.sleep(wait)
+    MEDIA_CHAT_LAST[cid] = time.time()
 
 
 def chat_is_group(chat_id):
@@ -8107,7 +8131,9 @@ def chat_is_group(chat_id):
 
 def media_send_photo(chat_id, photo, caption=None, reply_markup=None,
                      parse_mode=None):
-    with MEDIA_LOCK:
+    cid, lock = _media_lock_for(chat_id)
+    with lock:
+        _media_pace(cid)
         return bot.send_photo(chat_id, photo, caption=caption,
                               reply_markup=reply_markup,
                               parse_mode=parse_mode)
@@ -8115,7 +8141,9 @@ def media_send_photo(chat_id, photo, caption=None, reply_markup=None,
 
 def media_edit_photo(chat_id, message_id, photo, caption=None,
                      reply_markup=None, parse_mode=None):
-    with MEDIA_LOCK:
+    cid, lock = _media_lock_for(chat_id)
+    with lock:
+        _media_pace(cid)
         return bot.edit_message_media(
             media=types.InputMediaPhoto(photo, caption=caption,
                                         parse_mode=parse_mode),
@@ -8125,7 +8153,9 @@ def media_edit_photo(chat_id, message_id, photo, caption=None,
 
 def media_edit_caption(chat_id, message_id, caption, reply_markup=None,
                        parse_mode=None):
-    with MEDIA_LOCK:
+    cid, lock = _media_lock_for(chat_id)
+    with lock:
+        _media_pace(cid)
         return bot.edit_message_caption(caption=caption, chat_id=chat_id,
                                         message_id=message_id,
                                         reply_markup=reply_markup,
@@ -8640,19 +8670,17 @@ def send_roul_screen(chat_id, uid, message_id=None):
     markup = roul_markup(uid)
     if message_id:
         try:
-            bot.edit_message_media(
-                media=types.InputMediaPhoto(
-                    io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
-                    caption=text, parse_mode="HTML"),
-                chat_id=chat_id, message_id=message_id,
-                reply_markup=markup)
+            media_edit_photo(
+                chat_id, message_id,
+                io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
+                caption=text, reply_markup=markup, parse_mode="HTML")
             screen_owner_set(chat_id, message_id, uid)
             return
         except Exception as err:
             print("ROUL SCREEN EDIT FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
     try:
-        sent = bot.send_photo(
+        sent = media_send_photo(
             chat_id,
             io.BytesIO(base64.b64decode(ROULETTE_PHOTO_B64)),
             caption=text, reply_markup=markup,
