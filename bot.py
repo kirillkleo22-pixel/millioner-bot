@@ -3169,20 +3169,17 @@ def greeting(uid, with_city=True):
                           {}).get("name", city)
     except Exception:
         pass
-    shown_name = str(names[uid])
-    if vip_active(uid):
-        shown_name = "\U0001f48e " + shown_name
-    safe_name = html.escape(shown_name, quote=False)
+    who = name_link(uid)
     safe_city = html.escape(str(city), quote=False)
     hello = greeting_word()
     if not with_city:
-        return ("{}, <b>{}</b>.\n"
-                "\u0412 \u043a\u0430\u0440\u043c\u0430\u043d\u0435 \u0443 \u0442\u0435\u0431\u044f ${}.").format(
-            hello, safe_name, dotted(balances.get(uid, 0)))
-    return ("{}, <b>{}</b>.\n"
-            "\u0421\u0435\u0439\u0447\u0430\u0441 \u0442\u044b \u0432 \u0433\u043e\u0440\u043e\u0434\u0435 \u00ab<b>{}</b>\u00bb.\n"
-            "\u0412 \u043a\u0430\u0440\u043c\u0430\u043d\u0435 \u0443 \u0442\u0435\u0431\u044f ${}.").format(
-        hello, safe_name, safe_city, dotted(balances.get(uid, 0)))
+        return ("{}, {}.\n"
+                "В кармане у тебя ${}.").format(
+            hello, who, dotted(balances.get(uid, 0)))
+    return ("{}, {}.\n"
+            "Сейчас ты в городе «<b>{}</b>».\n"
+            "В кармане у тебя ${}.").format(
+        hello, who, safe_city, dotted(balances.get(uid, 0)))
 def in_group(message):
     return message.chat.type in GROUP_TYPES
 
@@ -3499,7 +3496,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1574"
+BUILD = "2026-12-21 war1575"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
