@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1568"
+BUILD = "2026-12-21 war1569"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43909,7 +43909,12 @@ def is_mod_command(message):
     text = (message.text or "").strip()
     if not text or not in_group(message):
         return False
-    return mod_first_word(text) in MOD_WORDS
+    if mod_admin_list_command(text):
+        return True
+    first = mod_first_word(text)
+    if MOD_ALIASES.get(first, first) == "админы":
+        return False
+    return first in MOD_WORDS
 
 
 def mod_plural(n, forms):
@@ -44382,6 +44387,26 @@ MOD_LIST_FORMS = ("\u043b\u0438\u0441\u0442", "\u043b\u0438\u0441\u0442\u044b",
                   "\u0441\u043f\u0438\u0441\u043e\u043a", "\u0441\u043f\u0438\u0441\u043a\u0438")
 
 
+MOD_ADMIN_WORD_RE = re.compile(r"^а+д+м+и+н+[ыви]?$")
+
+
+def mod_admin_list_command(text):
+    """«админы» и опечатки — только отдельной командой, не внутри фразы."""
+    raw = (text or "").strip().lower()
+    raw = re.sub(r"^([/]*[a-zа-яё0-9_]+)@[a-z0-9_]+", r"\1", raw)
+    words = re.findall(r"[a-zа-яё0-9]+", raw)
+    if len(words) == 1:
+        word = words[0]
+        if word in ("admins", "admin", "adminlist", "adm",
+                    "админы", "админ", "админлист", "адм"):
+            return True
+        return bool(MOD_ADMIN_WORD_RE.match(word))
+    if (len(words) == 2 and words[0] in ("админ", "админы", "admins")
+            and words[1] in MOD_LIST_FORMS):
+        return True
+    return False
+
+
 def mod_norm_action(text):
     """Первое слово-команда модерации с учётом «мут лист», «бан листы», «админ лист» и т.п."""
     words = (text or "").strip().lower().split()
@@ -44390,6 +44415,8 @@ def mod_norm_action(text):
     first = mod_first_word(words[0])
     second = words[1].split("@")[0].lstrip("/") if len(words) > 1 else ""
     first = MOD_ALIASES.get(first, first)
+    if mod_admin_list_command(text):
+        return "админы"
     if first == "снять" and second in (
             "предупреждение", "предупреждения", "предупреждений",
             "варн", "варны", "варнов"):
