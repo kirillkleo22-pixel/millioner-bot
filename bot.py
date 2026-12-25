@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1559"
+BUILD = "2026-12-21 war1560"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -21058,13 +21058,17 @@ def car_markup(uid):
     )
     keyboard.row(types.InlineKeyboardButton(
         "📄 Подробнее", callback_data="car:more:{}".format(item["key"])))
-    if mine:
-        price = int(CAR_BY_KEY.get(mine, {}).get("price", 1))
-        keyboard.row(types.InlineKeyboardButton(
-            "💰 Продать «{}» +{} мк".format(car_name(mine), max(1, price // 2)),
-            callback_data="car:sell"))
-    keyboard.row(types.InlineKeyboardButton("⬅️ Назад", callback_data="car:back"))
     return keyboard
+
+
+def car_back_stub(chat_id, uid):
+    try:
+        bot.send_message(
+            chat_id, "Нажми «Назад» для выхода в меню.",
+            reply_markup=job_back_keyboard())
+    except Exception as err:
+        print("CAR BACK STUB FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
 
 
 def car_screen(chat_id, uid, message_id=None):
@@ -22009,6 +22013,7 @@ def on_auto_command(message):
         city_place_error(message, "auto")
         return
     car_page[uid] = 0
+    car_back_stub(message.chat.id, uid)
     car_screen(message.chat.id, uid)
 
 
