@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1571"
+BUILD = "2026-12-21 war1572"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44432,18 +44432,13 @@ def mod_admin_word_matches(token):
 
 
 def mod_admin_list_command(text):
-    """«админы» и разные опечатки — в любом сообщении, не только командой."""
+    """«админы» и разные опечатки — только если после слова ничего нет."""
     raw = (text or "").strip().lower()
     raw = re.sub(r"^([/]*[a-zа-яё0-9_]+)@[a-z0-9_]+", r"\1", raw)
     words = re.findall(r"[a-zа-яё0-9]+", raw)
-    if not words:
+    if len(words) != 1:
         return False
-    if raw.startswith("/"):
-        return len(words) == 1 and mod_admin_word_matches(words[0])
-    for token in words:
-        if mod_admin_word_matches(token):
-            return True
-    return False
+    return mod_admin_word_matches(words[0])
 
 
 def mod_norm_action(text):
