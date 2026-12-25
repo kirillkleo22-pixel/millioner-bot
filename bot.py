@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1561"
+BUILD = "2026-12-21 war1562"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20994,7 +20994,7 @@ def car_info_text(key, uid=0):
     uid = int(uid)
     item = CAR_BY_KEY.get(str(key)) or {}
     price = int(item.get("price", 0)) * GANG_DM_USD
-    resale = max(1, int(item.get("price", 1)) // 2) * GANG_DM_USD
+    resale = int(item.get("price", 1)) * GANG_DM_USD // 2
     mine = my_car.get(uid)
     lines = [
         "🚗 <b>Подробнее о машине</b>",
@@ -21211,7 +21211,7 @@ def car_sell(uid):
     key = my_car.get(uid)
     if not key:
         return "У тебя нет машины."
-    refund = max(1, int(CAR_BY_KEY.get(key, {}).get("price", 2)) // 2) * GANG_DM_USD
+    refund = int(CAR_BY_KEY.get(key, {}).get("price", 2)) * GANG_DM_USD // 2
     balances[uid] = int(balances.get(uid, 0)) + refund
     my_car.pop(uid, None)
     save_data()
@@ -37466,7 +37466,7 @@ def on_house_wardrobe_button(message):
 def garage_refund(key):
     """Половина цены машины в долларах."""
     item = CAR_BY_KEY.get(str(key)) or {}
-    return max(1, int(item.get("price", 2)) // 2) * GANG_DM_USD
+    return int(item.get("price", 2)) * GANG_DM_USD // 2
 
 
 def garage_text(uid):
