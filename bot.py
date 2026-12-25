@@ -1621,7 +1621,7 @@ house_tenant_wait = set()
 house_invites = {}
 house_live = {}
 HOUSE_TENANTS_MAX = 2
-HOUSE_INVITES_ALLOWED = False
+HOUSE_INVITES_ALLOWED = True
 house_tenants = {}
 house_hide = set()
 chouse_sold = set()
@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1552"
+BUILD = "2026-12-21 war1553"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37947,7 +37947,7 @@ def on_house_invite_cb(call):
     if len(guests) >= HOUSE_TENANTS_MAX:
         house_invites.pop(target, None)
         save_data()
-        bot.answer_callback_query(call.id, "У него уже 4 жильца", show_alert=True)
+        bot.answer_callback_query(call.id, "У него уже максимум жильцов: в доме всего трое", show_alert=True)
         return
     guests.append(target)
     house_invites.pop(target, None)
