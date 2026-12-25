@@ -3347,6 +3347,16 @@ def parse_pay(text):
     return amount, target
 
 
+def pay_mention_uid(message):
+    """ID игрока из синего упоминания, выбранного через @ в чате."""
+    for entity in (getattr(message, "entities", None) or []):
+        if getattr(entity, "type", "") == "text_mention":
+            user = getattr(entity, "user", None)
+            if user is not None and not getattr(user, "is_bot", False):
+                return int(user.id)
+    return None
+
+
 def link_username(raw):
     """Из @ника или ссылки t.me/… делаем чистый ник."""
     text = str(raw or "").strip()
@@ -3470,7 +3480,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1578"
+BUILD = "2026-12-21 war1579"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24495,6 +24505,9 @@ def on_pay(message):
     if replied is not None and replied.from_user is not None:
         if not replied.from_user.is_bot:
             target_uid = replied.from_user.id
+
+    if target_uid is None:
+        target_uid = pay_mention_uid(message)
 
     if target_uid is None and target_username:
         found = uid_by_username(target_username)
