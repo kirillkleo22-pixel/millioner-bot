@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1564"
+BUILD = "2026-12-21 war1565"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11341,27 +11341,28 @@ def bj_settle(uid, reason):
         bet = int(game.get("bet", 0))
         player_total = bj_total(game.get("player", []))
         dealer_total = bj_total(game.get("dealer", []))
+        who = casino_player_link(uid, uid)
         payout = 0
         if reason == "blackjack":
             payout = int(round(bet * 2.5))
-            lines = ["\U0001f0cf <b>\u0411\u043b\u044d\u043a\u0434\u0436\u0435\u043a!</b>",
+            lines = ["\U0001f0cf {}, <b>\u0411\u043b\u044d\u043a\u0434\u0436\u0435\u043a!</b>".format(who),
                      "\u0412\u044b\u0438\u0433\u0440\u044b\u0448: <b>${}</b>".format(
                          dotted(payout - bet))]
         elif player_total > 21:
-            lines = ["\u274c <b>\u041f\u0435\u0440\u0435\u0431\u043e\u0440.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0441\u0433\u043e\u0440\u0435\u043b\u0430."]
+            lines = ["\u274c {}, <b>\u041f\u0435\u0440\u0435\u0431\u043e\u0440.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0441\u0433\u043e\u0440\u0435\u043b\u0430.".format(who)]
         elif dealer_total > 21:
             payout = bet * 2
-            lines = ["\U0001f389 \u0423 \u0434\u0438\u043b\u0435\u0440\u0430 \u043f\u0435\u0440\u0435\u0431\u043e\u0440!",
+            lines = ["\U0001f389 {}, \u0443 \u0434\u0438\u043b\u0435\u0440\u0430 \u043f\u0435\u0440\u0435\u0431\u043e\u0440!".format(who),
                      "\u0412\u044b\u0438\u0433\u0440\u044b\u0448: <b>${}</b>".format(dotted(bet))]
         elif player_total > dealer_total:
             payout = bet * 2
-            lines = ["\u2705 <b>\u0422\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u043b!</b>",
+            lines = ["\u2705 {}, \u0442\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u043b!".format(who),
                      "\u0412\u044b\u0438\u0433\u0440\u044b\u0448: <b>${}</b>".format(dotted(bet))]
         elif player_total == dealer_total:
             payout = bet
-            lines = ["\U0001f91d <b>\u041d\u0438\u0447\u044c\u044f.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0435\u043d\u0430."]
+            lines = ["\U0001f91d {}, <b>\u041d\u0438\u0447\u044c\u044f.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0435\u043d\u0430.".format(who)]
         else:
-            lines = ["\u274c <b>\u0414\u0438\u043b\u0435\u0440 \u0441\u0438\u043b\u044c\u043d\u0435\u0435.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0441\u0433\u043e\u0440\u0435\u043b\u0430."]
+            lines = ["\u274c {}, <b>\u0414\u0438\u043b\u0435\u0440 \u0441\u0438\u043b\u044c\u043d\u0435\u0435.</b> \u0421\u0442\u0430\u0432\u043a\u0430 \u0441\u0433\u043e\u0440\u0435\u043b\u0430.".format(who)]
         if payout:
             balances[uid] = int(balances.get(uid, 0)) + payout
         game["over"] = True
@@ -11534,7 +11535,7 @@ def mn_game_by_message(chat_id, message_id):
     return None
 
 
-def mn_caption(uid, game):
+def mn_caption(uid, game, chat_id=None):
     bet = int(game.get("bet", 0))
     opened = len(game.get("opened", []))
     safe = MINES_CELLS - MINES_COUNT
@@ -11545,7 +11546,9 @@ def mn_caption(uid, game):
     if game.get("over"):
         lines.append("\u041e\u0442\u043a\u0440\u044b\u0442\u043e: <b>{}</b> \u0438\u0437 {}".format(opened, safe))
         payout = int(game.get("payout", 0))
+        who = casino_player_link(chat_id if chat_id is not None else uid, uid)
         if payout:
+            lines.append("{} \u2014 \u0432\u044b\u0438\u0433\u0440\u044b\u0448".format(who))
             lines.append("\u041c\u043d\u043e\u0436\u0438\u0442\u0435\u043b\u044c: <b>x{}</b>".format(
                 mn_fmt(mn_multiplier(opened))))
             lines.append("")
@@ -11553,6 +11556,8 @@ def mn_caption(uid, game):
             lines.append("\u0427\u0438\u0441\u0442\u044b\u043c\u0438: <b>${}</b>".format(
                 dotted(payout - bet)))
         else:
+            if game.get("lost"):
+                lines.append("{} \u2014 \u043f\u0440\u043e\u0438\u0433\u0440\u044b\u0448".format(who))
             lines.append("\u041f\u0440\u043e\u0438\u0433\u0440\u044b\u0448: <b>${}</b>".format(dotted(bet)))
         if game.get("result"):
             lines.append("")
@@ -11618,7 +11623,7 @@ def mn_keyboard(chat_id, uid, game):
 
 
 def mn_render(chat_id, uid, game, message_id=None):
-    caption = mn_caption(uid, game)
+    caption = mn_caption(uid, game, chat_id)
     markup = mn_keyboard(chat_id, uid, game)
     target = int(message_id or game.get("msg") or 0)
     if target:
@@ -22385,7 +22390,8 @@ def on_slot_bet(message):
 def _slot_send_result(chat_id, reply_to_id, uid, text, spin_id=None, attempt=0):
     """Шлёт итог автомата с повтором при 429, чтобы ответ не терялся."""
     try:
-        bot.send_message(chat_id, text, reply_to_message_id=reply_to_id)
+        bot.send_message(chat_id, text, reply_to_message_id=reply_to_id,
+                         parse_mode="HTML")
     except Exception as err:
         low = str(err).lower()
         if "retry after" in low or "too many" in low:
@@ -22403,7 +22409,7 @@ def _slot_send_result(chat_id, reply_to_id, uid, text, spin_id=None, attempt=0):
             print("SLOT SEND FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
         try:
-            bot.send_message(chat_id, text)
+            bot.send_message(chat_id, text, parse_mode="HTML")
         except Exception as err2:
             low2 = str(err2).lower()
             if ("retry after" in low2 or "too many" in low2) and attempt < _ROULETTE_MAX_TRIES:
@@ -22425,7 +22431,7 @@ def _slot_send_result(chat_id, reply_to_id, uid, text, spin_id=None, attempt=0):
 
 
 def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target=None):
-    name = names.get(uid, "\u0418\u0433\u0440\u043e\u043a")
+    name = casino_player_link(chat_id, uid)
     note = ""
     if target is not None:
         note = "\n\u0421\u0442\u0430\u0432\u043a\u0430: {} (x{})".format(
@@ -23307,7 +23313,7 @@ def roulette_result_send(chat_id, reply_to_id, text, number, loser, attempt=0):
 
 def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
                       balance):
-    name = html.escape(names.get(uid, "Игрок"), quote=False)
+    name = casino_player_link(chat_id, uid)
 
     if multiplier:
         text = ("{} {}, <b>поздравляю\n"
@@ -23385,11 +23391,12 @@ def close_duel_message(chat_id, message, text):
             pass
 
 
-def duel_offer_text(uid, bet):
+def duel_offer_text(uid, bet, chat_id=None):
+    who = casino_player_link(chat_id if chat_id is not None else uid, uid)
     return ("\U0001f3b2 {}, \u0445\u043e\u0447\u0435\u0442 \u0441\u044b\u0433\u0440\u0430\u0442\u044c \u0432 \u043a\u043e\u0441\u0442\u0438.\n\u0421\u0442\u0430\u0432\u043a\u0430 \u2014 ${}.\n\n"
             "\u2022 \u0414\u0440\u0443\u0433\u0438\u0435 \u0438\u0433\u0440\u043e\u043a\u0438 \u043c\u043e\u0433\u0443\u0442 \u043f\u0440\u0438\u043d\u044f\u0442\u044c \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435, \u043d\u0430\u0436\u0430\u0432 \u043d\u0430 \u043a\u043d\u043e\u043f\u043a\u0443 \u00ab\u041f\u0440\u0438\u043d\u044f\u0442\u044c\u00bb.\n"
             "\u2022 \u0415\u0441\u043b\u0438 \u0445\u043e\u0447\u0435\u0448\u044c \u043e\u0442\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435, \u043d\u0430\u0436\u043c\u0438 \u043d\u0430 \u043a\u043d\u043e\u043f\u043a\u0443 \u00ab\u041e\u0442\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435\u00bb."
-            ).format(name_link(uid), dotted(bet))
+            ).format(who, dotted(bet))
 
 
 @bot.message_handler(func=lambda m: is_dice_command(m.text))
@@ -23446,13 +23453,13 @@ def on_dice_offer(message):
         return
 
     try:
-        sent = bot.send_photo(chat_id, dice_photo(), caption=duel_offer_text(uid, amount),
+        sent = bot.send_photo(chat_id, dice_photo(), caption=duel_offer_text(uid, amount, chat_id),
                               reply_markup=duel_markup(),
                               reply_to_message_id=message.message_id,
                               parse_mode="HTML")
     except Exception as err:
         print("DICE PHOTO FAIL: {}: {}".format(type(err).__name__, err), flush=True)
-        sent = bot.reply_to(message, duel_offer_text(uid, amount),
+        sent = bot.reply_to(message, duel_offer_text(uid, amount, chat_id),
                             reply_markup=duel_markup(), parse_mode="HTML")
     dice_busy.setdefault(chat_id, {})[int(uid)] = "offer"
     balances[uid] = max(0, balances.get(uid, 0) - amount)
@@ -23506,7 +23513,7 @@ def on_duel_button(call):
         bot.answer_callback_query(call.id)
         bot.send_message(
             chat_id,
-            "\u274c {}, \u0442\u044b \u043d\u0435 \u043c\u043e\u0436\u0435\u0448\u044c \u043f\u0440\u0438\u043d\u044f\u0442\u044c \u0441\u0432\u043e\u044e \u0438\u0433\u0440\u0443.".format(name_link(uid)),
+            "\u274c {}, \u0442\u044b \u043d\u0435 \u043c\u043e\u0436\u0435\u0448\u044c \u043f\u0440\u0438\u043d\u044f\u0442\u044c \u0441\u0432\u043e\u044e \u0438\u0433\u0440\u0443.".format(casino_player_link(chat_id, uid)),
             parse_mode="HTML",
         )
         return
@@ -23535,14 +23542,14 @@ def on_duel_button(call):
     save_data()
     bot.answer_callback_query(call.id, "\u041f\u0440\u0438\u043d\u044f\u0442\u043e")
     closed = "\U0001f3b2 {}, \u0445\u043e\u0447\u0435\u0442 \u0441\u044b\u0433\u0440\u0430\u0442\u044c \u0432 \u043a\u043e\u0441\u0442\u0438.\n\u0421\u0442\u0430\u0432\u043a\u0430 \u2014 ${}.\n\u0418\u0433\u0440\u0430 \u043e\u043a\u043e\u043d\u0447\u0435\u043d\u0430".format(
-        name_link(creator), dotted(bet))
+        casino_player_link(chat_id, creator), dotted(bet))
     close_duel_message(chat_id, call.message, closed)
 
     start_duel(chat_id, creator, uid, bet)
 
 
 def start_duel(chat_id, creator, accepter, bet):
-    bot.send_message(chat_id, "{} \u043a\u0438\u0434\u0430\u0435\u0442 \u043a\u0443\u0431\u0438\u043a".format(name_link(creator)),
+    bot.send_message(chat_id, "{} \u043a\u0438\u0434\u0430\u0435\u0442 \u043a\u0443\u0431\u0438\u043a".format(casino_player_link(chat_id, creator)),
                     parse_mode="HTML")
 
     first = None
@@ -23562,7 +23569,7 @@ def start_duel(chat_id, creator, accepter, bet):
 
 def duel_second_roll(chat_id, creator, accepter, bet, first):
     try:
-        bot.send_message(chat_id, "{} \u043a\u0438\u0434\u0430\u0435\u0442 \u043a\u0443\u0431\u0438\u043a".format(name_link(accepter)),
+        bot.send_message(chat_id, "{} \u043a\u0438\u0434\u0430\u0435\u0442 \u043a\u0443\u0431\u0438\u043a".format(casino_player_link(chat_id, accepter)),
                         parse_mode="HTML")
 
         second = None
@@ -23593,7 +23600,8 @@ def duel_result(chat_id, creator, accepter, bet, first, second):
             dice_pending.pop(pkey, None)
             save_data()
             lines.append("\U0001f3b2 {} \u0438 {} \u2014 \u043d\u0438\u0447\u044c\u044f".format(
-                name_link(creator), name_link(accepter)))
+                casino_player_link(chat_id, creator),
+                casino_player_link(chat_id, accepter)))
             winner_first, winner_second = first, second
         else:
             if first > second:
@@ -23608,16 +23616,19 @@ def duel_result(chat_id, creator, accepter, bet, first, second):
             dice_pending.pop(pkey, None)
             save_data()
             lines.append("\U0001f3b2 {} \u0432\u044b\u0438\u0433\u0440\u0430\u043b \u0443 {}".format(
-                name_link(winner), name_link(loser)))
+                casino_player_link(chat_id, winner),
+                casino_player_link(chat_id, loser)))
 
         lines.append("<b>${}</b>.".format(dotted(bet)))
         lines.append("")
         lines.append("- \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u0438\u0433\u0440\u044b "
                      "\u2014 <b>{}:{}</b>".format(winner_first, winner_second))
         lines.append("- {} \u2014 <b>${}</b>".format(
-            name_link(creator), dotted(balances.get(creator, 0))))
+            casino_player_link(chat_id, creator),
+            dotted(balances.get(creator, 0))))
         lines.append("- {} \u2014 <b>${}</b>".format(
-            name_link(accepter), dotted(balances.get(accepter, 0))))
+            casino_player_link(chat_id, accepter),
+            dotted(balances.get(accepter, 0))))
 
         bot.send_message(chat_id, "\n".join(lines), parse_mode="HTML")
     except Exception as err:
@@ -23741,7 +23752,7 @@ def on_cube_bet(message):
     if flying and time.time() - flying < 20:
         bot.reply_to(
             message,
-            "\U0001f3b2 {}, {}".format(name_link(uid), random.choice(CUBE_FLY_LINES)),
+            "\U0001f3b2 {}, {}".format(casino_player_link(chat_id, uid), random.choice(CUBE_FLY_LINES)),
             parse_mode="HTML",
         )
         return
@@ -23821,12 +23832,12 @@ def cube_result(chat_id, uid, mode, number, bet, value):
             balances[uid] = balances.get(uid, 0) + bet * mult
             text = ("\U0001f3b2 {}, \u043f\u043e\u0437\u0434\u0440\u0430\u0432\u043b\u044f\u044e \u0442\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u043b "
                     "<b>${}</b> (x{}).\n\n\u0443 \u0442\u0435\u0431\u044f <b>${}</b>").format(
-                        name_link(uid), dotted(profit), mult,
+                        casino_player_link(chat_id, uid), dotted(profit), mult,
                         dotted(balances.get(uid, 0)))
         else:
             text = ("\U0001f3b2 {}, \u0442\u044b \u043f\u0440\u043e\u0438\u0433\u0440\u0430\u043b <b>${}</b> (x0).\n\n"
                     "\u0443 \u0442\u0435\u0431\u044f <b>${}</b>").format(
-                        name_link(uid), dotted(bet),
+                        casino_player_link(chat_id, uid), dotted(bet),
                         dotted(balances.get(uid, 0)))
 
         cube_pending.pop(uid, None)
@@ -23996,13 +24007,13 @@ def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult,
         text = ("{} {}, {}!\n"
                 "Поздравляю, ты выиграл <b>${}</b> (x{}).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, name_link(uid), label, dotted(profit),
+                    emoji, casino_player_link(chat_id, uid), label, dotted(profit),
                     sport_mult_text(mult), dotted(balances.get(uid, 0)))
     else:
         text = ("{} {}, {}.\n"
                 "Ты проиграл <b>${}</b> (x0).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, name_link(uid), label, dotted(bet),
+                    emoji, casino_player_link(chat_id, uid), label, dotted(bet),
                     dotted(balances.get(uid, 0)))
     save_data()
     bot.send_message(chat_id, text, parse_mode="HTML")
@@ -44056,6 +44067,16 @@ def mod_blue_link(uid, user=None):
         return '<a href="https://t.me/{}">{}</a>'.format(
             quote(str(uname)), escape_html(str(label)))
     return mod_name(uid, user)
+
+
+def casino_player_link(chat_id, uid):
+    """Ник в казино: в чатах синий с отметкой, в лс — синий без отметки."""
+    try:
+        if int(chat_id) < 0:
+            return mod_mention(uid)
+    except Exception:
+        pass
+    return mod_blue_link(uid)
 
 
 MOD_LIST_PAGE = 5
