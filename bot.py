@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1555"
+BUILD = "2026-12-21 war1556"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7332,53 +7332,6 @@ def cmd_xmas(message):
     except Exception:
         pass
 
-
-
-@bot.message_handler(commands=["starter"])
-def cmd_starter(message):
-    uid = message.from_user.id
-    if not (is_owner(uid) or uid in admins):
-        bot.send_message(message.chat.id, "Только админ.")
-        return
-    parts = (message.text or "").split()[1:]
-    target = None
-    if parts:
-        arg = parts[0].lstrip("@").strip()
-        if arg.isdigit():
-            target = int(arg)
-        else:
-            for key, val in list(usernames.items()):
-                if str(val).lower() == arg.lower():
-                    target = int(key)
-                    break
-            if target is None:
-                for key, val in list(names.items()):
-                    if str(val).lower() == arg.lower():
-                        target = int(key)
-                        break
-        if target is None:
-            bot.send_message(message.chat.id,
-                             "Не нашёл игрока. Формат: /starter <id|@ник>")
-            return
-    else:
-        target = uid
-    starter_grant(target)
-    bot.send_message(
-        message.chat.id,
-        "🎁 Стартовый набор выдан: {}".format(name_link(target)),
-        parse_mode="HTML")
-    try:
-        bot.send_message(
-            target,
-            "🎁 Стартовый набор твой!\n\n"
-            "• +{}мк на карман\n"
-            "• VIP на {} день — до {}\n\n"
-            "Баланс: ${}".format(
-                STARTER_DM, STARTER_VIP_DAYS, vip_until_text(target),
-                dotted(balances.get(target, 0))),
-            reply_markup=main_keyboard(target))
-    except Exception:
-        pass
 
 
 @bot.message_handler(commands=["bizdon"])
