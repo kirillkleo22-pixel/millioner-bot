@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1569"
+BUILD = "2026-12-21 war1570"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44387,20 +44387,53 @@ MOD_LIST_FORMS = ("\u043b\u0438\u0441\u0442", "\u043b\u0438\u0441\u0442\u044b",
                   "\u0441\u043f\u0438\u0441\u043e\u043a", "\u0441\u043f\u0438\u0441\u043a\u0438")
 
 
-MOD_ADMIN_WORD_RE = re.compile(r"^а+д+м+и+н+[ыви]?$")
+MOD_ADMIN_TARGETS = ("админы", "админ", "admins", "admin")
+
+
+def mod_collapse_dupes(word):
+    out = []
+    for ch in word:
+        if not out or out[-1] != ch:
+            out.append(ch)
+    return "".join(out)
+
+
+def mod_typo_distance(a, b):
+    lb = len(b)
+    prev2 = None
+    prev = list(range(lb + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * lb
+        for j in range(1, lb + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            if (prev2 is not None and i > 1 and j > 1
+                    and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]):
+                cur[j] = min(cur[j], prev2[j - 2] + 1)
+        prev2, prev = prev, cur
+    return prev[lb]
 
 
 def mod_admin_list_command(text):
-    """«админы» и опечатки — только отдельной командой, не внутри фразы."""
+    """«админы» и разные опечатки — только отдельной командой, не внутри фразы."""
     raw = (text or "").strip().lower()
     raw = re.sub(r"^([/]*[a-zа-яё0-9_]+)@[a-z0-9_]+", r"\1", raw)
     words = re.findall(r"[a-zа-яё0-9]+", raw)
     if len(words) == 1:
-        word = words[0]
+        word = words[0].replace("ё", "е")
         if word in ("admins", "admin", "adminlist", "adm",
                     "админы", "админ", "админлист", "адм"):
             return True
-        return bool(MOD_ADMIN_WORD_RE.match(word))
+        if not word.isalpha():
+            return False
+        collapsed = mod_collapse_dupes(word)
+        if collapsed in MOD_ADMIN_TARGETS:
+            return True
+        for target in MOD_ADMIN_TARGETS:
+            if abs(len(collapsed) - len(target)) <= 1 \
+                    and mod_typo_distance(collapsed, target) <= 1:
+                return True
+        return False
     if (len(words) == 2 and words[0] in ("админ", "админы", "admins")
             and words[1] in MOD_LIST_FORMS):
         return True
