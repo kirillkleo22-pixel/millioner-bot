@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1570"
+BUILD = "2026-12-21 war1571"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44414,29 +44414,35 @@ def mod_typo_distance(a, b):
     return prev[lb]
 
 
+def mod_admin_word_matches(token):
+    word = token.replace("ё", "е")
+    if word in ("admins", "admin", "adminlist", "adm",
+                "админы", "админ", "админлист", "адм"):
+        return True
+    if not word.isalpha():
+        return False
+    collapsed = mod_collapse_dupes(word)
+    if collapsed in MOD_ADMIN_TARGETS:
+        return True
+    for target in MOD_ADMIN_TARGETS:
+        if abs(len(collapsed) - len(target)) <= 1 \
+                and mod_typo_distance(collapsed, target) <= 1:
+            return True
+    return False
+
+
 def mod_admin_list_command(text):
-    """«админы» и разные опечатки — только отдельной командой, не внутри фразы."""
+    """«админы» и разные опечатки — в любом сообщении, не только командой."""
     raw = (text or "").strip().lower()
     raw = re.sub(r"^([/]*[a-zа-яё0-9_]+)@[a-z0-9_]+", r"\1", raw)
     words = re.findall(r"[a-zа-яё0-9]+", raw)
-    if len(words) == 1:
-        word = words[0].replace("ё", "е")
-        if word in ("admins", "admin", "adminlist", "adm",
-                    "админы", "админ", "админлист", "адм"):
-            return True
-        if not word.isalpha():
-            return False
-        collapsed = mod_collapse_dupes(word)
-        if collapsed in MOD_ADMIN_TARGETS:
-            return True
-        for target in MOD_ADMIN_TARGETS:
-            if abs(len(collapsed) - len(target)) <= 1 \
-                    and mod_typo_distance(collapsed, target) <= 1:
-                return True
+    if not words:
         return False
-    if (len(words) == 2 and words[0] in ("админ", "админы", "admins")
-            and words[1] in MOD_LIST_FORMS):
-        return True
+    if raw.startswith("/"):
+        return len(words) == 1 and mod_admin_word_matches(words[0])
+    for token in words:
+        if mod_admin_word_matches(token):
+            return True
     return False
 
 
