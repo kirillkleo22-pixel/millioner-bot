@@ -1263,7 +1263,7 @@ def build_rank(value):
         return ("0000-00-00", 0)
 
 
-def self_update_check(notify_chat=None):
+def self_update_check(notify_chat=None, allow_maint=False):
     """Тянет свежий bot.py с GitHub. Меняет файл только если код целый."""
     def say(text):
         if not notify_chat:
@@ -1276,7 +1276,7 @@ def self_update_check(notify_chat=None):
     if not GH_TOKEN:
         say("\u2699\ufe0f Нет GH_TOKEN — автообновление не работает.")
         return "off"
-    if MAINTENANCE.get("on"):
+    if MAINTENANCE.get("on") and not allow_maint:
         print("SELF UPDATE: техработы, проверку отложил", flush=True)
         return "maint"
     try:
@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1567"
+BUILD = "2026-12-21 war1568"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26586,7 +26586,7 @@ def cmd_adm(message):
         bot.send_message(message.chat.id,
                          "\U0001f504 Проверяю обновление кода…")
         threading.Thread(target=self_update_check,
-                         args=(message.chat.id,), daemon=True).start()
+                         args=(message.chat.id, True), daemon=True).start()
         return
 
     if in_group(message):
