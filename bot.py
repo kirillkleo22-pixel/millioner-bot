@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1563"
+BUILD = "2026-12-21 war1564"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29763,7 +29763,7 @@ def pets_markup(uid=None, trying=False):
     return markup
 
 
-def send_pets(chat_id, uid):
+def pets_card(uid):
     pet = pet_shop_items()[pet_page_of(uid)]
     trying = bool(shop_try.get(uid))
     if trying:
@@ -29772,6 +29772,11 @@ def send_pets(chat_id, uid):
         photo = market_photo(pet["code"])
     text = pets_text(uid, trying=trying)
     markup = pets_markup(uid, trying=trying)
+    return photo, text, markup
+
+
+def send_pets(chat_id, uid):
+    photo, text, markup = pets_card(uid)
     if photo is not None:
         bot.send_photo(chat_id, photo, caption=text,
                        reply_markup=markup)
@@ -29781,25 +29786,11 @@ def send_pets(chat_id, uid):
 
 def edit_pets(chat_id, message_id, uid, has_photo=False):
     """Листаем карточку правкой сообщения, а не пересылкой новой."""
-    pet = pet_shop_items()[pet_page_of(uid)]
-    trying = bool(shop_try.get(uid))
-    if trying:
-        photo = pet_try_photo(pet["code"], uid)
-    else:
-        photo = market_photo(pet["code"])
-    text = pets_text(uid, trying=trying)
-    markup = pets_markup(uid, trying=trying)
+    photo, text, markup = pets_card(uid)
 
-    if photo is not None and has_photo and message_id:
-        try:
-            bot.edit_message_media(
-                chat_id=chat_id, message_id=message_id,
-                media=types.InputMediaPhoto(photo, caption=text),
-                reply_markup=markup)
+    if message_id and photo is not None:
+        if card_edit(chat_id, message_id, text, markup, photo):
             return
-        except Exception as err:
-            print("PETS MEDIA EDIT FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
 
     if photo is not None:
         send_pets(chat_id, uid)
@@ -29810,11 +29801,14 @@ def edit_pets(chat_id, message_id, uid, has_photo=False):
                 pass
         return
 
-    try:
-        bot.edit_message_text(text, chat_id, message_id,
-                              reply_markup=markup)
-    except Exception:
-        send_pets(chat_id, uid)
+    if message_id:
+        try:
+            bot.edit_message_text(text, chat_id, message_id,
+                                  reply_markup=markup)
+            return
+        except Exception:
+            pass
+    send_pets(chat_id, uid)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("pshop:"))
@@ -29943,15 +29937,22 @@ def card_edit(chat_id, message_id, text, markup, photo=None):
     if not message_id:
         return False
     if photo is not None:
-        try:
-            bot.edit_message_media(
-                chat_id=chat_id, message_id=message_id,
-                media=types.InputMediaPhoto(photo, caption=text),
-                reply_markup=markup)
-            return True
-        except Exception as err:
-            print("CARD MEDIA EDIT FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
+        for attempt in range(2):
+            try:
+                photo.seek(0)
+            except Exception:
+                pass
+            try:
+                bot.edit_message_media(
+                    chat_id=chat_id, message_id=message_id,
+                    media=types.InputMediaPhoto(photo, caption=text),
+                    reply_markup=markup)
+                return True
+            except Exception as err:
+                print("CARD MEDIA EDIT FAIL: {}: {}".format(
+                    type(err).__name__, err), flush=True)
+                if attempt == 0:
+                    time.sleep(0.4)
     try:
         bot.edit_message_caption(chat_id=chat_id, message_id=message_id,
                                  caption=text, reply_markup=markup)
@@ -36671,8 +36672,7 @@ def house_buy_confirm(chat_id, uid, message_id=None):
     house_card_show(chat_id, text, markup, photo, message_id)
 
 
-def house_catalog_screen(chat_id, uid, message_id=None):
-    house_delete(chat_id, message_id)
+def house_catalog_view(uid):
     house = HOUSES[house_index_of(uid)]
     trying = house_try.get(uid, False)
     variant = house_costume(uid) if trying else "empty"
@@ -36697,8 +36697,38 @@ def house_catalog_screen(chat_id, uid, message_id=None):
         "\u041a\u0443\u043f\u0438\u0442\u044c \u0437\u0430 ${}".format(dotted(house["price"])),
         callback_data="hse:buy"))
     markup.row(types.InlineKeyboardButton("\U0001f6aa \u0412\u044b\u0445\u043e\u0434", callback_data="hse:exit"))
-    house_send(chat_id, house_photo(house["code"], variant, uid),
-               "\n".join(lines), markup)
+    return house_photo(house["code"], variant, uid), "\n".join(lines), markup
+
+
+def house_catalog_screen(chat_id, uid, message_id=None):
+    photo, text, markup = house_catalog_view(uid)
+    if message_id:
+        if photo is not None:
+            for attempt in range(2):
+                try:
+                    photo.seek(0)
+                except Exception:
+                    pass
+                try:
+                    bot.edit_message_media(
+                        media=types.InputMediaPhoto(photo, caption=text),
+                        chat_id=chat_id, message_id=message_id,
+                        reply_markup=markup)
+                    return
+                except Exception as err:
+                    print("HOUSE CATALOG MEDIA EDIT FAIL: {}: {}".format(
+                        type(err).__name__, err), flush=True)
+                    if attempt == 0:
+                        time.sleep(0.4)
+        else:
+            try:
+                bot.edit_message_text(text, chat_id, message_id,
+                                      reply_markup=markup)
+                return
+            except Exception:
+                pass
+    house_delete(chat_id, message_id)
+    house_send(chat_id, photo, text, markup)
 
 
 def wardrobe_free_slots(uid):
