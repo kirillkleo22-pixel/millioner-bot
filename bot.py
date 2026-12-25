@@ -3480,7 +3480,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1582"
+BUILD = "2026-12-21 war1583"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -32830,14 +32830,18 @@ def trade_hide_kb(trade, uid):
     hidden.append(uid)
 
 
-def trade_restore_keyboards(trade):
+def trade_restore_keyboards(trade, skip=None):
     """Возвращаем нижнюю клавиатуру после завершения трейда/трая."""
+    skip = set(int(x) for x in (skip or ()))
     for raw_uid in list(trade.get("kb_hidden") or []):
         uid = int(raw_uid)
-        if trade_of.get(uid) is not None:
+        if uid in skip or trade_of.get(uid) is not None:
             continue
         try:
-            bot.send_message(uid, "\u2063", reply_markup=main_keyboard(uid))
+            sent = bot.send_message(uid, "\u2063", reply_markup=main_keyboard(uid))
+            mid = int(getattr(sent, "message_id", 0) or 0)
+            if mid:
+                bot.delete_message(uid, mid)
         except Exception:
             pass
 
@@ -33334,7 +33338,9 @@ def trade_close(trade, title, note=None, photo=False):
 
     finish = trade_finish_text(trade, title, note)
     empty_markup = types.InlineKeyboardMarkup()
-    for ref in trade.get("dm", {}).values():
+    restored = set()
+    for uid in (trade["a"], trade["b"]):
+        ref = (trade.get("dm") or {}).get(uid)
         if not ref:
             continue
         if photo:
@@ -33349,15 +33355,19 @@ def trade_close(trade, title, note=None, photo=False):
                     pass
         else:
             try:
-                bot.edit_message_text(finish, ref[0], ref[1],
-                                      parse_mode="HTML",
-                                      reply_markup=empty_markup)
+                bot.delete_message(ref[0], ref[1])
+            except Exception:
+                pass
+            try:
+                bot.send_message(uid, finish, parse_mode="HTML",
+                                 reply_markup=main_keyboard(uid))
+                restored.add(int(uid))
             except Exception as err:
                 print("TRADE CLOSE FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
                 try:
-                    bot.edit_message_reply_markup(ref[0], ref[1],
-                                                  reply_markup=None)
+                    bot.send_message(uid, finish, parse_mode="HTML")
+                    restored.add(int(uid))
                 except Exception:
                     pass
 
@@ -33373,14 +33383,23 @@ def trade_close(trade, title, note=None, photo=False):
         for uid in (trade["a"], trade["b"]):
             try:
                 bot.send_photo(uid, trial_photo(uid), caption=card_text,
-                               parse_mode="HTML")
+                               parse_mode="HTML",
+                               reply_markup=main_keyboard(uid))
+                restored.add(int(uid))
             except Exception as err:
                 print("TRADE PHOTO FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
+                try:
+                    bot.send_message(uid, card_text, parse_mode="HTML",
+                                     reply_markup=main_keyboard(uid))
+                    restored.add(int(uid))
+                except Exception as err2:
+                    print("TRADE PHOTO TEXT FAIL: {}: {}".format(
+                        type(err2).__name__, err2), flush=True)
 
     _restore_kb = globals().get("trade_restore_keyboards")
     if _restore_kb:
-        _restore_kb(trade)
+        _restore_kb(trade, skip=restored)
 
     chat_ref = trade.get("chat_ref")
     if chat_ref:
@@ -33665,21 +33684,26 @@ def trial_close(trade, text, photo_uid=None):
                                               reply_markup=None)
             except Exception:
                 pass
+    restored = set()
     for uid in (trade["a"], trade["b"]):
         try:
             bot.send_photo(uid, trial_photo(uid), caption=text,
-                           parse_mode="HTML")
+                           parse_mode="HTML",
+                           reply_markup=main_keyboard(uid))
+            restored.add(int(uid))
             continue
         except Exception:
             pass
         try:
-            bot.send_message(uid, text, parse_mode="HTML")
+            bot.send_message(uid, text, parse_mode="HTML",
+                             reply_markup=main_keyboard(uid))
+            restored.add(int(uid))
         except Exception as err:
             print("TRIAL RESULT FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
     _restore_kb = globals().get("trade_restore_keyboards")
     if _restore_kb:
-        _restore_kb(trade)
+        _restore_kb(trade, skip=restored)
 
 def trial_result_lines(trade, winner, rw, rl, note=None, draw=False):
     """Итог трая в стиле трейда: кто что отдал и счёт."""
