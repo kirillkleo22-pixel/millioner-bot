@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1566"
+BUILD = "2026-12-21 war1567"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22476,7 +22476,6 @@ def slot_announce(chat_id, reply_to_id, uid, multiplier, amount, balance, target
 
 # ---------- \u0440\u0443\u043b\u0435\u0442\u043a\u0430 ----------
 
-ROULETTE_EMOJI = "\U0001f3a1"
 ROULETTE_COMMANDS = ("рул", "рулет", "рулетка", "рулетку", "/рул", "/рулетка", "/roulette")
 ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 ROULETTE_STRAIGHT = 36
@@ -23344,15 +23343,15 @@ def roulette_announce(chat_id, reply_to_id, uid, number, multiplier, amount,
     name = casino_player_link(chat_id, uid)
 
     if multiplier:
-        text = ("{} {}, <b>поздравляю\n"
+        text = ("{}, <b>поздравляю\n"
                 "ты выиграл ${}</b> (x{})\n\n"
                 "Твой баланс: <b>${}</b>").format(
-            ROULETTE_EMOJI, name, dotted(amount * multiplier), multiplier,
+            name, dotted(amount * multiplier), multiplier,
             dotted(balance))
     else:
-        text = ("{} {}, <b>к сожалению ты проиграл ${}</b> (x0)\n\n"
+        text = ("{}, <b>к сожалению ты проиграл ${}</b> (x0)\n\n"
                 "Твой баланс: <b>${}</b>").format(
-            ROULETTE_EMOJI, name, dotted(amount), dotted(balance))
+            name, dotted(amount), dotted(balance))
 
     loser = (not multiplier and not balance)
     roulette_result_send(chat_id, reply_to_id, text, number, loser)
