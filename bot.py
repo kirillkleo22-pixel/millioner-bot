@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1573"
+BUILD = "2026-12-21 war1574"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -41993,7 +41993,7 @@ def number_games_text(chat_id):
             "диапазон {}-{} · приз ${}\n· загадал {}".format(
                 game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
                 dotted(game.get("prize", 0)),
-                name_soft_link(game["creator"])))
+                name_link(game["creator"])))
     lines.append("\n\n".join(blocks))
     lines.append("")
     lines.append("Пиши число прямо в чат")
@@ -42003,12 +42003,13 @@ def number_games_text(chat_id):
 
 
 def number_created_text(game):
-    return ("🔢 Игрок загадал число от {} до {}!\n\n"
+    return ("🔢 {} загадал число от {} до {}!\n\n"
             "💰 Приз — ${}\n\n"
             "Пиши число прямо в чат — кто угадает первым, тот и заберёт "
             "весь приз 💸\n\n"
             "⏰ Если за 1ч никто не угадает, игра сгорает — деньги никому "
-            "не возвращаются".format(game["low"], game["high"],
+            "не возвращаются".format(name_link(game["creator"]),
+                                     game["low"], game["high"],
                                      dotted(game["prize"])))
 
 
@@ -42031,7 +42032,7 @@ def number_expire(chat_id, gid):
             "⏰ Игра «число» (диапазон {}-{}, приз ${}, загадал {}) "
             "сгорела — никто не угадал число за час.".format(
                 game.get("low", NUMBER_MIN), game.get("high", NUMBER_MAX),
-                dotted(game.get("prize", 0)), name_soft_link(game["creator"])),
+                dotted(game.get("prize", 0)), name_link(game["creator"])),
             parse_mode="HTML")
     except Exception as err:
         print("NUMBER EXPIRE FAIL: {}: {}".format(type(err).__name__, err),
@@ -42219,7 +42220,7 @@ def on_number_guess(message):
                 message,
                 "🎉 {} угадал число {}.\nОн забирает ${}!\n\n"
                 "Твой баланс ${}.".format(
-                    name_soft_link(uid), value, dotted(prize),
+                    name_link(uid), value, dotted(prize),
                     dotted(balances.get(uid, 0))),
                 parse_mode="HTML")
             return
