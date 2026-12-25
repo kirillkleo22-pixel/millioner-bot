@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1554"
+BUILD = "2026-12-21 war1555"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -7107,42 +7107,6 @@ def on_donate_action(call):
 @bot.message_handler(commands=["vip"])
 def cmd_vip(message):
     uid = message.from_user.id
-    parts = (message.text or "").split()[1:]
-    if parts and (is_owner(uid) or uid in admins):
-        arg = parts[0].lstrip("@").strip()
-        target = None
-        if arg.isdigit():
-            target = int(arg)
-        else:
-            for key, val in list(usernames.items()):
-                if str(val).lower() == arg.lower():
-                    target = int(key)
-                    break
-            if target is None:
-                for key, val in list(names.items()):
-                    if str(val).lower() == arg.lower():
-                        target = int(key)
-                        break
-        if target is None:
-            bot.send_message(message.chat.id,
-                             "Не нашёл игрока. Формат: /vip <id|@ник> [дней]")
-            return
-        days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() \
-            else VIP_DAYS
-        vip_grant(target, days)
-        bot.send_message(
-            message.chat.id,
-            "✅ VIP выдан: {} на {} дней.".format(name_link(target), days),
-            parse_mode="HTML")
-        try:
-            bot.send_message(
-                target,
-                "💎 Тебе активировали VIP на {} дней!\n"
-                "Действует до {}.".format(days, vip_until_text(target)),
-                reply_markup=main_keyboard(target))
-        except Exception:
-            pass
-        return
     if vip_active(uid):
         bot.send_message(message.chat.id,
                          "💎 VIP активен до {} (ещё {}).".format(
