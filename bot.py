@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1572"
+BUILD = "2026-12-21 war1573"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44414,31 +44414,12 @@ def mod_typo_distance(a, b):
     return prev[lb]
 
 
-def mod_admin_word_matches(token):
-    word = token.replace("ё", "е")
-    if word in ("admins", "admin", "adminlist", "adm",
-                "админы", "админ", "админлист", "адм"):
-        return True
-    if not word.isalpha():
-        return False
-    collapsed = mod_collapse_dupes(word)
-    if collapsed in MOD_ADMIN_TARGETS:
-        return True
-    for target in MOD_ADMIN_TARGETS:
-        if abs(len(collapsed) - len(target)) <= 1 \
-                and mod_typo_distance(collapsed, target) <= 1:
-            return True
-    return False
-
-
 def mod_admin_list_command(text):
-    """«админы» и разные опечатки — только если после слова ничего нет."""
+    """Список модеров — только точное слово «админы», без опечаток и лишних слов."""
     raw = (text or "").strip().lower()
     raw = re.sub(r"^([/]*[a-zа-яё0-9_]+)@[a-z0-9_]+", r"\1", raw)
     words = re.findall(r"[a-zа-яё0-9]+", raw)
-    if len(words) != 1:
-        return False
-    return mod_admin_word_matches(words[0])
+    return len(words) == 1 and words[0] == "админы"
 
 
 def mod_norm_action(text):
