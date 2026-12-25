@@ -3480,7 +3480,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1579"
+BUILD = "2026-12-21 war1580"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -5473,6 +5473,10 @@ def daily_give(message):
         _rid = int(getattr(_ruser, "id", 0) or 0)
         if _rid and _rid != int(uid):
             target_uid = _rid
+    if target_uid == int(uid):
+        _mentioned = pay_mention_uid(message)
+        if _mentioned is not None and _mentioned != int(uid):
+            target_uid = _mentioned
     if target_uid == int(uid):
         for _w in (message.text or "").split():
             if _w.startswith("@") and len(_w) > 1:
@@ -8285,12 +8289,12 @@ def cmd_case(message):
             bot.send_message(chat_id, "Формат: /кейс дать @ник нг 3")
             return
         raw = parts[2].lstrip("@")
-        target = None
-        if raw.isdigit():
+        target = pay_mention_uid(message)
+        if target is None and raw.isdigit():
             target = int(raw)
-        elif raw.startswith("id") and raw[2:].isdigit():
+        elif target is None and raw.startswith("id") and raw[2:].isdigit():
             target = int(raw[2:])
-        else:
+        elif target is None:
             target = uid_by_username(raw)
         kind = CASE_GIVE_ALIASES.get(parts[3].lower())
         if target is None or not kind:
@@ -24343,6 +24347,8 @@ def cmd_view(message):
     replied = getattr(message, "reply_to_message", None)
     if replied is not None and getattr(replied, "from_user", None) is not None:
         target = replied.from_user.id
+    if target is None:
+        target = pay_mention_uid(message)
 
     parts = (message.text or "").split()
     asked = None
@@ -25045,6 +25051,9 @@ def rob_target_id(message):
     replied = getattr(message, "reply_to_message", None)
     if replied is not None and getattr(replied, "from_user", None) is not None:
         return replied.from_user.id
+    mentioned = pay_mention_uid(message)
+    if mentioned is not None:
+        return mentioned
 
     for part in (message.text or "").split()[1:]:
         raw = link_username(part)
