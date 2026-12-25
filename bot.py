@@ -3480,7 +3480,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1581"
+BUILD = "2026-12-21 war1582"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4209,7 +4209,9 @@ def send_menu(message, text=None):
         extra["reply_to_message_id"] = message.message_id
         extra["reply_markup"] = types.ReplyKeyboardRemove()
     else:
-        extra["reply_markup"] = main_keyboard(message.from_user.id)
+        extra["reply_markup"] = (
+            types.ReplyKeyboardRemove() if uid in trade_of
+            else main_keyboard(message.from_user.id))
     try:
         bot.send_photo(chat_id, photo, caption=caption,
                        parse_mode="HTML", **extra)
@@ -32641,6 +32643,7 @@ def trial_start(message, uid, target, amount=0):
         trades.pop(trade["id"], None)
         trade_of.pop(uid, None)
         trade_of.pop(target, None)
+        trade_restore_keyboards(trade)
         bot.reply_to(
             message,
             "Не смог написать игроку в личку — пусть он нажмёт /start у бота.")
@@ -32812,6 +32815,31 @@ trade_seq = 0
 trade_input = {}
 trade_snow_input = {}
 trade_of = {}
+
+
+def trade_hide_kb(trade, uid):
+    """Убираем нижнюю клавиатуру у игрока, пока он в трейде/трае."""
+    uid = int(uid)
+    hidden = trade.setdefault("kb_hidden", [])
+    if uid in hidden:
+        return
+    try:
+        bot.send_message(uid, "\u2063", reply_markup=types.ReplyKeyboardRemove())
+    except Exception:
+        return
+    hidden.append(uid)
+
+
+def trade_restore_keyboards(trade):
+    """Возвращаем нижнюю клавиатуру после завершения трейда/трая."""
+    for raw_uid in list(trade.get("kb_hidden") or []):
+        uid = int(raw_uid)
+        if trade_of.get(uid) is not None:
+            continue
+        try:
+            bot.send_message(uid, "\u2063", reply_markup=main_keyboard(uid))
+        except Exception:
+            pass
 
 
 def is_trade_command(text):
@@ -33186,6 +33214,7 @@ def trade_render(trade):
             bot.edit_message_text(trade_text(trade, uid), ref[0], ref[1],
                                   reply_markup=trade_markup(trade, uid),
                                   parse_mode="HTML")
+            trade_hide_kb(trade, uid)
         except Exception as err:
             print("TRADE DM EDIT FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
@@ -33205,6 +33234,7 @@ def trade_send_fresh(trade):
                                     reply_markup=trade_markup(trade, uid),
                                     parse_mode="HTML")
             trade.setdefault("dm", {})[uid] = (uid, getattr(sent, "message_id", None))
+            trade_hide_kb(trade, uid)
         except Exception as err:
             print("TRADE FRESH FAIL: {}: {}".format(type(err).__name__, err),
                   flush=True)
@@ -33223,6 +33253,7 @@ def trade_send_fresh_one(trade, uid):
                                 reply_markup=trade_markup(trade, uid),
                                 parse_mode="HTML")
         trade.setdefault("dm", {})[uid] = (uid, getattr(sent, "message_id", None))
+        trade_hide_kb(trade, uid)
     except Exception as err:
         print("TRADE FRESH ONE FAIL: {}: {}".format(type(err).__name__, err),
               flush=True)
@@ -33346,6 +33377,10 @@ def trade_close(trade, title, note=None, photo=False):
             except Exception as err:
                 print("TRADE PHOTO FAIL: {}: {}".format(
                     type(err).__name__, err), flush=True)
+
+    _restore_kb = globals().get("trade_restore_keyboards")
+    if _restore_kb:
+        _restore_kb(trade)
 
     chat_ref = trade.get("chat_ref")
     if chat_ref:
@@ -33642,6 +33677,9 @@ def trial_close(trade, text, photo_uid=None):
         except Exception as err:
             print("TRIAL RESULT FAIL: {}: {}".format(
                 type(err).__name__, err), flush=True)
+    _restore_kb = globals().get("trade_restore_keyboards")
+    if _restore_kb:
+        _restore_kb(trade)
 
 def trial_result_lines(trade, winner, rw, rl, note=None, draw=False):
     """Итог трая в стиле трейда: кто что отдал и счёт."""
@@ -33811,6 +33849,7 @@ def on_trade(message):
                                 reply_markup=trade_markup(trade, target),
                                 parse_mode="HTML")
         trade["dm"][target] = (target, getattr(sent, "message_id", None))
+        trade_hide_kb(trade, target)
     except Exception as err:
         print("TRADE DM FAIL: {}: {}".format(type(err).__name__, err), flush=True)
         trade_close(trade, "\u274c \u0422\u0440\u0435\u0439\u0434 \u043d\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d")
@@ -33826,6 +33865,7 @@ def on_trade(message):
                                 reply_markup=trade_markup(trade, uid),
                                 parse_mode="HTML")
         trade["dm"][uid] = (uid, getattr(sent, "message_id", None))
+        trade_hide_kb(trade, uid)
     except Exception as err:
         print("TRADE DM FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
