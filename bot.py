@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1553"
+BUILD = "2026-12-21 war1554"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -8163,9 +8163,6 @@ def case_open(uid, kind):
     if roll < 0.08:
         vip_grant(uid, 5)
         return "VIP на 5 дней", None
-    if roll < 0.085:
-        vip_grant(uid, 30)
-        return "VIP на 30 дней", None
     if roll < 0.135:
         value = random.randint(100 * 10 ** 9, 250 * 10 ** 9)
     elif roll < 0.285:
