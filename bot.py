@@ -3499,7 +3499,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1556"
+BUILD = "2026-12-21 war1557"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20922,6 +20922,7 @@ CARS = [
 ]
 CAR_BY_KEY = {item["key"]: item for item in CARS}
 my_car = {}
+car_page = {}
 
 
 def car_name(key):
@@ -20937,43 +20938,51 @@ def car_photo(key=None):
     return io.BytesIO(base64.b64decode(data))
 
 
+def car_page_of(uid):
+    return car_page.get(int(uid), 0) % len(CARS)
+
+
 def car_text(uid):
     uid = int(uid)
+    page = car_page_of(uid)
+    item = CARS[page]
     mine = my_car.get(uid)
-    lines = ["🚗 <b>Bot_Millioner</b>", "<b>Автосалон</b>", ""]
-    if mine:
-        lines.append("Сейчас у тебя: <b>{}</b> · {} км/ч".format(
-            car_name(mine), CAR_BY_KEY.get(mine, {}).get("speed", 0)))
+    lines = [
+        "🚗 <b>Bot_Millioner</b>",
+        "<b>Автосалон</b>",
+        "",
+        "Страница {} из {}".format(page + 1, len(CARS)),
+        "",
+        "<b>{}</b>".format(item["name"]),
+        "Скорость: <b>{} км/ч</b>".format(item["speed"]),
+        "Цена: <b>${}</b>".format(
+            dotted(int(item["price"]) * GANG_DM_USD)),
+    ]
+    if mine == item["key"]:
+        lines.append("✅ Эта машина уже твоя")
     else:
-        lines.append("Сейчас у тебя: <b>нет машины</b>")
+        if mine:
+            lines.append("Сейчас у тебя: <b>{}</b>".format(car_name(mine)))
+        else:
+            lines.append("Сейчас у тебя: <b>нет машины</b>")
     lines.append("Баланс: <b>${}</b>".format(dotted(balances.get(uid, 0))))
     lines.append("")
     lines.append("Продать машину можно за половину цены.")
     return "\n".join(lines)
 
 
-def car_card_text(key, uid=0):
-    item = CAR_BY_KEY.get(str(key)) or {}
-    lines = ["Машина: <b>{}</b>".format(item.get("name", "-")),
-             "скорость: <b>{}</b> км/ч".format(item.get("speed", 0)),
-             "цена: <b>${}</b>".format(
-                 dotted(int(item.get("price", 0)) * GANG_DM_USD))]
-    if uid and my_car.get(int(uid)) == str(key):
-        lines.append("")
-        lines.append("✅ Эта машина уже твоя")
-    return "\n".join(lines)
-
-
 def car_markup(uid):
     uid = int(uid)
+    item = CARS[car_page_of(uid)]
     mine = my_car.get(uid)
     keyboard = types.InlineKeyboardMarkup()
-    for item in CARS:
-        mark = " ✅" if mine == item["key"] else ""
-        lock = " 🔒" if mine and mine != item["key"] else ""
-        keyboard.row(types.InlineKeyboardButton(
-            "🚗 {}{}{}".format(item["name"], mark, lock),
-            callback_data="car:view:{}".format(item["key"])))
+    buy_title = "✅ Уже твоя" if mine == item["key"] else "✅ Купить"
+    keyboard.row(
+        types.InlineKeyboardButton("⬅️", callback_data="car:prev"),
+        types.InlineKeyboardButton(
+            buy_title, callback_data="car:buy:{}".format(item["key"])),
+        types.InlineKeyboardButton("➡️", callback_data="car:next"),
+    )
     if mine:
         price = int(CAR_BY_KEY.get(mine, {}).get("price", 1))
         keyboard.row(types.InlineKeyboardButton(
@@ -20984,15 +20993,11 @@ def car_markup(uid):
 
 
 def car_screen(chat_id, uid, message_id=None):
-    mine = my_car.get(int(uid))
-    photo = (house_profile_photo(int(uid)) or set_photo(skin_now.get(int(uid)))
-             or menu_photo())
+    item = CARS[car_page_of(uid)]
+    photo = car_photo(item["key"])
     text = car_text(uid)
     markup = car_markup(uid)
-    if photo is None:
-        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
-        return
-    if message_id:
+    if message_id and photo is not None:
         try:
             bot.edit_message_media(
                 types.InputMediaPhoto(photo, caption=text, parse_mode="HTML"),
@@ -21000,6 +21005,16 @@ def car_screen(chat_id, uid, message_id=None):
             return
         except Exception:
             pass
+    if photo is None:
+        if message_id:
+            try:
+                bot.edit_message_text(text, chat_id, message_id,
+                                      parse_mode="HTML", reply_markup=markup)
+                return
+            except Exception:
+                pass
+        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+        return
     try:
         bot.send_photo(chat_id, photo, caption=text, parse_mode="HTML",
                        reply_markup=markup)
@@ -21009,43 +21024,11 @@ def car_screen(chat_id, uid, message_id=None):
 
 
 def car_detail(chat_id, uid, key, message_id=None):
-    item = CAR_BY_KEY.get(str(key))
-    if not item:
-        car_screen(chat_id, uid)
-        return
-    text = car_card_text(key, uid)
-    markup = types.InlineKeyboardMarkup()
-    mine_key = my_car.get(int(uid))
-    if mine_key == str(key):
-        markup.row(types.InlineKeyboardButton(
-            "\U0001f4b0 Продать",
-            callback_data="car:sell"))
-    elif mine_key:
-        markup.row(types.InlineKeyboardButton(
-            "\U0001f512 У тебя уже есть машина",
-            callback_data="car:has"))
-    else:
-        markup.row(types.InlineKeyboardButton(
-            "✅ Купить", callback_data="car:buy:{}".format(key)))
-    markup.row(types.InlineKeyboardButton(
-        "⬅️ Назад", callback_data="car:open"))
-    photo = car_photo(key)
-    if message_id and photo is not None:
-        try:
-            bot.edit_message_media(
-                types.InputMediaPhoto(photo, caption=text, parse_mode="HTML"),
-                chat_id, message_id, reply_markup=markup)
-            return
-        except Exception:
-            pass
-    if photo is not None:
-        try:
-            bot.send_photo(chat_id, photo, caption=text, parse_mode="HTML",
-                           reply_markup=markup)
-            return
-        except Exception:
-            pass
-    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+    key = str(key)
+    if key in CAR_BY_KEY:
+        car_page[int(uid)] = next(
+            i for i, item in enumerate(CARS) if item["key"] == key)
+    car_screen(chat_id, uid, message_id)
 
 
 def car_edit(chat_id, message_id, text, markup):
@@ -21084,7 +21067,7 @@ def car_confirm(chat_id, uid, key, message_id=None):
         callback_data="car:buyok:{}".format(key)))
     markup.row(types.InlineKeyboardButton(
         "\u2b05\ufe0f \u041e\u0442\u043c\u0435\u043d\u0430",
-        callback_data="car:view:{}".format(key)))
+        callback_data="car:open"))
     if message_id and car_edit(chat_id, message_id, text, markup):
         return
     photo = car_photo(key)
@@ -21149,20 +21132,39 @@ def on_car_callback(call):
     message_id = getattr(call.message, "message_id", 0)
     if action == "open":
         bot.answer_callback_query(call.id)
-        car_screen(chat_id, uid)
+        car_screen(chat_id, uid, message_id)
         return
     if action == "view":
         bot.answer_callback_query(call.id)
         car_detail(chat_id, uid, parts[2] if len(parts) > 2 else "", message_id)
+        return
+    if action in ("prev", "next"):
+        step = -1 if action == "prev" else 1
+        car_page[int(uid)] = (car_page_of(uid) + step) % len(CARS)
+        bot.answer_callback_query(call.id)
+        car_screen(chat_id, uid, message_id)
         return
     if action == "has":
         bot.answer_callback_query(
             call.id, "Сначала продай свою машину.", show_alert=True)
         return
     if action == "buy":
+        key = parts[2] if len(parts) > 2 else CARS[car_page_of(uid)]["key"]
+        key = str(key)
+        if key in CAR_BY_KEY:
+            car_page[int(uid)] = next(
+                i for i, item in enumerate(CARS) if item["key"] == key)
+        mine = my_car.get(int(uid))
+        if mine == key:
+            bot.answer_callback_query(call.id, "Она у тебя уже есть.",
+                                      show_alert=True)
+            return
+        if mine:
+            bot.answer_callback_query(call.id, "Сначала продай свою машину.",
+                                      show_alert=True)
+            return
         bot.answer_callback_query(call.id)
-        car_confirm(chat_id, uid, parts[2] if len(parts) > 2 else "",
-                    message_id)
+        car_confirm(chat_id, uid, key, message_id)
         return
     if action == "buyok":
         key = parts[2] if len(parts) > 2 else ""
@@ -21174,12 +21176,11 @@ def on_car_callback(call):
             car_detail(chat_id, uid, key, message_id)
         return
     if action == "sell":
-        key = my_car.get(int(uid))
         error = car_sell(uid)
         bot.answer_callback_query(call.id, error or "💰 Продал",
                                  show_alert=bool(error))
         if not error:
-            car_detail(chat_id, uid, key, message_id)
+            car_screen(chat_id, uid, message_id)
         return
     if action == "back":
         bot.answer_callback_query(call.id)
@@ -21923,6 +21924,7 @@ def on_auto_command(message):
     if not city_here(uid, "auto"):
         city_place_error(message, "auto")
         return
+    car_page[uid] = 0
     car_screen(message.chat.id, uid)
 
 
