@@ -3480,7 +3480,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1580"
+BUILD = "2026-12-21 war1581"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24015,11 +24015,10 @@ def sports_settle(chat_id, uid, game_key, bet, choice, outcome, mult,
     if choice == outcome:
         payout = int(round(bet * float(mult)))
         balances[uid] = int(balances.get(uid, 0)) + payout
-        profit = payout - bet
         text = ("{} {}, {}!\n"
                 "Поздравляю, ты выиграл <b>${}</b> (x{}).\n\n"
                 "У тебя <b>${}</b>").format(
-                    emoji, casino_player_link(chat_id, uid), label, dotted(profit),
+                    emoji, casino_player_link(chat_id, uid), label, dotted(payout),
                     sport_mult_text(mult), dotted(balances.get(uid, 0)))
     else:
         text = ("{} {}, {}.\n"
