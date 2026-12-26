@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1613"
+BUILD = "2026-12-21 war1614"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27863,10 +27863,7 @@ def on_adm_payments(message):
 @bot.message_handler(commands=['perevod', 'перевод'])
 def cmd_perevod(message):
     uid = message.from_user.id
-    if uid not in admins and not is_owner(uid):
-        if not in_group(message):
-            bot.send_message(message.chat.id,
-                             "⛔ Команда только для администрации.")
+    if mod_rank(message.chat.id, uid) < 5:
         return
     adm_step[uid] = "panel"
     bot.send_message(message.chat.id, adm_payments_text(),
@@ -27876,12 +27873,11 @@ def cmd_perevod(message):
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admpay:"))
 def on_adm_payments_cb(call):
     uid = call.from_user.id
-    if uid not in admins and not is_owner(uid):
-        bot.answer_callback_query(call.id, "Это не твоя кнопка",
-                                  show_alert=True)
+    chat_id = call.message.chat.id
+    if mod_rank(chat_id, uid) < 5:
+        bot.answer_callback_query(call.id)
         return
     action = (call.data or "").split(":", 1)[1] if ":" in (call.data or "") else ""
-    chat_id = call.message.chat.id
     message_id = call.message.message_id
     if action == "find":
         adm_step[uid] = "adm_pay_find"
@@ -27904,10 +27900,12 @@ def on_adm_payments_cb(call):
     bot.answer_callback_query(call.id)
 
 
-@bot.message_handler(func=lambda m: (m.from_user.id in admins or is_owner(m.from_user.id))
+@bot.message_handler(func=lambda m: mod_rank(m.chat.id, m.from_user.id) >= 5
                     and adm_step.get(m.from_user.id) == "adm_pay_find")
 def on_adm_pay_find(message):
     uid = message.from_user.id
+    if mod_rank(message.chat.id, uid) < 5:
+        return
     raw = (message.text or "").strip().lstrip("#№ ").strip()
     if not raw.isdigit():
         bot.send_message(message.chat.id,
