@@ -3518,7 +3518,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1600"
+BUILD = "2026-12-21 war1601"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17455,7 +17455,6 @@ CITY_CANCEL = "\u274c \u041e\u0442\u043c\u0435\u043d\u0438\u0442\u044c"
 city_of = {}
 taxi_orders = {}
 city_screens = set()
-city_travel_prompt = {}
 city_lock = threading.RLock()
 _city_map_cache = None
 _city_notice = {}
@@ -20369,10 +20368,7 @@ def city_refresh_keyboard():
 
 
 def city_map_caption(uid):
-    city = city_name(uid)
-    return "\U0001f30e <b>{}</b>, \u0441\u0435\u0439\u0447\u0430\u0441 \u0442\u044b \u043d\u0430\u0445\u043e\u0434\u0438\u0448\u044c\u0441\u044f \u0432 \u0433\u043e\u0440\u043e\u0434\u0435 \u00ab<b>{}</b>\u00bb.\n\n\u0412\u043e\u0442 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b\u0435 \u0433\u043e\u0440\u043e\u0434\u0430 \u0434\u043b\u044f \u043f\u043e\u0435\u0437\u0434\u043e\u043a:".format(
-        html.escape(str(names.get(int(uid), "\u0418\u0433\u0440\u043e\u043a")), quote=False),
-        html.escape(str(city["name"]), quote=False))
+    return "\u0412 \u043a\u0430\u043a\u043e\u0439 \u0433\u043e\u0440\u043e\u0434 \u043f\u043e\u0435\u0434\u0435\u0448\u044c?"
 def city_map_markup(uid):
     current = city_of.get(int(uid), CITY_DEFAULT)
     keyboard = types.InlineKeyboardMarkup()
@@ -20404,12 +20400,8 @@ def city_screen(chat_id, uid, message_id=None):
         except Exception:
             pass
     try:
-        prompt_msg = bot.send_message(chat_id, "\u0412 \u043a\u0430\u043a\u043e\u0439 \u0433\u043e\u0440\u043e\u0434 \u043f\u043e\u0435\u0434\u0435\u0448\u044c?",
-                                       reply_markup=city_back_keyboard())
-        try:
-            city_travel_prompt[(int(chat_id), int(uid))] = prompt_msg.message_id
-        except Exception:
-            pass
+        bot.send_message(chat_id, "\u041a\u0443\u0434\u0430 \u043f\u043e\u0435\u0434\u0435\u043c?",
+                         reply_markup=city_back_keyboard())
         bot.send_photo(chat_id, city_map_photo(uid), caption=caption,
                        reply_markup=city_map_markup(uid),
                        parse_mode="HTML")
@@ -22210,16 +22202,16 @@ def on_city_callback(call):
             return
         bot.answer_callback_query(call.id)
         travel_text = city_travel_text(uid, target)
-        prompt_id = city_travel_prompt.pop((int(chat_id), int(uid)), None)
-        if prompt_id:
-            try:
-                bot.edit_message_text(chat_id=chat_id, message_id=prompt_id,
-                                      text=travel_text,
-                                      reply_markup=city_travel_markup(target),
-                                      parse_mode="HTML")
-                return
-            except Exception:
-                pass
+        try:
+            bot.edit_message_caption(chat_id=chat_id,
+                                     message_id=call.message.message_id,
+                                     caption=travel_text,
+                                     reply_markup=city_travel_markup(target),
+                                     parse_mode="HTML")
+            return
+        except Exception as err:
+            print("CITY TRAVEL CAPTION FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
         bot.send_message(chat_id, travel_text,
                          reply_markup=city_travel_markup(target),
                          parse_mode="HTML")
