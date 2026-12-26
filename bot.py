@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1611"
+BUILD = "2026-12-21 war1612"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27831,9 +27831,6 @@ def adm_payments_markup():
     keyboard.row(types.InlineKeyboardButton(
         "🔍 Искать перевод по #",
         callback_data="admpay:find"))
-    keyboard.row(types.InlineKeyboardButton(
-        "📊 Сколько переводов за сегодня",
-        callback_data="admpay:today"))
     return keyboard
 
 
@@ -27849,6 +27846,19 @@ def pay_receipt_by_number(number):
                     and (m.text or "").strip() == ADM_PAYMENTS)
 def on_adm_payments(message):
     uid = message.from_user.id
+    adm_step[uid] = "panel"
+    bot.send_message(message.chat.id, adm_payments_text(),
+                     reply_markup=adm_payments_markup(), parse_mode="HTML")
+
+
+@bot.message_handler(commands=['perevod', 'перевод'])
+def cmd_perevod(message):
+    uid = message.from_user.id
+    if uid not in admins and not is_owner(uid):
+        if not in_group(message):
+            bot.send_message(message.chat.id,
+                             "⛔ Команда только для администрации.")
+        return
     adm_step[uid] = "panel"
     bot.send_message(message.chat.id, adm_payments_text(),
                      reply_markup=adm_payments_markup(), parse_mode="HTML")
@@ -27885,8 +27895,7 @@ def on_adm_payments_cb(call):
     bot.answer_callback_query(call.id)
 
 
-@bot.message_handler(func=lambda m: not in_group(m)
-                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+@bot.message_handler(func=lambda m: (m.from_user.id in admins or is_owner(m.from_user.id))
                     and adm_step.get(m.from_user.id) == "adm_pay_find")
 def on_adm_pay_find(message):
     uid = message.from_user.id
