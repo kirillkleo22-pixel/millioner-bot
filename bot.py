@@ -1558,6 +1558,7 @@ adm_step = {}
 adm_action = {}
 adm_target = {}
 adm_pending = {}
+broadcast_last = {"total": 0, "banned": 0, "sent": 0, "failed": 0}
 return_owner_step = {}
 return_owner_data = {}
 mlk_price = 0
@@ -1738,6 +1739,15 @@ def load_data():
         return
     try:
         MAINTENANCE["on"] = bool(data.get("maintenance"))
+    except Exception:
+        pass
+    try:
+        saved_bc = data.get("broadcast_last") or {}
+        broadcast_last.update({
+            "total": int(saved_bc.get("total", 0) or 0),
+            "banned": int(saved_bc.get("banned", 0) or 0),
+            "sent": int(saved_bc.get("sent", 0) or 0),
+            "failed": int(saved_bc.get("failed", 0) or 0)})
     except Exception:
         pass
     try:
@@ -2825,6 +2835,7 @@ def _save_data_write():
             "accounts": {str(k): v for k, v in accounts.items()},
             "mlk": {str(k): v for k, v in mlk.items()},
             "maintenance": bool(MAINTENANCE.get("on")),
+            "broadcast_last": dict(globals().get("broadcast_last") or {}),
             "banned": [str(uid) for uid in banned],
             "bot_warns": {str(k): int(v) for k, v in
                           (globals().get("bot_warns") or {}).items()},
@@ -3507,7 +3518,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1597"
+BUILD = "2026-12-21 war1598"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26488,6 +26499,22 @@ def adm_money_text(target):
     return "\n".join(lines)
 
 
+def broadcast_stats_text(total=None, banned_count=None, sent=None, failed=None):
+    if total is None:
+        total = len(names)
+    if banned_count is None:
+        banned_count = sum(1 for uid in names if int(uid) in banned)
+    if sent is None:
+        sent = int(globals().get("broadcast_last", {}).get("sent", 0) or 0)
+    if failed is None:
+        failed = int(globals().get("broadcast_last", {}).get("failed", 0) or 0)
+    return ("👥 Игроков: <b>{}</b>\n"
+            "🚫 Забанено: <b>{}</b>\n"
+            "📨 Ушло: <b>{}</b>\n"
+            "❌ Не получили: <b>{}</b>").format(
+                int(total), int(banned_count), int(sent), int(failed))
+
+
 def adm_ask_target(chat_id, uid, action):
     adm_step[uid] = "target"
     adm_action[uid] = action
@@ -27608,10 +27635,7 @@ def on_adm_vip_cb(call):
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
                     and (m.text or "").strip() == ADM_PLAYERS)
 def on_adm_players(message):
-    total = len(names)
-    text = "\U0001f465 Игроков в боте: <b>{}</b>".format(total)
-    if banned:
-        text += "\n\U0001f6ab Забанено: <b>{}</b>".format(len(banned))
+    text = "👥 Игроки\n\n" + broadcast_stats_text()
     bot.send_message(message.chat.id, text, reply_markup=adm_keyboard(),
                      parse_mode="HTML")
 
@@ -27773,8 +27797,14 @@ def adm_broadcast_markup(uid):
 def adm_broadcast_run(text, photo):
     sent = 0
     failed = 0
+    banned_count = 0
+    targets = list(names.keys())
+    total = len(targets)
 
-    for target in list(names.keys()):
+    for target in targets:
+        if int(target) in banned:
+            banned_count += 1
+            continue
         try:
             if photo:
                 bot.send_photo(target, photo, caption=text or None)
@@ -27785,7 +27815,10 @@ def adm_broadcast_run(text, photo):
             failed += 1
         time.sleep(0.05)
 
-    return sent, failed
+    broadcast_last.update({"total": total, "banned": banned_count,
+                           "sent": sent, "failed": failed})
+    save_data()
+    return sent, failed, banned_count, total
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("bc:"))
@@ -27831,12 +27864,12 @@ def on_adm_broadcast_cb(call):
     bot.answer_callback_query(call.id, "\u041e\u0442\u043f\u0440\u0430\u0432\u043b\u044f\u044e\u2026")
 
     text, photo = payload
-    sent, failed = adm_broadcast_run(text, photo)
+    sent, failed, banned_count, total = adm_broadcast_run(text, photo)
 
-    report = "\u2705 \u0420\u0430\u0441\u0441\u044b\u043b\u043a\u0430 \u0443\u0448\u043b\u0430 {} \u0438\u0433\u0440\u043e\u043a\u0430\u043c.".format(sent)
-    if failed:
-        report += "\n\u274c \u041d\u0435 \u0434\u043e\u0448\u043b\u043e \u0434\u043e {}.".format(failed)
-    bot.send_message(chat_id, report, reply_markup=adm_keyboard())
+    report = "✅ Рассылка завершена.\n\n" + broadcast_stats_text(
+        total, banned_count, sent, failed)
+    bot.send_message(chat_id, report, reply_markup=adm_keyboard(),
+                     parse_mode="HTML")
 
 
 def adm_dm_preview_markup(owner):
