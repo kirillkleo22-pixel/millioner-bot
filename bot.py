@@ -1535,6 +1535,7 @@ job_timers = {}
 processed_pays = set()
 pay_receipt_seq = 0
 pay_receipts = {}
+pay_blocked = set()
 referrals = {}
 ref_wait = {}
 ref_pending = {}
@@ -1770,6 +1771,16 @@ def load_data():
                 [int(v.get("num", 0) or 0) for v in pay_receipts.values()])
     except Exception as err:
         print("PAY RECEIPTS LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    try:
+        pay_blocked.clear()
+        for uid in (data.get("pay_blocked") or []):
+            try:
+                pay_blocked.add(int(uid))
+            except Exception:
+                continue
+    except Exception as err:
+        print("PAY BLOCKED LOAD FAIL: {}: {}".format(
             type(err).__name__, err), flush=True)
     try:
         CHAT_SETTINGS.clear()
@@ -2865,6 +2876,7 @@ def _save_data_write():
                                       "amount": int(v.get("amount", 0) or 0)}
                              for k, v in
                              (globals().get("pay_receipts") or {}).items()},
+            "pay_blocked": sorted(str(uid) for uid in pay_blocked),
             "banned": [str(uid) for uid in banned],
             "bot_warns": {str(k): int(v) for k, v in
                           (globals().get("bot_warns") or {}).items()},
@@ -3547,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1610"
+BUILD = "2026-12-21 war1611"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24581,6 +24593,11 @@ def on_pay(message):
             )
         return
 
+    if int(uid) in pay_blocked:
+        back("\U0001f6ab \u0423 \u0442\u0435\u0431\u044f \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
+             "\u0422\u044b \u043f\u043e\u043a\u0430 \u043d\u0435 \u043c\u043e\u0436\u0435\u0448\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0438\u0442\u044c \u0438 \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8")
+        return
+
     refresh_username(message.from_user)
 
     amount, target_username = parse_pay(text)
@@ -24627,6 +24644,12 @@ def on_pay(message):
 
     if target_uid not in names:
         back("\u041e\u0448\u0438\u0431\u043a\u0430, \u0443 \u0438\u0433\u0440\u043e\u043a\u0430 \u0435\u0449\u0435 \u043d\u0435\u0442\u0443 \u0430\u043a\u043a\u0430\u0443\u043d\u0442\u0430!")
+        return
+
+    if int(target_uid) in pay_blocked:
+        back("\U0001f6ab \u0423 \u0438\u0433\u0440\u043e\u043a\u0430 {} \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
+             "\u0415\u043c\u0443 \u043f\u043e\u043a\u0430 \u043d\u0435\u043b\u044c\u0437\u044f \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u0438 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0438\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8".format(
+                 names.get(int(target_uid), "\u0418\u0433\u0440\u043e\u043a")))
         return
 
     if int(target_uid) in banned:
@@ -24762,6 +24785,29 @@ def on_pay_confirm(call):
             bot.edit_message_text("\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d \u2014 "
                                   "\u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d.",
                                   chat_id=call.message.chat.id,
+                                  message_id=call.message.message_id)
+        except Exception:
+            pass
+        return
+
+    if int(sender) in pay_blocked:
+        alert = ("\U0001f6ab \u0423 \u0442\u0435\u0431\u044f \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b \u2014 "
+                 "\u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d. \U0001f4b8")
+        bot.answer_callback_query(call.id, alert, show_alert=True)
+        try:
+            bot.edit_message_text(alert, chat_id=call.message.chat.id,
+                                  message_id=call.message.message_id)
+        except Exception:
+            pass
+        return
+
+    if int(target) in pay_blocked:
+        alert = ("\U0001f6ab \u0423 \u0438\u0433\u0440\u043e\u043a\u0430 {} \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b \u2014 "
+                 "\u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d. \U0001f4b8").format(
+            names.get(int(target), "\u0418\u0433\u0440\u043e\u043a"))
+        bot.answer_callback_query(call.id, alert, show_alert=True)
+        try:
+            bot.edit_message_text(alert, chat_id=call.message.chat.id,
                                   message_id=call.message.message_id)
         except Exception:
             pass
@@ -28595,12 +28641,16 @@ def adm_ban_text(target):
         status = "\u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d"
     else:
         status = "\u043d\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d"
+    pay_block_status = ("\U0001f6ab \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b"
+                        if target in pay_blocked else "\u2705 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043d\u044b")
     text = ("\U0001f6ab \u0411\u0430\u043d / \u0440\u0430\u0437\u0431\u0430\u043d\n\n"
             "\u0418\u0433\u0440\u043e\u043a: {}\n"
             "\u0421\u0442\u0430\u0442\u0443\u0441: <b>{}</b>\n"
             "\u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u044f: "
-            "<b>{}/3</b>\n\n\u0427\u0442\u043e \u0434\u0435\u043b\u0430\u0435\u043c?").format(
-        name_soft_link(target), status, warns)
+            "<b>{}/3</b>\n"
+            "\U0001f4b8 \u041f\u0435\u0440\u0435\u0432\u043e\u0434\u044b: <b>{}</b>\n\n"
+            "\u0427\u0442\u043e \u0434\u0435\u043b\u0430\u0435\u043c?").format(
+        name_soft_link(target), status, warns, pay_block_status)
     return text, warns
 
 
@@ -28616,6 +28666,13 @@ def adm_ban_markup(uid, target):
     kb.row(types.InlineKeyboardButton(
         "\u26a0\ufe0f \u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 ({}/3)".format(warns),
         callback_data="admb:warn:{}:{}".format(int(uid), int(target))))
+    if int(target) in pay_blocked:
+        pay_label = "\u2705 \u0420\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b"
+    else:
+        pay_label = "\U0001f6ab \u0417\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b"
+    kb.row(types.InlineKeyboardButton(
+        pay_label,
+        callback_data="admb:payblock:{}:{}".format(int(uid), int(target))))
     return text, kb
 
 
@@ -28661,6 +28718,36 @@ def on_adm_ban_cb(call):
         except Exception:
             pass
         bot.answer_callback_query(call.id, "\u2705 \u0420\u0430\u0437\u0431\u0430\u043d\u0435\u043d", show_alert=True)
+    elif action == "payblock":
+        if target in pay_blocked:
+            pay_blocked.discard(target)
+            try:
+                bot.send_message(
+                    target,
+                    "\u2705 \u0410\u0434\u043c\u0438\u043d \u0440\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b "
+                    "\u0442\u0435\u0431\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
+                    "\u0417\u043d\u0430\u0447\u0438\u0442, \u0441\u043d\u043e\u0432\u0430 \u043c\u043e\u0436\u0435\u0448\u044c "
+                    "\u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0438\u0442\u044c \u0438 \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c "
+                    "\u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8")
+            except Exception:
+                pass
+            bot.answer_callback_query(
+                call.id, "\u2705 \u041f\u0435\u0440\u0435\u0432\u043e\u0434\u044b \u0440\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b",
+                show_alert=True)
+        else:
+            pay_blocked.add(target)
+            try:
+                bot.send_message(
+                    target,
+                    "\U0001f6ab \u0410\u0434\u043c\u0438\u043d \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b "
+                    "\u0442\u0435\u0431\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
+                    "\u041f\u043e\u043a\u0430 \u043d\u0435\u043b\u044c\u0437\u044f \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u044f\u0442\u044c "
+                    "\u0438 \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8")
+            except Exception:
+                pass
+            bot.answer_callback_query(
+                call.id, "\U0001f6ab \u041f\u0435\u0440\u0435\u0432\u043e\u0434\u044b \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b",
+                show_alert=True)
     elif action == "warn":
         if target in banned:
             bot.answer_callback_query(call.id, "\U0001f6ab \u0418\u0433\u0440\u043e\u043a \u0443\u0436\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d", show_alert=True)
