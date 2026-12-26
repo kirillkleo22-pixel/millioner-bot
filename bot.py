@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1592"
+BUILD = "2026-12-21 war1593"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43308,6 +43308,7 @@ def chat_member_in_chat(chat_id, uid):
 
 
 def chat_muster_members(chat_id):
+    """Участники только этого чата, без запросов к Telegram на каждого игрока."""
     chat_id = int(chat_id)
     found = set()
     for uid in (chat_stats.get(chat_id) or {}).keys():
@@ -43326,14 +43327,7 @@ def chat_muster_members(chat_id):
                 found.add(int(uid))
         except Exception:
             pass
-    try:
-        for member in (bot.get_chat_administrators(chat_id) or []):
-            user = getattr(member, "user", None)
-            if user is not None and not getattr(user, "is_bot", False):
-                found.add(int(user.id))
-    except Exception:
-        pass
-    return sorted(uid for uid in found if chat_member_in_chat(chat_id, uid))
+    return sorted(found)
 
 
 @bot.message_handler(func=lambda m: is_gang_muster_command(m.text))
@@ -43356,14 +43350,14 @@ def on_gang_muster(message):
         return
     muster_cooldown[int(chat_id)] = now
     who_html = mod_mention(uid)
-    members = chat_muster_members(chat_id)
-    mentions = [mod_mention(m) for m in members]
 
-    def _muster_worker(cid=chat_id, who=who_html, items=mentions):
+    def _muster_worker(cid=chat_id, who=who_html):
         try:
+            members = chat_muster_members(cid)
+            items = [mod_mention(m) for m in members]
             bot.send_message(cid, "📣 {} запустил сбор.".format(who),
                              parse_mode="HTML")
-            batch = 5
+            batch = 10
             for i in range(0, len(items), batch):
                 row = " | ".join(items[i:i + batch])
                 try:
@@ -43371,6 +43365,7 @@ def on_gang_muster(message):
                 except Exception as err:
                     print("MUSTER ROW FAIL: {}: {}".format(
                         type(err).__name__, err), flush=True)
+                time.sleep(0.05)
             bot.send_message(cid, "Сбор окончен.")
         except Exception as err:
             print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
