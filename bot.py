@@ -1533,6 +1533,8 @@ job_chat = {}
 job_ban = {}
 job_timers = {}
 processed_pays = set()
+pay_receipt_seq = 0
+pay_receipts = {}
 referrals = {}
 ref_wait = {}
 ref_pending = {}
@@ -1750,6 +1752,25 @@ def load_data():
             "failed": int(saved_bc.get("failed", 0) or 0)})
     except Exception:
         pass
+    try:
+        globals()["pay_receipt_seq"] = int(data.get("pay_receipt_seq", 0) or 0)
+        pay_receipts.clear()
+        for key, item in (data.get("pay_receipts") or {}).items():
+            if not isinstance(item, dict):
+                continue
+            pay_receipts[str(key)] = {
+                "num": int(item.get("num", 0) or 0),
+                "ts": float(item.get("ts", 0) or 0),
+                "from": int(item.get("from", 0) or 0),
+                "to": int(item.get("to", 0) or 0),
+                "amount": int(item.get("amount", 0) or 0)}
+        if pay_receipts:
+            globals()["pay_receipt_seq"] = max(
+                [int(globals().get("pay_receipt_seq", 0) or 0)] +
+                [int(v.get("num", 0) or 0) for v in pay_receipts.values()])
+    except Exception as err:
+        print("PAY RECEIPTS LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
     try:
         CHAT_SETTINGS.clear()
         for cid, item in (data.get("chat_settings") or {}).items():
@@ -2836,6 +2857,14 @@ def _save_data_write():
             "mlk": {str(k): v for k, v in mlk.items()},
             "maintenance": bool(MAINTENANCE.get("on")),
             "broadcast_last": dict(globals().get("broadcast_last") or {}),
+            "pay_receipt_seq": int(globals().get("pay_receipt_seq", 0) or 0),
+            "pay_receipts": {str(k): {"num": int(v.get("num", 0) or 0),
+                                      "ts": float(v.get("ts", 0) or 0),
+                                      "from": int(v.get("from", 0) or 0),
+                                      "to": int(v.get("to", 0) or 0),
+                                      "amount": int(v.get("amount", 0) or 0)}
+                             for k, v in
+                             (globals().get("pay_receipts") or {}).items()},
             "banned": [str(uid) for uid in banned],
             "bot_warns": {str(k): int(v) for k, v in
                           (globals().get("bot_warns") or {}).items()},
@@ -3518,7 +3547,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1604"
+BUILD = "2026-12-21 war1605"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24623,6 +24652,84 @@ def on_pay(message):
                          parse_mode="HTML")
 
 
+def pay_receipt_key(chat_id, message_id):
+    return "{}:{}".format(int(chat_id), int(message_id))
+
+
+def pay_receipt_create(chat_id, message_id, sender, target, amount):
+    global pay_receipt_seq
+    key = pay_receipt_key(chat_id, message_id)
+    existing = pay_receipts.get(key)
+    if existing:
+        return existing
+    pay_receipt_seq = int(pay_receipt_seq) + 1
+    item = {"num": int(pay_receipt_seq), "ts": float(time.time()),
+            "from": int(sender), "to": int(target), "amount": int(amount)}
+    pay_receipts[key] = item
+    return item
+
+
+def pay_receipt_text(item):
+    when = datetime.fromtimestamp(float(item.get("ts", 0) or 0),
+                                  MSK).strftime("%d.%m.%Y %H:%M")
+    return ("\U0001f9fe <b>\u0427\u0415\u041a \u041e \u041f\u0415\u0420\u0415\u0412\u041e\u0414\u0415</b>\n"
+            "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n"
+            "\U0001f4c5 \u0414\u0430\u0442\u0430: {}\n"
+            "\U0001f464 \u041f\u0435\u0440\u0435\u0432\u043e\u0434\u0447\u0438\u043a: {}\n"
+            "\U0001f4cc \u041f\u043e\u043b\u0443\u0447\u0430\u0442\u0435\u043b\u044c: {}\n"
+            "\U0001f4b5 \u0421\u0443\u043c\u043c\u0430: <b>${}</b>\n"
+            "\U0001f3ab \u041d\u043e\u043c\u0435\u0440: <b>#{}</b>\n"
+            "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n"
+            "\u2705 \u041f\u0435\u0440\u0435\u0432\u043e\u0434 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043d").format(
+        when, name_soft_link(int(item.get("from", 0))),
+        name_soft_link(int(item.get("to", 0))),
+        dotted(int(item.get("amount", 0))), int(item.get("num", 0)))
+
+
+def pay_receipt_markup(chat_id, message_id, sender):
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "\U0001f9fe \u0427\u0435\u043a",
+        callback_data="paychk:{}:{}:{}".format(
+            int(chat_id), int(message_id), int(sender))))
+    return markup
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("paychk:"))
+def on_pay_receipt(call):
+    try:
+        _, chat_raw, msg_raw, sender_raw = (call.data or "").split(":")
+        chat_id = int(chat_raw)
+        message_id = int(msg_raw)
+        sender = int(sender_raw)
+    except Exception:
+        bot.answer_callback_query(call.id, "\u041a\u043d\u043e\u043f\u043a\u0430 \u0443\u0441\u0442\u0430\u0440\u0435\u043b\u0430")
+        return
+    if call.from_user.id != sender:
+        bot.answer_callback_query(
+            call.id, "\u0427\u0435\u043a \u043c\u043e\u0436\u0435\u0442 \u043e\u0442\u043a\u0440\u044b\u0442\u044c \u0442\u043e\u043b\u044c\u043a\u043e \u0442\u043e\u0442, \u043a\u0442\u043e \u043f\u0435\u0440\u0435\u0432\u0451\u043b.",
+            show_alert=True)
+        return
+    key = pay_receipt_key(chat_id, message_id)
+    item = pay_receipts.get(key)
+    if not item:
+        bot.answer_callback_query(call.id, "\u0427\u0435\u043a \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d")
+        return
+    bot.answer_callback_query(call.id)
+    try:
+        bot.edit_message_text(pay_receipt_text(item),
+                              chat_id=chat_id, message_id=message_id,
+                              parse_mode="HTML")
+        return
+    except Exception as err:
+        print("PAY RECEIPT EDIT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+    try:
+        bot.send_message(chat_id, pay_receipt_text(item), parse_mode="HTML")
+    except Exception:
+        pass
+
+
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("pay:"))
 def on_pay_confirm(call):
     try:
@@ -24680,6 +24787,9 @@ def on_pay_confirm(call):
 
     balances[sender] = max(0, balances.get(sender, 0) - amount)
     balances[target] = balances.get(target, 0) + amount
+    receipt = pay_receipt_create(call.message.chat.id,
+                                 call.message.message_id,
+                                 sender, target, amount)
     save_data()
 
     try:
@@ -24690,6 +24800,8 @@ def on_pay_confirm(call):
             ),
             call.message.chat.id,
             call.message.message_id,
+            reply_markup=pay_receipt_markup(call.message.chat.id,
+                                            call.message.message_id, sender),
             parse_mode="HTML",
         )
     except Exception:
