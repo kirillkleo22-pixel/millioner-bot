@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1618"
+BUILD = "2026-12-21 war1619"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29355,8 +29355,9 @@ def has_pet_anywhere(uid, code):
 
 def pet_remove(uid, code):
     lst = pet_list(uid)
-    if str(code) in lst:
-        lst.remove(str(code))
+    code = str(code)
+    while code in lst:
+        lst.remove(code)
 
 
 def pet_take(uid, code):
@@ -36007,11 +36008,12 @@ def wardrobe_take_cell(uid, code):
     """Забирает вещь из шкафа и оставляет на её месте свободный слот."""
     lst = wardrobe.setdefault(int(uid), [])
     code = str(code)
+    found = False
     for i, item in enumerate(lst):
         if str(item) == code:
             lst[i] = ""
-            return True
-    return False
+            found = True
+    return found
 
 
 def wardrobe_put_cell(uid, code):
@@ -38808,10 +38810,12 @@ def house_skin_card(chat_id, uid, code, message_id=None):
 
 
 def house_skin_drop(uid, code):
-    if code in wardrobe.setdefault(uid, []):
-        wardrobe[uid].remove(code)
-    if code in owned_skins(uid):
-        owned_skins(uid).remove(code)
+    uid = int(uid)
+    code = str(code)
+    wardrobe[uid] = [c for c in wardrobe.get(uid, []) if str(c) != code]
+    owned = owned_skins(uid)
+    while code in owned:
+        owned.remove(code)
     if skin_now.get(uid) == code:
         skin_now.pop(uid, None)
 
