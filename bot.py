@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1590"
+BUILD = "2026-12-21 war1591"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46104,24 +46104,31 @@ def on_sms_purge(message):
         return
     chat_id = int(message.chat.id)
     uid = int(message.from_user.id)
+    if mod_rank(chat_id, uid) < 2:
+        bot.reply_to(message, "🚫 Недостаточно прав: нужен ранг 2.")
+        return
     now = time.time()
     key = (chat_id, uid)
     if now - float(sms_purge_cd.get(key, 0) or 0) < 60:
         return
-    ids = list(chat_recent_msgs.get(chat_id) or [])
+    ids = [int(mid) for mid in (chat_recent_msgs.get(chat_id) or [])]
     current_mid = getattr(message, "message_id", None)
-    if current_mid is not None and int(current_mid) not in ids:
-        ids.append(int(current_mid))
-    targets = ids[-count:]
-    remaining = ids[:-count] if count < len(ids) else []
+    current_mid = int(current_mid) if current_mid is not None else None
+    prev = [mid for mid in ids if mid != current_mid]
     replied = getattr(message, "reply_to_message", None)
     replied_mid = getattr(replied, "message_id", None) if replied is not None else None
+    targets = []
     if replied_mid is not None:
         replied_mid = int(replied_mid)
-        if replied_mid not in targets:
+        if replied_mid != current_mid:
             targets.append(replied_mid)
-        if replied_mid in remaining:
-            remaining.remove(replied_mid)
+            prev = [mid for mid in prev if mid != replied_mid]
+    if len(targets) < count:
+        targets.extend(prev[-(count - len(targets)):])
+    if current_mid is not None and current_mid not in targets:
+        targets.append(current_mid)
+    target_set = set(targets)
+    remaining = [mid for mid in prev if mid not in target_set]
     chat_recent_msgs[chat_id] = remaining[-500:]
     for mid in targets:
         try:
