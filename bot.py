@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1616"
+BUILD = "2026-12-21 war1617"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44310,7 +44310,7 @@ MOD_WORDS = ("\u043c\u0443\u0442", "\u0431\u0430\u043d",
              "\u0430\u0434\u043c\u0438\u043d", "\u0430\u0434\u043c\u0438\u043d\u043b\u0438\u0441\u0442",
              "\u0430\u0434\u043c",
              "\u043c\u0443\u0442\u044b", "\u043c\u0443\u0442\u043b\u0438\u0441\u0442\u044b",
-             "\u0431\u0430\u043d\u044b", "\u0431\u0430\u043d\u043b\u0438\u0441\u0442\u044b")
+             "\u0431\u0430\u043d\u044b", "\u0431\u0430\u043d\u043b\u0438\u0441\u0442\u044b", "\u043a\u0438\u043a")
 MOD_UNITS = {
     "с": 1, "сек": 1, "секунд": 1, "секунды": 1, "секунда": 1,
     "м": 60, "мин": 60, "минут": 60, "минуты": 60, "минута": 60,
@@ -44350,8 +44350,18 @@ MOD_CMD_MERGE_RE = re.compile(
     r"^([a-z\u0430-\u044f\u0451]+?)(\d.*)$")
 
 
+def mod_action_tokens(text):
+    words = (text or "").strip().lower().split()
+    if len(words) > 1 and words[0].startswith("@"):
+        words = words[1:]
+    return words
+
+
 def mod_first_word(text):
-    first = (text or "").strip().lower().split()[0].split("@")[0].lstrip("/")
+    words = mod_action_tokens(text)
+    if not words:
+        return ""
+    first = words[0].split("@")[0].lstrip("/")
     merged = MOD_CMD_MERGE_RE.match(first)
     if merged and merged.group(1) in MOD_WORDS:
         return merged.group(1)
@@ -44806,7 +44816,7 @@ MOD_ALIASES = {
     "unmute": "\u0440\u0430\u0437\u043c\u0443\u0442",
     "unmut": "\u0440\u0430\u0437\u043c\u0443\u0442",
     "unmyt": "\u0440\u0430\u0437\u043c\u0443\u0442",
-    "ban": "\u0431\u0430\u043d", "unban": "\u0440\u0430\u0437\u0431\u0430\u043d",
+    "ban": "\u0431\u0430\u043d", "unban": "\u0440\u0430\u0437\u0431\u0430\u043d", "kick": "\u043a\u0438\u043a",
     "warn": "\u0432\u0430\u0440\u043d",
     "varn": "\u0432\u0430\u0440\u043d",
     "unwarn": "\u0430\u043d\u0432\u0430\u0440\u043d",
@@ -44877,7 +44887,7 @@ def mod_admin_list_command(text):
 
 def mod_norm_action(text):
     """Первое слово-команда модерации с учётом «мут лист», «бан листы», «админ лист» и т.п."""
-    words = (text or "").strip().lower().split()
+    words = mod_action_tokens(text)
     if not words:
         return ""
     first = mod_first_word(words[0])
@@ -45788,7 +45798,7 @@ def on_mod_command(message):
     who = mod_name(target, target_user)
     mod = name_link(uid)
 
-    if action in ("\u043c\u0443\u0442", "\u0431\u0430\u043d") and \
+    if action in ("\u043c\u0443\u0442", "\u0431\u0430\u043d", "\u043a\u0438\u043a") and \
             chat_member_status(chat_id, target) == "creator":
         bot.reply_to(message, "\u274c {} \u2014 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0447\u0430\u0442\u0430, "
                               "\u0435\u0433\u043e \u043d\u0435\u043b\u044c\u0437\u044f "
@@ -45979,6 +45989,58 @@ def on_mod_command(message):
                     parse_mode="HTML")
             except Exception:
                 pass
+        return
+
+    if action == "\u043a\u0438\u043a":
+        if target in chat_bans.get(chat_id, {}):
+            bot.reply_to(message, "{} уже в бане.".format(who),
+                         parse_mode="HTML")
+            return
+        if not _prepare_admin_target(for_ban=True):
+            return
+        try:
+            bot.ban_chat_member(chat_id, target)
+        except Exception as err:
+            if chat_tg_admin_removed_get(chat_id, target):
+                try:
+                    chat_admin_restore_if_any(chat_id, target)
+                    save_data()
+                except Exception:
+                    pass
+            bot.reply_to(message, mod_fail_text(err, "\u043a\u0438\u043a\u043d\u0443\u0442\u044c"),
+                         parse_mode="HTML")
+            return
+        try:
+            bot.unban_chat_member(chat_id, target)
+        except Exception as err:
+            chat_bans.setdefault(chat_id, {})[target] = int(time.time())
+            chat_mutes.pop((chat_id, target), None)
+            chat_mute_info.pop((chat_id, target), None)
+            save_data()
+            bot.reply_to(
+                message,
+                "\u274c \u041a\u0438\u043a\u043d\u0443\u0442\u044c \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c, "
+                "\u043d\u043e \u0441\u043d\u044f\u0442\u044c \u0431\u0430\u043d \u043d\u0435 \u0432\u044b\u0448\u043b\u043e: {}".format(
+                    str(err)[:120]),
+                parse_mode="HTML")
+            return
+        chat_mutes.pop((chat_id, target), None)
+        chat_mute_info.pop((chat_id, target), None)
+        save_data()
+        reason = mod_reason(text, target_user, target)
+        mod_uname = (getattr(message.from_user, "username", "") or
+                     usernames.get(int(uid)) or "")
+        if mod_uname:
+            usernames[int(uid)] = mod_uname
+        kick_text = ("\U0001f6aa {} \u0431\u044b\u043b \u043a\u0438\u043a\u043d\u0443\u0442.\n"
+                     "\U0001f552 \u043a\u0438\u043a\u043d\u0443\u0442 {}").format(
+            mod_blue(target), mod_stamp_date(time.time()))
+        if reason:
+            kick_text += "\n\U0001f4ac \u041f\u0440\u0438\u0447\u0438\u043d\u0430: {}".format(
+                html.escape(reason, quote=False))
+        kick_text += "\n\n\U0001f9b8 \u041c\u043e\u0434\u0435\u0440\u0430\u0442\u043e\u0440: {}.".format(
+            mod_blue(uid, uname=mod_uname))
+        bot.send_message(chat_id, kick_text, parse_mode="HTML")
         return
 
     if action == "\u0431\u0430\u043d":
