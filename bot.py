@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1621"
+BUILD = "2026-12-21 war1622"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27851,12 +27851,18 @@ def pay_receipt_by_number(number):
 
 
 PEREVOD_OWNER_ID = 8176578243
+PEREVOD_GROUP_ID = -1003778614789
 
 
 def is_perevod_allowed(uid):
     uid = int(uid)
     return (uid in (globals().get("OWNER_IDS") or ())
             or uid == PEREVOD_OWNER_ID)
+
+
+def is_perevod_chat_allowed(chat_id):
+    cid = int(chat_id)
+    return cid == PEREVOD_GROUP_ID or cid > 0
 
 
 @bot.message_handler(func=lambda m: not in_group(m)
@@ -27872,6 +27878,8 @@ def on_adm_payments(message):
 @bot.message_handler(commands=['perevod', 'перевод'])
 def cmd_perevod(message):
     uid = message.from_user.id
+    if int(message.chat.id) != PEREVOD_GROUP_ID:
+        return
     if not is_perevod_allowed(uid):
         return
     adm_step[uid] = "panel"
@@ -27883,7 +27891,7 @@ def cmd_perevod(message):
 def on_adm_payments_cb(call):
     uid = call.from_user.id
     chat_id = call.message.chat.id
-    if not is_perevod_allowed(uid):
+    if not is_perevod_allowed(uid) or not is_perevod_chat_allowed(chat_id):
         bot.answer_callback_query(call.id)
         return
     action = (call.data or "").split(":", 1)[1] if ":" in (call.data or "") else ""
@@ -27913,6 +27921,8 @@ def on_adm_payments_cb(call):
                     and adm_step.get(m.from_user.id) == "adm_pay_find")
 def on_adm_pay_find(message):
     uid = message.from_user.id
+    if not is_perevod_chat_allowed(message.chat.id):
+        return
     if not is_perevod_allowed(uid):
         return
     raw = (message.text or "").strip().lstrip("#№ ").strip()
