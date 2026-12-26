@@ -3480,7 +3480,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1583"
+BUILD = "2026-12-21 war1584"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39703,12 +39703,10 @@ def biz_card_text(uid, code):
     stock = int(item.get("stock", 0))
     account = int(item.get("pending", 0))
 
-    lines = []
+    lines = ["{}, твой бизнес:".format(name_link(uid)), ""]
     if stock <= 0:
-        lines.append("<b>{}</b>".format(BIZ_WARNING))
+        lines.append(BIZ_WARNING)
         lines.append("")
-    lines.append("{}, твой бизнес:".format(name_link(uid)))
-    lines.append("")
     lines.append("\U0001f4b0 на счету: ${}.".format(dotted(account)))
     lines.append("\U0001f4b5 у тебя: ${}".format(dotted(balances.get(uid, 0))))
     per30 = int(biz["income"])
@@ -39722,8 +39720,8 @@ def biz_card_text(uid, code):
     lines.append("\U0001f4b8 доход: ${}/30 мин.{}".format(
         dotted(per30), " \U0001f48e VIP: доход ×{}".format(mult)
         if vip else ""))
-    lines.append("\U0001f4e6 склад: <b>{}/{}</b> штук".format(dotted(stock),
-                                                   dotted(biz["cap"])))
+    lines.append("\U0001f4e6 склад: {}/{} штук".format(dotted(stock),
+                                                dotted(biz["cap"])))
     if stock > 0:
         left = biz_left_text(stock, biz["per_hour"])
         lines.append("")
