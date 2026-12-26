@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1587"
+BUILD = "2026-12-21 war1588"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39925,15 +39925,15 @@ def biz_stock_text(uid, code):
     if stock <= 0:
         lines.append(BIZ_WARNING)
         lines.append("")
-    lines.append("\U0001f4e6 {} \u2014 {}".format(biz_goods(biz, cap=True), biz["name"]))
+    lines.append("\U0001f4e6 {} \u2014 {}.".format(biz_goods(biz, cap=True), biz["name"]))
     lines.append("")
-    lines.append("На счету: ${}".format(dotted(account)))
-    lines.append("склад: {}/{} штук".format(dotted(stock),
-                                            dotted(biz["cap"])))
-    lines.append("свободно: {} шт".format(dotted(free)))
+    lines.append("На счету: ${}.".format(dotted(account)))
+    lines.append("склад: {}/{} штук.".format(dotted(stock),
+                                             dotted(biz["cap"])))
+    lines.append("свободно: {} шт.".format(dotted(free)))
     lines.append("")
     lines.append("Выбери, сколько закупить:")
-    lines.append("Пополнить счёт: положить 5мк")
+    lines.append("Пополнить счёт: положить 5мк.")
     return "\n".join(lines)
 
 
