@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1620"
+BUILD = "2026-12-21 war1621"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31721,12 +31721,8 @@ def on_resale_price(message):
     wardrobe_done = sale_from.get(uid) == "wardrobe"
     if wardrobe_done:
         sale_from.pop(uid, None)
-    if code in owned_skins(uid):
-        owned_skins(uid).remove(code)
-    if code in wardrobe.get(uid, []):
-        wardrobe[uid].remove(code)
-    if skin_now.get(uid) == code:
-        skin_now.pop(uid, None)
+    house_skin_drop(uid, code)
+    wardrobe_view_slot.pop(int(uid), None)
     resale.append({"seller": uid, "code": code, "price": int(amount),
                    "id": next_lot_id(), "kind": lot_kind(code)})
     shop_step.pop(uid, None)
@@ -39309,6 +39305,7 @@ def on_house_skin_callback(call):
         if is_custom_skin(code):
             burn_custom(code)
         house_skin_drop(uid, code)
+        wardrobe_view_slot.pop(int(uid), None)
         if sell_cur == "snow":
             snow_add(uid, refund)
         else:
