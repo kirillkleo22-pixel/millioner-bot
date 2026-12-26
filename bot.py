@@ -3507,7 +3507,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1596"
+BUILD = "2026-12-21 war1597"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37727,9 +37727,12 @@ def on_garage_info_button(message):
     garage_info_screen(message.chat.id, uid, key)
 
 
+def is_garage_sell_button(text):
+    return (text or "").strip().lower().startswith("💰 продать")
+
+
 @bot.message_handler(func=lambda m: not in_group(m)
-                    and (m.text or "").strip().lower().startswith(
-                        "\U0001f4b0 \u041f\u0440\u043e\u0434\u0430\u0442\u044c"))
+                    and is_garage_sell_button(m.text))
 def on_garage_sell_button(message):
     uid = message.from_user.id
     key = my_car.get(uid)
