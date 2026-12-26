@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1591"
+BUILD = "2026-12-21 war1592"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46109,7 +46109,10 @@ def on_sms_purge(message):
         return
     now = time.time()
     key = (chat_id, uid)
-    if now - float(sms_purge_cd.get(key, 0) or 0) < 60:
+    left = 60.0 - (now - float(sms_purge_cd.get(key, 0) or 0))
+    if left > 0:
+        secs = max(1, int(left + 0.999))
+        bot.reply_to(message, "-смс будет доступно через {} сек.".format(secs))
         return
     ids = [int(mid) for mid in (chat_recent_msgs.get(chat_id) or [])]
     current_mid = getattr(message, "message_id", None)
