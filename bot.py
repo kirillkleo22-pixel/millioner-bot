@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1614"
+BUILD = "2026-12-21 war1615"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -27863,7 +27863,7 @@ def on_adm_payments(message):
 @bot.message_handler(commands=['perevod', 'перевод'])
 def cmd_perevod(message):
     uid = message.from_user.id
-    if mod_rank(message.chat.id, uid) < 5:
+    if mod_rank(message.chat.id, uid) < 6:
         return
     adm_step[uid] = "panel"
     bot.send_message(message.chat.id, adm_payments_text(),
@@ -27874,7 +27874,7 @@ def cmd_perevod(message):
 def on_adm_payments_cb(call):
     uid = call.from_user.id
     chat_id = call.message.chat.id
-    if mod_rank(chat_id, uid) < 5:
+    if mod_rank(chat_id, uid) < 6:
         bot.answer_callback_query(call.id)
         return
     action = (call.data or "").split(":", 1)[1] if ":" in (call.data or "") else ""
@@ -27900,11 +27900,11 @@ def on_adm_payments_cb(call):
     bot.answer_callback_query(call.id)
 
 
-@bot.message_handler(func=lambda m: mod_rank(m.chat.id, m.from_user.id) >= 5
+@bot.message_handler(func=lambda m: mod_rank(m.chat.id, m.from_user.id) >= 6
                     and adm_step.get(m.from_user.id) == "adm_pay_find")
 def on_adm_pay_find(message):
     uid = message.from_user.id
-    if mod_rank(message.chat.id, uid) < 5:
+    if mod_rank(message.chat.id, uid) < 6:
         return
     raw = (message.text or "").strip().lstrip("#№ ").strip()
     if not raw.isdigit():
