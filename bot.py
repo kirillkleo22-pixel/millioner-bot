@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1612"
+BUILD = "2026-12-21 war1613"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -24594,8 +24594,7 @@ def on_pay(message):
         return
 
     if int(uid) in pay_blocked:
-        back("\U0001f6ab \u0423 \u0442\u0435\u0431\u044f \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
-             "\u0422\u044b \u043f\u043e\u043a\u0430 \u043d\u0435 \u043c\u043e\u0436\u0435\u0448\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0438\u0442\u044c \u0438 \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8")
+        back("🚫 У тебя заблокированы переводы.")
         return
 
     refresh_username(message.from_user)
@@ -24647,9 +24646,14 @@ def on_pay(message):
         return
 
     if int(target_uid) in pay_blocked:
-        back("\U0001f6ab \u0423 \u0438\u0433\u0440\u043e\u043a\u0430 {} \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
-             "\u0415\u043c\u0443 \u043f\u043e\u043a\u0430 \u043d\u0435\u043b\u044c\u0437\u044f \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u0438 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0438\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8".format(
-                 names.get(int(target_uid), "\u0418\u0433\u0440\u043e\u043a")))
+        blocked_text = "🚫 У игрока {} заблокированы переводы.".format(
+            name_link(int(target_uid)))
+        if in_group(message):
+            bot.reply_to(message, blocked_text,
+                         reply_markup=types.ReplyKeyboardRemove(),
+                         parse_mode="HTML")
+        else:
+            bot.send_message(message.chat.id, blocked_text, parse_mode="HTML")
         return
 
     if int(target_uid) in banned:
@@ -24791,8 +24795,7 @@ def on_pay_confirm(call):
         return
 
     if int(sender) in pay_blocked:
-        alert = ("\U0001f6ab \u0423 \u0442\u0435\u0431\u044f \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b \u2014 "
-                 "\u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d. \U0001f4b8")
+        alert = "🚫 У тебя заблокированы переводы."
         bot.answer_callback_query(call.id, alert, show_alert=True)
         try:
             bot.edit_message_text(alert, chat_id=call.message.chat.id,
@@ -24802,15 +24805,21 @@ def on_pay_confirm(call):
         return
 
     if int(target) in pay_blocked:
-        alert = ("\U0001f6ab \u0423 \u0438\u0433\u0440\u043e\u043a\u0430 {} \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b \u2014 "
-                 "\u043f\u0435\u0440\u0435\u0432\u043e\u0434 \u043d\u0435\u0432\u043e\u0437\u043c\u043e\u0436\u0435\u043d. \U0001f4b8").format(
-            names.get(int(target), "\u0418\u0433\u0440\u043e\u043a"))
+        blocked_text = "🚫 У игрока {} заблокированы переводы.".format(
+            name_link(int(target)))
+        alert = "🚫 У игрока {} заблокированы переводы.".format(
+            names.get(int(target), "Игрок"))
         bot.answer_callback_query(call.id, alert, show_alert=True)
         try:
-            bot.edit_message_text(alert, chat_id=call.message.chat.id,
-                                  message_id=call.message.message_id)
+            bot.edit_message_text(blocked_text, chat_id=call.message.chat.id,
+                                  message_id=call.message.message_id,
+                                  parse_mode="HTML")
         except Exception:
-            pass
+            try:
+                bot.send_message(call.message.chat.id, blocked_text,
+                                 parse_mode="HTML")
+            except Exception:
+                pass
         return
 
     if amount < 1:
@@ -28748,10 +28757,7 @@ def on_adm_ban_cb(call):
             try:
                 bot.send_message(
                     target,
-                    "\U0001f6ab \u0410\u0434\u043c\u0438\u043d \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u043b "
-                    "\u0442\u0435\u0431\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u044b.\n"
-                    "\u041f\u043e\u043a\u0430 \u043d\u0435\u043b\u044c\u0437\u044f \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u044f\u0442\u044c "
-                    "\u0438 \u043f\u043e\u043b\u0443\u0447\u0430\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438. \U0001f4b8")
+                    "🚫 Администратор заблокировал тебе переводы.")
             except Exception:
                 pass
             bot.answer_callback_query(
