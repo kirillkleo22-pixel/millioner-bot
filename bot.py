@@ -1520,6 +1520,8 @@ bank_step = {}
 admins = set()
 banned = set()
 bot_warns = {}
+chat_recent_msgs = {}
+sms_purge_cd = {}
 chat_mutes = {}
 chat_bans = {}
 chat_mute_info = {}
@@ -3480,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1585"
+BUILD = "2026-12-21 war1586"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46066,9 +46068,86 @@ def on_mute_guard(message):
         _mute_reapply_last.clear()
 
 
+SMS_PURGE_RE = re.compile(
+    r"^\s*[-–—]\s*(?:(\d+)\s*)?смс(?:\s*(\d+))?\s*$", re.IGNORECASE)
+
+
+def parse_sms_purge(text):
+    m = SMS_PURGE_RE.match((text or "").strip())
+    if not m:
+        return None
+    before, after = m.group(1), m.group(2)
+    if before and after:
+        return None
+    if before is None and after is None:
+        return 1
+    try:
+        count = int(before or after)
+    except Exception:
+        return None
+    if count < 1:
+        return None
+    return min(100, count)
+
+
+def is_sms_purge_command(message):
+    return in_group(message) and parse_sms_purge(message.text) is not None
+
+
+@bot.message_handler(func=is_sms_purge_command)
+def on_sms_purge(message):
+    if getattr(message.from_user, "is_bot", False):
+        return
+    count = parse_sms_purge(message.text)
+    if not count:
+        return
+    chat_id = int(message.chat.id)
+    uid = int(message.from_user.id)
+    now = time.time()
+    key = (chat_id, uid)
+    if now - float(sms_purge_cd.get(key, 0) or 0) < 60:
+        return
+    ids = list(chat_recent_msgs.get(chat_id) or [])
+    current_mid = getattr(message, "message_id", None)
+    if current_mid is not None and int(current_mid) not in ids:
+        ids.append(int(current_mid))
+    targets = ids[-count:]
+    if count < len(ids):
+        chat_recent_msgs[chat_id] = ids[:-count][-500:]
+    else:
+        chat_recent_msgs[chat_id] = []
+    for mid in targets:
+        try:
+            bot.delete_message(chat_id, mid)
+        except Exception:
+            pass
+    sms_purge_cd[key] = now
+
+
+def remember_chat_recent_messages(updates):
+    for update in updates:
+        msg = getattr(update, "message", None)
+        if msg is None:
+            continue
+        chat = getattr(msg, "chat", None)
+        if chat is None or getattr(chat, "type", "") not in GROUP_TYPES:
+            continue
+        user = getattr(msg, "from_user", None)
+        if user is not None and getattr(user, "is_bot", False):
+            continue
+        mid = getattr(msg, "message_id", None)
+        if mid is None:
+            continue
+        arr = chat_recent_msgs.setdefault(int(chat.id), [])
+        arr.append(int(mid))
+        if len(arr) > 500:
+            del arr[:-500]
+
+
 # диспетчер telebot останавливается на первом совпавшем обработчике,
 # а on_text перехватывает любой текст в чате — модерацию ставим первой
-_ORDER = (on_mute_guard, on_mod_command, on_chat_link_guard, on_tg_admin_command)
+_ORDER = (on_mute_guard, on_mod_command, on_sms_purge,
+          on_chat_link_guard, on_tg_admin_command)
 _first = [h for h in bot.message_handlers if h["function"] in _ORDER]
 _first.sort(key=lambda h: _ORDER.index(h["function"]))
 bot.message_handlers[:] = _first + [h for h in bot.message_handlers
@@ -46933,6 +47012,11 @@ def process_updates_with_maintenance(updates):
         if not updates:
             return
     updates = _war_leave_on_commands(updates)
+    try:
+        remember_chat_recent_messages(updates)
+    except Exception as err:
+        print("CHAT RECENT FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
     try:
         remember_users_from_updates(updates)
     except Exception as err:
