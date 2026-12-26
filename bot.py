@@ -3518,7 +3518,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1598"
+BUILD = "2026-12-21 war1599"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26510,9 +26510,8 @@ def broadcast_stats_text(total=None, banned_count=None, sent=None, failed=None):
         failed = int(globals().get("broadcast_last", {}).get("failed", 0) or 0)
     return ("👥 Игроков: <b>{}</b>\n"
             "🚫 Забанено: <b>{}</b>\n"
-            "📨 Ушло: <b>{}</b>\n"
-            "❌ Не получили: <b>{}</b>").format(
-                int(total), int(banned_count), int(sent), int(failed))
+            "📨 Ушло: <b>{}</b>").format(
+                int(total), int(banned_count), int(sent))
 
 
 def adm_ask_target(chat_id, uid, action):
