@@ -3547,7 +3547,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1609"
+BUILD = "2026-12-21 war1610"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -26502,6 +26502,7 @@ ADM_SNOW = "❄️ Снежинки"
 ADM_BIZ = "🏢 Бизнесы"
 ADM_PROMO = "🎟 Промокод"
 ADM_TRANSFER = "🔄 Перенос аккаунта"
+ADM_PAYMENTS = "🧾 Переводы"
 ADM_EXIT = "Выйти"
 
 
@@ -26561,6 +26562,7 @@ def adm_keyboard():
     keyboard.row(types.KeyboardButton(ADM_PROMO),
                  types.KeyboardButton(ADM_TRANSFER),
                  types.KeyboardButton(ADM_BROADCAST))
+    keyboard.row(types.KeyboardButton(ADM_PAYMENTS))
     keyboard.row(types.KeyboardButton(ADM_DM),
                  types.KeyboardButton(ADM_BAN),
                  types.KeyboardButton(ADM_RESET))
@@ -27752,6 +27754,110 @@ def on_adm_vip_cb(call):
         return
 
     bot.answer_callback_query(call.id, "Неизвестное действие")
+
+
+def adm_payments_text():
+    now = time.time()
+    day = datetime.fromtimestamp(now, MSK).strftime("%d.%m.%Y")
+    day_start = datetime.strptime(day + " 00:00", "%d.%m.%Y %H:%M").replace(tzinfo=MSK).timestamp()
+    day_end = day_start + 24 * 3600
+    items = list((globals().get("pay_receipts") or {}).values())
+    today = [it for it in items
+             if day_start <= float(it.get("ts", 0) or 0) < day_end]
+    total_today = sum(int(it.get("amount", 0) or 0) for it in today)
+    total_all = sum(int(it.get("amount", 0) or 0) for it in items)
+    last = max(items, key=lambda it: int(it.get("num", 0) or 0)) if items else None
+    lines = ["🧾 Переводы",
+             "",
+             "📅 За сегодня ({} 00:00–23:59):".format(day),
+             "• Переводов: <b>{}</b>".format(len(today)),
+             "• Сумма: <b>${}</b>".format(dotted(total_today)),
+             "",
+             "📊 Всего за всё время: <b>{}</b> на <b>${}</b>".format(
+                 len(items), dotted(total_all)),
+             "🎫 Последний номер: <b>#{}</b>".format(
+                 int(last.get("num", 0) or 0) if last else 0)]
+    return "\n".join(lines)
+
+
+def adm_payments_markup():
+    keyboard = types.InlineKeyboardMarkup()
+    keyboard.row(types.InlineKeyboardButton(
+        "🔍 Искать перевод по #",
+        callback_data="admpay:find"))
+    keyboard.row(types.InlineKeyboardButton(
+        "📊 Сколько переводов за сегодня",
+        callback_data="admpay:today"))
+    return keyboard
+
+
+def pay_receipt_by_number(number):
+    for item in (globals().get("pay_receipts") or {}).values():
+        if int(item.get("num", 0) or 0) == int(number):
+            return item
+    return None
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and (m.text or "").strip() == ADM_PAYMENTS)
+def on_adm_payments(message):
+    uid = message.from_user.id
+    adm_step[uid] = "panel"
+    bot.send_message(message.chat.id, adm_payments_text(),
+                     reply_markup=adm_payments_markup(), parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("admpay:"))
+def on_adm_payments_cb(call):
+    uid = call.from_user.id
+    if uid not in admins and not is_owner(uid):
+        bot.answer_callback_query(call.id, "Это не твоя кнопка",
+                                  show_alert=True)
+        return
+    action = (call.data or "").split(":", 1)[1] if ":" in (call.data or "") else ""
+    chat_id = call.message.chat.id
+    message_id = call.message.message_id
+    if action == "find":
+        adm_step[uid] = "adm_pay_find"
+        bot.answer_callback_query(call.id)
+        bot.send_message(chat_id,
+                         "🔍 Напиши номер чека, например: 5")
+        return
+    if action == "today":
+        bot.answer_callback_query(call.id)
+        try:
+            bot.edit_message_text(adm_payments_text(), chat_id=chat_id,
+                                  message_id=message_id,
+                                  reply_markup=adm_payments_markup(),
+                                  parse_mode="HTML")
+        except Exception:
+            bot.send_message(chat_id, adm_payments_text(),
+                             reply_markup=adm_payments_markup(),
+                             parse_mode="HTML")
+        return
+    bot.answer_callback_query(call.id)
+
+
+@bot.message_handler(func=lambda m: not in_group(m)
+                    and (m.from_user.id in admins or is_owner(m.from_user.id))
+                    and adm_step.get(m.from_user.id) == "adm_pay_find")
+def on_adm_pay_find(message):
+    uid = message.from_user.id
+    raw = (message.text or "").strip().lstrip("#№ ").strip()
+    if not raw.isdigit():
+        bot.send_message(message.chat.id,
+                         "⚠️ Напиши номер чека цифрой, например: 5")
+        return
+    adm_step[uid] = "panel"
+    item = pay_receipt_by_number(int(raw))
+    if not item:
+        bot.send_message(message.chat.id,
+                         "❌ Чек #{}\nНе найден.".format(int(raw)),
+                         reply_markup=adm_keyboard())
+        return
+    bot.send_message(message.chat.id, pay_receipt_text(item),
+                     reply_markup=adm_keyboard(), parse_mode="HTML")
 
 
 @bot.message_handler(func=lambda m: not in_group(m) and m.from_user.id in admins
