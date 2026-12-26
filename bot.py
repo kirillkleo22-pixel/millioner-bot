@@ -3518,7 +3518,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1601"
+BUILD = "2026-12-21 war1602"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20417,7 +20417,8 @@ def city_genitive(key):
 
 
 def city_travel_text(uid, target):
-    return "\u041d\u0430 \u0447\u0451\u043c \u043f\u043e\u0435\u0434\u0435\u0448\u044c?"
+    return "\U0001f30d \u0412\u044b\u0431\u0435\u0440\u0438, \u043d\u0430 \u0447\u0451\u043c \u043f\u043e\u0435\u0434\u0435\u0448\u044c \u0434\u043e <b>{}</b>:".format(
+        city_genitive(target))
 
 
 def city_travel_markup(target):
