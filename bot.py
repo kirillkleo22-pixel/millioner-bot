@@ -20,21 +20,40 @@ import urllib.request
 
 def _sync_miniapp_files():
     """На Bothost подтягивает свежие miniapp.py/miniapp.html из GitHub при старте."""
-    if not (os.environ.get("GH_TOKEN") or "").strip():
+    token = (os.environ.get("GH_TOKEN") or "").strip()
+    if not token and not (os.environ.get("BOT_ID") or "").strip():
         return
     base = os.path.dirname(os.path.abspath(__file__))
     repo = (os.environ.get("GH_CODE_REPO")
             or "kirillkleo22-pixel/millioner-bot").strip()
     branch = (os.environ.get("GH_CODE_BRANCH") or "main").strip()
+
+    def _fetch(name):
+        stamp = int(time.time() * 1000)
+        headers = {"User-Agent": "millioner-bot",
+                   "Cache-Control": "no-cache",
+                   "Pragma": "no-cache"}
+        api_headers = dict(headers)
+        api_headers["Accept"] = "application/vnd.github.raw"
+        if token:
+            api_headers["Authorization"] = "Bearer " + token
+        api_url = ("https://api.github.com/repos/{}/contents/{}"
+                   "?ref={}&nocache={}").format(repo, name, branch, stamp)
+        try:
+            req = urllib.request.Request(api_url, headers=api_headers)
+            return urllib.request.urlopen(req, timeout=15).read()
+        except Exception as err:
+            print("MINIAPP SYNC API FAIL {}: {}: {}".format(
+                name, type(err).__name__, err), flush=True)
+        raw_url = "https://raw.githubusercontent.com/{}/{}/{}?v={}".format(
+            repo, branch, name, stamp)
+        req = urllib.request.Request(raw_url, headers=headers)
+        return urllib.request.urlopen(req, timeout=15).read()
+
     for name, marker in (("miniapp.py", b"def start_server"),
                          ("miniapp.html", b"<!DOCTYPE html>")):
         try:
-            url = "https://raw.githubusercontent.com/{}/{}/{}".format(
-                repo, branch, name)
-            req = urllib.request.Request(
-                url, headers={"User-Agent": "millioner-bot",
-                              "Cache-Control": "no-cache"})
-            data = urllib.request.urlopen(req, timeout=15).read()
+            data = _fetch(name)
             if not data or marker not in data:
                 continue
             path = os.path.join(base, name)
@@ -3597,7 +3616,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1632"
+BUILD = "2026-12-21 war1633"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
