@@ -331,7 +331,7 @@ def _buy(handler, body):
         seller_notify = (seller, item_name, price, uid)
         user = _user_json(uid)
     seller, item_name, price, buyer = seller_notify
-    if seller:
+    if seller and int(seller) != int(uid):
         try:
             m.resale_notify_seller(seller, item_name, price, buyer)
         except Exception as err:
@@ -345,20 +345,17 @@ def _do_buy(m, uid, lot):
     kind = m.resale_section_kind(code)
     if kind not in CATEGORY_KEYS:
         raise ApiError(400, "Такой лот нельзя купить в мини-аппе.")
-    if int(lot.get("seller") or 0) == int(uid):
-        raise ApiError(400, "Это твой лот.")
+    seller = int(lot.get("seller") or 0)
+    self_buy = (seller == int(uid))
     price = int(lot.get("price", 0) or 0)
     if price < 1:
         raise ApiError(400, "Неверная цена лота.")
     have = int(m.balances.get(uid, 0) or 0)
-    if have < price:
+    if not self_buy and have < price:
         raise ApiError(400, "Недостаточно средств. Твой баланс ${}.".format(
             m.dotted(have)))
-    seller = int(lot.get("seller") or 0)
     info = _item_info(code)
     item_name = "{} {}".format(info.get("emoji", ""), info.get("name", code)).strip()
-    if not seller:
-        item_name = item_name
 
     if kind == "house":
         house = m.resale_house(code)
@@ -367,9 +364,10 @@ def _do_buy(m, uid, lot):
         if code == "xmas":
             if "bgxmas" in [str(c) for c in m.bg_owned_list(uid)]:
                 raise ApiError(400, "У тебя уже есть этот фон.")
-            m.balances[uid] = max(0, have - price)
-            if seller:
-                m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
+            if not self_buy:
+                m.balances[uid] = max(0, have - price)
+                if seller:
+                    m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
             m.bg_owned_list(uid).append("bgxmas")
             if not m.bg_now_code(uid):
                 m.bg_wear(uid, "bgxmas")
@@ -380,11 +378,12 @@ def _do_buy(m, uid, lot):
                 "🏠 {}".format(house["name"]), price)
         if code in [str(c) for c in m.house_list(uid)]:
             raise ApiError(400, "Этот дом у тебя уже есть.")
-        m.balances[uid] = max(0, have - price)
-        if seller:
-            m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
-            if code in [str(c) for c in m.house_list(seller)]:
-                m.house_owned_remove(seller, code)
+        if not self_buy:
+            m.balances[uid] = max(0, have - price)
+            if seller:
+                m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
+                if code in [str(c) for c in m.house_list(seller)]:
+                    m.house_owned_remove(seller, code)
         m.house_owned_add(uid, code)
         m.chouse_sold.add(str(code))
         m.resale.remove(lot)
@@ -399,11 +398,15 @@ def _do_buy(m, uid, lot):
             raise ApiError(400, "Такого питомца нет.")
         place = m.pet_place_free(uid, pet)
         if place is None:
-            raise ApiError(400, "Нет места: на тебе уже стоит пет с этой "
-                                "стороны, а в шкафу мест нет.")
-        m.balances[uid] = max(0, have - price)
-        if seller:
-            m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
+            if self_buy:
+                place = "store"
+            else:
+                raise ApiError(400, "Нет места: на тебе уже стоит пет с этой "
+                                    "стороны, а в шкафу мест нет.")
+        if not self_buy:
+            m.balances[uid] = max(0, have - price)
+            if seller:
+                m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
         m.pet_take(uid, code)
         if place != "wear":
             m.wardrobe_put_cell(uid, code)
@@ -420,13 +423,14 @@ def _do_buy(m, uid, lot):
     if skin is None:
         raise ApiError(400, "Такого скина нет.")
     current = m.skin_by_code(m.skin_now.get(uid))
-    if current is not None:
+    if current is not None and not self_buy:
         error = m.skin_purchase_error(uid, code)
         if error:
             raise ApiError(400, error)
-    m.balances[uid] = max(0, have - price)
-    if seller:
-        m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
+    if not self_buy:
+        m.balances[uid] = max(0, have - price)
+        if seller:
+            m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
     m.resale.remove(lot)
     if code not in m.owned_skins(uid):
         m.owned_skins(uid).append(code)
@@ -434,6 +438,9 @@ def _do_buy(m, uid, lot):
     if m.skin_by_code(m.skin_now.get(uid)) is None:
         m.skin_now[uid] = code
         note = "Скин сразу на тебе."
+    elif self_buy:
+        m.wardrobe_put_cell(uid, code)
+        note = "Скин лежит в шкафу."
     else:
         _, note = m.skin_purchase_note(uid, code)
     m.save_data()

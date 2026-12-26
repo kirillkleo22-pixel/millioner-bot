@@ -413,10 +413,9 @@
   function lotCard(lot) {
     const stat = (lot.stat !== null && lot.stat !== undefined && lot.stat_label)
       ? '<span>' + esc(lot.stat_label) + ': ' + esc(lot.stat) + '</span>' : '';
-    const actions = lot.own
-      ? '<span class="own-badge">✓ Твой лот</span>'
-      : '<button type="button" class="btn ghost" data-try="' + esc(lot.id) + '">👤 Примерить</button>' +
+    const actions = '<button type="button" class="btn ghost" data-try="' + esc(lot.id) + '">👤 Примерить</button>' +
         '<button type="button" class="btn buy" data-buy="' + esc(lot.id) + '">Купить за $' + esc(lot.price_text) + '</button>';
+    const ownMark = lot.own ? '<span class="own-badge">✓ Твой лот</span>' : '';
     const emoji = esc(lot.emoji || '🎁');
     return '<article class="lot-card">' +
       '<div class="thumb">' +
@@ -431,6 +430,7 @@
         '<div class="lot-meta">' +
           stat +
           '<span>Продаёт: ' + sellerHtml(lot) + '</span>' +
+          ownMark +
         '</div>' +
         '<div class="actions">' + actions + '</div>' +
       '</div>' +
@@ -556,6 +556,9 @@
   }
 
   function openBuy(lot) {
+    const hint = lot.own
+      ? 'Это твой лот. Купить его можно прямо здесь: деньги не спишутся, вещь просто вернётся тебе.'
+      : 'После покупки лот сразу перейдёт тебе, а деньги — продавцу.';
     openSheet(
       '<div class="sheet-head">' +
         '<div><h2>Покупка</h2><div class="sub">Подтверди покупку</div></div>' +
@@ -568,7 +571,7 @@
         '<div class="row"><span>Продаёт</span><b>' + esc(lot.seller_name) + '</b></div>' +
         '<div class="row"><span>Твой баланс</span><b>$' +
           esc(state.user ? state.user.balance_text : '—') + '</b></div>' +
-        '<p class="hint">После покупки лот сразу перейдёт тебе, а деньги — продавцу.</p>' +
+        '<p class="hint">' + hint + '</p>' +
         '<div class="confirm-actions">' +
           '<button type="button" class="btn buy wide" id="confirmBuy">Купить за $' +
             esc(lot.price_text) + '</button>' +
