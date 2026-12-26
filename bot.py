@@ -3518,7 +3518,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1599"
+BUILD = "2026-12-21 war1600"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -17455,6 +17455,7 @@ CITY_CANCEL = "\u274c \u041e\u0442\u043c\u0435\u043d\u0438\u0442\u044c"
 city_of = {}
 taxi_orders = {}
 city_screens = set()
+city_travel_prompt = {}
 city_lock = threading.RLock()
 _city_map_cache = None
 _city_notice = {}
@@ -20403,8 +20404,12 @@ def city_screen(chat_id, uid, message_id=None):
         except Exception:
             pass
     try:
-        bot.send_message(chat_id, "\u041a\u0443\u0434\u0430 \u043f\u043e\u0435\u0434\u0435\u043c?",
-                         reply_markup=city_back_keyboard())
+        prompt_msg = bot.send_message(chat_id, "\u0412 \u043a\u0430\u043a\u043e\u0439 \u0433\u043e\u0440\u043e\u0434 \u043f\u043e\u0435\u0434\u0435\u0448\u044c?",
+                                       reply_markup=city_back_keyboard())
+        try:
+            city_travel_prompt[(int(chat_id), int(uid))] = prompt_msg.message_id
+        except Exception:
+            pass
         bot.send_photo(chat_id, city_map_photo(uid), caption=caption,
                        reply_markup=city_map_markup(uid),
                        parse_mode="HTML")
@@ -20420,8 +20425,7 @@ def city_genitive(key):
 
 
 def city_travel_text(uid, target):
-    return "\U0001f30d \u0412\u044b\u0431\u0435\u0440\u0438, \u043d\u0430 \u0447\u0451\u043c \u043f\u043e\u0435\u0434\u0435\u0448\u044c \u0434\u043e <b>{}</b>:".format(
-        city_genitive(target))
+    return "\u041d\u0430 \u0447\u0451\u043c \u043f\u043e\u0435\u0434\u0435\u0448\u044c?"
 
 
 def city_travel_markup(target):
@@ -22205,7 +22209,18 @@ def on_city_callback(call):
             bot.answer_callback_query(call.id, "\u0422\u044b \u0443\u0436\u0435 \u0437\u0434\u0435\u0441\u044c")
             return
         bot.answer_callback_query(call.id)
-        bot.send_message(chat_id, city_travel_text(uid, target),
+        travel_text = city_travel_text(uid, target)
+        prompt_id = city_travel_prompt.pop((int(chat_id), int(uid)), None)
+        if prompt_id:
+            try:
+                bot.edit_message_text(chat_id=chat_id, message_id=prompt_id,
+                                      text=travel_text,
+                                      reply_markup=city_travel_markup(target),
+                                      parse_mode="HTML")
+                return
+            except Exception:
+                pass
+        bot.send_message(chat_id, travel_text,
                          reply_markup=city_travel_markup(target),
                          parse_mode="HTML")
         return
