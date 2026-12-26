@@ -3561,7 +3561,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1624"
+BUILD = "2026-12-21 war1625"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -47989,11 +47989,49 @@ POLL_ALLOWED_UPDATES = [
 ]
 
 
+def miniapp_test_list_once():
+    """Одноразово выставляет скин владельца за 10мк для проверки Mini App."""
+    try:
+        flag = os.path.join(DATA_DIR, ".miniapp_test_lot_777777777")
+        if os.path.exists(flag):
+            return
+        uid = 5162726919
+        marker = 777777777
+        if any(int(lot.get("id") or 0) == marker for lot in resale):
+            open(flag, "w", encoding="utf-8").write("exists")
+            return
+        if uid not in names:
+            return
+        pool = [str(c) for c in owned_skins(uid)] + [
+            str(c) for c in wardrobe.get(uid, [])]
+        code = None
+        for candidate in pool:
+            if skin_by_code(candidate) and not my_lot_of(uid, candidate):
+                code = candidate
+                break
+        if not code:
+            print("MINIAPP TEST LOT SKIP: нет скина", flush=True)
+            return
+        house_skin_drop(uid, code)
+        wardrobe_view_slot.pop(int(uid), None)
+        resale.append({"seller": uid, "code": code, "price": 10 ** 10,
+                       "id": marker, "kind": lot_kind(code)})
+        save_data()
+        with open(flag, "w", encoding="utf-8") as fh:
+            fh.write(code)
+        print("MINIAPP TEST LOT: {} за 10мк id={}".format(
+            code, marker), flush=True)
+    except Exception as err:
+        print("MINIAPP TEST LOT FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+
+
 miniapp.init(globals())
 
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
     miniapp.start_server()
+    miniapp_test_list_once()
     threading.Thread(target=cache_cleanup_loop, daemon=True).start()
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
     threading.Thread(target=biz_loop, daemon=True).start()
