@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1593"
+BUILD = "2026-12-21 war1594"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46083,7 +46083,7 @@ def parse_sms_purge(text):
         return None
     if count < 1:
         return None
-    return min(100, count)
+    return count
 
 
 def is_sms_purge_command(message):
@@ -46101,6 +46101,9 @@ def on_sms_purge(message):
     uid = int(message.from_user.id)
     if mod_rank(chat_id, uid) < 2:
         bot.reply_to(message, "🚫 Недостаточно прав: нужен ранг 2.")
+        return
+    if count > 100:
+        bot.reply_to(message, "❌ Максимум 100 сообщений за раз.")
         return
     now = time.time()
     key = (chat_id, uid)
