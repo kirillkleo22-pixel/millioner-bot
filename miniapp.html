@@ -39,10 +39,10 @@
     padding: 14px 14px 90px;
   }
   .top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: start;
-    gap: 8px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
     padding: 4px 2px 12px;
   }
   .top-title { min-width: 0; }
@@ -56,7 +56,7 @@
   }
   h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.1; }
   .sub { margin-top: 6px; color: var(--muted); font-size: 13px; }
-  .top-right { justify-self: end; display: flex; align-items: center; gap: 8px; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .balance {
     background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.10));
     border: 1px solid rgba(57,169,255,.28);
@@ -315,8 +315,8 @@
       <h1>Рынок</h1>
       <div id="hello" class="sub">Загрузка...</div>
     </div>
-    <div id="balance" class="balance">Баланс<b>$—</b></div>
     <div class="top-right">
+      <div id="balance" class="balance">Баланс<b>$—</b></div>
       <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
     </div>
   </header>
