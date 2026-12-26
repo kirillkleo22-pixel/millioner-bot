@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b1016">
+<title>Рынок — мини-приложение</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0b1016;
+    --bg-2: #0f1620;
+    --card: #141c26;
+    --card-2: #192330;
+    --line: rgba(255, 255, 255, 0.08);
+    --text: #eaf1f8;
+    --muted: #8a9aae;
+    --accent: #39a9ff;
+    --accent-2: #1c7ed6;
+    --green: #32c77a;
+    --red: #ff6b6b;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  button, input { font: inherit; }
+  a { color: var(--accent); text-decoration: none; }
+  .hidden { display: none !important; }
+  .app {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 14px 14px 90px;
+  }
+  .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 2px 12px;
+  }
+  .eyebrow {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+  }
+  h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.1; }
+  .sub { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .balance {
+    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.10));
+    border: 1px solid rgba(57,169,255,.28);
+    color: #cfeaff;
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 12px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .balance b { display: block; font-size: 14px; color: #fff; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font-size: 18px; cursor: pointer;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 10px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .tab.active {
+    background: rgba(57,169,255,.16);
+    border-color: rgba(57,169,255,.55);
+    color: #fff;
+  }
+  .tab .cnt {
+    display: inline-flex;
+    min-width: 20px;
+    justify-content: center;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    font-size: 11px;
+    color: inherit;
+  }
+  .search-wrap { position: relative; margin: 0 2px 12px; }
+  .search-wrap input {
+    width: 100%;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px 12px 38px;
+    outline: none;
+  }
+  .search-wrap input:focus { border-color: rgba(57,169,255,.55); }
+  .search-wrap::before {
+    content: "🔍";
+    position: absolute;
+    left: 13px; top: 50%; transform: translateY(-50%);
+    opacity: .7; font-size: 14px;
+  }
+  .lots { display: grid; gap: 12px; }
+  .lot-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  }
+  .thumb {
+    width: 100%;
+    aspect-ratio: 1440 / 736;
+    background: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb-fallback {
+    position: absolute; inset: 0;
+    display: none; align-items: center; justify-content: center;
+    background: var(--card-2); color: var(--text); font-size: 42px;
+  }
+  .lot-body { padding: 12px 14px 14px; }
+  .lot-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .lot-name { font-size: 17px; font-weight: 750; line-height: 1.25; }
+  .lot-price { font-size: 18px; font-weight: 800; color: #7fd0ff; white-space: nowrap; }
+  .lot-meta { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px 10px; color: var(--muted); font-size: 12.5px; }
+  .seller { color: #64b9ff; font-weight: 600; }
+  .seller.bot { color: var(--muted); }
+  .actions { margin-top: 12px; display: flex; gap: 8px; align-items: center; }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--card-2);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: transform .05s, background .15s, opacity .15s;
+  }
+  .btn:active { transform: scale(.985); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.ghost { flex: 0 0 auto; }
+  .btn.buy {
+    flex: 1;
+    background: linear-gradient(135deg, #2b8fe6, #1b6fc4);
+    border-color: transparent;
+    color: #fff;
+  }
+  .btn.wide { width: 100%; display: block; }
+  .btn.small { padding: 8px 10px; font-size: 12.5px; border-radius: 10px; }
+  .btn.danger { color: #ffb3b3; border-color: rgba(255,107,107,.32); background: rgba(255,107,107,.08); }
+  .own-badge { color: var(--green); font-weight: 650; font-size: 13px; }
+  .empty, .error {
+    text-align: center;
+    padding: 38px 16px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+  }
+  .error { color: #ffc2c2; }
+  .skeleton { height: 220px; border-radius: var(--radius); background: linear-gradient(100deg, #131b25 20%, #1a2532 40%, #131b25 60%); background-size: 200% 100%; animation: sk 1.2s infinite linear; }
+  @keyframes sk { to { background-position: -200% 0; } }
+  .fab {
+    position: fixed;
+    right: max(16px, calc(50vw - 380px + 16px));
+    bottom: 18px;
+    z-index: 20;
+    border: 0;
+    border-radius: 999px;
+    padding: 14px 18px;
+    background: linear-gradient(135deg, #2fa66d, #1e8b58);
+    color: #fff;
+    font-weight: 750;
+    font-size: 15px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.4);
+    cursor: pointer;
+  }
+  .overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0,0,0,.62);
+    display: flex; align-items: flex-end; justify-content: center;
+    backdrop-filter: blur(3px);
+  }
+  .sheet {
+    width: 100%;
+    max-width: 760px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -18px 60px rgba(0,0,0,.45);
+    animation: up .18s ease-out;
+  }
+  @keyframes up { from { transform: translateY(18px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+  .sheet-head .sub { margin-top: 3px; }
+  .sheet-img { width: 100%; border-radius: 14px; background: #fff; display: block; aspect-ratio: 1440/736; object-fit: cover; }
+  .try-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #fff; min-height: 170px; }
+  .try-wrap img { width: 100%; display: block; aspect-ratio: 1440/736; object-fit: cover; }
+  .try-loading {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(11,16,22,.72);
+    color: #fff; font-weight: 650; font-size: 14px;
+    text-align: center; padding: 12px;
+  }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0; }
+  .confirm-card { margin-top: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+  .row b { color: var(--text); }
+  .confirm-actions { display: grid; gap: 8px; margin-top: 12px; }
+  .section-title { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 16px 2px 8px; font-weight: 750; }
+  .sell-list { display: grid; gap: 8px; }
+  .sell-row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 8px;
+  }
+  .sell-thumb { width: 76px; height: 48px; border-radius: 9px; object-fit: cover; background: #fff; flex: 0 0 auto; }
+  .sell-info { flex: 1; min-width: 0; }
+  .sell-info .name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sell-info .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .price-box { display: flex; gap: 6px; margin-top: 6px; }
+  .price-box input {
+    width: 100%; min-width: 0;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; outline: none;
+  }
+  .price-box input:focus { border-color: rgba(57,169,255,.55); }
+  .toast {
+    position: fixed; z-index: 80;
+    left: 50%; bottom: 84px; transform: translateX(-50%) translateY(10px);
+    max-width: min(90vw, 620px);
+    background: #eaf4ff; color: #0b1016;
+    border-radius: 14px;
+    padding: 11px 14px;
+    font-size: 13.5px; font-weight: 650;
+    line-height: 1.35;
+    box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    text-align: center;
+    white-space: pre-line;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { background: #ffe4e4; color: #5b1212; }
+  @media (min-width: 680px) {
+    .lots { grid-template-columns: 1fr 1fr; }
+    .lot-card { display: flex; flex-direction: column; }
+    .sheet { border-radius: 22px; margin-bottom: 24px; max-height: 82vh; }
+    .overlay { align-items: center; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Мини-приложение</div>
+      <h1>Рынок</h1>
+      <div id="hello" class="sub">Загрузка...</div>
+    </div>
+    <div class="top-right">
+      <div id="balance" class="balance">Баланс<b>$—</b></div>
+      <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
+    </div>
+  </header>
+  <nav id="tabs" class="tabs"></nav>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Поиск по названию..." autocomplete="off">
+  </div>
+  <main id="lots" class="lots"></main>
+</div>
+<button id="sellBtn" class="fab" type="button">＋ Продать</button>
+<div id="overlay" class="overlay hidden" aria-hidden="true">
+  <div id="sheet" class="sheet"></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  const tg = window.Telegram.WebApp;
+  try {
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#0b1016');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#0b1016');
+    }
+  } catch (e) {}
+  const INIT = (tg && tg.initData) || '';
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    kind: 'normal',
+    categories: [],
+    counts: {},
+    lots: [],
+    user: null,
+    query: '',
+    loading: true,
+    error: '',
+  };
+  let toastTimer = null;
+  let tryUrl = null;
+  let sheetKind = null;
+
+  try {
+    const saved = localStorage.getItem('miniapp_kind');
+    if (saved && ['normal', 'custom', 'npet', 'pet', 'house'].includes(saved)) {
+      state.kind = saved;
+    }
+  } catch (e) {}
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function toast(text, bad) {
+    const el = $('toast');
+    el.textContent = text;
+    el.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast' + (bad ? ' bad' : ''); }, 3200);
+  }
+
+  async function api(path, options) {
+    const opts = options || {};
+    const headers = { 'X-Telegram-Init-Data': INIT };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store',
+    });
+    let data = {};
+    try { data = await response.json(); } catch (e) {}
+    if (!response.ok || data.ok === false) {
+      const err = new Error(data.error || ('Ошибка ' + response.status));
+      err.code = data.code || '';
+      throw err;
+    }
+    return data;
+  }
+
+  function applyUser(user) {
+    if (!user) return;
+    state.user = user;
+    $('hello').textContent = user.name + ' · твой рынок';
+    $('balance').innerHTML = 'Баланс<b>$' + esc(user.balance_text) + '</b>';
+  }
+
+  function renderTabs() {
+    const tabs = $('tabs');
+    tabs.innerHTML = state.categories.map((cat) => {
+      const count = state.counts[cat.key] == null ? '' :
+        '<span class="cnt">' + esc(state.counts[cat.key]) + '</span>';
+      return '<button type="button" class="tab' +
+        (cat.key === state.kind ? ' active' : '') +
+        '" data-kind="' + esc(cat.key) + '">' +
+        '<span>' + esc(cat.emoji) + '</span><span>' + esc(cat.label) + '</span>' +
+        count + '</button>';
+    }).join('');
+  }
+
+  function sellerHtml(lot) {
+    if (!lot.seller_id) {
+      return '<span class="seller bot">' + esc(lot.seller_name) + '</span>';
+    }
+    const href = lot.seller_username
+      ? 'https://t.me/' + encodeURIComponent(lot.seller_username)
+      : 'tg://user?id=' + encodeURIComponent(lot.seller_id);
+    return '<a class="seller" href="' + esc(href) + '" target="_blank" rel="noopener">' +
+      esc(lot.seller_name) + '</a>';
+  }
+
+  function lotCard(lot) {
+    const stat = (lot.stat !== null && lot.stat !== undefined && lot.stat_label)
+      ? '<span>' + esc(lot.stat_label) + ': ' + esc(lot.stat) + '</span>' : '';
+    const actions = lot.own
+      ? '<span class="own-badge">✓ Твой лот</span>'
+      : '<button type="button" class="btn ghost" data-try="' + esc(lot.id) + '">👤 Примерить</button>' +
+        '<button type="button" class="btn buy" data-buy="' + esc(lot.id) + '">Купить за $' + esc(lot.price_text) + '</button>';
+    const emoji = esc(lot.emoji || '🎁');
+    return '<article class="lot-card">' +
+      '<div class="thumb">' +
+        '<img src="' + esc(lot.image_url) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+        '<div class="thumb-fallback">' + emoji + '</div>' +
+      '</div>' +
+      '<div class="lot-body">' +
+        '<div class="lot-head">' +
+          '<div class="lot-name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
+          '<div class="lot-price">$' + esc(lot.price_text) + '</div>' +
+        '</div>' +
+        '<div class="lot-meta">' +
+          stat +
+          '<span>Продаёт: ' + sellerHtml(lot) + '</span>' +
+        '</div>' +
+        '<div class="actions">' + actions + '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderLots() {
+    const box = $('lots');
+    if (state.loading) {
+      box.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+      return;
+    }
+    if (state.error) {
+      box.innerHTML = '<div class="error">' + esc(state.error) + '</div>';
+      return;
+    }
+    const query = state.query.trim().toLowerCase();
+    const lots = state.lots.filter((lot) => {
+      if (!query) return true;
+      return (lot.name + ' ' + lot.code).toLowerCase().includes(query);
+    });
+    if (!lots.length) {
+      const cat = state.categories.find((c) => c.key === state.kind);
+      box.innerHTML = '<div class="empty">' +
+        (query ? 'По запросу ничего не найдено.' :
+          'В разделе «' + esc(cat ? cat.label : state.kind) + '» пока пусто.') +
+        '</div>';
+      return;
+    }
+    box.innerHTML = lots.map(lotCard).join('');
+  }
+
+  async function loadMarket(showLoader) {
+    if (!INIT) {
+      state.loading = false;
+      state.error = 'Открой мини-апп через команду /beta в боте.';
+      $('hello').textContent = 'Нужно открыть из Telegram';
+      renderLots();
+      return;
+    }
+    if (showLoader !== false) {
+      state.loading = true;
+      state.error = '';
+      renderLots();
+    }
+    try {
+      const data = await api('/api/market?kind=' + encodeURIComponent(state.kind));
+      state.categories = data.categories || [];
+      state.counts = data.counts || {};
+      state.lots = data.lots || [];
+      state.loading = false;
+      state.error = '';
+      applyUser(data.user);
+      renderTabs();
+      renderLots();
+    } catch (err) {
+      state.loading = false;
+      state.error = err.message || 'Не удалось загрузить рынок.';
+      renderLots();
+    }
+  }
+
+  function lotById(id) {
+    return state.lots.find((lot) => String(lot.id) === String(id)) || null;
+  }
+
+  function revokeTryUrl() {
+    if (tryUrl) {
+      try { URL.revokeObjectURL(tryUrl); } catch (e) {}
+      tryUrl = null;
+    }
+  }
+
+  function openSheet(html) {
+    const overlay = $('overlay');
+    const sheet = $('sheet');
+    sheet.innerHTML = html;
+    overlay.classList.remove('hidden');
+    overlay.setAttribute('aria-hidden', 'false');
+    try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) {}
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+  }
+
+  function closeSheet() {
+    revokeTryUrl();
+    $('overlay').classList.add('hidden');
+    $('overlay').setAttribute('aria-hidden', 'true');
+    $('sheet').innerHTML = '';
+    try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) {}
+    sheetKind = null;
+  }
+
+  function openTry(lot) {
+    openSheet(
+      '<div class="sheet-head">' +
+        '<div><h2>' + esc(lot.emoji) + ' ' + esc(lot.name) + '</h2>' +
+        '<div class="sub">Примерка</div></div>' +
+        '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
+      '</div>' +
+      '<div class="try-wrap">' +
+        '<img id="tryImg" src="' + esc(lot.image_url) + '" alt="">' +
+        '<div id="tryLoading" class="try-loading">👤 Примеряем...</div>' +
+      '</div>' +
+      '<p class="hint">Примерка на твоём фоне и в твоём скине.</p>' +
+      '<div class="confirm-actions"><button type="button" class="btn wide" data-close>Снять примерку</button></div>'
+    );
+    const img = $('tryImg');
+    const loading = $('tryLoading');
+    fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error('fail');
+        return res.blob();
+      })
+      .then((blob) => {
+        revokeTryUrl();
+        tryUrl = URL.createObjectURL(blob);
+        img.src = tryUrl;
+        loading.style.display = 'none';
+      })
+      .catch(() => {
+        loading.textContent = 'Не удалось сделать примерку';
+      });
+  }
+
+  function openBuy(lot) {
+    openSheet(
+      '<div class="sheet-head">' +
+        '<div><h2>Покупка</h2><div class="sub">Подтверди покупку</div></div>' +
+        '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
+      '</div>' +
+      '<img class="sheet-img" src="' + esc(lot.image_url) + '" alt="">' +
+      '<div class="confirm-card">' +
+        '<div class="lot-head"><div class="lot-name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
+        '<div class="lot-price">$' + esc(lot.price_text) + '</div></div>' +
+        '<div class="row"><span>Продаёт</span><b>' + esc(lot.seller_name) + '</b></div>' +
+        '<div class="row"><span>Твой баланс</span><b>$' +
+          esc(state.user ? state.user.balance_text : '—') + '</b></div>' +
+        '<p class="hint">После покупки лот сразу перейдёт тебе, а деньги — продавцу.</p>' +
+        '<div class="confirm-actions">' +
+          '<button type="button" class="btn buy wide" id="confirmBuy">Купить за $' +
+            esc(lot.price_text) + '</button>' +
+          '<button type="button" class="btn wide" data-close>Отмена</button>' +
+        '</div>' +
+      '</div>'
+    );
+    const btn = $('confirmBuy');
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = 'Покупаем...';
+      try {
+        const data = await api('/api/buy', { method: 'POST', body: { lot_id: lot.id } });
+        applyUser(data.user);
+        closeSheet();
+        toast(data.message || 'Куплено');
+        await loadMarket(false);
+      } catch (err) {
+        toast(err.message || 'Не удалось купить', true);
+        btn.disabled = false;
+        btn.textContent = 'Купить за $' + lot.price_text;
+      }
+    };
+  }
+
+  function sellRowHtml(item) {
+    const stat = (item.stat !== null && item.stat !== undefined && item.stat_label)
+      ? '<div class="meta">' + esc(item.stat_label) + ': ' + esc(item.stat) + '</div>' : '';
+    return '<div class="sell-row">' +
+      '<img class="sell-thumb" src="' + esc(item.image_url) + '" alt="">' +
+      '<div class="sell-info">' +
+        '<div class="name">' + esc(item.emoji) + ' ' + esc(item.name) + '</div>' +
+        stat +
+        '<div class="price-box">' +
+          '<input type="text" inputmode="decimal" placeholder="Цена: 500мк или 1000000" data-price-for="' +
+            esc(item.code) + '">' +
+          '<button type="button" class="btn small buy" data-list="' + esc(item.code) + '">Выставить</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function myLotRowHtml(lot) {
+    return '<div class="sell-row">' +
+      '<img class="sell-thumb" src="' + esc(lot.image_url) + '" alt="">' +
+      '<div class="sell-info">' +
+        '<div class="name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
+        '<div class="meta">$' + esc(lot.price_text) + ' · на рынке</div>' +
+      '</div>' +
+      '<button type="button" class="btn small danger" data-unlist="' + esc(lot.id) + '">Снять</button>' +
+    '</div>';
+  }
+
+  function renderSellSheet(data) {
+    const cat = state.categories.find((c) => c.key === state.kind);
+    const title = cat ? cat.label : state.kind;
+    const myLots = data.my_lots || [];
+    const sellable = data.sellable || [];
+    let html = '<div class="sheet-head">' +
+      '<div><h2>Продать</h2><div class="sub">' + esc(title) + '</div></div>' +
+      '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
+    '</div>';
+    html += '<div class="section-title">Мои лоты</div>';
+    if (myLots.length) {
+      html += '<div class="sell-list">' + myLots.map(myLotRowHtml).join('') + '</div>';
+    } else {
+      html += '<p class="hint">У тебя пока нет лотов в этом разделе.</p>';
+    }
+    html += '<div class="section-title">Что можно выставить</div>';
+    if (sellable.length) {
+      html += '<div class="sell-list">' + sellable.map(sellRowHtml).join('') + '</div>';
+      html += '<p class="hint">Цену можно писать как «500мк» или числом — «500000000».</p>';
+    } else {
+      html += '<p class="hint">В этом разделе тебе нечего выставлять.</p>';
+    }
+    openSheet(html);
+    sheetKind = state.kind;
+  }
+
+  async function loadSellSheet() {
+    openSheet('<div class="sheet-head"><div><h2>Продать</h2></div>' +
+      '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>' +
+      '<div class="skeleton" style="height:150px"></div>');
+    try {
+      const data = await api('/api/my?kind=' + encodeURIComponent(state.kind));
+      applyUser(data.user);
+      renderSellSheet(data);
+    } catch (err) {
+      openSheet('<div class="sheet-head"><div><h2>Продать</h2></div>' +
+        '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>' +
+        '<div class="error">' + esc(err.message || 'Ошибка') + '</div>');
+    }
+  }
+
+  async function listItem(code, input, button) {
+    const raw = (input.value || '').trim();
+    if (!raw) {
+      toast('Напиши цену.', true);
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    const old = button.textContent;
+    button.textContent = '...';
+    try {
+      const data = await api('/api/list', { method: 'POST', body: { code, price: raw } });
+      applyUser(data.user);
+      toast(data.message || 'Выставлено');
+      await loadMarket(false);
+      await loadSellSheet();
+    } catch (err) {
+      toast(err.message || 'Не удалось выставить', true);
+      button.disabled = false;
+      button.textContent = old;
+    }
+  }
+
+  async function unlistItem(lotId, button) {
+    button.disabled = true;
+    button.textContent = '...';
+    try {
+      const data = await api('/api/unlist', { method: 'POST', body: { lot_id: lotId } });
+      applyUser(data.user);
+      toast(data.message || 'Снято');
+      await loadMarket(false);
+      await loadSellSheet();
+    } catch (err) {
+      toast(err.message || 'Не удалось снять', true);
+      button.disabled = false;
+      button.textContent = 'Снять';
+    }
+  }
+
+  $('tabs').addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-kind]');
+    if (!tab) return;
+    const kind = tab.getAttribute('data-kind');
+    if (!kind || kind === state.kind) return;
+    state.kind = kind;
+    state.query = '';
+    $('search').value = '';
+    try { localStorage.setItem('miniapp_kind', kind); } catch (e) {}
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    loadMarket(true);
+  });
+
+  $('search').addEventListener('input', (event) => {
+    state.query = event.target.value || '';
+    renderLots();
+  });
+
+  $('refresh').addEventListener('click', () => {
+    loadMarket(true);
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+  });
+
+  $('sellBtn').addEventListener('click', () => { loadSellSheet(); });
+
+  $('lots').addEventListener('click', (event) => {
+    const tryBtn = event.target.closest('[data-try]');
+    if (tryBtn) {
+      const lot = lotById(tryBtn.getAttribute('data-try'));
+      if (lot) openTry(lot);
+      return;
+    }
+    const buyBtn = event.target.closest('[data-buy]');
+    if (buyBtn) {
+      const lot = lotById(buyBtn.getAttribute('data-buy'));
+      if (lot) openBuy(lot);
+    }
+  });
+
+  $('overlay').addEventListener('click', (event) => {
+    if (event.target === $('overlay')) closeSheet();
+  });
+
+  $('sheet').addEventListener('click', (event) => {
+    if (event.target.closest('[data-close]')) {
+      closeSheet();
+      return;
+    }
+    const listBtn = event.target.closest('[data-list]');
+    if (listBtn) {
+      const code = listBtn.getAttribute('data-list');
+      const input = Array.from($('sheet').querySelectorAll('[data-price-for]'))
+        .find((el) => el.getAttribute('data-price-for') === code);
+      if (input) listItem(code, input, listBtn);
+      return;
+    }
+    const unlistBtn = event.target.closest('[data-unlist]');
+    if (unlistBtn) {
+      unlistItem(unlistBtn.getAttribute('data-unlist'), unlistBtn);
+    }
+  });
+
+  try {
+    if (tg && tg.BackButton && tg.BackButton.onClick) {
+      tg.BackButton.onClick(closeSheet);
+    }
+  } catch (e) {}
+
+  loadMarket(true);
+})();
+</script>
+</body>
+</html>

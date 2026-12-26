@@ -17,6 +17,8 @@ import sys
 import urllib.error
 import urllib.request
 
+import miniapp
+
 try:
     import telebot
 except ImportError:
@@ -3559,7 +3561,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1622"
+BUILD = "2026-12-21 war1623"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -47964,8 +47966,34 @@ POLL_ALLOWED_UPDATES = [
     "my_chat_member", "chat_member", "chat_join_request",
 ]
 
+
+@bot.message_handler(commands=["beta"])
+def cmd_beta(message):
+    if in_group(message):
+        return
+    uid = int(message.from_user.id)
+    if uid not in names:
+        bot.send_message(message.chat.id,
+                         "Сначала напиши имя в лс, чтобы зарегистрироваться.")
+        return
+    url = miniapp.public_url()
+    if not url:
+        bot.send_message(message.chat.id,
+                         "Мини-приложение ещё не настроено: нужен домен Bothost.")
+        return
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "🛒 Открыть рынок", web_app=types.WebAppInfo(url=url)))
+    bot.send_message(message.chat.id,
+                     "🛒 Рынок в мини-приложении\n\nНажми кнопку ниже.",
+                     reply_markup=markup)
+
+
+miniapp.init(globals())
+
 if __name__ == "__main__":
     print("BOOT build={}".format(BUILD), flush=True)
+    miniapp.start_server()
     threading.Thread(target=cache_cleanup_loop, daemon=True).start()
     threading.Thread(target=bonus_notify_loop, daemon=True).start()
     threading.Thread(target=biz_loop, daemon=True).start()
