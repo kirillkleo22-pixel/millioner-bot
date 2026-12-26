@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1588"
+BUILD = "2026-12-21 war1589"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -39707,7 +39707,7 @@ def biz_card_text(uid, code):
 
     lines = ["{}, твой бизнес:".format(name_link(uid)), ""]
     if stock <= 0:
-        lines.append(BIZ_WARNING)
+        lines.append("<b>{}</b>".format(BIZ_WARNING))
         lines.append("")
     lines.append("\U0001f4b0 на счету: ${}.".format(dotted(account)))
     lines.append("\U0001f4b5 у тебя: ${}.".format(dotted(balances.get(uid, 0))))
@@ -39723,8 +39723,8 @@ def biz_card_text(uid, code):
     if vip:
         income_line += " \U0001f48e VIP: доход ×{}.".format(mult)
     lines.append(income_line)
-    lines.append("\U0001f4e6 склад: {}/{} штук.".format(dotted(stock),
-                                                 dotted(biz["cap"])))
+    lines.append("\U0001f4e6 склад: <b>{}/{}</b> штук.".format(
+        dotted(stock), dotted(biz["cap"])))
     if stock > 0:
         left = biz_left_text(stock, biz["per_hour"])
         lines.append("")
@@ -39928,9 +39928,9 @@ def biz_stock_text(uid, code):
     lines.append("\U0001f4e6 {} \u2014 {}.".format(biz_goods(biz, cap=True), biz["name"]))
     lines.append("")
     lines.append("На счету: ${}.".format(dotted(account)))
-    lines.append("склад: {}/{} штук.".format(dotted(stock),
-                                             dotted(biz["cap"])))
-    lines.append("свободно: {} шт.".format(dotted(free)))
+    lines.append("склад: <b>{}/{}</b> штук.".format(
+        dotted(stock), dotted(biz["cap"])))
+    lines.append("свободно: <b>{}</b> шт.".format(dotted(free)))
     lines.append("")
     lines.append("Выбери, сколько закупить:")
     lines.append("Пополнить счёт: положить 5мк.")
