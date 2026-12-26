@@ -3561,7 +3561,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1623"
+BUILD = "2026-12-21 war1624"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43780,6 +43780,28 @@ def on_gang_muster(message):
     threading.Thread(target=_muster_worker, daemon=True).start()
 
 
+@bot.message_handler(commands=["beta"])
+def cmd_beta(message):
+    if in_group(message):
+        return
+    uid = int(message.from_user.id)
+    if uid not in names:
+        bot.send_message(message.chat.id,
+                         "Сначала напиши имя в лс, чтобы зарегистрироваться.")
+        return
+    url = miniapp.public_url()
+    if not url:
+        bot.send_message(message.chat.id,
+                         "Мини-приложение ещё не настроено: нужен домен Bothost.")
+        return
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "🛒 Открыть рынок", web_app=types.WebAppInfo(url=url)))
+    bot.send_message(message.chat.id,
+                     "🛒 Рынок в мини-приложении\n\nНажми кнопку ниже.",
+                     reply_markup=markup)
+
+
 @bot.message_handler(content_types=['text'])
 def on_text(message):
     if in_group(message):
@@ -47965,28 +47987,6 @@ POLL_ALLOWED_UPDATES = [
     "shipping_query", "pre_checkout_query", "poll", "poll_answer",
     "my_chat_member", "chat_member", "chat_join_request",
 ]
-
-
-@bot.message_handler(commands=["beta"])
-def cmd_beta(message):
-    if in_group(message):
-        return
-    uid = int(message.from_user.id)
-    if uid not in names:
-        bot.send_message(message.chat.id,
-                         "Сначала напиши имя в лс, чтобы зарегистрироваться.")
-        return
-    url = miniapp.public_url()
-    if not url:
-        bot.send_message(message.chat.id,
-                         "Мини-приложение ещё не настроено: нужен домен Bothost.")
-        return
-    markup = types.InlineKeyboardMarkup()
-    markup.row(types.InlineKeyboardButton(
-        "🛒 Открыть рынок", web_app=types.WebAppInfo(url=url)))
-    bot.send_message(message.chat.id,
-                     "🛒 Рынок в мини-приложении\n\nНажми кнопку ниже.",
-                     reply_markup=markup)
 
 
 miniapp.init(globals())
