@@ -3518,7 +3518,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1602"
+BUILD = "2026-12-21 war1604"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -20368,7 +20368,10 @@ def city_refresh_keyboard():
 
 
 def city_map_caption(uid):
-    return "\u0412 \u043a\u0430\u043a\u043e\u0439 \u0433\u043e\u0440\u043e\u0434 \u043f\u043e\u0435\u0434\u0435\u0448\u044c?"
+    city = city_name(uid)
+    return "\U0001f30e <b>{}</b>, \u0441\u0435\u0439\u0447\u0430\u0441 \u0442\u044b \u043d\u0430\u0445\u043e\u0434\u0438\u0448\u044c\u0441\u044f \u0432 \u0433\u043e\u0440\u043e\u0434\u0435 \u00ab<b>{}</b>\u00bb.\n\n\u0412\u043e\u0442 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b\u0435 \u0433\u043e\u0440\u043e\u0434\u0430 \u0434\u043b\u044f \u043f\u043e\u0435\u0437\u0434\u043e\u043a:".format(
+        html.escape(str(names.get(int(uid), "\u0418\u0433\u0440\u043e\u043a")), quote=False),
+        html.escape(str(city["name"]), quote=False))
 def city_map_markup(uid):
     current = city_of.get(int(uid), CITY_DEFAULT)
     keyboard = types.InlineKeyboardMarkup()
@@ -23917,10 +23920,10 @@ FOOTBALL_COMMANDS = ("фут", "футбол", "фтб", "/фут", "/футбо
                      "/football", "/soccer")
 DARTS_COMMANDS = ("да", "дарт", "дартс", "/да", "/дарт", "/дартс", "/darts")
 
-SPORT_YES_WORDS = {"да", "yes", "гол"}
+SPORT_YES_WORDS = {"да", "yes", "гол", "попадание", "попал"}
 SPORT_NO_WORDS = {"нет", "no", "промах", "мимо"}
 
-BASKET_MULT = {"yes": 1.8, "no": 1.8}
+BASKET_MULT = {"yes": 1.8, "no": 1.5}
 FOOTBALL_MULT = {"yes": 1.5, "no": 1.5}
 DARTS_MULT = {"center": 5.0, "white": 2.0, "red": 2.0, "miss": 2.0}
 
