@@ -3559,7 +3559,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1617"
+BUILD = "2026-12-21 war1618"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44350,6 +44350,21 @@ MOD_CMD_MERGE_RE = re.compile(
     r"^([a-z\u0430-\u044f\u0451]+?)(\d.*)$")
 
 
+def mod_action_text(message):
+    """Текст команды без выбранного из @-списка ника (text_mention без @)."""
+    text = getattr(message, "text", None) or ""
+    for entity in (getattr(message, "entities", None) or []):
+        if getattr(entity, "type", "") != "text_mention":
+            continue
+        if int(getattr(entity, "offset", 0) or 0) != 0:
+            continue
+        length = int(getattr(entity, "length", 0) or 0)
+        if length > 0:
+            rest = text[length:].strip()
+            return rest if rest else text.strip()
+    return text.strip()
+
+
 def mod_action_tokens(text):
     words = (text or "").strip().lower().split()
     if len(words) > 1 and words[0].startswith("@"):
@@ -44369,7 +44384,7 @@ def mod_first_word(text):
 
 
 def is_mod_command(message):
-    text = (message.text or "").strip()
+    text = mod_action_text(message)
     if not text or not in_group(message):
         return False
     if mod_admin_list_command(text):
@@ -44444,6 +44459,9 @@ def mod_reason(text, target_user=None, target=None):
         uname = usernames.get(int(target))
     if uname:
         rest = re.sub(r"@?" + re.escape(uname), " ", rest, flags=re.I)
+    fname = getattr(target_user, "first_name", None) if target_user else None
+    if fname:
+        rest = re.sub(r"@?" + re.escape(str(fname)), " ", rest, flags=re.I)
     if target:
         rest = re.sub(r"(?<!\d){}(?!\d)".format(int(target)), " ", rest)
     commands = set(MOD_WORDS) | set(MOD_ALIASES) | set(MOD_ALIASES.values())
@@ -45605,7 +45623,7 @@ def on_tg_admin_command(message):
 def on_mod_command(message):
     uid = message.from_user.id
     chat_id = message.chat.id
-    text = message.text or ""
+    text = mod_action_text(message)
     action = mod_norm_action(text)
     rank = mod_rank(chat_id, uid)
     owner = is_chat_creator(chat_id, uid)
