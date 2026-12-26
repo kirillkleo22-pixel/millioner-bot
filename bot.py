@@ -3482,7 +3482,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1589"
+BUILD = "2026-12-21 war1590"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -46113,10 +46113,16 @@ def on_sms_purge(message):
     if current_mid is not None and int(current_mid) not in ids:
         ids.append(int(current_mid))
     targets = ids[-count:]
-    if count < len(ids):
-        chat_recent_msgs[chat_id] = ids[:-count][-500:]
-    else:
-        chat_recent_msgs[chat_id] = []
+    remaining = ids[:-count] if count < len(ids) else []
+    replied = getattr(message, "reply_to_message", None)
+    replied_mid = getattr(replied, "message_id", None) if replied is not None else None
+    if replied_mid is not None:
+        replied_mid = int(replied_mid)
+        if replied_mid not in targets:
+            targets.append(replied_mid)
+        if replied_mid in remaining:
+            remaining.remove(replied_mid)
+    chat_recent_msgs[chat_id] = remaining[-500:]
     for mid in targets:
         try:
             bot.delete_message(chat_id, mid)
