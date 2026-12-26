@@ -878,8 +878,33 @@ def _strip_group_keyboard(kwargs):
         kwargs["reply_markup"] = None
 
 
-_inner_send_message = bot.send_message
-_inner_send_photo = bot.send_photo
+def _remember_outgoing_sent(res, chat_id):
+    """Сообщения бота в группах тоже запоминаем для -смс."""
+    try:
+        mid = getattr(res, "message_id", None)
+        if mid is not None and _is_group_chat_id(chat_id):
+            arr = chat_recent_msgs.setdefault(int(chat_id), [])
+            if not arr or arr[-1] != int(mid):
+                arr.append(int(mid))
+                if len(arr) > 500:
+                    del arr[:-500]
+    except Exception:
+        pass
+    return res
+
+
+_orig_group_send_message = bot.send_message
+_orig_group_send_photo = bot.send_photo
+
+
+def _inner_send_message(chat_id, *args, **kwargs):
+    res = _orig_group_send_message(chat_id, *args, **kwargs)
+    return _remember_outgoing_sent(res, chat_id)
+
+
+def _inner_send_photo(chat_id, *args, **kwargs):
+    res = _orig_group_send_photo(chat_id, *args, **kwargs)
+    return _remember_outgoing_sent(res, chat_id)
 
 
 MAINT_ALLOW_UNTIL = {}
@@ -3482,7 +3507,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1595"
+BUILD = "2026-12-21 war1596"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
