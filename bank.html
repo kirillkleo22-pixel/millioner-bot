@@ -56,6 +56,34 @@
     border-color: rgba(57,169,255,.3);
   }
   .summary .label { color: #bfe4ff; font-size: 13px; }
+  .summary, #mlkCard { position: relative; }
+  .summary.flash-up, #mlkCard.flash-up { animation: cardFlashUp .78s ease-out; }
+  .summary.flash-down, #mlkCard.flash-down { animation: cardFlashDown .78s ease-out; }
+  @keyframes cardFlashUp {
+    0% { box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+    28% { box-shadow: 0 0 0 4px rgba(50,199,122,.16), 0 0 30px rgba(50,199,122,.32); }
+    100% { box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  }
+  @keyframes cardFlashDown {
+    0% { box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+    28% { box-shadow: 0 0 0 4px rgba(255,107,107,.16), 0 0 30px rgba(255,107,107,.3); }
+    100% { box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  }
+  .amount-line, .qty-wrap { position: relative; display: inline-flex; align-items: baseline; }
+  .balance-delta {
+    position: absolute; left: calc(100% + 8px); bottom: 4px;
+    font-size: 15px; font-weight: 800; white-space: nowrap;
+    color: var(--green); opacity: 0; pointer-events: none;
+    text-shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+  .balance-delta.down { color: var(--red); }
+  .balance-delta.show { animation: deltaFloat .95s ease-out forwards; }
+  .mlk-delta { left: auto; right: 100%; margin-right: 8px; bottom: 1px; font-size: 13px; }
+  @keyframes deltaFloat {
+    0% { opacity: 0; transform: translateY(7px) scale(.92); }
+    18% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-30px) scale(1.03); }
+  }
   .bank-photo {
     width: 100%; max-height: 150px; display: block;
     object-fit: cover; border-radius: 12px;
@@ -206,11 +234,14 @@
     <div class="skeleton"></div>
   </div>
   <div id="content" style="display:none">
-    <section class="card summary">
+    <section id="summaryCard" class="card summary">
       <img id="bankPhoto" class="bank-photo hidden-photo" alt="Банк">
       <div class="card-title"><h2>💵 Счёт</h2></div>
       <div class="label">На счёте</div>
-      <div id="accountText" class="big">$—</div>
+      <div class="amount-line">
+        <div id="accountText" class="big">$—</div>
+        <span id="balanceDelta" class="balance-delta"></span>
+      </div>
       <div class="sub-row">
         <span>В кармане: <b id="balanceText">$—</b></span>
       </div>
@@ -224,14 +255,14 @@
       </div>
     </section>
 
-    <section class="card">
+    <section id="mlkCard" class="card">
       <div class="card-title">
         <h2>🌐 Милликоин</h2>
         <span id="mlkTrend" class="pill">—</span>
       </div>
       <div class="stats">
-        <div class="row"><span>У тебя</span><b id="mlkQty">0 шт.</b></div>
         <div class="row"><span>Стоимость</span><b id="mlkValue">$—</b></div>
+        <div class="row"><span>У тебя</span><span class="qty-wrap"><b id="mlkQty">0 шт.</b><span id="mlkDelta" class="balance-delta mlk-delta"></span></span></div>
         <div class="row"><span>Курс</span><b id="mlkPrice">$—</b></div>
       </div>
       <div id="mlkChartWrap" class="chart-wrap loading">
@@ -281,6 +312,8 @@
   let zoomY = 0;
   let zoomTouch = null;
   let zoomMouse = null;
+  let uiState = { ready: false, account: 0, balance: 0, qty: 0, value: 0 };
+  const numberFrames = {};
 
   function toast(text, bad) {
     const el = $('toast');
@@ -310,17 +343,100 @@
     return data;
   }
 
-  function render(data) {
+  function formatDots(value) {
+    return String(Math.max(0, Math.round(Number(value) || 0)))
+      .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function tweenNumber(el, from, to, duration, formatter) {
+    if (!el) return;
+    const key = el.id || 'value';
+    if (numberFrames[key]) cancelAnimationFrame(numberFrames[key]);
+    const startValue = Number(from || 0);
+    const endValue = Number(to || 0);
+    if (!duration || startValue === endValue) {
+      el.textContent = formatter(Math.round(endValue));
+      return;
+    }
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = formatter(Math.round(startValue + (endValue - startValue) * eased));
+      if (t < 1) {
+        numberFrames[key] = requestAnimationFrame(step);
+      } else {
+        delete numberFrames[key];
+        el.textContent = formatter(Math.round(endValue));
+      }
+    };
+    numberFrames[key] = requestAnimationFrame(step);
+  }
+
+  function flashCard(card, up) {
+    if (!card) return;
+    const cls = up ? 'flash-up' : 'flash-down';
+    card.classList.remove('flash-up', 'flash-down');
+    void card.offsetWidth;
+    card.classList.add(cls);
+    clearTimeout(card._flashTimer);
+    card._flashTimer = setTimeout(() => card.classList.remove('flash-up', 'flash-down'), 800);
+  }
+
+  function showDelta(el, text, up) {
+    if (!el) return;
+    clearTimeout(el._deltaTimer);
+    el.classList.remove('show', 'down');
+    void el.offsetWidth;
+    el.textContent = text;
+    if (!up) el.classList.add('down');
+    el.classList.add('show');
+    el._deltaTimer = setTimeout(() => el.classList.remove('show'), 1000);
+  }
+
+  function signedMoney(delta) {
+    const abs = Math.abs(Number(delta) || 0);
+    return (delta >= 0 ? '+' : '−') + '$' + formatDots(abs);
+  }
+
+  function render(data, animate) {
     if (!data) return;
-    $('accountText').textContent = '$' + (data.account_text || '—');
-    $('balanceText').textContent = '$' + (data.balance_text || '—');
     const mlk = data.mlk || {};
-    $('mlkQty').textContent = (mlk.qty_text || '0') + ' шт.';
+    const account = Number(data.account || 0);
+    const balance = Number(data.balance || 0);
+    const qty = Number(mlk.qty || 0);
+    const value = Number(mlk.value || 0);
+    const prev = uiState;
+    const canAnimate = !!animate && prev.ready;
+    if (canAnimate && prev.account !== account) {
+      tweenNumber($('accountText'), prev.account, account, 650, (v) => '$' + formatDots(v));
+      flashCard($('summaryCard'), account > prev.account);
+      showDelta($('balanceDelta'), signedMoney(account - prev.account), account > prev.account);
+    } else {
+      $('accountText').textContent = '$' + (data.account_text || '—');
+    }
+    if (canAnimate && prev.balance !== balance) {
+      tweenNumber($('balanceText'), prev.balance, balance, 650, (v) => '$' + formatDots(v));
+    } else {
+      $('balanceText').textContent = '$' + (data.balance_text || '—');
+    }
+    if (canAnimate && prev.qty !== qty) {
+      tweenNumber($('mlkQty'), prev.qty, qty, 650, (v) => formatDots(v) + ' шт.');
+      flashCard($('mlkCard'), qty > prev.qty);
+      showDelta($('mlkDelta'), (qty > prev.qty ? '+' : '−') + formatDots(Math.abs(qty - prev.qty)) + ' MLK', qty > prev.qty);
+    } else {
+      $('mlkQty').textContent = (mlk.qty_text || '0') + ' шт.';
+    }
+    if (canAnimate && prev.value !== value) {
+      tweenNumber($('mlkValue'), prev.value, value, 650, (v) => '$' + formatDots(v));
+    } else {
+      $('mlkValue').textContent = '$' + (mlk.value_text || '—');
+    }
     $('mlkPrice').textContent = '$' + (mlk.price_text || '—');
-    $('mlkValue').textContent = '$' + (mlk.value_text || '—');
     const trend = $('mlkTrend');
     trend.textContent = mlk.up ? '🔺 растёт' : '📉 падает';
     trend.className = 'pill ' + (mlk.up ? 'up' : 'down');
+    uiState = { ready: true, account, balance, qty, value };
   }
 
   async function loadBank(showLoading) {
@@ -560,7 +676,7 @@
     setButtonsDisabled(true);
     try {
       const data = await api(path, { method: 'POST', body });
-      render(data);
+      render(data, true);
       if (fieldId) $(fieldId).value = '';
       if (data.message) toast(data.message);
       try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
