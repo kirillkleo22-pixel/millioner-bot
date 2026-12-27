@@ -1019,7 +1019,10 @@
         '<div><h2>Покупка</h2><div class="sub">Подтверди покупку</div></div>' +
         '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
       '</div>' +
-      '<img class="sheet-img" src="' + esc(lot.image_url) + '" alt="">' +
+      '<div class="try-wrap">' +
+        '<img id="buyImg" class="sheet-img" src="' + esc(lot.image_url) + '" alt="">' +
+        '<div id="buyTryLoading" class="try-loading" style="display:none">👤 Примеряем...</div>' +
+      '</div>' +
       '<div class="confirm-card">' +
         '<div class="lot-head"><div class="lot-name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
         '<div class="lot-price">$' + esc(lot.price_text) + '</div></div>' +
@@ -1030,10 +1033,53 @@
         '<div class="confirm-actions">' +
           '<button type="button" class="btn buy wide" id="confirmBuy">Купить за $' +
             esc(lot.price_text) + '</button>' +
+          '<button type="button" class="btn wide" id="buyTryBtn">👤 Примерить</button>' +
           '<button type="button" class="btn wide" data-close>Отмена</button>' +
         '</div>' +
       '</div>'
     );
+    const tryBtn = $('buyTryBtn');
+    let showingTry = false;
+    tryBtn.onclick = () => {
+      const img = $('buyImg');
+      if (showingTry) {
+        if (img) img.src = lot.image_url;
+        showingTry = false;
+        tryBtn.textContent = '👤 Примерить';
+        return;
+      }
+      if (tryUrl) {
+        if (img) img.src = tryUrl;
+        showingTry = true;
+        tryBtn.textContent = 'Снять примерку';
+        return;
+      }
+      tryBtn.disabled = true;
+      tryBtn.textContent = 'Примеряем...';
+      const loading = $('buyTryLoading');
+      if (loading) loading.style.display = 'flex';
+      fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error('fail');
+          return res.blob();
+        })
+        .then((blob) => {
+          tryBtn.disabled = false;
+          if (loading) loading.style.display = 'none';
+          if (!img || !img.isConnected) return;
+          revokeTryUrl();
+          tryUrl = URL.createObjectURL(blob);
+          img.src = tryUrl;
+          showingTry = true;
+          tryBtn.textContent = 'Снять примерку';
+        })
+        .catch(() => {
+          tryBtn.disabled = false;
+          if (loading) loading.style.display = 'none';
+          tryBtn.textContent = '👤 Примерить';
+          toast('Не удалось сделать примерку', true);
+        });
+    };
     const btn = $('confirmBuy');
     btn.onclick = async () => {
       btn.disabled = true;
