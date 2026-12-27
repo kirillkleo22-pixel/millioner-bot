@@ -938,6 +938,8 @@
     return state.lots.find((lot) => String(lot.id) === String(id)) || null;
   }
 
+  const MIN_TRY_LOADING_MS = 650;
+
   function revokeTryUrl() {
     if (tryUrl) {
       try { URL.revokeObjectURL(tryUrl); } catch (e) {}
@@ -1009,21 +1011,30 @@
     const img = $('tryImg');
     const loading = $('tryLoading');
     const wrap = $('tryWrap');
+    const started = performance.now();
     fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('fail');
         return res.blob();
       })
       .then((blob) => {
-        revokeTryUrl();
-        tryUrl = URL.createObjectURL(blob);
-        img.src = tryUrl;
-        if (wrap) wrap.classList.remove('trying');
-        loading.style.display = 'none';
+        const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
+        setTimeout(() => {
+          if (!img || !img.isConnected) return;
+          revokeTryUrl();
+          tryUrl = URL.createObjectURL(blob);
+          img.src = tryUrl;
+          if (wrap) wrap.classList.remove('trying');
+          loading.style.display = 'none';
+        }, wait);
       })
       .catch(() => {
-        if (wrap) wrap.classList.remove('trying');
-        loading.textContent = 'Не удалось сделать примерку';
+        const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
+        setTimeout(() => {
+          if (!wrap || !wrap.isConnected) return;
+          if (wrap) wrap.classList.remove('trying');
+          loading.textContent = 'Не удалось сделать примерку';
+        }, wait);
       });
   }
 
@@ -1056,6 +1067,7 @@
     const tryBtn = $('buyTryBtn');
     let showingTry = false;
     tryBtn.onclick = () => {
+      if (tryBtn.disabled) return;
       const img = $('buyImg');
       if (showingTry) {
         if (img) img.src = lot.image_url;
@@ -1063,40 +1075,54 @@
         tryBtn.textContent = '👤 Примерить';
         return;
       }
-      if (tryUrl) {
-        if (img) img.src = tryUrl;
-        showingTry = true;
-        tryBtn.textContent = 'Снять примерку';
-        return;
-      }
-      tryBtn.disabled = true;
-      tryBtn.textContent = 'Примеряем...';
       const loading = $('buyTryLoading');
       const wrap = $('buyTryWrap');
+      tryBtn.disabled = true;
+      tryBtn.textContent = 'Примеряем...';
       if (loading) loading.style.display = 'flex';
       if (wrap) wrap.classList.add('trying');
+      if (tryUrl) {
+        setTimeout(() => {
+          if (!img || !img.isConnected) return;
+          tryBtn.disabled = false;
+          if (loading) loading.style.display = 'none';
+          if (wrap) wrap.classList.remove('trying');
+          img.src = tryUrl;
+          showingTry = true;
+          tryBtn.textContent = 'Снять примерку';
+        }, MIN_TRY_LOADING_MS);
+        return;
+      }
+      const started = performance.now();
       fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
         .then((res) => {
           if (!res.ok) throw new Error('fail');
           return res.blob();
         })
         .then((blob) => {
-          tryBtn.disabled = false;
-          if (loading) loading.style.display = 'none';
-          if (wrap) wrap.classList.remove('trying');
-          if (!img || !img.isConnected) return;
-          revokeTryUrl();
-          tryUrl = URL.createObjectURL(blob);
-          img.src = tryUrl;
-          showingTry = true;
-          tryBtn.textContent = 'Снять примерку';
+          const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
+          setTimeout(() => {
+            if (!img || !img.isConnected) return;
+            tryBtn.disabled = false;
+            if (loading) loading.style.display = 'none';
+            if (wrap) wrap.classList.remove('trying');
+            revokeTryUrl();
+            tryUrl = URL.createObjectURL(blob);
+            img.src = tryUrl;
+            showingTry = true;
+            tryBtn.textContent = 'Снять примерку';
+          }, wait);
         })
         .catch(() => {
-          tryBtn.disabled = false;
-          if (loading) loading.style.display = 'none';
-          if (wrap) wrap.classList.remove('trying');
-          tryBtn.textContent = '👤 Примерить';
-          toast('Не удалось сделать примерку', true);
+          const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
+          setTimeout(() => {
+            if (!wrap || !wrap.isConnected) return;
+            tryBtn.disabled = false;
+            if (loading) loading.style.display = 'none';
+            if (wrap) wrap.classList.remove('trying');
+            tryBtn.textContent = '👤 Примерить';
+            toast('Не удалось сделать примерку', true);
+          }, wait);
         });
     };
     const btn = $('confirmBuy');
