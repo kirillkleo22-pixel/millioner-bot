@@ -303,8 +303,15 @@ def _market(handler):
             filtered = []
             for lot in lots:
                 info = _item_info(lot.get("code"))
-                text = (str(info.get("name") or "") + " "
-                        + str(lot.get("code") or "")).lower()
+                seller_id = int(lot.get("seller") or 0)
+                seller_name = (str(m.names.get(seller_id) or "")
+                               if seller_id else "")
+                seller_user = (str(m.usernames.get(seller_id) or "")
+                               .strip().lstrip("@") if seller_id else "")
+                text = " ".join([
+                    str(info.get("name") or ""), str(lot.get("code") or ""),
+                    seller_name, seller_user, "@" + seller_user if seller_user else "",
+                    str(seller_id) if seller_id else ""]).lower()
                 if search in text:
                     filtered.append(lot)
             lots = filtered

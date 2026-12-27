@@ -40,21 +40,13 @@
   }
   .top {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 4px 2px 12px;
+    padding: 16px 2px 14px;
   }
-  .top-title { min-width: 0; }
-  .top-title .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .eyebrow {
-    color: var(--muted);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    font-weight: 700;
-  }
-  h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.1; }
+  .top-title { min-width: 0; display: flex; align-items: center; }
+  h1 { margin: 0; font-size: 26px; line-height: 1.1; white-space: nowrap; }
   .sub { margin-top: 6px; color: var(--muted); font-size: 13px; }
   .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .balance {
@@ -391,9 +383,7 @@
 <div class="app">
   <header class="top">
     <div class="top-title">
-      <div class="eyebrow">Мини-приложение</div>
       <h1>Рынок</h1>
-      <div id="hello" class="sub">Загрузка...</div>
     </div>
     <div class="top-right">
       <div id="balance" class="balance">Баланс<b>$—</b></div>
@@ -412,7 +402,7 @@
     <button id="catNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
   </div>
   <div class="search-wrap">
-    <input id="search" type="search" placeholder="Поиск по названию или продавцу..." autocomplete="off">
+    <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
   </div>
   <div class="filters">
     <select id="sortSelect" aria-label="Сортировка">
@@ -516,7 +506,6 @@
   function applyUser(user) {
     if (!user) return;
     state.user = user;
-    $('hello').textContent = user.name + ' · твой рынок';
     $('balance').innerHTML = 'Баланс<b>$' + esc(user.balance_text) + '</b>';
   }
 
@@ -609,8 +598,10 @@
     const lots = state.lots.filter((lot) => {
       if (state.affordable && lot.price > balance) return false;
       if (!query) return true;
-      const hay = [lot.name, lot.code, lot.seller_name, lot.emoji, lot.stat_label,
-        lot.stat == null ? '' : lot.stat].join(' ').toLowerCase();
+      const sellerUser = lot.seller_username ? '@' + lot.seller_username : '';
+      const hay = [lot.name, lot.code, lot.seller_name, sellerUser,
+        lot.seller_username, lot.seller_id ? String(lot.seller_id) : '',
+        lot.emoji, lot.stat_label, lot.stat == null ? '' : lot.stat].join(' ').toLowerCase();
       return hay.includes(query);
     });
     if (state.sort === 'price_desc') {
@@ -635,7 +626,6 @@
     if (!INIT) {
       state.loading = false;
       state.error = 'Открой мини-апп через команду /beta в боте.';
-      $('hello').textContent = 'Нужно открыть из Telegram';
       renderLots();
       return;
     }
