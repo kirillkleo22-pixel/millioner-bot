@@ -10,7 +10,6 @@ import time
 import traceback
 import urllib.parse
 from collections import OrderedDict
-from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 botmod = None
@@ -328,71 +327,6 @@ def _market(handler):
         }
 
 
-def _history_date(ts):
-    try:
-        ts = int(ts or 0)
-        if ts <= 0:
-            return ""
-        dt = datetime.fromtimestamp(ts, timezone(timedelta(hours=3)))
-        return dt.strftime("%d.%m.%Y %H:%M")
-    except Exception:
-        return ""
-
-
-def _history(handler):
-    with _LOCK:
-        m = botmod
-        uid = _auth(handler.header("X-Telegram-Init-Data"))
-        purchases = []
-        sales = []
-        for entry in reversed(list(getattr(m, "trade_history", []) or [])):
-            try:
-                buyer = int(entry.get("buyer") or 0)
-                seller = int(entry.get("seller") or 0)
-                if uid != buyer and uid != seller:
-                    continue
-                role = "buy" if uid == buyer else "sell"
-                other = seller if role == "buy" else buyer
-                code = str(entry.get("code") or "")
-                price = int(entry.get("price") or 0)
-                info = _item_info(code)
-                other_name = ("БОТ Миллионер" if not other
-                              else str(m.names.get(other) or "Игрок"))
-                other_user = (str(m.usernames.get(other) or "")
-                              .strip().lstrip("@") if other else "")
-                item = {
-                    "ts": int(entry.get("ts") or 0),
-                    "date": _history_date(entry.get("ts")),
-                    "code": code,
-                    "name": info["name"],
-                    "emoji": info["emoji"],
-                    "kind": _normalize_kind(m.resale_section_kind(code)),
-                    "price": price,
-                    "price_text": m.dotted(price),
-                    "other_id": other,
-                    "other_name": other_name,
-                    "other_username": other_user,
-                    "image_url": "/api/img/item/{}".format(
-                        urllib.parse.quote(code, safe="")),
-                }
-                if role == "buy":
-                    if len(purchases) < 100:
-                        purchases.append(item)
-                else:
-                    if len(sales) < 100:
-                        sales.append(item)
-                if len(purchases) >= 100 and len(sales) >= 100:
-                    break
-            except Exception:
-                continue
-        return {
-            "ok": True,
-            "user": _user_json(uid),
-            "purchases": purchases,
-            "sales": sales,
-        }
-
-
 def _my(handler):
     kind = _normalize_kind((handler.query.get("kind") or ["normal"])[0])
     with _LOCK:
@@ -429,11 +363,6 @@ def _buy(handler, body):
             raise ApiError(409, "Лот уже купили.")
         code = str(lot.get("code") or "")
         message, seller, item_name, price = _do_buy(m, uid, lot)
-        try:
-            m.trade_history_add(uid, seller, code, price)
-        except Exception as err:
-            print("MINIAPP HISTORY ADD FAIL: {}: {}".format(
-                type(err).__name__, err), flush=True)
         seller_notify = (seller, item_name, price, uid)
         user = _user_json(uid)
     seller, item_name, price, buyer = seller_notify
@@ -896,9 +825,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/my":
                 self._json(200, _my(self))
-                return
-            if path == "/api/history":
-                self._json(200, _history(self))
                 return
             if path.startswith("/api/img/lot/"):
                 try:

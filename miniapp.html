@@ -276,11 +276,6 @@
     padding: 14px 15px;
     box-shadow: 0 8px 22px rgba(0,0,0,.28);
   }
-  .history-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
-  .history-tabs .chip-btn { flex: 1; text-align: center; }
-  .history-minus { color: #ffb3b3; font-weight: 700; }
-  .history-sell { color: #8ee4b3; font-weight: 700; }
-  .history-date { opacity: .75; }
   .overlay {
     position: fixed; inset: 0; z-index: 50;
     background: rgba(0,0,0,.62);
@@ -433,7 +428,6 @@
   <main id="lots" class="lots"></main>
 </div>
 <div class="fab-bar">
-  <button id="historyBtn" class="fab secondary" type="button">📜 История</button>
   <button id="sellBtn" class="fab" type="button">＋ Продать</button>
 </div>
 <div id="overlay" class="overlay hidden" aria-hidden="true">
@@ -471,8 +465,6 @@
     affordable: false,
     sellData: null,
     selectedLots: new Set(),
-    historyData: null,
-    historyTab: 'buy',
   };
   let toastTimer = null;
   let tryUrl = null;
@@ -923,74 +915,6 @@
     }
   }
 
-  function historyPersonHtml(item) {
-    if (!item.other_id) {
-      return '<span class="seller bot">' + esc(item.other_name) + '</span>';
-    }
-    const href = item.other_username
-      ? 'https://t.me/' + encodeURIComponent(item.other_username)
-      : 'tg://user?id=' + encodeURIComponent(item.other_id);
-    return '<a class="seller" href="' + esc(href) + '" target="_blank" rel="noopener">' +
-      esc(item.other_name) + '</a>';
-  }
-
-  function historyRowHtml(item, role) {
-    const priceClass = role === 'buy' ? 'history-minus' : 'history-sell';
-    const sign = role === 'buy' ? '−' : '+';
-    const who = role === 'buy' ? 'Куплено у' : 'Продано';
-    return '<div class="sell-row">' +
-      '<img class="sell-thumb" src="' + esc(item.image_url) + '" alt="">' +
-      '<div class="sell-info">' +
-        '<div class="name">' + esc(item.emoji) + ' ' + esc(item.name) + '</div>' +
-        '<div class="meta"><span class="' + priceClass + '">' + sign + '$' +
-          esc(item.price_text) + '</span> · ' + who + ': ' + historyPersonHtml(item) + '</div>' +
-        '<div class="meta history-date">' + esc(item.date) + '</div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function renderHistorySheet(data) {
-    state.historyData = data;
-    const tab = state.historyTab || 'buy';
-    const purchases = data.purchases || [];
-    const sales = data.sales || [];
-    const items = tab === 'buy' ? purchases : sales;
-    let html = '<div class="sheet-head">' +
-      '<div><h2>История</h2><div class="sub">Покупки и продажи</div></div>' +
-      '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
-    '</div>';
-    html += '<div class="history-tabs">' +
-      '<button type="button" class="chip-btn' + (tab === 'buy' ? ' active' : '') +
-        '" data-history-tab="buy">🛒 Покупки (' + purchases.length + ')</button>' +
-      '<button type="button" class="chip-btn' + (tab === 'sell' ? ' active' : '') +
-        '" data-history-tab="sell">💰 Продажи (' + sales.length + ')</button>' +
-    '</div>';
-    if (items.length) {
-      html += '<div class="sell-list">' +
-        items.map((it) => historyRowHtml(it, tab)).join('') + '</div>';
-    } else {
-      html += '<p class="hint">' + (tab === 'buy'
-        ? 'Ты пока ничего не покупал.'
-        : 'Ты пока ничего не продавал.') + '</p>';
-    }
-    openSheet(html);
-  }
-
-  async function loadHistorySheet() {
-    openSheet('<div class="sheet-head"><div><h2>История</h2></div>' +
-      '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>' +
-      '<div class="skeleton" style="height:150px"></div>');
-    try {
-      const data = await api('/api/history');
-      applyUser(data.user);
-      renderHistorySheet(data);
-    } catch (err) {
-      openSheet('<div class="sheet-head"><div><h2>История</h2></div>' +
-        '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button></div>' +
-        '<div class="error">' + esc(err.message || 'Ошибка') + '</div>');
-    }
-  }
-
   async function listItem(code, input, button) {
     const raw = (input.value || '').trim();
     if (!raw) {
@@ -1114,10 +1038,6 @@
   });
 
   $('sellBtn').addEventListener('click', () => { loadSellSheet(); });
-  $('historyBtn').addEventListener('click', () => {
-    state.historyTab = 'buy';
-    loadHistorySheet();
-  });
 
   $('lots').addEventListener('click', (event) => {
     const img = event.target.closest('.thumb img');
@@ -1145,12 +1065,6 @@
   $('sheet').addEventListener('click', (event) => {
     if (event.target.closest('[data-close]')) {
       closeSheet();
-      return;
-    }
-    const historyTab = event.target.closest('[data-history-tab]');
-    if (historyTab) {
-      state.historyTab = historyTab.getAttribute('data-history-tab') || 'buy';
-      if (state.historyData) renderHistorySheet(state.historyData);
       return;
     }
     const img = event.target.closest('img.sheet-img, img.try-img, img.sell-thumb');
