@@ -569,7 +569,9 @@
     if (!page) return;
     page.style.transition = '';
     page.style.transform = '';
+    page.style.transformOrigin = '';
     page.style.opacity = '';
+    page.style.filter = '';
   }
 
   function pageFollowStyle(dx) {
@@ -578,23 +580,25 @@
     const w = pageWidth();
     const raw = dx / w;
     const progress = Math.min(1, Math.abs(raw));
-    const angle = Math.max(-84, Math.min(84, raw * 90));
-    const depth = -progress * 55;
+    const angle = Math.max(-104, Math.min(104, raw * 105));
     page.style.transition = 'none';
-    page.style.transform = 'rotateY(' + angle.toFixed(2) + 'deg) translateZ(' +
-      depth.toFixed(2) + 'px) scale(' + (1 - progress * 0.07).toFixed(4) + ')';
-    page.style.opacity = String(Math.max(0.42, 1 - progress * 0.55));
+    page.style.transformOrigin = dx < 0 ? 'left center' : 'right center';
+    page.style.transform = 'rotateY(' + angle.toFixed(2) + 'deg) translateX(' +
+      (raw * 22).toFixed(2) + 'px)';
+    page.style.opacity = String(Math.max(0.28, 1 - progress * 0.65));
+    page.style.filter = 'brightness(' + (1 - progress * 0.32).toFixed(3) + ')';
   }
 
   function pageSnapBack() {
     const page = $('pageContent');
     if (!page) return;
-    page.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s ease';
-    page.style.transform = 'rotateY(0deg) translateZ(0) scale(1)';
+    page.style.transition = 'transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s ease, filter .26s ease';
+    page.style.transform = 'rotateY(0deg) translateX(0)';
     page.style.opacity = '1';
+    page.style.filter = 'brightness(1)';
     setTimeout(() => {
       if (!pageAnimating) pageResetStyle();
-    }, 260);
+    }, 280);
   }
 
   async function switchKind(delta) {
@@ -617,9 +621,12 @@
       .catch((err) => ({ error: err }));
 
     if (page) {
-      page.style.transition = 'transform .19s cubic-bezier(.4,0,.2,1), opacity .19s ease';
-      page.style.transform = 'rotateY(' + (-direction * 90) + 'deg) translateZ(-45px) scale(.93)';
-      page.style.opacity = '0.08';
+      page.style.transition = 'transform .21s cubic-bezier(.4,0,.2,1), opacity .21s ease, filter .21s ease';
+      page.style.transformOrigin = direction > 0 ? 'left center' : 'right center';
+      page.style.transform = 'rotateY(' + (-direction * 106) + 'deg) translateX(' +
+        (direction * 26) + 'px)';
+      page.style.opacity = '0.12';
+      page.style.filter = 'brightness(.62)';
     }
     await new Promise((resolve) => setTimeout(resolve, PAGE_ANIM_MS));
 
@@ -642,12 +649,16 @@
 
     if (page) {
       page.style.transition = 'none';
-      page.style.transform = 'rotateY(' + (direction * 90) + 'deg) translateZ(-45px) scale(.93)';
-      page.style.opacity = '0.08';
+      page.style.transformOrigin = direction > 0 ? 'right center' : 'left center';
+      page.style.transform = 'rotateY(' + (direction * 42) + 'deg) translateX(' +
+        (direction * 46) + 'px) scale(.97)';
+      page.style.opacity = '0.25';
+      page.style.filter = 'brightness(.7)';
       void page.offsetWidth;
-      page.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s ease';
-      page.style.transform = 'rotateY(0deg) translateZ(0) scale(1)';
+      page.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s ease, filter .3s ease';
+      page.style.transform = 'rotateY(0deg) translateX(0) scale(1)';
       page.style.opacity = '1';
+      page.style.filter = 'brightness(1)';
     }
     setTimeout(() => {
       pageResetStyle();
