@@ -37,14 +37,6 @@
     gap: 12px; padding: 16px 2px 14px;
   }
   h1 { margin: 0; font-size: 26px; line-height: 1.1; white-space: nowrap; }
-  .top-actions { display: flex; align-items: center; gap: 8px; }
-  .kopilka-btn {
-    height: 40px; padding: 0 11px; border-radius: 12px;
-    border: 1px solid rgba(57,169,255,.35); background: rgba(57,169,255,.12);
-    color: #dff3ff; font-weight: 750; font-size: 14px; cursor: pointer;
-    white-space: nowrap;
-  }
-  .kopilka-btn:active { background: rgba(57,169,255,.22); }
   .icon-btn {
     width: 40px; height: 40px; border-radius: 12px;
     border: 1px solid var(--line); background: var(--card);
@@ -59,6 +51,29 @@
     margin-bottom: 12px;
     box-shadow: 0 8px 24px rgba(0,0,0,.18);
   }
+  .bank-pager {
+    display: flex; align-items: stretch; gap: 8px; margin: 0 2px 10px;
+  }
+  .cat-arrow {
+    flex: 0 0 46px; min-height: 54px; border-radius: 14px;
+    border: 1px solid rgba(57,169,255,.32); background: var(--card);
+    color: #8fd3ff; font-size: 17px; font-weight: 800; cursor: pointer;
+    transition: background .15s, transform .05s, border-color .15s;
+  }
+  .cat-arrow:active { transform: scale(.96); background: var(--card-2); }
+  .cat-arrow:disabled { opacity: .3; cursor: default; }
+  .cat-arrow.small { flex: 0 0 40px; min-height: 40px; border-radius: 12px; font-size: 14px; }
+  .bank-current {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    padding: 10px 12px; border-radius: 14px; text-align: center;
+    border: 1px solid rgba(57,169,255,.38);
+    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
+    color: #fff; font-size: 16px; font-weight: 750;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bank-stage { position: relative; overflow: hidden; touch-action: pan-y; }
+  .bank-track { display: flex; align-items: flex-start; gap: 72px; will-change: transform; }
+  .bank-page { flex: 0 0 100%; min-width: 0; }
   .summary {
     background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
     border-color: rgba(57,169,255,.3);
@@ -192,7 +207,7 @@
     animation: fadeIn .16s ease-out;
   }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  .confirm-overlay, .kopilka-overlay {
+  .confirm-overlay {
     position: fixed; inset: 0; z-index: 95;
     background: rgba(0,0,0,.74);
     display: flex; align-items: center; justify-content: center;
@@ -206,22 +221,21 @@
   }
   .confirm-box h3 { margin: 0 0 8px; font-size: 18px; }
   .confirm-box p { margin: 0 0 14px; color: #cfeaff; line-height: 1.45; }
-  .kopilka-overlay { align-items: flex-start; overflow-y: auto; }
-  .kopilka-panel {
-    width: 100%; max-width: 640px; margin: 16px auto;
-    background: var(--bg-2); border: 1px solid var(--line);
-    border-radius: 18px; padding: 14px;
-    box-shadow: 0 18px 50px rgba(0,0,0,.5);
-  }
-  .kopilka-head {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 8px;
-  }
-  .kopilka-head h2 { margin: 0; font-size: 20px; }
   .kopilka-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  .kopilka-pager { display: flex; align-items: stretch; gap: 8px; margin: 0 0 10px; }
+  .kopilka-page-label {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    padding: 8px 10px; border-radius: 12px;
+    border: 1px solid rgba(57,169,255,.28); background: rgba(57,169,255,.08);
+    font-size: 14px; font-weight: 750; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kopilka-viewport { overflow: hidden; touch-action: pan-y; }
+  .kopilka-track { display: flex; align-items: flex-start; gap: 72px; will-change: transform; }
+  .kopilka-slide { flex: 0 0 100%; min-width: 0; }
   .kopilka-item {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px; margin-bottom: 0;
   }
   .kopilka-item.done { border-color: rgba(50,199,122,.4); }
   .kopilka-title-row {
@@ -245,16 +259,10 @@
     margin: 8px 0 0;
   }
   .kopilka-form {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 12px; margin-top: 10px;
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px; margin-top: 0;
   }
   .kopilka-form h3 { margin: 0 0 10px; font-size: 16px; }
-  .kopilka-empty { color: var(--muted); text-align: center; padding: 10px 4px 14px; }
-  .sheet-close {
-    width: 36px; height: 36px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--card-2);
-    color: var(--text); font-size: 18px; cursor: pointer;
-  }
   .img-overlay img {
     max-width: 92vw; max-height: 88vh;
     width: auto; height: auto; object-fit: contain;
@@ -281,10 +289,7 @@
 <div class="app">
   <header class="top">
     <h1>🏦 Банк</h1>
-    <div class="top-actions">
-      <button id="kopilkaBtn" class="kopilka-btn" type="button">🐷 Копилка</button>
-      <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
-    </div>
+    <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
   </header>
   <div id="error" class="error" style="display:none"></div>
   <div id="loading">
@@ -293,48 +298,79 @@
     <div class="skeleton"></div>
   </div>
   <div id="content" style="display:none">
-    <section id="summaryCard" class="card summary">
-      <img id="bankPhoto" class="bank-photo hidden-photo" alt="Банк">
-      <div class="card-title"><h2>💵 Счёт</h2></div>
-      <div class="label">На счёте</div>
-      <div id="accountText" class="big">$—</div>
-      <div class="sub-row">
-        <span>В кармане: <b id="balanceText">$—</b></span>
-      </div>
-      <div class="summary-actions">
-        <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
-        <div class="actions">
-          <button id="accPut" class="btn blue" type="button">Положить</button>
-          <button id="accTake" class="btn danger" type="button">Снять</button>
+    <div class="bank-pager" aria-label="Раздел банка">
+      <button id="bankPrev" class="cat-arrow" type="button" aria-label="Предыдущий раздел">◀</button>
+      <div id="bankPageLabel" class="bank-current">💵 Счёт</div>
+      <button id="bankNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
+    </div>
+    <div id="bankStage" class="bank-stage">
+      <div id="bankTrack" class="bank-track">
+        <div class="bank-page">
+          <section id="summaryCard" class="card summary">
+            <img id="bankPhoto" class="bank-photo hidden-photo" alt="Банк">
+            <div class="card-title"><h2>💵 Счёт</h2></div>
+            <div class="label">На счёте</div>
+            <div id="accountText" class="big">$—</div>
+            <div class="sub-row">
+              <span>В кармане: <b id="balanceText">$—</b></span>
+            </div>
+            <div class="summary-actions">
+              <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
+              <div class="actions">
+                <button id="accPut" class="btn blue" type="button">Положить</button>
+                <button id="accTake" class="btn danger" type="button">Снять</button>
+              </div>
+              <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
+            </div>
+          </section>
         </div>
-        <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
-      </div>
-    </section>
 
-    <section id="mlkCard" class="card">
-      <div class="card-title">
-        <h2>🌐 Милликоин</h2>
-        <span id="mlkTrend" class="pill">—</span>
-      </div>
-      <div class="stats">
-        <div class="row"><span>Стоимость</span><b id="mlkValue">$—</b></div>
-        <div class="row"><span>У тебя</span><b id="mlkQty">0 шт.</b></div>
-        <div class="row"><span>Курс</span><b id="mlkPrice">$—</b></div>
-      </div>
-      <div id="mlkChartWrap" class="chart-wrap loading">
-        <img id="mlkChart" alt="График MLK">
-        <div id="mlkChartLoading" class="chart-loading" style="display:flex">
-          <span class="spinner"></span>
-          <span>Загружаем график...</span>
+        <div class="bank-page">
+          <section id="mlkCard" class="card">
+            <div class="card-title">
+              <h2>🌐 Милликоин</h2>
+              <span id="mlkTrend" class="pill">—</span>
+            </div>
+            <div class="stats">
+              <div class="row"><span>Стоимость</span><b id="mlkValue">$—</b></div>
+              <div class="row"><span>У тебя</span><b id="mlkQty">0 шт.</b></div>
+              <div class="row"><span>Курс</span><b id="mlkPrice">$—</b></div>
+            </div>
+            <div id="mlkChartWrap" class="chart-wrap loading">
+              <img id="mlkChart" alt="График MLK">
+              <div id="mlkChartLoading" class="chart-loading" style="display:flex">
+                <span class="spinner"></span>
+                <span>Загружаем график...</span>
+              </div>
+            </div>
+            <input id="mlkAmount" class="field" type="text" placeholder="Например: 50 шт, 50 штук, 50" autocomplete="off">
+            <div class="actions">
+              <button id="mlkBuy" class="btn primary" type="button">Купить</button>
+              <button id="mlkSell" class="btn danger" type="button">Продать</button>
+            </div>
+            <p class="hint">Пиши «50», «50 шт», «50 штук», «50 штучек» или «всё» — купит на все деньги или продаст все MLK.</p>
+          </section>
+        </div>
+
+        <div class="bank-page">
+          <section id="kopilkaCard" class="card">
+            <div class="card-title">
+              <h2>🐷 Копилка</h2>
+              <span id="kopilkaCounter" class="pill">0 / 3</span>
+            </div>
+            <p class="kopilka-sub">Копи на цель: <b>+1% в неделю</b> капает на накопленное. Можно создать до 3 копилок. Когда цель накоплена, пополнять её больше нельзя.</p>
+            <div class="kopilka-pager" aria-label="Копилки">
+              <button id="kopilkaPrev" class="cat-arrow small" type="button" aria-label="Предыдущая копилка">◀</button>
+              <div id="kopilkaLabel" class="kopilka-page-label">➕ Новая копилка</div>
+              <button id="kopilkaNext" class="cat-arrow small" type="button" aria-label="Следующая копилка">▶</button>
+            </div>
+            <div id="kopilkaViewport" class="kopilka-viewport">
+              <div id="kopilkaTrack" class="kopilka-track"></div>
+            </div>
+          </section>
         </div>
       </div>
-      <input id="mlkAmount" class="field" type="text" placeholder="Например: 50 шт, 50 штук, 50" autocomplete="off">
-      <div class="actions">
-        <button id="mlkBuy" class="btn primary" type="button">Купить</button>
-        <button id="mlkSell" class="btn danger" type="button">Продать</button>
-      </div>
-      <p class="hint">Пиши «50», «50 шт», «50 штук», «50 штучек» или «всё» — купит на все деньги или продаст все MLK.</p>
-    </section>
+    </div>
   </div>
 </div>
 <div id="toast" class="toast"></div>
@@ -345,23 +381,6 @@
     <div class="actions">
       <button id="confirmCancel" class="btn" type="button">Отмена</button>
       <button id="confirmOk" class="btn blue" type="button">Подтвердить</button>
-    </div>
-  </div>
-</div>
-<div id="kopilkaOverlay" class="kopilka-overlay hidden" aria-hidden="true">
-  <div class="kopilka-panel" role="dialog" aria-modal="true">
-    <div class="kopilka-head">
-      <h2>🐷 Копилка</h2>
-      <button id="kopilkaClose" class="sheet-close" type="button" aria-label="Закрыть">✕</button>
-    </div>
-    <p class="kopilka-sub">Копи на цель: <b>+1% в неделю</b> капает на накопленное. Можно создать до 3 копилок. Когда цель накоплена, пополнять её больше нельзя.</p>
-    <div id="kopilkaList"></div>
-    <div id="kopilkaFormWrap" class="kopilka-form">
-      <h3 id="kopilkaFormTitle">Создать копилку</h3>
-      <input id="kopilkaTitle" class="field" type="text" maxlength="40" placeholder="На что копишь, например: На дом" autocomplete="off">
-      <input id="kopilkaTarget" class="field" type="text" placeholder="Сколько стоит цель: 5мк или 1000000" autocomplete="off">
-      <button id="kopilkaCreate" class="btn blue" type="button" style="width:100%">Создать копилку</button>
-      <p id="kopilkaLimitHint" class="hint"></p>
     </div>
   </div>
 </div>
@@ -400,6 +419,17 @@
   let kopilkaList = [];
   let kopilkaMax = 3;
   let confirmResolve = null;
+  let kopilkaIndex = 0;
+  let kopilkaAnimating = false;
+  let kopilkaDrag = null;
+  let kopilkaSuppressClickUntil = 0;
+  let bankIndex = 0;
+  let bankAnimating = false;
+  let bankDrag = null;
+  let bankSuppressClickUntil = 0;
+  const BANK_PAGES = ['💵 Счёт', '🌐 Милликоин', '🐷 Копилка'];
+  const CAROUSEL_GAP = 72;
+  const CAROUSEL_MS = 420;
 
   function toast(text, bad) {
     const el = $('toast');
@@ -504,13 +534,13 @@
       controls =
         '<p class="kopilka-done">🎉 Цель накоплена — пополнять больше нельзя.</p>' +
         '<input class="field kopilka-amount" data-id="' + id + '" type="text" placeholder="Сумма для снятия: 5мк или всё" autocomplete="off">' +
-        '<div class="actions"><button class="btn danger kopilka-take" data-id="' + id + '" type="button" style="grid-column:1/-1">Снять</button></div>';
+        '<div class="actions"><button class="btn danger kopilka-take" data-action="take" data-id="' + id + '" type="button" style="grid-column:1/-1">Снять</button></div>';
     } else {
       controls =
         '<input class="field kopilka-amount" data-id="' + id + '" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">' +
         '<div class="actions">' +
-        '<button class="btn blue kopilka-put" data-id="' + id + '" type="button">Пополнить</button>' +
-        '<button class="btn danger kopilka-take" data-id="' + id + '" type="button">Снять</button>' +
+        '<button class="btn blue kopilka-put" data-action="put" data-id="' + id + '" type="button">Пополнить</button>' +
+        '<button class="btn danger kopilka-take" data-action="take" data-id="' + id + '" type="button">Снять</button>' +
         '</div>';
     }
     return '<div class="kopilka-item' + (done ? ' done' : '') + '" data-id="' + id + '">' +
@@ -523,35 +553,158 @@
       controls + '</div>';
   }
 
+  function renderKopilkaCreate() {
+    return '<div class="kopilka-form">' +
+      '<h3>Создать копилку</h3>' +
+      '<input id="kopilkaTitle" class="field" type="text" maxlength="40" placeholder="На что копишь, например: На дом" autocomplete="off">' +
+      '<input id="kopilkaTarget" class="field" type="text" placeholder="Сколько стоит цель: 5мк или 1000000" autocomplete="off">' +
+      '<button id="kopilkaCreate" class="btn blue" data-action="create" type="button" style="width:100%">Создать копилку</button>' +
+      '<p class="hint">Копилок: ' + kopilkaList.length + ' из ' + kopilkaMax + '. Максимум ' + kopilkaMax + '.</p>' +
+      '</div>';
+  }
+
+  function bankPageWidth() {
+    const stage = $('bankStage');
+    return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
+  }
+
+  function bankStep() {
+    return bankPageWidth() + CAROUSEL_GAP;
+  }
+
+  function updateBankPager() {
+    const label = $('bankPageLabel');
+    if (label) label.textContent = BANK_PAGES[bankIndex] || BANK_PAGES[0];
+    const prev = $('bankPrev');
+    const next = $('bankNext');
+    if (prev) prev.disabled = bankIndex <= 0;
+    if (next) next.disabled = bankIndex >= BANK_PAGES.length - 1;
+  }
+
+  function placeBankTrack(index, animate) {
+    const track = $('bankTrack');
+    if (!track) return;
+    bankIndex = Math.max(0, Math.min(BANK_PAGES.length - 1, index));
+    updateBankPager();
+    const x = -bankIndex * bankStep();
+    const tr = 'transform .42s cubic-bezier(.22,.7,.25,1)';
+    if (animate) {
+      bankAnimating = true;
+      track.style.transition = tr;
+      track.style.transform = 'translate3d(' + x + 'px,0,0)';
+      setTimeout(() => {
+        bankAnimating = false;
+        if (!bankDrag) track.style.transition = '';
+      }, CAROUSEL_MS + 30);
+    } else {
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(' + x + 'px,0,0)';
+      void track.offsetWidth;
+      track.style.transition = '';
+    }
+    if (bankIndex === 2) {
+      requestAnimationFrame(() => placeKopilkaTrack(kopilkaIndex, false));
+    }
+  }
+
+  function goBankPage(index, animate) {
+    const target = Math.max(0, Math.min(BANK_PAGES.length - 1, index));
+    const changed = target !== bankIndex;
+    bankIndex = target;
+    if (changed) {
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+    updateBankPager();
+    placeBankTrack(target, animate !== false);
+  }
+
+  function switchBankPage(delta) {
+    if (bankAnimating || bankDrag) return;
+    const target = bankIndex + delta;
+    if (target < 0 || target >= BANK_PAGES.length) return;
+    goBankPage(target, true);
+  }
+
+  function kopilkaSlidesCount() {
+    const track = $('kopilkaTrack');
+    return track ? track.querySelectorAll('.kopilka-slide').length : 0;
+  }
+
+  function kopilkaStep() {
+    const viewport = $('kopilkaViewport');
+    return Math.max(1, (viewport && viewport.clientWidth) || window.innerWidth || 320) + CAROUSEL_GAP;
+  }
+
+  function updateKopilkaPager() {
+    const count = kopilkaSlidesCount();
+    const prev = $('kopilkaPrev');
+    const next = $('kopilkaNext');
+    if (prev) prev.disabled = kopilkaIndex <= 0;
+    if (next) next.disabled = kopilkaIndex >= count - 1;
+    const label = $('kopilkaLabel');
+    if (!label) return;
+    if (kopilkaIndex < kopilkaList.length) {
+      const item = kopilkaList[kopilkaIndex] || {};
+      label.textContent = '🎯 ' + (item.title || 'Копилка');
+    } else {
+      label.textContent = '➕ Новая копилка';
+    }
+  }
+
+  function placeKopilkaTrack(index, animate) {
+    const track = $('kopilkaTrack');
+    if (!track) return;
+    const count = kopilkaSlidesCount();
+    kopilkaIndex = Math.max(0, Math.min(Math.max(0, count - 1), index));
+    updateKopilkaPager();
+    const x = -kopilkaIndex * kopilkaStep();
+    const tr = 'transform .42s cubic-bezier(.22,.7,.25,1)';
+    if (animate) {
+      kopilkaAnimating = true;
+      track.style.transition = tr;
+      track.style.transform = 'translate3d(' + x + 'px,0,0)';
+      setTimeout(() => {
+        kopilkaAnimating = false;
+        if (!kopilkaDrag) track.style.transition = '';
+      }, CAROUSEL_MS + 30);
+    } else {
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(' + x + 'px,0,0)';
+      void track.offsetWidth;
+      track.style.transition = '';
+    }
+  }
+
+  function goKopilkaSlide(index, animate) {
+    const count = kopilkaSlidesCount();
+    const target = Math.max(0, Math.min(Math.max(0, count - 1), index));
+    const changed = target !== kopilkaIndex;
+    kopilkaIndex = target;
+    if (changed) {
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+    placeKopilkaTrack(target, animate !== false);
+  }
+
+  function switchKopilkaSlide(delta) {
+    if (kopilkaAnimating || kopilkaDrag) return;
+    const target = kopilkaIndex + delta;
+    if (target < 0 || target >= kopilkaSlidesCount()) return;
+    goKopilkaSlide(target, true);
+  }
+
   function renderKopilka() {
-    const list = $('kopilkaList');
-    if (!list) return;
+    const track = $('kopilkaTrack');
+    if (!track) return;
     const items = Array.isArray(kopilkaList) ? kopilkaList : [];
-    if (!items.length) {
-      list.innerHTML = '<div class="kopilka-empty">У тебя пока нет копилок — создай первую ниже.</div>';
-    } else {
-      list.innerHTML = items.map(renderKopilkaItem).join('');
-    }
-    const wrap = $('kopilkaFormWrap');
-    if (!wrap) return;
-    if (items.length >= kopilkaMax) {
-      wrap.classList.add('hidden');
-    } else {
-      wrap.classList.remove('hidden');
-      $('kopilkaFormTitle').textContent = items.length ? 'Создать ещё копилку' : 'Создать копилку';
-      $('kopilkaLimitHint').textContent = 'Копилок: ' + items.length + ' из ' + kopilkaMax + '.';
-    }
-  }
-
-  function openKopilka() {
-    $('kopilkaOverlay').classList.remove('hidden');
-    $('kopilkaOverlay').setAttribute('aria-hidden', 'false');
-    renderKopilka();
-  }
-
-  function closeKopilka() {
-    $('kopilkaOverlay').classList.add('hidden');
-    $('kopilkaOverlay').setAttribute('aria-hidden', 'true');
+    const slides = items.map(renderKopilkaItem);
+    if (items.length < kopilkaMax) slides.push(renderKopilkaCreate());
+    if (!slides.length) slides.push(renderKopilkaCreate());
+    track.innerHTML = slides.map((html) =>
+      '<div class="kopilka-slide">' + html + '</div>').join('');
+    const counter = $('kopilkaCounter');
+    if (counter) counter.textContent = items.length + ' / ' + kopilkaMax;
+    placeKopilkaTrack(kopilkaIndex, false);
   }
 
   function render(data, animate) {
@@ -592,6 +745,7 @@
     kopilkaList = Array.isArray(data.kopilki) ? data.kopilki : [];
     kopilkaMax = Number(data.kopilka_max || 3) || 3;
     renderKopilka();
+    if (!bankAnimating && !bankDrag) placeBankTrack(bankIndex, false);
     uiState = { ready: true, account, balance, qty, value };
   }
 
@@ -811,8 +965,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (zoomOpen) { closeZoom(); return; }
-    if (!$('confirmOverlay').classList.contains('hidden')) { closeConfirm(false); return; }
-    if (!$('kopilkaOverlay').classList.contains('hidden')) closeKopilka();
+    if (!$('confirmOverlay').classList.contains('hidden')) closeConfirm(false);
   });
   try {
     if (tg && tg.BackButton && tg.BackButton.onClick) {
@@ -827,8 +980,8 @@
       const b = $(id);
       if (b) b.disabled = !!disabled;
     });
-    document.querySelectorAll('#kopilkaOverlay button, #kopilkaOverlay input').forEach((el) => {
-      if (el.id !== 'kopilkaClose') el.disabled = !!disabled;
+    document.querySelectorAll('#kopilkaCard button:not(.cat-arrow), #kopilkaCard input').forEach((el) => {
+      el.disabled = !!disabled;
     });
   }
 
@@ -892,15 +1045,34 @@
     if (event.target === $('confirmOverlay')) closeConfirm(false);
   });
 
-  $('kopilkaBtn').addEventListener('click', openKopilka);
-  $('kopilkaClose').addEventListener('click', closeKopilka);
-  $('kopilkaOverlay').addEventListener('click', (event) => {
-    if (event.target === $('kopilkaOverlay')) closeKopilka();
-  });
-  $('kopilkaList').addEventListener('click', (event) => {
+  $('bankPrev').addEventListener('click', () => switchBankPage(-1));
+  $('bankNext').addEventListener('click', () => switchBankPage(1));
+  $('kopilkaPrev').addEventListener('click', () => switchKopilkaSlide(-1));
+  $('kopilkaNext').addEventListener('click', () => switchKopilkaSlide(1));
+
+  $('kopilkaTrack').addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const btn = event.target.closest('button[data-id]');
+    const btn = event.target.closest('button[data-action]');
     if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    if (action === 'create') {
+      const titleInput = $('kopilkaTitle');
+      const targetInput = $('kopilkaTarget');
+      const title = titleInput ? (titleInput.value || '').trim() : '';
+      const target = targetInput ? (targetInput.value || '').trim() : '';
+      if (!title) {
+        toast('Напиши, на что копишь.', true);
+        if (titleInput) titleInput.focus();
+        return;
+      }
+      if (!target) {
+        toast('Напиши цену цели.', true);
+        if (targetInput) targetInput.focus();
+        return;
+      }
+      bankAction('/api/bank/kopilka', { action: 'create', title, target });
+      return;
+    }
     const id = Number(btn.getAttribute('data-id')) || 0;
     const wrap = btn.closest('.kopilka-item');
     const input = wrap ? wrap.querySelector('.kopilka-amount') : null;
@@ -910,28 +1082,173 @@
       if (input) input.focus();
       return;
     }
-    const action = btn.classList.contains('kopilka-put') ? 'put' : 'take';
     bankAction('/api/bank/kopilka', { action, id, amount });
   });
-  $('kopilkaCreate').addEventListener('click', () => {
-    const title = ($('kopilkaTitle').value || '').trim();
-    const target = ($('kopilkaTarget').value || '').trim();
-    if (!title) {
-      toast('Напиши, на что копишь.', true);
-      $('kopilkaTitle').focus();
-      return;
-    }
-    if (!target) {
-      toast('Напиши цену цели.', true);
-      $('kopilkaTarget').focus();
-      return;
-    }
-    bankAction('/api/bank/kopilka', { action: 'create', title, target }, null, () => {
-      $('kopilkaTitle').value = '';
-      $('kopilkaTarget').value = '';
-    });
+
+  const bankStage = $('bankStage');
+  const bankTrack = $('bankTrack');
+  const kopilkaViewport = $('kopilkaViewport');
+  const kopilkaTrack = $('kopilkaTrack');
+
+  if (bankStage && bankTrack) {
+    bankStage.addEventListener('touchstart', (event) => {
+      if (bankAnimating || bankDrag || event.touches.length !== 1) return;
+      const target = event.target;
+      if (target && target.closest && target.closest('#kopilkaViewport')) return;
+      if (target && target.closest && target.closest('input, select, textarea')) return;
+      const t = event.touches[0];
+      bankDrag = {
+        startX: t.clientX, startY: t.clientY,
+        startT: performance.now(), startIndex: bankIndex, axis: null,
+      };
+    }, { passive: true });
+
+    bankStage.addEventListener('touchmove', (event) => {
+      if (!bankDrag || bankAnimating || event.touches.length !== 1) return;
+      const t = event.touches[0];
+      const dx = t.clientX - bankDrag.startX;
+      const dy = t.clientY - bankDrag.startY;
+      if (bankDrag.axis === null) {
+        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          bankDrag.axis = 'y';
+          return;
+        }
+        bankDrag.axis = 'x';
+      }
+      if (bankDrag.axis !== 'x') return;
+      if (event.cancelable) event.preventDefault();
+      const step = bankStep();
+      let raw = t.clientX - bankDrag.startX;
+      const minX = -(BANK_PAGES.length - 1) * step;
+      if (raw > 0 && bankDrag.startIndex === 0) raw *= 0.18;
+      else if (raw < 0 && bankDrag.startIndex === BANK_PAGES.length - 1) raw *= 0.18;
+      if (raw > step) raw = step + (raw - step) * 0.14;
+      else if (raw < -step) raw = -step + (raw + step) * 0.14;
+      const baseX = -bankDrag.startIndex * step;
+      bankTrack.style.transition = 'none';
+      bankTrack.style.transform = 'translate3d(' + Math.max(minX - step, Math.min(step, baseX + raw)) + 'px,0,0)';
+    }, { passive: false });
+
+    bankStage.addEventListener('touchend', (event) => {
+      if (!bankDrag) return;
+      const drag = bankDrag;
+      bankDrag = null;
+      if (drag.axis !== 'x') return;
+      bankSuppressClickUntil = Date.now() + 420;
+      const t = event.changedTouches && event.changedTouches[0];
+      if (!t) { placeBankTrack(bankIndex, true); return; }
+      const dx = t.clientX - drag.startX;
+      const dt = Math.max(1, performance.now() - drag.startT);
+      const velocity = Math.abs(dx) / dt;
+      const threshold = Math.min(bankPageWidth() * 0.18, 64);
+      let target = drag.startIndex;
+      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
+        const delta = dx < 0 ? 1 : -1;
+        target = Math.max(0, Math.min(BANK_PAGES.length - 1, drag.startIndex + delta));
+      }
+      if (target !== drag.startIndex) goBankPage(target, true);
+      else placeBankTrack(drag.startIndex, true);
+    }, { passive: true });
+
+    bankStage.addEventListener('touchcancel', () => {
+      if (!bankDrag) return;
+      bankDrag = null;
+      placeBankTrack(bankIndex, true);
+    }, { passive: true });
+
+    bankStage.addEventListener('click', (event) => {
+      if (Date.now() < bankSuppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+  }
+
+  if (kopilkaViewport && kopilkaTrack) {
+    kopilkaViewport.addEventListener('touchstart', (event) => {
+      if (kopilkaAnimating || kopilkaDrag || event.touches.length !== 1) return;
+      if (kopilkaSlidesCount() <= 1) return;
+      const target = event.target;
+      if (target && target.closest && target.closest('input, select, textarea')) return;
+      const t = event.touches[0];
+      kopilkaDrag = {
+        startX: t.clientX, startY: t.clientY,
+        startT: performance.now(), startIndex: kopilkaIndex, axis: null,
+      };
+    }, { passive: true });
+
+    kopilkaViewport.addEventListener('touchmove', (event) => {
+      if (!kopilkaDrag || kopilkaAnimating || event.touches.length !== 1) return;
+      const t = event.touches[0];
+      const dx = t.clientX - kopilkaDrag.startX;
+      const dy = t.clientY - kopilkaDrag.startY;
+      if (kopilkaDrag.axis === null) {
+        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          kopilkaDrag.axis = 'y';
+          return;
+        }
+        kopilkaDrag.axis = 'x';
+      }
+      if (kopilkaDrag.axis !== 'x') return;
+      if (event.cancelable) event.preventDefault();
+      const step = kopilkaStep();
+      const count = kopilkaSlidesCount();
+      let raw = t.clientX - kopilkaDrag.startX;
+      if (raw > 0 && kopilkaDrag.startIndex === 0) raw *= 0.18;
+      else if (raw < 0 && kopilkaDrag.startIndex === count - 1) raw *= 0.18;
+      if (raw > step) raw = step + (raw - step) * 0.14;
+      else if (raw < -step) raw = -step + (raw + step) * 0.14;
+      const baseX = -kopilkaDrag.startIndex * step;
+      kopilkaTrack.style.transition = 'none';
+      kopilkaTrack.style.transform = 'translate3d(' + (baseX + raw) + 'px,0,0)';
+    }, { passive: false });
+
+    kopilkaViewport.addEventListener('touchend', (event) => {
+      if (!kopilkaDrag) return;
+      const drag = kopilkaDrag;
+      kopilkaDrag = null;
+      if (drag.axis !== 'x') return;
+      kopilkaSuppressClickUntil = Date.now() + 420;
+      const t = event.changedTouches && event.changedTouches[0];
+      if (!t) { placeKopilkaTrack(kopilkaIndex, true); return; }
+      const dx = t.clientX - drag.startX;
+      const dt = Math.max(1, performance.now() - drag.startT);
+      const velocity = Math.abs(dx) / dt;
+      const viewportWidth = Math.max(1, kopilkaViewport.clientWidth || window.innerWidth || 320);
+      const threshold = Math.min(viewportWidth * 0.18, 64);
+      const count = kopilkaSlidesCount();
+      let target = drag.startIndex;
+      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
+        const delta = dx < 0 ? 1 : -1;
+        target = Math.max(0, Math.min(count - 1, drag.startIndex + delta));
+      }
+      if (target !== drag.startIndex) goKopilkaSlide(target, true);
+      else placeKopilkaTrack(drag.startIndex, true);
+    }, { passive: true });
+
+    kopilkaViewport.addEventListener('touchcancel', () => {
+      if (!kopilkaDrag) return;
+      kopilkaDrag = null;
+      placeKopilkaTrack(kopilkaIndex, true);
+    }, { passive: true });
+
+    kopilkaViewport.addEventListener('click', (event) => {
+      if (Date.now() < kopilkaSuppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+  }
+
+  window.addEventListener('resize', () => {
+    if (!bankDrag) placeBankTrack(bankIndex, false);
+    if (!kopilkaDrag) placeKopilkaTrack(kopilkaIndex, false);
   });
 
+  updateBankPager();
+  placeBankTrack(0, false);
   loadBank(true);
 })();
 </script>
