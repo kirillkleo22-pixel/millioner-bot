@@ -379,13 +379,25 @@
   .sheet-head .sub { margin-top: 3px; }
   .sheet-img { width: 100%; border-radius: 14px; background: #fff; display: block; aspect-ratio: 1440/736; object-fit: cover; }
   .try-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #fff; min-height: 170px; }
-  .try-wrap img { width: 100%; display: block; aspect-ratio: 1440/736; object-fit: cover; }
+  .try-wrap img {
+    width: 100%; display: block; aspect-ratio: 1440/736; object-fit: cover;
+    transition: filter .2s ease, opacity .2s ease;
+  }
+  .try-wrap.trying img { filter: blur(4px); opacity: .45; }
   .try-loading {
     position: absolute; inset: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(11,16,22,.72);
+    display: flex; flex-direction: column; gap: 10px;
+    align-items: center; justify-content: center;
+    background: rgba(11,16,22,.32);
     color: #fff; font-weight: 650; font-size: 14px;
     text-align: center; padding: 12px;
+  }
+  .try-loading::before {
+    content: "";
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.16);
+    border-top-color: var(--accent);
+    animation: marketSpin .7s linear infinite;
   }
   .hint { color: var(--muted); font-size: 13px; margin: 10px 0; }
   .confirm-card { margin-top: 12px; }
@@ -987,7 +999,7 @@
         '<div class="sub">Примерка</div></div>' +
         '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
       '</div>' +
-      '<div class="try-wrap">' +
+      '<div id="tryWrap" class="try-wrap trying">' +
         '<img id="tryImg" class="try-img" src="' + esc(lot.image_url) + '" alt="">' +
         '<div id="tryLoading" class="try-loading">👤 Примеряем...</div>' +
       '</div>' +
@@ -996,6 +1008,7 @@
     );
     const img = $('tryImg');
     const loading = $('tryLoading');
+    const wrap = $('tryWrap');
     fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('fail');
@@ -1005,9 +1018,11 @@
         revokeTryUrl();
         tryUrl = URL.createObjectURL(blob);
         img.src = tryUrl;
+        if (wrap) wrap.classList.remove('trying');
         loading.style.display = 'none';
       })
       .catch(() => {
+        if (wrap) wrap.classList.remove('trying');
         loading.textContent = 'Не удалось сделать примерку';
       });
   }
@@ -1019,7 +1034,7 @@
         '<div><h2>Покупка</h2><div class="sub">Подтверди покупку</div></div>' +
         '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
       '</div>' +
-      '<div class="try-wrap">' +
+      '<div id="buyTryWrap" class="try-wrap">' +
         '<img id="buyImg" class="sheet-img" src="' + esc(lot.image_url) + '" alt="">' +
         '<div id="buyTryLoading" class="try-loading" style="display:none">👤 Примеряем...</div>' +
       '</div>' +
@@ -1057,7 +1072,9 @@
       tryBtn.disabled = true;
       tryBtn.textContent = 'Примеряем...';
       const loading = $('buyTryLoading');
+      const wrap = $('buyTryWrap');
       if (loading) loading.style.display = 'flex';
+      if (wrap) wrap.classList.add('trying');
       fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
         .then((res) => {
           if (!res.ok) throw new Error('fail');
@@ -1066,6 +1083,7 @@
         .then((blob) => {
           tryBtn.disabled = false;
           if (loading) loading.style.display = 'none';
+          if (wrap) wrap.classList.remove('trying');
           if (!img || !img.isConnected) return;
           revokeTryUrl();
           tryUrl = URL.createObjectURL(blob);
@@ -1076,6 +1094,7 @@
         .catch(() => {
           tryBtn.disabled = false;
           if (loading) loading.style.display = 'none';
+          if (wrap) wrap.classList.remove('trying');
           tryBtn.textContent = '👤 Примерить';
           toast('Не удалось сделать примерку', true);
         });
