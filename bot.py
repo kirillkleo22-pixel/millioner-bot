@@ -3647,7 +3647,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1644"
+BUILD = "2026-12-21 war1645"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -22666,6 +22666,11 @@ ROULETTE_RICH_LIMIT = 5 * 10 ** 12
 ROULETTE_RANDOM_ZERO = 0.005
 # у богатых зеро выпадает редко (примерно раз в 100–300 ставок), когда на него не ставят
 ROULETTE_RICH_ZERO = 0.005
+# у кого всех денег больше 10мм — шансы ещё ниже
+ROULETTE_TOP_LIMIT = 10 * 10 ** 12
+ROULETTE_TOP_EVEN_CHANCE = 0.40
+ROULETTE_TOP_RANGE_HIT = 0.29
+ROULETTE_TOP_STRAIGHT_CHANCE = 0.001
 
 
 ROULETTE_RED_WORDS = {"кра", "кр", "красн", "красное", "красный", "красная", "red"}
@@ -22989,7 +22994,11 @@ def roulette_range_numbers(bet):
 
 
 def roulette_total_money(uid):
-    """Все деньги игрока: карман, счёт, милликоины, бизнес и общак банды."""
+    """Все деньги игрока: карман, банк, милликоины, счета бизнесов и общак банды.
+
+    Стоимость самих бизнесов не считаем — только деньги на их счетах
+    (незабранный доход и пополнения).
+    """
     uid = int(uid)
     total = 0
     try:
@@ -23005,7 +23014,7 @@ def roulette_total_money(uid):
     except Exception:
         pass
     try:
-        total += int(biz_capital(uid) or 0)
+        total += int(biz_pending_total(uid) or 0)
     except Exception:
         pass
     try:
@@ -23023,6 +23032,16 @@ def roulette_is_rich(uid):
         return False
     try:
         return roulette_total_money(uid) > ROULETTE_RICH_LIMIT
+    except Exception:
+        return False
+
+
+def roulette_is_top(uid):
+    """Больше 10мм всего (со всех источников) — самые низкие шансы."""
+    if uid is None:
+        return False
+    try:
+        return roulette_total_money(uid) > ROULETTE_TOP_LIMIT
     except Exception:
         return False
 
@@ -23056,7 +23075,8 @@ def roulette_spin(bet, uid=None):
     ставка на число/зеро выигрывает с шансом 1%, остальное — рандом.
     У кого больше 5мм — цвет/чёт/больше-меньше 45% (возврат 90%),
     дюжина и ряд — 12/37 как в настоящей рулетке, число — 1%. Зеро выпадает редко
-    (раз в 100–300 ставок), если на него не ставили.
+    (раз в 100–300 ставок), если на него не ставили. У кого больше 10мм —
+    цвет/чёт/больше-меньше 40%, дюжина и ряд 29%, число 0.1%.
     """
     kind = bet[0] if bet else ""
     if not roulette_is_rich(uid):
@@ -23073,9 +23093,11 @@ def roulette_spin(bet, uid=None):
             recent.append(number)
             del recent[:-3]
         return number
+    top = roulette_is_top(uid)
     if kind == "straight":
         value = int(bet[1])
-        if random.random() < ROULETTE_STRAIGHT_CHANCE:
+        hit_chance = ROULETTE_TOP_STRAIGHT_CHANCE if top else ROULETTE_STRAIGHT_CHANCE
+        if random.random() < hit_chance:
             number = value
         else:
             number = random.choice([n for n in range(37) if n != value])
@@ -23086,14 +23108,20 @@ def roulette_spin(bet, uid=None):
         else:
             if kind in ("range", "row"):
                 winners = roulette_range_numbers(bet)
-                if random.random() < ROULETTE_RICH_RANGE_HIT:
+                range_hit = ROULETTE_RICH_RANGE_HIT
+                if top:
+                    range_hit = ROULETTE_TOP_RANGE_HIT / (1.0 - ROULETTE_RICH_ZERO)
+                if random.random() < range_hit:
                     pool = sorted(winners)
                 else:
                     pool = [n for n in range(1, 37) if n not in winners]
                 number = random.choice(pool)
             elif kind in ("color", "parity", "half"):
                 winners = roulette_even_numbers(bet)
-                if random.random() < ROULETTE_EVEN_CHANCE:
+                even_chance = ROULETTE_EVEN_CHANCE
+                if top:
+                    even_chance = ROULETTE_TOP_EVEN_CHANCE / (1.0 - ROULETTE_RICH_ZERO)
+                if random.random() < even_chance:
                     pool = sorted(winners)
                 else:
                     pool = [n for n in range(1, 37) if n not in winners]
