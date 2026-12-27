@@ -33,6 +33,7 @@ CATEGORY_KEYS = tuple(k for k, _, _ in CATEGORIES)
 KOPILKA_MAX = 3
 KOPILKA_WEEK_SECONDS = 7 * 24 * 60 * 60
 KOPILKA_WEEK_PERCENT = 5
+KOPILKA_MAX_TARGET = 30 * 10 ** 12
 CONFIRM_SHARE = 0.2
 
 
@@ -640,6 +641,8 @@ def _bank_kopilka(handler, body):
             target = int(parsed)
             if target < 1:
                 raise ApiError(400, "Минимальная цель — $1.")
+            if target > KOPILKA_MAX_TARGET:
+                raise ApiError(400, "Максимальная цена цели — 30мм.")
             next_id = max([int(g.get("id", 0) or 0) for g in items] + [0]) + 1
             now = time.time()
             items.append({
@@ -686,6 +689,8 @@ def _bank_kopilka(handler, body):
                 new_target = int(parsed)
                 if new_target < 1:
                     raise ApiError(400, "Минимальная цель — $1.")
+                if new_target > KOPILKA_MAX_TARGET:
+                    raise ApiError(400, "Максимальная цена цели — 30мм.")
                 if new_target < saved:
                     raise ApiError(400, "Новая цена не может быть меньше накопленного ${}.".format(
                         m.dotted(saved)))

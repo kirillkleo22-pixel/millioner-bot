@@ -375,7 +375,7 @@
               <h2>🐷 Копилка</h2>
               <span id="kopilkaCounter" class="pill">0 / 3</span>
             </div>
-            <p class="kopilka-sub">Копи на цель: <b>+5% в неделю</b> капает на накопленное. Пока цель накоплена и деньги не сняты, проценты не капают. Можно создать до 3 копилок. Когда цель накоплена, пополнять её больше нельзя.</p>
+            <p class="kopilka-sub">Копи на цель: <b>+5% в неделю</b> капает на накопленное. Пока цель накоплена и деньги не сняты, проценты не капают. Можно создать до 3 копилок, максимальная цель — 30мм. Когда цель накоплена, пополнять её больше нельзя.</p>
             <div class="kopilka-pager" aria-label="Копилки">
               <button id="kopilkaPrev" class="cat-arrow small" type="button" aria-label="Предыдущая копилка">◀</button>
               <div id="kopilkaLabel" class="kopilka-page-label">➕ Новая копилка</div>
@@ -601,7 +601,7 @@
     $('kopilkaEditTitle').textContent = isRename ? 'Изменить название' : 'Изменить цену цели';
     $('kopilkaEditText').textContent = isRename
       ? 'Новое название копилки:'
-      : 'Новая цена цели (не меньше накопленного $' + (goal.saved_text || '0') + '):';
+      : 'Новая цена цели (до 30мм, не меньше накопленного $' + (goal.saved_text || '0') + '):';
     const input = $('kopilkaEditInput');
     if (input) {
       input.value = isRename ? (goal.title || '') : String(goal.target || '');
@@ -675,9 +675,9 @@
     return '<div class="kopilka-form">' +
       '<h3>Создать копилку</h3>' +
       '<input id="kopilkaTitle" class="field" type="text" maxlength="40" placeholder="На что копишь, например: На дом" autocomplete="off">' +
-      '<input id="kopilkaTarget" class="field" type="text" placeholder="Сколько стоит цель: 5мк или 1000000" autocomplete="off">' +
+      '<input id="kopilkaTarget" class="field" type="text" placeholder="Сколько стоит цель (до 30мм): 5мк или 1000000" autocomplete="off">' +
       '<button id="kopilkaCreate" class="btn blue" data-action="create" type="button" style="width:100%">Создать копилку</button>' +
-      '<p class="hint">Копилок: ' + kopilkaList.length + ' из ' + kopilkaMax + '. Максимум ' + kopilkaMax + '.</p>' +
+      '<p class="hint">Копилок: ' + kopilkaList.length + ' из ' + kopilkaMax + '. Максимум ' + kopilkaMax + ', цель — до 30мм.</p>' +
       '</div>';
   }
 
