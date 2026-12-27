@@ -90,6 +90,7 @@
   .chart-wrap img {
     width: 100%; height: 100%; display: block; object-fit: cover;
     transition: filter .2s ease, opacity .2s ease;
+    cursor: zoom-in;
   }
   .chart-wrap.loading img { filter: blur(4px); opacity: .45; }
   .chart-loading {
@@ -156,6 +157,35 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.bad { background: #ffe4e4; color: #5b1212; }
+  .hidden { display: none !important; }
+  .img-overlay {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(0,0,0,.94);
+    display: flex; align-items: center; justify-content: center;
+    padding: 12px; overflow: hidden; touch-action: none;
+    animation: fadeIn .16s ease-out;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .img-overlay img {
+    max-width: 92vw; max-height: 88vh;
+    width: auto; height: auto; object-fit: contain;
+    border-radius: 10px; background: #060c22;
+    transform-origin: center center; will-change: transform;
+    user-select: none; -webkit-user-drag: none;
+  }
+  .zoom-close {
+    position: fixed; top: 12px; right: 12px; z-index: 72;
+    width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.25);
+    background: rgba(0,0,0,.55); color: #fff;
+    font-size: 20px; cursor: pointer;
+  }
+  .zoom-hint {
+    position: fixed; bottom: 14px; left: 50%; z-index: 71;
+    transform: translateX(-50%);
+    color: #cfeaff; font-size: 12px; opacity: .8;
+    pointer-events: none; text-align: center; white-space: nowrap;
+  }
 </style>
 </head>
 <body>
@@ -217,6 +247,11 @@
   </div>
 </div>
 <div id="toast" class="toast"></div>
+<div id="zoomOverlay" class="img-overlay hidden" aria-hidden="true">
+  <button id="zoomClose" class="zoom-close" type="button" aria-label="Закрыть">✕</button>
+  <img id="zoomImg" alt="График MLK">
+  <div class="zoom-hint">Колесо мыши или два пальца — масштаб</div>
+</div>
 <script>
 (function () {
   const tg = window.Telegram.WebApp;
@@ -236,6 +271,12 @@
   let chartBusy = false;
   let bankPhotoUrl = null;
   let bankPhotoBusy = false;
+  let zoomOpen = false;
+  let zoomScale = 1;
+  let zoomX = 0;
+  let zoomY = 0;
+  let zoomTouch = null;
+  let zoomMouse = null;
 
   function toast(text, bad) {
     const el = $('toast');
@@ -366,6 +407,142 @@
     }
   }
 
+  function applyZoom() {
+    const img = $('zoomImg');
+    if (img) {
+      img.style.transform = 'translate(' + zoomX.toFixed(2) + 'px,' +
+        zoomY.toFixed(2) + 'px) scale(' + zoomScale.toFixed(4) + ')';
+    }
+  }
+
+  function openZoom(src) {
+    if (!src) return;
+    const overlay = $('zoomOverlay');
+    $('zoomImg').src = src;
+    zoomScale = 1;
+    zoomX = 0;
+    zoomY = 0;
+    zoomTouch = null;
+    zoomMouse = null;
+    applyZoom();
+    overlay.classList.remove('hidden');
+    overlay.setAttribute('aria-hidden', 'false');
+    zoomOpen = true;
+    try { document.body.style.overflow = 'hidden'; } catch (e) {}
+    try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) {}
+  }
+
+  function closeZoom() {
+    const overlay = $('zoomOverlay');
+    if (!overlay) return;
+    overlay.classList.add('hidden');
+    overlay.setAttribute('aria-hidden', 'true');
+    $('zoomImg').src = '';
+    zoomOpen = false;
+    zoomScale = 1;
+    zoomX = 0;
+    zoomY = 0;
+    zoomTouch = null;
+    zoomMouse = null;
+    try { document.body.style.overflow = ''; } catch (e) {}
+    try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) {}
+  }
+
+  const zoomOverlay = $('zoomOverlay');
+  if (zoomOverlay) {
+    zoomOverlay.addEventListener('click', (event) => {
+      if (event.target === zoomOverlay || event.target.id === 'zoomClose') {
+        closeZoom();
+      }
+    });
+    zoomOverlay.addEventListener('wheel', (event) => {
+      if (!zoomOpen) return;
+      if (event.cancelable) event.preventDefault();
+      const delta = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const nextScale = Math.max(1, Math.min(5, zoomScale * delta));
+      if (nextScale === zoomScale) return;
+      const rect = zoomOverlay.getBoundingClientRect();
+      const cx = event.clientX - rect.left - rect.width / 2;
+      const cy = event.clientY - rect.top - rect.height / 2;
+      zoomX = cx - (cx - zoomX) * (nextScale / zoomScale);
+      zoomY = cy - (cy - zoomY) * (nextScale / zoomScale);
+      zoomScale = nextScale;
+      if (zoomScale <= 1) { zoomX = 0; zoomY = 0; }
+      applyZoom();
+    }, { passive: false });
+
+    zoomOverlay.addEventListener('touchstart', (event) => {
+      if (!zoomOpen) return;
+      if (event.touches.length === 1) {
+        const t = event.touches[0];
+        zoomTouch = { mode: 'pan', x: t.clientX, y: t.clientY,
+          baseX: zoomX, baseY: zoomY };
+      } else if (event.touches.length >= 2) {
+        const a = event.touches[0];
+        const b = event.touches[1];
+        const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        zoomTouch = { mode: 'pinch', dist: Math.max(1, dist),
+          baseScale: zoomScale };
+      }
+    }, { passive: true });
+
+    zoomOverlay.addEventListener('touchmove', (event) => {
+      if (!zoomOpen || !zoomTouch) return;
+      if (event.cancelable) event.preventDefault();
+      if (zoomTouch.mode === 'pinch' && event.touches.length >= 2) {
+        const a = event.touches[0];
+        const b = event.touches[1];
+        const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        zoomScale = Math.max(1, Math.min(5, zoomTouch.baseScale * dist / zoomTouch.dist));
+        if (zoomScale <= 1) { zoomX = 0; zoomY = 0; }
+        applyZoom();
+      } else if (zoomTouch.mode === 'pan' && event.touches.length === 1) {
+        const t = event.touches[0];
+        zoomX = zoomTouch.baseX + (t.clientX - zoomTouch.x);
+        zoomY = zoomTouch.baseY + (t.clientY - zoomTouch.y);
+        if (zoomScale <= 1) { zoomX = 0; zoomY = 0; }
+        applyZoom();
+      }
+    }, { passive: false });
+
+    zoomOverlay.addEventListener('touchend', (event) => {
+      if (!zoomOpen) return;
+      if (event.touches.length === 0) {
+        zoomTouch = null;
+      } else if (event.touches.length === 1) {
+        const t = event.touches[0];
+        zoomTouch = { mode: 'pan', x: t.clientX, y: t.clientY,
+          baseX: zoomX, baseY: zoomY };
+      }
+    }, { passive: true });
+    zoomOverlay.addEventListener('touchcancel', () => { zoomTouch = null; }, { passive: true });
+
+    zoomOverlay.addEventListener('mousedown', (event) => {
+      if (!zoomOpen || event.target.id === 'zoomClose') return;
+      if (zoomScale <= 1) return;
+      zoomMouse = { x: event.clientX, y: event.clientY,
+        baseX: zoomX, baseY: zoomY };
+      event.preventDefault();
+    });
+  }
+  window.addEventListener('mousemove', (event) => {
+    if (!zoomMouse || !zoomOpen) return;
+    zoomX = zoomMouse.baseX + (event.clientX - zoomMouse.x);
+    zoomY = zoomMouse.baseY + (event.clientY - zoomMouse.y);
+    applyZoom();
+  });
+  window.addEventListener('mouseup', () => { zoomMouse = null; });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && zoomOpen) closeZoom();
+  });
+  try {
+    if (tg && tg.BackButton && tg.BackButton.onClick) {
+      tg.BackButton.onClick(() => {
+        if (zoomOpen) closeZoom();
+      });
+    }
+  } catch (e) {}
+
   function setButtonsDisabled(disabled) {
     ['mlkBuy', 'mlkSell', 'accPut', 'accTake'].forEach((id) => {
       const b = $(id);
@@ -390,6 +567,11 @@
       setButtonsDisabled(false);
     }
   }
+
+  $('mlkChart').addEventListener('click', () => {
+    const chart = $('mlkChart');
+    if (chart && chart.getAttribute('src')) openZoom(chart.getAttribute('src'));
+  });
 
   $('refresh').addEventListener('click', () => {
     loadBank(true);
