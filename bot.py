@@ -974,6 +974,14 @@ def _inner_send_photo(chat_id, *args, **kwargs):
     return _remember_outgoing_sent(res, chat_id)
 
 
+_orig_group_send_dice = bot.send_dice
+
+
+def _inner_send_dice(chat_id, *args, **kwargs):
+    res = _orig_group_send_dice(chat_id, *args, **kwargs)
+    return _remember_outgoing_sent(res, chat_id)
+
+
 MAINT_ALLOW_UNTIL = {}
 
 
@@ -1035,8 +1043,15 @@ def _group_safe_send_photo(chat_id, *args, **kwargs):
     return _inner_send_photo(chat_id, *args, **kwargs)
 
 
+def _group_safe_send_dice(chat_id, *args, **kwargs):
+    if _maint_blocks(chat_id):
+        return None
+    return _inner_send_dice(chat_id, *args, **kwargs)
+
+
 bot.send_message = _group_safe_send_message
 bot.send_photo = _group_safe_send_photo
+bot.send_dice = _group_safe_send_dice
 # \u041e\u0448\u0438\u0431\u043a\u0430 \u0432 middleware = \u0430\u043f\u0434\u0435\u0439\u0442 \u043f\u0440\u043e\u043f\u0443\u0441\u043a\u0430\u0435\u0442\u0441\u044f (\u043d\u0443\u0436\u043d\u043e \u0434\u043b\u044f \u0437\u0430\u0431\u0430\u043d\u0435\u043d\u043d\u044b\u0445)
 bot.suppress_middleware_excepions = True
 
@@ -3647,7 +3662,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1645"
+BUILD = "2026-12-21 war1646"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
