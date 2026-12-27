@@ -146,7 +146,8 @@
     touch-action: pan-y;
   }
   .page-content {
-    transform-origin: 50% 40%;
+    transform-origin: 50% 45%;
+    transform-style: preserve-3d;
     backface-visibility: hidden;
     will-change: transform, opacity;
   }
@@ -575,24 +576,21 @@
     const page = $('pageContent');
     if (!page) return;
     const w = pageWidth();
-    const limit = w * 0.92;
-    let shift = dx;
-    if (Math.abs(shift) > limit) {
-      shift = Math.sign(shift) * (limit + (Math.abs(shift) - limit) * 0.16);
-    }
-    const progress = Math.min(1, Math.abs(dx) / w);
-    const rotate = Math.max(-10, Math.min(10, -dx / w * 10));
+    const raw = dx / w;
+    const progress = Math.min(1, Math.abs(raw));
+    const angle = Math.max(-84, Math.min(84, raw * 90));
+    const depth = -progress * 55;
     page.style.transition = 'none';
-    page.style.transform = 'translate3d(' + shift.toFixed(2) + 'px,0,0) rotateY(' +
-      rotate.toFixed(2) + 'deg) scale(' + (1 - progress * 0.045).toFixed(4) + ')';
-    page.style.opacity = String(Math.max(0.55, 1 - progress * 0.4));
+    page.style.transform = 'rotateY(' + angle.toFixed(2) + 'deg) translateZ(' +
+      depth.toFixed(2) + 'px) scale(' + (1 - progress * 0.07).toFixed(4) + ')';
+    page.style.opacity = String(Math.max(0.42, 1 - progress * 0.55));
   }
 
   function pageSnapBack() {
     const page = $('pageContent');
     if (!page) return;
-    page.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s ease';
-    page.style.transform = 'translate3d(0,0,0) rotateY(0deg) scale(1)';
+    page.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s ease';
+    page.style.transform = 'rotateY(0deg) translateZ(0) scale(1)';
     page.style.opacity = '1';
     setTimeout(() => {
       if (!pageAnimating) pageResetStyle();
@@ -620,8 +618,7 @@
 
     if (page) {
       page.style.transition = 'transform .19s cubic-bezier(.4,0,.2,1), opacity .19s ease';
-      page.style.transform = 'translate3d(' + (-direction * w) + 'px,0,0) rotateY(' +
-        (-direction * 10) + 'deg) scale(.965)';
+      page.style.transform = 'rotateY(' + (-direction * 90) + 'deg) translateZ(-45px) scale(.93)';
       page.style.opacity = '0.08';
     }
     await new Promise((resolve) => setTimeout(resolve, PAGE_ANIM_MS));
@@ -645,12 +642,11 @@
 
     if (page) {
       page.style.transition = 'none';
-      page.style.transform = 'translate3d(' + (direction > 0 ? w : -w) +
-        'px,0,0) rotateY(' + (direction * 10) + 'deg) scale(.965)';
+      page.style.transform = 'rotateY(' + (direction * 90) + 'deg) translateZ(-45px) scale(.93)';
       page.style.opacity = '0.08';
       void page.offsetWidth;
-      page.style.transition = 'transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s ease';
-      page.style.transform = 'translate3d(0,0,0) rotateY(0deg) scale(1)';
+      page.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s ease';
+      page.style.transform = 'rotateY(0deg) translateZ(0) scale(1)';
       page.style.opacity = '1';
     }
     setTimeout(() => {
