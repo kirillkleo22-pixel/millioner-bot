@@ -3703,7 +3703,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1682"
+BUILD = "2026-12-21 war1683"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4133,6 +4133,21 @@ AUTO_BUTTON = "\U0001f697 \u0410\u0432\u0442\u043e"
 GANG_BUTTON = "\U0001f465 \u0411\u0430\u043d\u0434\u0430"
 
 
+def bank_menu_button():
+    text = "\u0411\u0430\u043d\u043a"
+    try:
+        url = miniapp.public_url()
+    except Exception:
+        url = ""
+    if not url:
+        return types.KeyboardButton(text)
+    try:
+        return types.KeyboardButton(
+            text, web_app=types.WebAppInfo(url=url.rstrip("/") + "/bank"))
+    except Exception:
+        return types.KeyboardButton(text)
+
+
 def main_keyboard(uid=None):
     keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True)
     donat = DONATE_BUTTON_NEW if (uid is not None and bonus_ready(uid)) else DONATE_BUTTON
@@ -4179,7 +4194,7 @@ def main_keyboard(uid=None):
                  types.KeyboardButton("\U0001f5fa \u041a\u0430\u0440\u0442\u0430"))
     keyboard.row(
         types.KeyboardButton("\u0420\u0430\u0431\u043e\u0442\u0430"),
-        types.KeyboardButton("\u0411\u0430\u043d\u043a"),
+        bank_menu_button(),
         types.KeyboardButton(donat),
         types.KeyboardButton("\u041a\u0430\u0437\u0438\u043d\u043e"),
     )
@@ -43999,7 +44014,7 @@ def cmd_beta(message):
     url = url.rstrip("/") + "/bank"
     markup = types.InlineKeyboardMarkup()
     markup.row(types.InlineKeyboardButton(
-        "🏦 Открыть банк", web_app=types.WebAppInfo(url=url)))
+        "\u0411\u0430\u043d\u043a", web_app=types.WebAppInfo(url=url)))
     bot.send_message(message.chat.id,
                      "🏦 Банк в мини-приложении\n\nНажми кнопку ниже.",
                      reply_markup=markup)

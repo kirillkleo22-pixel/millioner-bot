@@ -695,8 +695,8 @@
     if (label) label.textContent = BANK_PAGES[bankIndex] || BANK_PAGES[0];
     const prev = $('bankPrev');
     const next = $('bankNext');
-    if (prev) prev.disabled = bankIndex <= 0;
-    if (next) next.disabled = bankIndex >= BANK_PAGES.length - 1;
+    if (prev) prev.disabled = false;
+    if (next) next.disabled = false;
   }
 
   function placeBankTrack(index, animate) {
@@ -738,9 +738,18 @@
 
   function switchBankPage(delta) {
     if (bankAnimating || bankDrag) return;
-    const target = bankIndex + delta;
-    if (target < 0 || target >= BANK_PAGES.length) return;
+    const n = BANK_PAGES.length;
+    const target = (bankIndex + delta + n) % n;
+    if (target === bankIndex) return;
     goBankPage(target, true);
+  }
+
+  function resetBankToStart() {
+    bankAnimating = false;
+    bankDrag = null;
+    bankIndex = 0;
+    updateBankPager();
+    placeBankTrack(0, false);
   }
 
   function kopilkaSlidesCount() {
@@ -757,8 +766,9 @@
     const count = kopilkaSlidesCount();
     const prev = $('kopilkaPrev');
     const next = $('kopilkaNext');
-    if (prev) prev.disabled = kopilkaIndex <= 0;
-    if (next) next.disabled = kopilkaIndex >= count - 1;
+    const disabled = count <= 1;
+    if (prev) prev.disabled = disabled;
+    if (next) next.disabled = disabled;
     const label = $('kopilkaLabel');
     if (!label) return;
     if (kopilkaIndex < kopilkaList.length) {
@@ -805,9 +815,10 @@
   }
 
   function switchKopilkaSlide(delta) {
-    if (kopilkaAnimating || kopilkaDrag) return;
-    const target = kopilkaIndex + delta;
-    if (target < 0 || target >= kopilkaSlidesCount()) return;
+    const count = kopilkaSlidesCount();
+    if (count <= 1 || kopilkaAnimating || kopilkaDrag) return;
+    const target = (kopilkaIndex + delta + count) % count;
+    if (target === kopilkaIndex) return;
     goKopilkaSlide(target, true);
   }
 
@@ -870,6 +881,7 @@
   async function loadBank(showLoading) {
     const errBox = $('error');
     if (showLoading !== false) {
+      resetBankToStart();
       $('loading').style.display = '';
       $('content').style.display = 'none';
     }
@@ -1303,7 +1315,7 @@
       let target = drag.startIndex;
       if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
         const delta = dx < 0 ? 1 : -1;
-        target = Math.max(0, Math.min(BANK_PAGES.length - 1, drag.startIndex + delta));
+        target = (drag.startIndex + delta + BANK_PAGES.length) % BANK_PAGES.length;
       }
       if (target !== drag.startIndex) goBankPage(target, true);
       else placeBankTrack(drag.startIndex, true);
@@ -1378,9 +1390,10 @@
       const threshold = Math.min(viewportWidth * 0.18, 64);
       const count = kopilkaSlidesCount();
       let target = drag.startIndex;
-      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
+      if (count > 1 && Math.abs(dx) > 12 &&
+          (Math.abs(dx) >= threshold || velocity > 0.45)) {
         const delta = dx < 0 ? 1 : -1;
-        target = Math.max(0, Math.min(count - 1, drag.startIndex + delta));
+        target = (drag.startIndex + delta + count) % count;
       }
       if (target !== drag.startIndex) goKopilkaSlide(target, true);
       else placeKopilkaTrack(drag.startIndex, true);
@@ -1404,6 +1417,15 @@
     if (!bankDrag) placeBankTrack(bankIndex, false);
     if (!kopilkaDrag) placeKopilkaTrack(kopilkaIndex, false);
   });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) resetBankToStart();
+  });
+  try {
+    if (tg && tg.onEvent) {
+      tg.onEvent('activated', () => resetBankToStart());
+    }
+  } catch (e) {}
 
   updateBankPager();
   placeBankTrack(0, false);
