@@ -358,7 +358,7 @@
               <h2>🐷 Копилка</h2>
               <span id="kopilkaCounter" class="pill">0 / 3</span>
             </div>
-            <p class="kopilka-sub">Копи на цель: <b>+1% в неделю</b> капает на накопленное. Можно создать до 3 копилок. Когда цель накоплена, пополнять её больше нельзя.</p>
+            <p class="kopilka-sub">Копи на цель: <b>+5% в неделю</b> капает на накопленное. Пока цель накоплена и деньги не сняты, проценты не капают. Можно создать до 3 копилок. Когда цель накоплена, пополнять её больше нельзя.</p>
             <div class="kopilka-pager" aria-label="Копилки">
               <button id="kopilkaPrev" class="cat-arrow small" type="button" aria-label="Предыдущая копилка">◀</button>
               <div id="kopilkaLabel" class="kopilka-page-label">➕ Новая копилка</div>
@@ -549,7 +549,7 @@
       '<div class="kopilka-progress"><div style="width:' + pct + '%"></div></div>' +
       '<div class="row"><span>Накоплено</span><b>$' + escapeHtml(item.saved_text) + '</b></div>' +
       '<div class="row"><span>Цель</span><b>$' + escapeHtml(item.target_text) + '</b></div>' +
-      '<p class="kopilka-meta">Создана ' + escapeHtml(item.created_text) + ' · +1% в неделю</p>' +
+      '<p class="kopilka-meta">Создана ' + escapeHtml(item.created_text) + ' · +5% в неделю</p>' +
       controls + '</div>';
   }
 

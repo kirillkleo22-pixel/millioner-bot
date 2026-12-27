@@ -32,7 +32,7 @@ CATEGORIES = [
 CATEGORY_KEYS = tuple(k for k, _, _ in CATEGORIES)
 KOPILKA_MAX = 3
 KOPILKA_WEEK_SECONDS = 7 * 24 * 60 * 60
-KOPILKA_WEEK_PERCENT = 1
+KOPILKA_WEEK_PERCENT = 5
 CONFIRM_SHARE = 0.2
 
 
@@ -725,9 +725,12 @@ def _bank_kopilka(handler, body):
                         "Подтвердить снятие из копилки?",
                         "Снять ${} из копилки «{}» в карман?".format(
                             m.dotted(amount), title))
+                was_done = bool(goal.get("done")) or (target > 0 and saved >= target)
                 m.balances[uid] = balance + amount
                 goal["saved"] = saved - amount
                 goal["done"] = False
+                if was_done:
+                    goal["last_ts"] = time.time()
                 message = "✅ Снял ${} из копилки «{}»".format(
                     m.dotted(amount), title)
             m.save_data()
