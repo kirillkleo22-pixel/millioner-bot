@@ -496,6 +496,14 @@
   <div class="search-wrap">
     <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
   </div>
+  <div class="filters">
+    <select id="sortSelect" aria-label="Сортировка">
+      <option value="price_asc">Сначала дешёвые</option>
+      <option value="price_desc">Сначала дорогие</option>
+      <option value="new">Сначала новые</option>
+    </select>
+    <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
+  </div>
   <section id="pageStage" class="page-stage" aria-label="Страница раздела">
     <div id="marketLoader" class="market-loader" aria-hidden="true">
       <span class="spinner"></span>
@@ -538,6 +546,8 @@
     query: '',
     loading: true,
     error: '',
+    sort: 'price_asc',
+    affordable: false,
     sellData: null,
     selectedLots: new Set(),
     byKind: {},
@@ -795,11 +805,20 @@
     '</article>';
   }
 
+  function updateFilterUi() {
+    $('sortSelect').value = state.sort;
+    const btn = $('affordableBtn');
+    btn.classList.toggle('active', !!state.affordable);
+    btn.textContent = state.affordable ? '✓ По карману' : 'По карману';
+  }
+
   function sortFilterLots(kind) {
     const data = state.byKind[kind];
     const source = (data && data.lots) || [];
     const query = state.query.trim().toLowerCase();
+    const balance = state.user ? Number(state.user.balance) : 0;
     const lots = source.filter((lot) => {
+      if (state.affordable && lot.price > balance) return false;
       if (!query) return true;
       const sellerUser = lot.seller_username ? '@' + lot.seller_username : '';
       const hay = [lot.name, lot.code, lot.seller_name, sellerUser,
@@ -807,7 +826,13 @@
         lot.emoji, lot.stat_label, lot.stat == null ? '' : lot.stat].join(' ').toLowerCase();
       return hay.includes(query);
     });
-    lots.sort((a, b) => (a.price - b.price) || (a.id - b.id));
+    if (state.sort === 'price_desc') {
+      lots.sort((a, b) => (b.price - a.price) || (b.id - a.id));
+    } else if (state.sort === 'new') {
+      lots.sort((a, b) => (b.id - a.id));
+    } else {
+      lots.sort((a, b) => (a.price - b.price) || (a.id - b.id));
+    }
     return lots;
   }
 
@@ -828,6 +853,7 @@
       const cat = state.categories.find((c) => c.key === kind);
       let reason = 'В разделе «' + esc(cat ? cat.label : kind) + '» пока пусто.';
       if (query) reason = 'По запросу ничего не найдено.';
+      else if (state.affordable) reason = 'Нет лотов по твоему балансу.';
       return '<div class="empty">' + reason + '</div>';
     }
     return lots.map(lotCard).join('');
@@ -1356,8 +1382,20 @@
     renderFilteredWithLoading();
   });
 
+  $('sortSelect').addEventListener('change', (event) => {
+    state.sort = event.target.value || 'price_asc';
+    renderFilteredWithLoading();
+  });
+
+  $('affordableBtn').addEventListener('click', () => {
+    state.affordable = !state.affordable;
+    updateFilterUi();
+    renderFilteredWithLoading();
+  });
+
   $('refresh').addEventListener('click', () => {
-    loadMarket(true);
+  updateFilterUi();
+  loadMarket(true);
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
   });
 
