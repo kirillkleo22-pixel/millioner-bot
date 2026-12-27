@@ -140,7 +140,7 @@
     opacity: .7; font-size: 14px;
   }
   .page-stage { position: relative; overflow: hidden; touch-action: pan-y; }
-  .page-content { display: flex; align-items: flex-start; will-change: transform; }
+  .page-content { display: flex; align-items: flex-start; gap: 26px; will-change: transform; }
   .page-panel { flex: 0 0 100%; min-width: 0; }
   .cat-arrow:disabled { opacity: .3; cursor: default; }
   .lots { display: grid; gap: 12px; }
@@ -548,6 +548,7 @@
 
   const DEFAULT_KINDS = ['normal', 'custom', 'npet', 'pet', 'house'];
   const PAGE_SLIDE_MS = 280;
+  const PAGE_GAP = 26;
   let pagerAnimating = false;
   let pagerDrag = null;
   let pagerSuppressClickUntil = 0;
@@ -558,6 +559,14 @@
     return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
   }
 
+  function pageStep() {
+    return pageWidth() + PAGE_GAP;
+  }
+
+  function basePosition(index) {
+    return state.categories.length > 1 ? index + 1 : 0;
+  }
+
   function currentKindIndex() {
     const idx = state.categories.findIndex((c) => c.key === state.kind);
     return idx < 0 ? 0 : idx;
@@ -566,32 +575,39 @@
   function updatePagerArrows() {
     const prev = $('catPrev');
     const next = $('catNext');
-    const idx = currentKindIndex();
-    const last = Math.max(0, state.categories.length - 1);
-    if (prev) prev.disabled = !state.categories.length || idx <= 0;
-    if (next) next.disabled = !state.categories.length || idx >= last;
+    const disabled = state.categories.length <= 1;
+    if (prev) prev.disabled = disabled;
+    if (next) next.disabled = disabled;
   }
 
-  function placeTrack(index, animate) {
+  function placeTrack(index, animate, wrapPos) {
     if (!track) return;
-    const w = pageWidth();
+    const step = pageStep();
+    const targetPos = (wrapPos !== undefined && wrapPos !== null)
+      ? wrapPos : basePosition(index);
     if (animate) {
       pagerAnimating = true;
       track.style.transition = 'transform .28s cubic-bezier(.22,.7,.25,1)';
-      track.style.transform = 'translate3d(' + (-index * w) + 'px,0,0)';
+      track.style.transform = 'translate3d(' + (-targetPos * step) + 'px,0,0)';
       setTimeout(() => {
+        if (wrapPos !== undefined && wrapPos !== null) {
+          track.style.transition = 'none';
+          track.style.transform = 'translate3d(' + (-basePosition(index) * step) + 'px,0,0)';
+          void track.offsetWidth;
+          track.style.transition = '';
+        }
         pagerAnimating = false;
         if (!pagerDrag && track) track.style.transition = '';
       }, PAGE_SLIDE_MS + 30);
     } else {
       track.style.transition = 'none';
-      track.style.transform = 'translate3d(' + (-index * w) + 'px,0,0)';
+      track.style.transform = 'translate3d(' + (-targetPos * step) + 'px,0,0)';
       void track.offsetWidth;
       track.style.transition = '';
     }
   }
 
-  function goToIndex(index, animate) {
+  function goToIndex(index, animate, wrapPos) {
     if (!state.categories.length) return;
     index = Math.max(0, Math.min(state.categories.length - 1, index));
     const nextKind = state.categories[index].key;
@@ -603,18 +619,18 @@
       renderTabs();
       updatePagerArrows();
     }
-    placeTrack(index, animate !== false);
+    placeTrack(index, animate !== false, wrapPos);
   }
 
   function switchKind(delta) {
-    if (!state.categories.length || pagerAnimating || pagerDrag) return;
+    if (state.categories.length <= 1 || pagerAnimating || pagerDrag) return;
     const idx = currentKindIndex();
-    const target = Math.max(0, Math.min(state.categories.length - 1, idx + delta));
-    if (target === idx) {
-      placeTrack(idx, true);
-      return;
-    }
-    goToIndex(target, true);
+    const n = state.categories.length;
+    const target = (idx + delta + n) % n;
+    let wrapPos = null;
+    if (idx === 0 && delta < 0) wrapPos = 0;
+    else if (idx === n - 1 && delta > 0) wrapPos = n + 1;
+    goToIndex(target, true, wrapPos);
   }
 
   function sellerHtml(lot) {
@@ -716,12 +732,19 @@
         (state.loading ? '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>'
           : '<div class="error">' + esc(state.error || 'Загрузка...') + '</div>') +
         '</main></div>';
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(0,0,0)';
       return;
     }
-    track.innerHTML = state.categories.map((cat) => (
+    const panels = state.categories.map((cat) => (
       '<div class="page-panel" data-kind="' + esc(cat.key) + '"><main class="lots">' +
         lotsHtmlFor(cat.key) + '</main></div>'
-    )).join('');
+    ));
+    if (panels.length > 1) {
+      track.innerHTML = panels[panels.length - 1] + panels.join('') + panels[0];
+    } else {
+      track.innerHTML = panels.join('');
+    }
     if (!pagerDrag) placeTrack(currentKindIndex(), false);
   }
 
@@ -1270,13 +1293,13 @@
       }
       if (pagerDrag.axis !== 'x') return;
       if (event.cancelable) event.preventDefault();
+      const step = pageStep();
       let raw = t.clientX - pagerDrag.startX;
-      const idx = pagerDrag.startIndex;
-      const last = state.categories.length - 1;
-      if ((idx <= 0 && raw > 0) || (idx >= last && raw < 0)) raw *= 0.28;
-      const w = pageWidth();
+      if (raw > step) raw = step + (raw - step) * 0.14;
+      else if (raw < -step) raw = -step + (raw + step) * 0.14;
+      const pos = basePosition(pagerDrag.startIndex);
       track.style.transition = 'none';
-      track.style.transform = 'translate3d(' + (-idx * w + raw) + 'px,0,0)';
+      track.style.transform = 'translate3d(' + (-pos * step + raw) + 'px,0,0)';
     }, { passive: false });
 
     stage.addEventListener('touchend', (event) => {
@@ -1291,13 +1314,18 @@
       const dt = Math.max(1, performance.now() - drag.startT);
       const velocity = Math.abs(dx) / dt;
       const threshold = Math.min(pageWidth() * 0.18, 64);
+      const n = state.categories.length;
       let target = drag.startIndex;
-      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
-        target = Math.max(0, Math.min(state.categories.length - 1,
-          drag.startIndex + (dx < 0 ? 1 : -1)));
+      let wrapPos = null;
+      if (n > 1 && Math.abs(dx) > 12 &&
+          (Math.abs(dx) >= threshold || velocity > 0.45)) {
+        const delta = dx < 0 ? 1 : -1;
+        target = (drag.startIndex + delta + n) % n;
+        if (drag.startIndex === 0 && delta < 0) wrapPos = 0;
+        else if (drag.startIndex === n - 1 && delta > 0) wrapPos = n + 1;
       }
       if (target !== drag.startIndex) {
-        goToIndex(target, true);
+        goToIndex(target, true, wrapPos);
       } else {
         placeTrack(drag.startIndex, true);
       }
