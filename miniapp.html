@@ -752,7 +752,7 @@
       '<div class="confirm-card">' +
         '<div class="lot-head"><div class="lot-name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
         '<div class="lot-price">$' + esc(lot.price_text) + '</div></div>' +
-        '<div class="row"><span>Продаёт</span><b>' + esc(lot.seller_name) + '</b></div>' +
+        '<div class="row"><span>Продаёт</span><span>' + sellerHtml(lot) + '</span></div>' +
         '<div class="row"><span>Твой баланс</span><b>$' +
           esc(state.user ? state.user.balance_text : '—') + '</b></div>' +
         '<p class="hint">' + hint + '</p>' +
