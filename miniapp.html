@@ -816,9 +816,9 @@
       hint = '<div class="sell-hint">Цена рынка: средняя $' + esc(item.market_avg_text) +
         ' · от $' + esc(item.market_min_text) + ' ' +
         '<a href="#" class="link-btn" data-fill-price="' + esc(item.code) + '" data-fill-value="' +
-          esc(item.market_avg_text.replace(/\./g, '')) + '">средняя</a>' +
+          esc(item.market_avg_text) + '">средняя</a>' +
         '<a href="#" class="link-btn" data-fill-price="' + esc(item.code) + '" data-fill-value="' +
-          esc(item.market_min_text.replace(/\./g, '')) + '">мин.</a>' +
+          esc(item.market_min_text) + '">мин.</a>' +
         '</div>';
     } else {
       hint = '<div class="sell-hint">На рынке сейчас нет других лотов этого предмета.</div>';
@@ -847,7 +847,7 @@
         '<div class="meta">$' + esc(lot.price_text) + ' · на рынке</div>' +
         '<div class="price-box">' +
           '<input type="text" placeholder="Новая цена" value="' +
-            esc(lot.price_text.replace(/\./g, '')) + '" data-reprice-for="' + esc(lot.id) + '">' +
+            esc(lot.price_text) + '" data-reprice-for="' + esc(lot.id) + '">' +
           '<button type="button" class="btn small" data-reprice="' + esc(lot.id) + '">Изменить</button>' +
         '</div>' +
       '</div>' +
