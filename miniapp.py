@@ -30,6 +30,10 @@ CATEGORIES = [
     ("house", "Дома", "🏠"),
 ]
 CATEGORY_KEYS = tuple(k for k, _, _ in CATEGORIES)
+KOPILKA_MAX = 3
+KOPILKA_WEEK_SECONDS = 7 * 24 * 60 * 60
+KOPILKA_WEEK_PERCENT = 1
+CONFIRM_SHARE = 0.2
 
 
 class ApiError(Exception):
@@ -293,8 +297,103 @@ def _auth(header_value, hint=None):
     return uid
 
 
+def _bank_kopilka_tick(uid):
+    m = botmod
+    items = (getattr(m, "kopilkas", None) or {}).get(uid) or []
+    if not items:
+        return
+    now = time.time()
+    changed = False
+    for item in items:
+        try:
+            target = int(item.get("target", 0) or 0)
+            saved = int(item.get("saved", 0) or 0)
+            last = float(item.get("last_ts", 0) or 0)
+            if last <= 0:
+                last = now
+                item["last_ts"] = now
+                changed = True
+            if saved > 0 and saved < target and now - last >= KOPILKA_WEEK_SECONDS:
+                weeks = int((now - last) // KOPILKA_WEEK_SECONDS)
+                gain = saved * weeks * KOPILKA_WEEK_PERCENT // 100
+                if gain > 0:
+                    saved = min(target, saved + gain)
+                    item["saved"] = saved
+                    item["last_ts"] = last + weeks * KOPILKA_WEEK_SECONDS
+                    changed = True
+            done = target > 0 and saved >= target
+            if bool(item.get("done", False)) != done:
+                item["done"] = done
+                changed = True
+        except Exception:
+            continue
+    if changed:
+        try:
+            m.save_data()
+        except Exception:
+            pass
+
+
+def _bank_kopilka_items(uid):
+    m = botmod
+    items = (getattr(m, "kopilkas", None) or {}).get(uid) or []
+    now = time.time()
+    result = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        target = max(0, int(item.get("target", 0) or 0))
+        saved = max(0, int(item.get("saved", 0) or 0))
+        done = target > 0 and saved >= target
+        created = float(item.get("created", 0) or 0)
+        progress = min(100, saved * 100 // target) if target > 0 else 0
+        result.append({
+            "id": int(item.get("id", 0) or 0),
+            "title": str(item.get("title") or "Цель"),
+            "target": target,
+            "target_text": m.dotted(target),
+            "saved": saved,
+            "saved_text": m.dotted(saved),
+            "left": max(0, target - saved),
+            "left_text": m.dotted(max(0, target - saved)),
+            "progress": progress,
+            "created_text": time.strftime(
+                "%d.%m.%Y", time.localtime(created or now)),
+            "done": done,
+            "can_put": not done,
+        })
+    return result
+
+
+def _bank_total_capital(uid, balance=None, account=None, coins=None, price=None):
+    m = botmod
+    if balance is None:
+        balance = int(m.balances.get(uid, 0) or 0)
+    if account is None:
+        account = int(m.accounts.get(uid, 0) or 0)
+    if coins is None:
+        coins = int(m.mlk_short(uid) or 0)
+    if price is None:
+        price = int(m.mlk_price or 0)
+    total = int(balance) + int(account) + int(coins) * int(price)
+    for item in ((getattr(m, "kopilkas", None) or {}).get(uid) or []):
+        if isinstance(item, dict):
+            total += int(item.get("saved", 0) or 0)
+    return max(0, total)
+
+
+def _bank_confirm_needed(amount, total):
+    return amount > 0 and total > 0 and amount > total * CONFIRM_SHARE
+
+
+def _bank_need_confirm(title, text):
+    return {"ok": True, "need_confirm": True,
+            "title": title, "text": text, "ok_text": "Подтвердить"}
+
+
 def _bank_json(uid):
     m = botmod
+    _bank_kopilka_tick(uid)
     balance = int(m.balances.get(uid, 0) or 0)
     account = int(m.accounts.get(uid, 0) or 0)
     coins = int(m.mlk_short(uid) or 0)
@@ -316,6 +415,9 @@ def _bank_json(uid):
             "value_text": m.dotted(value),
             "up": int(m.mlk_dir or 1) >= 0,
         },
+        "kopilki": _bank_kopilka_items(uid),
+        "kopilka_max": KOPILKA_MAX,
+        "kopilka_week_percent": KOPILKA_WEEK_PERCENT,
         "total_text": m.dotted(balance + account + value),
     }
 
@@ -379,6 +481,7 @@ def _bank_account(handler, body):
                     "Открой банк заново через команду /beta.")
         if action not in ("put", "take"):
             raise ApiError(400, "Неизвестное действие.")
+        _bank_kopilka_tick(uid)
         balance = int(m.balances.get(uid, 0) or 0)
         account = int(m.accounts.get(uid, 0) or 0)
         parsed = m.parse_amount(raw) if raw else None
@@ -390,10 +493,16 @@ def _bank_account(handler, body):
             amount = int(parsed)
         if amount < 1:
             raise ApiError(400, "Минимальная сумма — $1.")
+        total = balance + account
         if action == "put":
             if amount > balance:
                 raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
                     m.dotted(balance)))
+            if not body.get("confirmed") and _bank_confirm_needed(amount, total):
+                return _bank_need_confirm(
+                    "Подтвердить пополнение?",
+                    "Положить ${} на счёт? На счёте станет ${}.".format(
+                        m.dotted(amount), m.dotted(account + amount)))
             m.balances[uid] = balance - amount
             m.accounts[uid] = account + amount
             message = "✅ Положил ${} на счёт".format(m.dotted(amount))
@@ -401,6 +510,11 @@ def _bank_account(handler, body):
             if amount > account:
                 raise ApiError(400, "На счёте только ${}.".format(
                     m.dotted(account)))
+            if not body.get("confirmed") and _bank_confirm_needed(amount, total):
+                return _bank_need_confirm(
+                    "Подтвердить снятие?",
+                    "Снять ${} со счёта? В кармане станет ${}.".format(
+                        m.dotted(amount), m.dotted(balance + amount)))
             m.accounts[uid] = account - amount
             m.balances[uid] = balance + amount
             message = "✅ Снял ${} со счёта".format(m.dotted(amount))
@@ -438,6 +552,7 @@ def _bank_mlk(handler, body):
                     "Открой банк заново через команду /beta.")
         if action not in ("buy", "sell"):
             raise ApiError(400, "Неизвестное действие.")
+        _bank_kopilka_tick(uid)
         price = int(m.mlk_price or 0)
         coins = int(m.mlk_short(uid) or 0)
         balance = int(m.balances.get(uid, 0) or 0)
@@ -456,6 +571,7 @@ def _bank_mlk(handler, body):
         if qty < 1:
             raise ApiError(400, "У тебя нет милликоинов." if action == "sell"
                            else "Нужно хотя бы 1 MLK.")
+        cash_total = balance + int(m.accounts.get(uid, 0) or 0)
         if action == "buy":
             if price < 1:
                 raise ApiError(400, "Курс $0 — покупать пока нельзя.")
@@ -463,6 +579,11 @@ def _bank_mlk(handler, body):
             if cost > balance:
                 raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
                     m.dotted(balance)))
+            if not body.get("confirmed") and _bank_confirm_needed(cost, cash_total):
+                return _bank_need_confirm(
+                    "Подтвердить покупку MLK?",
+                    "Купить {} MLK за ${}?".format(
+                        m.dotted(qty), m.dotted(cost)))
             m.balances[uid] = balance - cost
             m.mlk[uid] = coins + qty
             message = "✅ Купил {} MLK за ${}".format(
@@ -472,6 +593,13 @@ def _bank_mlk(handler, body):
                 raise ApiError(400, "У тебя только {} MLK.".format(
                     m.dotted(coins)))
             income = qty * price
+            total = _bank_total_capital(
+                uid, balance=balance, coins=coins, price=price)
+            if not body.get("confirmed") and _bank_confirm_needed(income, total):
+                return _bank_need_confirm(
+                    "Подтвердить продажу MLK?",
+                    "Продать {} MLK за ${}?".format(
+                        m.dotted(qty), m.dotted(income)))
             m.mlk[uid] = coins - qty
             m.balances[uid] = balance + income
             message = "✅ Продал {} MLK за ${}".format(
@@ -480,6 +608,133 @@ def _bank_mlk(handler, body):
         result = _bank_json(uid)
         result["message"] = message
         return result
+
+
+def _bank_kopilka(handler, body):
+    action = str(body.get("action") or "")
+    with _LOCK:
+        m = botmod
+        uid = _auth(handler.header("X-Telegram-Init-Data"),
+                    "Открой банк заново через команду /beta.")
+        _bank_kopilka_tick(uid)
+        kop = getattr(m, "kopilkas", None)
+        if kop is None:
+            kop = {}
+            try:
+                setattr(m, "kopilkas", kop)
+            except Exception:
+                pass
+        items = kop.setdefault(uid, [])
+        if action == "create":
+            title = " ".join(str(body.get("title") or "").split()).strip()
+            if not title:
+                raise ApiError(400, "Напиши, на что копишь.")
+            if len(title) > 40:
+                raise ApiError(400, "Название копилки — до 40 символов.")
+            if len(items) >= KOPILKA_MAX:
+                raise ApiError(400, "Можно создать не больше 3 копилок.")
+            raw_target = str(body.get("target") or "").strip().lower().replace("$", "")
+            parsed = m.parse_amount(raw_target) if raw_target else None
+            if parsed is None or parsed == "all":
+                raise ApiError(400, "Напиши цену цели, например 5мк или 1000000.")
+            target = int(parsed)
+            if target < 1:
+                raise ApiError(400, "Минимальная цель — $1.")
+            next_id = max([int(g.get("id", 0) or 0) for g in items] + [0]) + 1
+            now = time.time()
+            items.append({
+                "id": next_id,
+                "title": title,
+                "target": target,
+                "saved": 0,
+                "created": now,
+                "last_ts": now,
+                "done": False,
+            })
+            m.save_data()
+            result = _bank_json(uid)
+            result["message"] = "✅ Копилка «{}» создана".format(title)
+            return result
+        if action in ("put", "take"):
+            try:
+                goal_id = int(body.get("id") or 0)
+            except Exception:
+                goal_id = 0
+            goal = None
+            for item in items:
+                if int(item.get("id", 0) or 0) == goal_id:
+                    goal = item
+                    break
+            if goal is None:
+                raise ApiError(400, "Копилка не найдена.")
+            raw = str(body.get("amount") or "").strip().lower().replace("$", "")
+            parsed = m.parse_amount(raw) if raw else None
+            if parsed is None:
+                raise ApiError(400, "Напиши сумму, например 50 или 5мк.")
+            target = max(0, int(goal.get("target", 0) or 0))
+            saved = max(0, int(goal.get("saved", 0) or 0))
+            balance = int(m.balances.get(uid, 0) or 0)
+            total = _bank_total_capital(uid, balance=balance, coins=0, price=0)
+            title = str(goal.get("title") or "Цель")
+            if action == "put":
+                if target > 0 and saved >= target:
+                    raise ApiError(400, "Цель уже накоплена — пополнять копилку больше нельзя.")
+                remaining = max(0, target - saved)
+                if parsed == "all":
+                    amount = min(balance, remaining)
+                else:
+                    amount = int(parsed)
+                if amount < 1:
+                    raise ApiError(400, "Минимальная сумма — $1.")
+                if amount > remaining:
+                    raise ApiError(400, "До цели осталось ${} — больше положить нельзя.".format(
+                        m.dotted(remaining)))
+                if amount > balance:
+                    raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
+                        m.dotted(balance)))
+                if not body.get("confirmed") and _bank_confirm_needed(amount, total):
+                    return _bank_need_confirm(
+                        "Подтвердить пополнение копилки?",
+                        "Положить ${} в копилку «{}»?".format(
+                            m.dotted(amount), title))
+                first = saved == 0
+                m.balances[uid] = balance - amount
+                saved = min(target, saved + amount)
+                goal["saved"] = saved
+                if first:
+                    goal["last_ts"] = time.time()
+                if target > 0 and saved >= target:
+                    goal["done"] = True
+                    message = "🎉 Цель «{}» накоплена! Пополнять копилку больше нельзя.".format(title)
+                else:
+                    goal["done"] = False
+                    message = "✅ Положил ${} в копилку «{}»".format(
+                        m.dotted(amount), title)
+            else:
+                if parsed == "all":
+                    amount = saved
+                else:
+                    amount = int(parsed)
+                if amount < 1:
+                    raise ApiError(400, "Минимальная сумма — $1.")
+                if amount > saved:
+                    raise ApiError(400, "В копилке только ${}.".format(
+                        m.dotted(saved)))
+                if not body.get("confirmed") and _bank_confirm_needed(amount, total):
+                    return _bank_need_confirm(
+                        "Подтвердить снятие из копилки?",
+                        "Снять ${} из копилки «{}» в карман?".format(
+                            m.dotted(amount), title))
+                m.balances[uid] = balance + amount
+                goal["saved"] = saved - amount
+                goal["done"] = False
+                message = "✅ Снял ${} из копилки «{}»".format(
+                    m.dotted(amount), title)
+            m.save_data()
+            result = _bank_json(uid)
+            result["message"] = message
+            return result
+        raise ApiError(400, "Неизвестное действие.")
 
 
 def _market(handler):
@@ -1102,6 +1357,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/bank/mlk":
                 self._json(200, _bank_mlk(self, body))
+                return
+            if self.path == "/api/bank/kopilka":
+                self._json(200, _bank_kopilka(self, body))
                 return
             if self.path == "/api/buy":
                 self._json(200, _buy(self, body))

@@ -37,6 +37,14 @@
     gap: 12px; padding: 16px 2px 14px;
   }
   h1 { margin: 0; font-size: 26px; line-height: 1.1; white-space: nowrap; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .kopilka-btn {
+    height: 40px; padding: 0 11px; border-radius: 12px;
+    border: 1px solid rgba(57,169,255,.35); background: rgba(57,169,255,.12);
+    color: #dff3ff; font-weight: 750; font-size: 14px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .kopilka-btn:active { background: rgba(57,169,255,.22); }
   .icon-btn {
     width: 40px; height: 40px; border-radius: 12px;
     border: 1px solid var(--line); background: var(--card);
@@ -184,6 +192,69 @@
     animation: fadeIn .16s ease-out;
   }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .confirm-overlay, .kopilka-overlay {
+    position: fixed; inset: 0; z-index: 95;
+    background: rgba(0,0,0,.74);
+    display: flex; align-items: center; justify-content: center;
+    padding: 14px; animation: fadeIn .16s ease-out;
+  }
+  .confirm-box {
+    width: 100%; max-width: 380px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 18px; padding: 16px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5);
+  }
+  .confirm-box h3 { margin: 0 0 8px; font-size: 18px; }
+  .confirm-box p { margin: 0 0 14px; color: #cfeaff; line-height: 1.45; }
+  .kopilka-overlay { align-items: flex-start; overflow-y: auto; }
+  .kopilka-panel {
+    width: 100%; max-width: 640px; margin: 16px auto;
+    background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: 18px; padding: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5);
+  }
+  .kopilka-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 8px;
+  }
+  .kopilka-head h2 { margin: 0; font-size: 20px; }
+  .kopilka-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  .kopilka-item {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px; margin-bottom: 10px;
+  }
+  .kopilka-item.done { border-color: rgba(50,199,122,.4); }
+  .kopilka-title-row {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 8px;
+  }
+  .kopilka-title-row b { font-size: 16px; overflow-wrap: anywhere; }
+  .kopilka-progress {
+    height: 9px; border-radius: 999px; background: rgba(255,255,255,.08);
+    overflow: hidden; margin-bottom: 10px;
+  }
+  .kopilka-progress > div {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #2f8fe6, #32c77a);
+    transition: width .4s ease;
+  }
+  .kopilka-item .row + .row { margin-top: 4px; }
+  .kopilka-meta { color: var(--muted); font-size: 12px; margin: 7px 0 0; }
+  .kopilka-done {
+    color: #9be7bb; font-size: 13px; font-weight: 650;
+    margin: 8px 0 0;
+  }
+  .kopilka-form {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px; margin-top: 10px;
+  }
+  .kopilka-form h3 { margin: 0 0 10px; font-size: 16px; }
+  .kopilka-empty { color: var(--muted); text-align: center; padding: 10px 4px 14px; }
+  .sheet-close {
+    width: 36px; height: 36px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card-2);
+    color: var(--text); font-size: 18px; cursor: pointer;
+  }
   .img-overlay img {
     max-width: 92vw; max-height: 88vh;
     width: auto; height: auto; object-fit: contain;
@@ -210,7 +281,10 @@
 <div class="app">
   <header class="top">
     <h1>🏦 Банк</h1>
-    <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
+    <div class="top-actions">
+      <button id="kopilkaBtn" class="kopilka-btn" type="button">🐷 Копилка</button>
+      <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
+    </div>
   </header>
   <div id="error" class="error" style="display:none"></div>
   <div id="loading">
@@ -264,6 +338,33 @@
   </div>
 </div>
 <div id="toast" class="toast"></div>
+<div id="confirmOverlay" class="confirm-overlay hidden" aria-hidden="true">
+  <div class="confirm-box" role="dialog" aria-modal="true">
+    <h3 id="confirmTitle">Подтвердить операцию?</h3>
+    <p id="confirmText"></p>
+    <div class="actions">
+      <button id="confirmCancel" class="btn" type="button">Отмена</button>
+      <button id="confirmOk" class="btn blue" type="button">Подтвердить</button>
+    </div>
+  </div>
+</div>
+<div id="kopilkaOverlay" class="kopilka-overlay hidden" aria-hidden="true">
+  <div class="kopilka-panel" role="dialog" aria-modal="true">
+    <div class="kopilka-head">
+      <h2>🐷 Копилка</h2>
+      <button id="kopilkaClose" class="sheet-close" type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <p class="kopilka-sub">Копи на цель: <b>+1% в неделю</b> капает на накопленное. Можно создать до 3 копилок. Когда цель накоплена, пополнять её больше нельзя.</p>
+    <div id="kopilkaList"></div>
+    <div id="kopilkaFormWrap" class="kopilka-form">
+      <h3 id="kopilkaFormTitle">Создать копилку</h3>
+      <input id="kopilkaTitle" class="field" type="text" maxlength="40" placeholder="На что копишь, например: На дом" autocomplete="off">
+      <input id="kopilkaTarget" class="field" type="text" placeholder="Сколько стоит цель: 5мк или 1000000" autocomplete="off">
+      <button id="kopilkaCreate" class="btn blue" type="button" style="width:100%">Создать копилку</button>
+      <p id="kopilkaLimitHint" class="hint"></p>
+    </div>
+  </div>
+</div>
 <div id="zoomOverlay" class="img-overlay hidden" aria-hidden="true">
   <button id="zoomClose" class="zoom-close" type="button" aria-label="Закрыть">✕</button>
   <img id="zoomImg" alt="График MLK">
@@ -296,6 +397,9 @@
   let zoomMouse = null;
   let uiState = { ready: false, account: 0, balance: 0, qty: 0, value: 0 };
   const numberFrames = {};
+  let kopilkaList = [];
+  let kopilkaMax = 3;
+  let confirmResolve = null;
 
   function toast(text, bad) {
     const el = $('toast');
@@ -365,6 +469,91 @@
     card._flashTimer = setTimeout(() => card.classList.remove('flash-up', 'flash-down'), 800);
   }
 
+  function escapeHtml(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function confirmDialog(info) {
+    return new Promise((resolve) => {
+      confirmResolve = resolve;
+      $('confirmTitle').textContent = info.title || 'Подтвердить операцию?';
+      $('confirmText').textContent = info.text || '';
+      $('confirmOk').textContent = info.ok_text || 'Подтвердить';
+      $('confirmOverlay').classList.remove('hidden');
+      $('confirmOverlay').setAttribute('aria-hidden', 'false');
+    });
+  }
+
+  function closeConfirm(ok) {
+    $('confirmOverlay').classList.add('hidden');
+    $('confirmOverlay').setAttribute('aria-hidden', 'true');
+    const resolve = confirmResolve;
+    confirmResolve = null;
+    if (resolve) resolve(!!ok);
+  }
+
+  function renderKopilkaItem(item) {
+    const id = Number(item.id) || 0;
+    const done = !!item.done;
+    const pct = Math.max(0, Math.min(100, Number(item.progress) || 0));
+    const title = escapeHtml(item.title || 'Цель');
+    let controls;
+    if (done) {
+      controls =
+        '<p class="kopilka-done">🎉 Цель накоплена — пополнять больше нельзя.</p>' +
+        '<input class="field kopilka-amount" data-id="' + id + '" type="text" placeholder="Сумма для снятия: 5мк или всё" autocomplete="off">' +
+        '<div class="actions"><button class="btn danger kopilka-take" data-id="' + id + '" type="button" style="grid-column:1/-1">Снять</button></div>';
+    } else {
+      controls =
+        '<input class="field kopilka-amount" data-id="' + id + '" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">' +
+        '<div class="actions">' +
+        '<button class="btn blue kopilka-put" data-id="' + id + '" type="button">Пополнить</button>' +
+        '<button class="btn danger kopilka-take" data-id="' + id + '" type="button">Снять</button>' +
+        '</div>';
+    }
+    return '<div class="kopilka-item' + (done ? ' done' : '') + '" data-id="' + id + '">' +
+      '<div class="kopilka-title-row"><b>' + title + '</b>' +
+      '<span class="pill' + (done ? ' up' : '') + '">' + (done ? '🎉 Готово' : pct + '%') + '</span></div>' +
+      '<div class="kopilka-progress"><div style="width:' + pct + '%"></div></div>' +
+      '<div class="row"><span>Накоплено</span><b>$' + escapeHtml(item.saved_text) + '</b></div>' +
+      '<div class="row"><span>Цель</span><b>$' + escapeHtml(item.target_text) + '</b></div>' +
+      '<p class="kopilka-meta">Создана ' + escapeHtml(item.created_text) + ' · +1% в неделю</p>' +
+      controls + '</div>';
+  }
+
+  function renderKopilka() {
+    const list = $('kopilkaList');
+    if (!list) return;
+    const items = Array.isArray(kopilkaList) ? kopilkaList : [];
+    if (!items.length) {
+      list.innerHTML = '<div class="kopilka-empty">У тебя пока нет копилок — создай первую ниже.</div>';
+    } else {
+      list.innerHTML = items.map(renderKopilkaItem).join('');
+    }
+    const wrap = $('kopilkaFormWrap');
+    if (!wrap) return;
+    if (items.length >= kopilkaMax) {
+      wrap.classList.add('hidden');
+    } else {
+      wrap.classList.remove('hidden');
+      $('kopilkaFormTitle').textContent = items.length ? 'Создать ещё копилку' : 'Создать копилку';
+      $('kopilkaLimitHint').textContent = 'Копилок: ' + items.length + ' из ' + kopilkaMax + '.';
+    }
+  }
+
+  function openKopilka() {
+    $('kopilkaOverlay').classList.remove('hidden');
+    $('kopilkaOverlay').setAttribute('aria-hidden', 'false');
+    renderKopilka();
+  }
+
+  function closeKopilka() {
+    $('kopilkaOverlay').classList.add('hidden');
+    $('kopilkaOverlay').setAttribute('aria-hidden', 'true');
+  }
+
   function render(data, animate) {
     if (!data) return;
     const mlk = data.mlk || {};
@@ -400,6 +589,9 @@
     const trend = $('mlkTrend');
     trend.textContent = mlk.up ? '🔺 растёт' : '📉 падает';
     trend.className = 'pill ' + (mlk.up ? 'up' : 'down');
+    kopilkaList = Array.isArray(data.kopilki) ? data.kopilki : [];
+    kopilkaMax = Number(data.kopilka_max || 3) || 3;
+    renderKopilka();
     uiState = { ready: true, account, balance, qty, value };
   }
 
@@ -617,7 +809,10 @@
   });
   window.addEventListener('mouseup', () => { zoomMouse = null; });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && zoomOpen) closeZoom();
+    if (event.key !== 'Escape') return;
+    if (zoomOpen) { closeZoom(); return; }
+    if (!$('confirmOverlay').classList.contains('hidden')) { closeConfirm(false); return; }
+    if (!$('kopilkaOverlay').classList.contains('hidden')) closeKopilka();
   });
   try {
     if (tg && tg.BackButton && tg.BackButton.onClick) {
@@ -632,17 +827,29 @@
       const b = $(id);
       if (b) b.disabled = !!disabled;
     });
+    document.querySelectorAll('#kopilkaOverlay button, #kopilkaOverlay input').forEach((el) => {
+      if (el.id !== 'kopilkaClose') el.disabled = !!disabled;
+    });
   }
 
-  async function bankAction(path, body, fieldId) {
+  async function bankAction(path, body, fieldId, onSuccess) {
     if (busy) return;
     busy = true;
     setButtonsDisabled(true);
     try {
-      const data = await api(path, { method: 'POST', body });
+      let data = await api(path, { method: 'POST', body });
+      if (data && data.need_confirm) {
+        const ok = await confirmDialog(data);
+        if (!ok) return;
+        data = await api(path, {
+          method: 'POST',
+          body: Object.assign({}, body, { confirmed: true }),
+        });
+      }
       render(data, true);
       if (fieldId) $(fieldId).value = '';
       if (data.message) toast(data.message);
+      if (typeof onSuccess === 'function') onSuccess(data);
       try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
     } catch (err) {
       toast(err.message || 'Не получилось', true);
@@ -677,6 +884,52 @@
   $('mlkSell').addEventListener('click', () => {
     bankAction('/api/bank/mlk',
       { action: 'sell', amount: ($('mlkAmount').value || '').trim() }, 'mlkAmount');
+  });
+
+  $('confirmOk').addEventListener('click', () => closeConfirm(true));
+  $('confirmCancel').addEventListener('click', () => closeConfirm(false));
+  $('confirmOverlay').addEventListener('click', (event) => {
+    if (event.target === $('confirmOverlay')) closeConfirm(false);
+  });
+
+  $('kopilkaBtn').addEventListener('click', openKopilka);
+  $('kopilkaClose').addEventListener('click', closeKopilka);
+  $('kopilkaOverlay').addEventListener('click', (event) => {
+    if (event.target === $('kopilkaOverlay')) closeKopilka();
+  });
+  $('kopilkaList').addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const btn = event.target.closest('button[data-id]');
+    if (!btn) return;
+    const id = Number(btn.getAttribute('data-id')) || 0;
+    const wrap = btn.closest('.kopilka-item');
+    const input = wrap ? wrap.querySelector('.kopilka-amount') : null;
+    const amount = input ? (input.value || '').trim() : '';
+    if (!amount) {
+      toast('Напиши сумму.', true);
+      if (input) input.focus();
+      return;
+    }
+    const action = btn.classList.contains('kopilka-put') ? 'put' : 'take';
+    bankAction('/api/bank/kopilka', { action, id, amount });
+  });
+  $('kopilkaCreate').addEventListener('click', () => {
+    const title = ($('kopilkaTitle').value || '').trim();
+    const target = ($('kopilkaTarget').value || '').trim();
+    if (!title) {
+      toast('Напиши, на что копишь.', true);
+      $('kopilkaTitle').focus();
+      return;
+    }
+    if (!target) {
+      toast('Напиши цену цели.', true);
+      $('kopilkaTarget').focus();
+      return;
+    }
+    bankAction('/api/bank/kopilka', { action: 'create', title, target }, null, () => {
+      $('kopilkaTitle').value = '';
+      $('kopilkaTarget').value = '';
+    });
   });
 
   loadBank(true);

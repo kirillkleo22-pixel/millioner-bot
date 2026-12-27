@@ -1627,6 +1627,7 @@ rob_last = {}
 rob_victim_last = {}
 accounts = {}
 mlk = {}
+kopilkas = {}
 bank_step = {}
 admins = set()
 banned = set()
@@ -2041,6 +2042,33 @@ def load_data():
         accounts[int(uid)] = int(value)
     for uid, value in data.get("mlk", {}).items():
         mlk[int(uid)] = int(value)
+    try:
+        _kop_all = globals().setdefault("kopilkas", {})
+        _kop_all.clear()
+        for uid, items in (data.get("kopilkas") or {}).items():
+            if not isinstance(items, list):
+                continue
+            goals = []
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    goals.append({
+                        "id": int(item.get("id", 0) or 0),
+                        "title": str(item.get("title") or "Цель"),
+                        "target": int(item.get("target", 0) or 0),
+                        "saved": int(item.get("saved", 0) or 0),
+                        "created": float(item.get("created", 0) or 0),
+                        "last_ts": float(item.get("last_ts", 0) or 0),
+                        "done": bool(item.get("done", False)),
+                    })
+                except Exception:
+                    continue
+            if goals:
+                _kop_all[int(uid)] = goals
+    except Exception as err:
+        print("KOPILKA LOAD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
     for uid in data.get("banned", []):
         banned.add(int(uid))
     bot_warns.clear()
@@ -2969,6 +2997,18 @@ def _save_data_write():
             "rob_victim_last": {str(k): v for k, v in rob_victim_last.items()},
             "accounts": {str(k): v for k, v in accounts.items()},
             "mlk": {str(k): v for k, v in mlk.items()},
+            "kopilkas": {str(k): [{
+                "id": int(g.get("id", 0) or 0),
+                "title": str(g.get("title") or "Цель"),
+                "target": int(g.get("target", 0) or 0),
+                "saved": int(g.get("saved", 0) or 0),
+                "created": float(g.get("created", 0) or 0),
+                "last_ts": float(g.get("last_ts", 0) or 0),
+                "done": bool(g.get("done", False)),
+            } for g in items if isinstance(g, dict)]
+                for k, items in
+                (globals().get("kopilkas") or {}).items()
+                if isinstance(items, list)},
             "maintenance": bool(MAINTENANCE.get("on")),
             "broadcast_last": dict(globals().get("broadcast_last") or {}),
             "pay_receipt_seq": int(globals().get("pay_receipt_seq", 0) or 0),
@@ -3663,7 +3703,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1675"
+BUILD = "2026-12-21 war1676"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -23027,6 +23067,11 @@ def roulette_total_money(uid):
         pass
     try:
         total += int(mlk_short(uid) or 0) * int(mlk_price or 0)
+    except Exception:
+        pass
+    try:
+        for _goal in (globals().get("kopilkas") or {}).get(uid, []) or []:
+            total += int(_goal.get("saved", 0) or 0)
     except Exception:
         pass
     try:
