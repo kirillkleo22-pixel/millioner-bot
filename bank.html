@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b1016">
+<title>Банк — мини-приложение</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0b1016;
+    --bg-2: #0f1620;
+    --card: #141c26;
+    --card-2: #192330;
+    --line: rgba(255,255,255,.08);
+    --text: #eaf1f8;
+    --muted: #8a9aae;
+    --accent: #39a9ff;
+    --accent-2: #1c7ed6;
+    --green: #32c77a;
+    --red: #ff6b6b;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  button, input { font: inherit; }
+  .app { max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; }
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 16px 2px 14px;
+  }
+  h1 { margin: 0; font-size: 26px; line-height: 1.1; white-space: nowrap; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font-size: 18px; cursor: pointer;
+  }
+  .icon-btn:active { background: var(--card-2); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  }
+  .summary {
+    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
+    border-color: rgba(57,169,255,.3);
+  }
+  .summary .label { color: #bfe4ff; font-size: 13px; }
+  .big { font-size: 28px; font-weight: 800; margin-top: 2px; }
+  .sub-row {
+    display: flex; justify-content: space-between; gap: 10px;
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,.1);
+    color: var(--muted); font-size: 13px;
+  }
+  .sub-row b { color: var(--text); }
+  .card-title {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .card-title h2 { margin: 0; font-size: 18px; }
+  .pill {
+    font-size: 12px; font-weight: 700; padding: 3px 8px;
+    border-radius: 999px; background: rgba(255,255,255,.08);
+    color: #cfeaff;
+  }
+  .pill.up { background: rgba(50,199,122,.16); color: #8ee4b3; }
+  .pill.down { background: rgba(255,107,107,.16); color: #ffb3b3; }
+  .stats { display: grid; gap: 7px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13.5px; }
+  .row b { color: var(--text); font-weight: 700; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+  .field {
+    width: 100%; min-width: 0;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px 12px; outline: none; margin-bottom: 9px;
+  }
+  .field:focus { border-color: rgba(57,169,255,.55); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    border: 0; border-radius: 12px; padding: 11px 12px;
+    font-weight: 750; font-size: 14px; cursor: pointer;
+    background: var(--card-2); color: var(--text);
+    border: 1px solid var(--line);
+  }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.primary {
+    background: linear-gradient(135deg, #2fa66d, #1e8b58);
+    border-color: transparent; color: #fff;
+  }
+  .btn.blue {
+    background: linear-gradient(135deg, #2f8fe6, #1c6fc2);
+    border-color: transparent; color: #fff;
+  }
+  .btn.danger { color: #ffd6d6; }
+  .error {
+    background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.35);
+    color: #ffd6d6; border-radius: 14px; padding: 12px; margin-bottom: 12px;
+  }
+  .skeleton {
+    height: 92px; border-radius: 14px; background: linear-gradient(100deg, #131b25 20%, #1a2532 40%, #131b25 60%);
+    background-size: 200% 100%; animation: sk 1.2s infinite linear; margin-bottom: 12px;
+  }
+  @keyframes sk { to { background-position: -200% 0; } }
+  .toast {
+    position: fixed; z-index: 80; left: 50%; bottom: 22px;
+    transform: translateX(-50%) translateY(10px);
+    max-width: min(90vw, 620px);
+    background: #eaf4ff; color: #0b1016;
+    border-radius: 14px; padding: 11px 14px;
+    font-size: 13.5px; font-weight: 650; line-height: 1.35;
+    box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; text-align: center;
+    white-space: pre-line;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { background: #ffe4e4; color: #5b1212; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>🏦 Банк</h1>
+    <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
+  </header>
+  <div id="error" class="error" style="display:none"></div>
+  <div id="loading">
+    <div class="skeleton"></div>
+    <div class="skeleton"></div>
+    <div class="skeleton"></div>
+  </div>
+  <div id="content" style="display:none">
+    <section class="card summary">
+      <div class="label">На счёте</div>
+      <div id="accountText" class="big">$—</div>
+      <div class="sub-row">
+        <span>В кармане: <b id="balanceText">$—</b></span>
+        <span>Всего: <b id="totalText">$—</b></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <h2>🌐 Милликоин</h2>
+        <span id="mlkTrend" class="pill">—</span>
+      </div>
+      <div class="stats">
+        <div class="row"><span>У тебя</span><b id="mlkQty">0 шт.</b></div>
+        <div class="row"><span>Курс</span><b id="mlkPrice">$—</b></div>
+        <div class="row"><span>Стоимость</span><b id="mlkValue">$—</b></div>
+      </div>
+      <input id="mlkAmount" class="field" type="text" placeholder="Кол-во MLK, например 50" autocomplete="off">
+      <div class="actions">
+        <button id="mlkBuy" class="btn primary" type="button">Купить</button>
+        <button id="mlkSell" class="btn danger" type="button">Продать</button>
+      </div>
+      <p class="hint">Можно написать «всё» — купит на все деньги или продаст все MLK.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><h2>💵 Счёт</h2></div>
+      <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
+      <div class="actions">
+        <button id="accPut" class="btn blue" type="button">Положить</button>
+        <button id="accTake" class="btn danger" type="button">Снять</button>
+      </div>
+      <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
+    </section>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+(function () {
+  const tg = window.Telegram.WebApp;
+  try {
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#0b1016');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#0b1016');
+    }
+  } catch (e) {}
+  const INIT = (tg && tg.initData) || '';
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = null;
+  let busy = false;
+
+  function toast(text, bad) {
+    const el = $('toast');
+    el.textContent = text;
+    el.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast' + (bad ? ' bad' : ''); }, 3200);
+  }
+
+  async function api(path, options) {
+    const opts = options || {};
+    const headers = { 'X-Telegram-Init-Data': INIT };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store',
+    });
+    let data = {};
+    try { data = await response.json(); } catch (e) {}
+    if (!response.ok || data.ok === false) {
+      const err = new Error(data.error || ('Ошибка ' + response.status));
+      err.code = data.code || '';
+      throw err;
+    }
+    return data;
+  }
+
+  function render(data) {
+    if (!data) return;
+    $('accountText').textContent = '$' + (data.account_text || '—');
+    $('balanceText').textContent = '$' + (data.balance_text || '—');
+    $('totalText').textContent = '$' + (data.total_text || '—');
+    const mlk = data.mlk || {};
+    $('mlkQty').textContent = (mlk.qty_text || '0') + ' шт.';
+    $('mlkPrice').textContent = '$' + (mlk.price_text || '—');
+    $('mlkValue').textContent = '$' + (mlk.value_text || '—');
+    const trend = $('mlkTrend');
+    trend.textContent = mlk.up ? '🔺 растёт' : '📉 падает';
+    trend.className = 'pill ' + (mlk.up ? 'up' : 'down');
+  }
+
+  async function loadBank(showLoading) {
+    const errBox = $('error');
+    if (showLoading !== false) {
+      $('loading').style.display = '';
+      $('content').style.display = 'none';
+    }
+    errBox.style.display = 'none';
+    if (!INIT) {
+      $('loading').style.display = 'none';
+      errBox.textContent = 'Открой банк через кнопку в боте (/beta).';
+      errBox.style.display = '';
+      return;
+    }
+    try {
+      const data = await api('/api/bank');
+      $('loading').style.display = 'none';
+      $('content').style.display = '';
+      render(data);
+    } catch (err) {
+      $('loading').style.display = 'none';
+      errBox.textContent = err.message || 'Не удалось загрузить банк.';
+      errBox.style.display = '';
+      if ($('content').style.display === 'none') {
+        $('content').style.display = '';
+      }
+    }
+  }
+
+  function setButtonsDisabled(disabled) {
+    ['mlkBuy', 'mlkSell', 'accPut', 'accTake'].forEach((id) => {
+      const b = $(id);
+      if (b) b.disabled = !!disabled;
+    });
+  }
+
+  async function bankAction(path, body, fieldId) {
+    if (busy) return;
+    busy = true;
+    setButtonsDisabled(true);
+    try {
+      const data = await api(path, { method: 'POST', body });
+      render(data);
+      if (fieldId) $(fieldId).value = '';
+      if (data.message) toast(data.message);
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+    } catch (err) {
+      toast(err.message || 'Не получилось', true);
+    } finally {
+      busy = false;
+      setButtonsDisabled(false);
+    }
+  }
+
+  $('refresh').addEventListener('click', () => {
+    loadBank(true);
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+  });
+
+  $('accPut').addEventListener('click', () => {
+    bankAction('/api/bank/account',
+      { action: 'put', amount: ($('accAmount').value || '').trim() }, 'accAmount');
+  });
+  $('accTake').addEventListener('click', () => {
+    bankAction('/api/bank/account',
+      { action: 'take', amount: ($('accAmount').value || '').trim() }, 'accAmount');
+  });
+  $('mlkBuy').addEventListener('click', () => {
+    bankAction('/api/bank/mlk',
+      { action: 'buy', amount: ($('mlkAmount').value || '').trim() }, 'mlkAmount');
+  });
+  $('mlkSell').addEventListener('click', () => {
+    bankAction('/api/bank/mlk',
+      { action: 'sell', amount: ($('mlkAmount').value || '').trim() }, 'mlkAmount');
+  });
+
+  loadBank(true);
+})();
+</script>
+</body>
+</html>

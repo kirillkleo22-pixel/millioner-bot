@@ -19,6 +19,8 @@ _TRY_CACHE = OrderedDict()
 _TRY_CACHE_LIMIT = 24
 _INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "miniapp.html")
+_BANK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "bank.html")
 
 CATEGORIES = [
     ("normal", "Обычные скины", "👕"),
@@ -280,15 +282,142 @@ def _user_json(uid):
     }
 
 
-def _auth(header_value):
+def _auth(header_value, hint=None):
     m = botmod
     user = _user_from_init_data(header_value)
     if user is None:
-        raise ApiError(401, "Открой рынок заново через кнопку «Рынок» в магазине.", "unauthorized")
+        raise ApiError(401, hint or "Открой рынок заново через кнопку «Рынок» в магазине.", "unauthorized")
     uid = int(user["id"])
     if uid not in m.names:
         raise ApiError(403, "Сначала напиши имя в лс бота.", "not_registered")
     return uid
+
+
+def _bank_json(uid):
+    m = botmod
+    balance = int(m.balances.get(uid, 0) or 0)
+    account = int(m.accounts.get(uid, 0) or 0)
+    coins = int(m.mlk_short(uid) or 0)
+    price = int(m.mlk_price or 0)
+    value = coins * price
+    return {
+        "ok": True,
+        "user": _user_json(uid),
+        "balance": balance,
+        "balance_text": m.dotted(balance),
+        "account": account,
+        "account_text": m.dotted(account),
+        "mlk": {
+            "qty": coins,
+            "qty_text": m.dotted(coins),
+            "price": price,
+            "price_text": m.dotted(price),
+            "value": value,
+            "value_text": m.dotted(value),
+            "up": int(m.mlk_dir or 1) >= 0,
+        },
+        "total_text": m.dotted(balance + account + value),
+    }
+
+
+def _bank(handler):
+    with _LOCK:
+        uid = _auth(handler.header("X-Telegram-Init-Data"),
+                    "Открой банк заново через команду /beta.")
+        return _bank_json(uid)
+
+
+def _bank_account(handler, body):
+    action = str(body.get("action") or "")
+    raw = str(body.get("amount") or "").strip().lower().replace("$", "")
+    with _LOCK:
+        m = botmod
+        uid = _auth(handler.header("X-Telegram-Init-Data"),
+                    "Открой банк заново через команду /beta.")
+        if action not in ("put", "take"):
+            raise ApiError(400, "Неизвестное действие.")
+        balance = int(m.balances.get(uid, 0) or 0)
+        account = int(m.accounts.get(uid, 0) or 0)
+        parsed = m.parse_amount(raw) if raw else None
+        if parsed == "all":
+            amount = balance if action == "put" else account
+        elif parsed is None:
+            raise ApiError(400, "Напиши сумму, например 5мк или 1000000.")
+        else:
+            amount = int(parsed)
+        if amount < 1:
+            raise ApiError(400, "Минимальная сумма — $1.")
+        if action == "put":
+            if amount > balance:
+                raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
+                    m.dotted(balance)))
+            m.balances[uid] = balance - amount
+            m.accounts[uid] = account + amount
+            message = "✅ Положил ${} на счёт".format(m.dotted(amount))
+        else:
+            if amount > account:
+                raise ApiError(400, "На счёте только ${}.".format(
+                    m.dotted(account)))
+            m.accounts[uid] = account - amount
+            m.balances[uid] = balance + amount
+            message = "✅ Снял ${} со счёта".format(m.dotted(amount))
+        m.save_data()
+        result = _bank_json(uid)
+        result["message"] = message
+        return result
+
+
+def _bank_mlk(handler, body):
+    action = str(body.get("action") or "")
+    raw = str(body.get("amount") or "").strip().lower().replace("$", "")
+    with _LOCK:
+        m = botmod
+        uid = _auth(handler.header("X-Telegram-Init-Data"),
+                    "Открой банк заново через команду /beta.")
+        if action not in ("buy", "sell"):
+            raise ApiError(400, "Неизвестное действие.")
+        price = int(m.mlk_price or 0)
+        coins = int(m.mlk_short(uid) or 0)
+        balance = int(m.balances.get(uid, 0) or 0)
+        parsed = m.parse_amount(raw) if raw else None
+        if parsed == "all":
+            if action == "buy":
+                if price < 1:
+                    raise ApiError(400, "Курс $0 — покупать пока нельзя.")
+                qty = balance // price
+            else:
+                qty = coins
+        elif parsed is None:
+            raise ApiError(400, "Напиши количество MLK, например 50.")
+        else:
+            qty = int(parsed)
+        if qty < 1:
+            raise ApiError(400, "У тебя нет милликоинов." if action == "sell"
+                           else "Нужно хотя бы 1 MLK.")
+        if action == "buy":
+            if price < 1:
+                raise ApiError(400, "Курс $0 — покупать пока нельзя.")
+            cost = qty * price
+            if cost > balance:
+                raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
+                    m.dotted(balance)))
+            m.balances[uid] = balance - cost
+            m.mlk[uid] = coins + qty
+            message = "✅ Купил {} MLK за ${}".format(
+                m.dotted(qty), m.dotted(cost))
+        else:
+            if qty > coins:
+                raise ApiError(400, "У тебя только {} MLK.".format(
+                    m.dotted(coins)))
+            income = qty * price
+            m.mlk[uid] = coins - qty
+            m.balances[uid] = balance + income
+            message = "✅ Продал {} MLK за ${}".format(
+                m.dotted(qty), m.dotted(income))
+        m.save_data()
+        result = _bank_json(uid)
+        result["message"] = message
+        return result
 
 
 def _market(handler):
@@ -817,8 +946,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, html_data, "text/html; charset=utf-8",
                            {"Cache-Control": "no-store"})
                 return
+            if path in ("/bank", "/bank.html"):
+                try:
+                    with open(_BANK_FILE, "rb") as f:
+                        html_data = f.read()
+                except Exception as err:
+                    self._send(500, "Банк не найден: {}".format(err),
+                               "text/plain; charset=utf-8")
+                    return
+                self._send(200, html_data, "text/html; charset=utf-8",
+                           {"Cache-Control": "no-store"})
+                return
             if path == "/health":
                 self._json(200, {"ok": True, "build": getattr(botmod, "BUILD", "")})
+                return
+            if path == "/api/bank":
+                self._json(200, _bank(self))
                 return
             if path == "/api/market":
                 self._json(200, _market(self))
@@ -876,6 +1019,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._parse_query()
             body = self._read_json()
+            if self.path == "/api/bank/account":
+                self._json(200, _bank_account(self, body))
+                return
+            if self.path == "/api/bank/mlk":
+                self._json(200, _bank_mlk(self, body))
+                return
             if self.path == "/api/buy":
                 self._json(200, _buy(self, body))
                 return
