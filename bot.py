@@ -3647,7 +3647,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1643"
+BUILD = "2026-12-21 war1644"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29895,7 +29895,7 @@ def shop_menu_markup(uid=None):
         url = ""
     if url:
         markup.row(types.InlineKeyboardButton(
-            "\U0001f4f1 \u041c\u0438\u043d\u0438-\u043f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u0435",
+            "\U0001f6d2 \u0420\u044b\u043d\u043e\u043a",
             web_app=types.WebAppInfo(url=url)))
     return markup
 
