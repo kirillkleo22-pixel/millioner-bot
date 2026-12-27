@@ -158,6 +158,30 @@
     opacity: .7; font-size: 14px;
   }
   .page-stage { position: relative; overflow: hidden; touch-action: pan-y; }
+  .page-stage::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 46px;
+    width: 28px;
+    height: 28px;
+    margin-left: -14px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.14);
+    border-top-color: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+    animation: marketSpin .7s linear infinite;
+    z-index: 8;
+  }
+  .page-stage.market-loading::after { opacity: 1; }
+  .page-stage.market-loading .page-content {
+    filter: blur(4px);
+    opacity: .45;
+    transition: filter .2s ease, opacity .2s ease;
+  }
+  @keyframes marketSpin { to { transform: rotate(360deg); } }
   .page-content { display: flex; align-items: flex-start; gap: 72px; will-change: transform; }
   .page-panel { flex: 0 0 100%; min-width: 0; }
   .cat-arrow:disabled { opacity: .3; cursor: default; }
@@ -303,10 +327,10 @@
     background: rgba(0,0,0,.62);
     display: flex; align-items: flex-end; justify-content: center;
     backdrop-filter: blur(3px);
-    animation: fadeIn .16s ease-out;
+    animation: fadeIn .22s ease-out;
   }
-  .overlay.closing { animation: fadeOut .16s ease-in forwards; pointer-events: none; }
-  .overlay.closing .sheet { animation: down .16s ease-in forwards; }
+  .overlay.closing { animation: fadeOut .2s ease-in forwards; pointer-events: none; }
+  .overlay.closing .sheet { animation: down .2s ease-in forwards; }
   .sheet {
     width: 100%;
     max-width: 760px;
@@ -318,12 +342,15 @@
     border-radius: 22px 22px 0 0;
     padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
     box-shadow: 0 -18px 60px rgba(0,0,0,.45);
-    animation: up .18s ease-out;
+    animation: sheetUp .38s cubic-bezier(.22,.8,.24,1) both;
   }
-  @keyframes up { from { transform: translateY(18px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes sheetUp {
+    from { transform: translateY(46px) scale(.985); opacity: .55; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes fadeOut { to { opacity: 0; } }
-  @keyframes down { to { transform: translateY(24px); opacity: .5; } }
+  @keyframes down { to { transform: translateY(34px) scale(.985); opacity: .4; } }
   .img-overlay {
     position: fixed; inset: 0; z-index: 70;
     background: rgba(0,0,0,.92);
@@ -624,6 +651,33 @@
     if (next) next.disabled = disabled;
   }
 
+  const FILTER_LOADING_MS = 650;
+  let filterLoadingTimer = null;
+
+  function setMarketLoading(on) {
+    if (!stage) return;
+    stage.classList.toggle('market-loading', !!on);
+  }
+
+  function cancelMarketLoading() {
+    if (filterLoadingTimer) {
+      clearTimeout(filterLoadingTimer);
+      filterLoadingTimer = null;
+    }
+    setMarketLoading(false);
+  }
+
+  function renderFilteredWithLoading() {
+    if (filterLoadingTimer) clearTimeout(filterLoadingTimer);
+    setMarketLoading(true);
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    filterLoadingTimer = setTimeout(() => {
+      filterLoadingTimer = null;
+      renderLots();
+      setMarketLoading(false);
+    }, FILTER_LOADING_MS);
+  }
+
   function placeTrack(index, animate, wrapPos) {
     if (!track) return;
     const step = pageStep();
@@ -815,6 +869,7 @@
   function renderLots() { renderPages(); }
 
   async function loadMarket(showLoader) {
+    cancelMarketLoading();
     if (!INIT) {
       state.loading = false;
       state.error = 'Открой рынок через кнопку «Рынок» в магазине.';
@@ -1216,21 +1271,20 @@
 
   $('search').addEventListener('input', (event) => {
     state.query = event.target.value || '';
-    renderLots();
+    renderFilteredWithLoading();
   });
 
   $('sortSelect').addEventListener('change', (event) => {
     state.sort = event.target.value || 'price_asc';
     try { localStorage.setItem('miniapp_sort', state.sort); } catch (e) {}
-    renderLots();
+    renderFilteredWithLoading();
   });
 
   $('affordableBtn').addEventListener('click', () => {
     state.affordable = !state.affordable;
     try { localStorage.setItem('miniapp_affordable', state.affordable ? '1' : '0'); } catch (e) {}
     updateFilterUi();
-    renderLots();
-    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    renderFilteredWithLoading();
   });
 
   $('refresh').addEventListener('click', () => {
