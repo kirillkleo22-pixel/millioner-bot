@@ -3703,7 +3703,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1683"
+BUILD = "2026-12-21 war1684"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43995,29 +43995,6 @@ def on_gang_muster(message):
             print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
     threading.Thread(target=_muster_worker, daemon=True).start()
-
-
-@bot.message_handler(commands=["beta"])
-def cmd_beta(message):
-    if in_group(message):
-        return
-    uid = int(message.from_user.id)
-    if uid not in names:
-        bot.send_message(message.chat.id,
-                         "Сначала напиши имя в лс, чтобы зарегистрироваться.")
-        return
-    url = miniapp.public_url()
-    if not url:
-        bot.send_message(message.chat.id,
-                         "Мини-приложение ещё не настроено: нужен домен Bothost.")
-        return
-    url = url.rstrip("/") + "/bank"
-    markup = types.InlineKeyboardMarkup()
-    markup.row(types.InlineKeyboardButton(
-        "\u0411\u0430\u043d\u043a", web_app=types.WebAppInfo(url=url)))
-    bot.send_message(message.chat.id,
-                     "🏦 Банк в мини-приложении\n\nНажми кнопку ниже.",
-                     reply_markup=markup)
 
 
 @bot.message_handler(content_types=['text'])
