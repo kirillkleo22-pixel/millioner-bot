@@ -165,7 +165,8 @@ def _lot_json(lot, uid):
         "seller_username": (str(m.usernames.get(seller) or "")
                             .strip().lstrip("@") if seller else ""),
         "own": seller == int(uid),
-        "image_url": "/api/img/lot/{}".format(int(lot.get("id") or 0)),
+        "image_url": "/api/img/item/{}".format(
+            urllib.parse.quote(code, safe="")),
         "try_url": "/api/img/try/{}".format(int(lot.get("id") or 0)),
     }
 
@@ -828,7 +829,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(404, {"ok": False, "error": "Картинка не найдена."})
                     return
                 self._send(200, data, "image/jpeg",
-                           {"Cache-Control": "public, max-age=3600"})
+                           {"Cache-Control": "no-store"})
                 return
             if path.startswith("/api/img/try/"):
                 try:

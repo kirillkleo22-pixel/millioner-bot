@@ -3626,7 +3626,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1636"
+BUILD = "2026-12-21 war1637"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31825,6 +31825,9 @@ RESALE_PAGE_SIZE = 5
 
 def next_lot_id():
     global lot_id
+    used = [int(lot.get("id") or 0) for lot in resale]
+    if used:
+        lot_id = max(lot_id, max(used))
     lot_id += 1
     return lot_id
 
