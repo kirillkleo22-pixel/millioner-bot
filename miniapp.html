@@ -1006,11 +1006,27 @@
         '<div id="tryLoading" class="try-loading">👤 Примеряем...</div>' +
       '</div>' +
       '<p class="hint">Примерка на твоём фоне и в твоём скине.</p>' +
-      '<div class="confirm-actions"><button type="button" class="btn wide" data-close>Снять примерку</button></div>'
+      '<div class="confirm-actions"><button type="button" class="btn wide" id="tryRemoveBtn">Снять примерку</button></div>'
     );
     const img = $('tryImg');
     const loading = $('tryLoading');
     const wrap = $('tryWrap');
+    const removeBtn = $('tryRemoveBtn');
+    let removing = false;
+    if (removeBtn) {
+      removeBtn.onclick = () => {
+        if (removeBtn.disabled) return;
+        removing = true;
+        removeBtn.disabled = true;
+        removeBtn.textContent = 'Снимаем...';
+        if (wrap) wrap.classList.add('trying');
+        if (loading) {
+          loading.textContent = 'Снимаем примерку...';
+          loading.style.display = 'flex';
+        }
+        setTimeout(() => { closeSheet(); }, MIN_TRY_LOADING_MS);
+      };
+    }
     const started = performance.now();
     fetch(lot.try_url, { headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store' })
       .then((res) => {
@@ -1020,7 +1036,7 @@
       .then((blob) => {
         const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
         setTimeout(() => {
-          if (!img || !img.isConnected) return;
+          if (removing || !img || !img.isConnected) return;
           revokeTryUrl();
           tryUrl = URL.createObjectURL(blob);
           img.src = tryUrl;
@@ -1031,7 +1047,7 @@
       .catch(() => {
         const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
         setTimeout(() => {
-          if (!wrap || !wrap.isConnected) return;
+          if (removing || !wrap || !wrap.isConnected) return;
           if (wrap) wrap.classList.remove('trying');
           loading.textContent = 'Не удалось сделать примерку';
         }, wait);
@@ -1065,32 +1081,24 @@
       '</div>'
     );
     const tryBtn = $('buyTryBtn');
-    let showingTry = false;
     tryBtn.onclick = () => {
       if (tryBtn.disabled) return;
       const img = $('buyImg');
-      if (showingTry) {
-        if (img) img.src = lot.image_url;
-        showingTry = false;
-        tryBtn.textContent = '👤 Примерить';
-        return;
-      }
       const loading = $('buyTryLoading');
       const wrap = $('buyTryWrap');
       tryBtn.disabled = true;
       tryBtn.textContent = 'Примеряем...';
       if (loading) loading.style.display = 'flex';
       if (wrap) wrap.classList.add('trying');
+      const showTry = (url) => {
+        if (!img || !img.isConnected) return;
+        tryBtn.style.display = 'none';
+        if (loading) loading.style.display = 'none';
+        if (wrap) wrap.classList.remove('trying');
+        img.src = url;
+      };
       if (tryUrl) {
-        setTimeout(() => {
-          if (!img || !img.isConnected) return;
-          tryBtn.disabled = false;
-          if (loading) loading.style.display = 'none';
-          if (wrap) wrap.classList.remove('trying');
-          img.src = tryUrl;
-          showingTry = true;
-          tryBtn.textContent = 'Снять примерку';
-        }, MIN_TRY_LOADING_MS);
+        setTimeout(() => showTry(tryUrl), MIN_TRY_LOADING_MS);
         return;
       }
       const started = performance.now();
@@ -1103,14 +1111,9 @@
           const wait = Math.max(0, MIN_TRY_LOADING_MS - (performance.now() - started));
           setTimeout(() => {
             if (!img || !img.isConnected) return;
-            tryBtn.disabled = false;
-            if (loading) loading.style.display = 'none';
-            if (wrap) wrap.classList.remove('trying');
             revokeTryUrl();
             tryUrl = URL.createObjectURL(blob);
-            img.src = tryUrl;
-            showingTry = true;
-            tryBtn.textContent = 'Снять примерку';
+            showTry(tryUrl);
           }, wait);
         })
         .catch(() => {
@@ -1118,9 +1121,9 @@
           setTimeout(() => {
             if (!wrap || !wrap.isConnected) return;
             tryBtn.disabled = false;
+            tryBtn.textContent = '👤 Примерить';
             if (loading) loading.style.display = 'none';
             if (wrap) wrap.classList.remove('trying');
-            tryBtn.textContent = '👤 Примерить';
             toast('Не удалось сделать примерку', true);
           }, wait);
         });
