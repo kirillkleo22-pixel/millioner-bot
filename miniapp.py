@@ -327,6 +327,24 @@ def _bank(handler):
         return _bank_json(uid)
 
 
+def _bank_chart(handler):
+    with _LOCK:
+        m = botmod
+        _auth(handler.header("X-Telegram-Init-Data"),
+              "Открой банк заново через команду /beta.")
+        chart = m.mlk_chart_png()
+        if chart is None:
+            return None
+        try:
+            return chart.getvalue()
+        except Exception:
+            try:
+                chart.seek(0)
+                return chart.read()
+            except Exception:
+                return None
+
+
 def _bank_account(handler, body):
     action = str(body.get("action") or "")
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
@@ -962,6 +980,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/bank":
                 self._json(200, _bank(self))
+                return
+            if path == "/api/bank/chart":
+                data = _bank_chart(self)
+                if not data:
+                    self._json(404, {"ok": False, "error": "График недоступен."})
+                    return
+                self._send(200, data, "image/jpeg",
+                           {"Cache-Control": "no-store"})
                 return
             if path == "/api/market":
                 self._json(200, _market(self))
