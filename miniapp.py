@@ -426,7 +426,7 @@ def _bank_json(uid):
 def _bank(handler):
     with _LOCK:
         uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через команду /beta.")
+                    "Открой банк заново через кнопку «Банк» в меню бота.")
         return _bank_json(uid)
 
 
@@ -434,7 +434,7 @@ def _bank_chart(handler):
     with _LOCK:
         m = botmod
         _auth(handler.header("X-Telegram-Init-Data"),
-              "Открой банк заново через команду /beta.")
+              "Открой банк заново через кнопку «Банк» в меню бота.")
         chart = m.mlk_chart_png()
         if chart is None:
             return None
@@ -452,7 +452,7 @@ def _bank_photo(handler):
     with _LOCK:
         m = botmod
         _auth(handler.header("X-Telegram-Init-Data"),
-              "Открой банк заново через команду /beta.")
+              "Открой банк заново через кнопку «Банк» в меню бота.")
         try:
             photo = m.bank_photo()
         except Exception:
@@ -479,7 +479,7 @@ def _bank_account(handler, body):
     with _LOCK:
         m = botmod
         uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через команду /beta.")
+                    "Открой банк заново через кнопку «Банк» в меню бота.")
         if action not in ("put", "take"):
             raise ApiError(400, "Неизвестное действие.")
         _bank_kopilka_tick(uid)
@@ -550,7 +550,7 @@ def _bank_mlk(handler, body):
     with _LOCK:
         m = botmod
         uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через команду /beta.")
+                    "Открой банк заново через кнопку «Банк» в меню бота.")
         if action not in ("buy", "sell"):
             raise ApiError(400, "Неизвестное действие.")
         _bank_kopilka_tick(uid)
@@ -616,7 +616,7 @@ def _bank_kopilka(handler, body):
     with _LOCK:
         m = botmod
         uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через команду /beta.")
+                    "Открой банк заново через кнопку «Банк» в меню бота.")
         _bank_kopilka_tick(uid)
         kop = getattr(m, "kopilkas", None)
         if kop is None:
