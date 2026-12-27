@@ -70,6 +70,11 @@
     color: var(--muted); font-size: 13px;
   }
   .sub-row b { color: var(--text); }
+  .summary-actions {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,.1);
+  }
   .card-title {
     display: flex; align-items: center; justify-content: space-between;
     gap: 10px; margin-bottom: 10px;
@@ -203,21 +208,20 @@
   <div id="content" style="display:none">
     <section class="card summary">
       <img id="bankPhoto" class="bank-photo hidden-photo" alt="Банк">
+      <div class="card-title"><h2>💵 Счёт</h2></div>
       <div class="label">На счёте</div>
       <div id="accountText" class="big">$—</div>
       <div class="sub-row">
         <span>В кармане: <b id="balanceText">$—</b></span>
       </div>
-    </section>
-
-    <section class="card">
-      <div class="card-title"><h2>💵 Счёт</h2></div>
-      <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
-      <div class="actions">
-        <button id="accPut" class="btn blue" type="button">Положить</button>
-        <button id="accTake" class="btn danger" type="button">Снять</button>
+      <div class="summary-actions">
+        <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
+        <div class="actions">
+          <button id="accPut" class="btn blue" type="button">Положить</button>
+          <button id="accTake" class="btn danger" type="button">Снять</button>
+        </div>
+        <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
       </div>
-      <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
     </section>
 
     <section class="card">
