@@ -92,6 +92,8 @@
   .cat-current {
     flex: 1;
     min-width: 0;
+    display: flex;
+    align-items: stretch;
     overflow: hidden;
     padding: 0;
     border-radius: 14px;
@@ -99,19 +101,27 @@
     background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
     color: #fff;
   }
-  .cat-viewport { width: 100%; overflow: hidden; }
-  .cat-track { display: flex; align-items: center; gap: 40px; will-change: transform; }
+  .cat-viewport { width: 100%; overflow: hidden; display: flex; align-items: stretch; }
+  .cat-track {
+    display: flex;
+    align-items: stretch;
+    gap: 72px;
+    width: 100%;
+    will-change: transform;
+  }
   .cat-slide {
     flex: 0 0 100%;
+    width: 100%;
     min-width: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
     padding: 10px 12px;
+    text-align: center;
   }
   .cat-emoji { font-size: 22px; line-height: 1; }
-  .cat-text { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cat-text { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
   .cat-label {
     font-size: 16px;
     font-weight: 750;
@@ -148,7 +158,7 @@
     opacity: .7; font-size: 14px;
   }
   .page-stage { position: relative; overflow: hidden; touch-action: pan-y; }
-  .page-content { display: flex; align-items: flex-start; gap: 40px; will-change: transform; }
+  .page-content { display: flex; align-items: flex-start; gap: 72px; will-change: transform; }
   .page-panel { flex: 0 0 100%; min-width: 0; }
   .cat-arrow:disabled { opacity: .3; cursor: default; }
   .lots { display: grid; gap: 12px; }
@@ -572,7 +582,7 @@
 
   const DEFAULT_KINDS = ['normal', 'custom', 'npet', 'pet', 'house'];
   const PAGE_SLIDE_MS = 420;
-  const PAGE_GAP = 40;
+  const PAGE_GAP = 72;
   let pagerAnimating = false;
   let pagerDrag = null;
   let pagerSuppressClickUntil = 0;
