@@ -1652,6 +1652,8 @@ resale_screen = {}
 resale_home_kind = {}
 resale_view_msg = {}
 resale_choose_page = {}
+trade_history = []
+TRADE_HISTORY_LIMIT = 5000
 RESALE_SELL_PAGE_SIZE = 5
 
 # ---------- новогодний ивент: босс, снежинки, кейс ----------
@@ -2657,6 +2659,24 @@ def load_data():
     global custom_burned
     custom_burned = {str(code) for code in data.get("custom_burned", [])}
 
+    global trade_history
+    trade_history = []
+    for item in (data.get("trade_history") or []):
+        try:
+            if not isinstance(item, dict):
+                continue
+            trade_history.append({
+                "ts": int(item.get("ts") or 0),
+                "buyer": int(item.get("buyer") or 0),
+                "seller": int(item.get("seller") or 0),
+                "code": str(item.get("code") or ""),
+                "price": int(item.get("price") or 0),
+                "kind": str(item.get("kind") or "")})
+        except Exception:
+            continue
+    if len(trade_history) > TRADE_HISTORY_LIMIT:
+        trade_history = trade_history[-TRADE_HISTORY_LIMIT:]
+
     global lot_id
     for lot in data.get("resale", []):
         try:
@@ -3033,6 +3053,7 @@ def _save_data_write():
                         "price": lot["price"], "id": lot["id"],
                         "kind": lot.get("kind", lot_kind(lot["code"]))}
                        for lot in resale],
+            "trade_history": [dict(item) for item in trade_history],
             "pending_pay": {code: {"uid": item["uid"],
                                    "dm": item.get("dm", 0),
                                    "amount": item["amount"],
@@ -3626,7 +3647,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1640"
+BUILD = "2026-12-21 war1641"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -31830,6 +31851,34 @@ def next_lot_id():
         lot_id = max(lot_id, max(used))
     lot_id += 1
     return lot_id
+
+
+def trade_history_add(buyer, seller, code, price, kind=None, ts=None):
+    """Записывает сделку рынка в историю покупок/продаж."""
+    try:
+        buyer = int(buyer or 0)
+        seller = int(seller or 0)
+        price = int(price or 0)
+        code = str(code or "")
+        if buyer <= 0 or not code or price < 0:
+            return None
+        entry = {
+            "ts": int(ts if ts is not None else time.time()),
+            "buyer": buyer,
+            "seller": seller,
+            "code": code,
+            "price": price,
+            "kind": str(kind or lot_kind(code)),
+        }
+        trade_history.append(entry)
+        if len(trade_history) > TRADE_HISTORY_LIMIT:
+            del trade_history[:-TRADE_HISTORY_LIMIT]
+        save_data()
+        return entry
+    except Exception as err:
+        print("TRADE HISTORY ADD FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
+        return None
 
 
 def resale_sorted(kind="normal"):
