@@ -139,18 +139,10 @@
     left: 13px; top: 50%; transform: translateY(-50%);
     opacity: .7; font-size: 14px;
   }
-  .page-stage {
-    position: relative;
-    overflow: hidden;
-    perspective: 900px;
-    touch-action: pan-y;
-  }
-  .page-content {
-    transform-origin: 50% 45%;
-    transform-style: preserve-3d;
-    backface-visibility: hidden;
-    will-change: transform, opacity;
-  }
+  .page-stage { position: relative; overflow: hidden; touch-action: pan-y; }
+  .page-content { display: flex; align-items: flex-start; will-change: transform; }
+  .page-panel { flex: 0 0 100%; min-width: 0; }
+  .cat-arrow:disabled { opacity: .3; cursor: default; }
   .lots { display: grid; gap: 12px; }
   .lot-card {
     background: var(--card);
@@ -426,21 +418,19 @@
     </div>
     <button id="catNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
   </div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
+  </div>
+  <div class="filters">
+    <select id="sortSelect" aria-label="Сортировка">
+      <option value="price_asc">Сначала дешёвые</option>
+      <option value="price_desc">Сначала дорогие</option>
+      <option value="new">Сначала новые</option>
+    </select>
+    <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
+  </div>
   <section id="pageStage" class="page-stage" aria-label="Страница раздела">
-    <div id="pageContent" class="page-content">
-      <div class="search-wrap">
-        <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
-      </div>
-      <div class="filters">
-        <select id="sortSelect" aria-label="Сортировка">
-          <option value="price_asc">Сначала дешёвые</option>
-          <option value="price_desc">Сначала дорогие</option>
-          <option value="new">Сначала новые</option>
-        </select>
-        <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
-      </div>
-      <main id="lots" class="lots"></main>
-    </div>
+    <div id="pageContent" class="page-content"></div>
   </section>
 </div>
 <div class="fab-bar">
@@ -481,6 +471,7 @@
     affordable: false,
     sellData: null,
     selectedLots: new Set(),
+    byKind: {},
   };
   let toastTimer = null;
   let tryUrl = null;
@@ -555,115 +546,75 @@
     }
   }
 
-  const PAGE_ANIM_MS = 210;
-  let pageAnimating = false;
-  let pageSwipeSuppressUntil = 0;
+  const DEFAULT_KINDS = ['normal', 'custom', 'npet', 'pet', 'house'];
+  const PAGE_SLIDE_MS = 280;
+  let pagerAnimating = false;
+  let pagerDrag = null;
+  let pagerSuppressClickUntil = 0;
+  const stage = $('pageStage');
+  const track = $('pageContent');
 
   function pageWidth() {
-    const stage = $('pageStage');
     return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
   }
 
-  function pageResetStyle() {
-    const page = $('pageContent');
-    if (!page) return;
-    page.style.transition = '';
-    page.style.transform = '';
-    page.style.transformOrigin = '';
-    page.style.opacity = '';
-    page.style.filter = '';
+  function currentKindIndex() {
+    const idx = state.categories.findIndex((c) => c.key === state.kind);
+    return idx < 0 ? 0 : idx;
   }
 
-  function pageFollowStyle(dx) {
-    const page = $('pageContent');
-    if (!page) return;
+  function updatePagerArrows() {
+    const prev = $('catPrev');
+    const next = $('catNext');
+    const idx = currentKindIndex();
+    const last = Math.max(0, state.categories.length - 1);
+    if (prev) prev.disabled = !state.categories.length || idx <= 0;
+    if (next) next.disabled = !state.categories.length || idx >= last;
+  }
+
+  function placeTrack(index, animate) {
+    if (!track) return;
     const w = pageWidth();
-    const raw = dx / w;
-    const progress = Math.min(1, Math.abs(raw));
-    const angle = Math.max(-104, Math.min(104, raw * 105));
-    page.style.transition = 'none';
-    page.style.transformOrigin = dx < 0 ? 'left center' : 'right center';
-    page.style.transform = 'rotateY(' + angle.toFixed(2) + 'deg) translateX(' +
-      (raw * 22).toFixed(2) + 'px)';
-    page.style.opacity = String(Math.max(0.28, 1 - progress * 0.65));
-    page.style.filter = 'brightness(' + (1 - progress * 0.32).toFixed(3) + ')';
-  }
-
-  function pageSnapBack() {
-    const page = $('pageContent');
-    if (!page) return;
-    page.style.transition = 'transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s ease, filter .26s ease';
-    page.style.transform = 'rotateY(0deg) translateX(0)';
-    page.style.opacity = '1';
-    page.style.filter = 'brightness(1)';
-    setTimeout(() => {
-      if (!pageAnimating) pageResetStyle();
-    }, 280);
-  }
-
-  async function switchKind(delta) {
-    if (pageAnimating || !state.categories.length) return;
-    let idx = state.categories.findIndex((c) => c.key === state.kind);
-    if (idx < 0) idx = 0;
-    const next = state.categories[(idx + delta + state.categories.length) % state.categories.length];
-    if (!next || next.key === state.kind) return;
-    pageAnimating = true;
-    const direction = delta > 0 ? 1 : -1;
-    const w = pageWidth();
-    const page = $('pageContent');
-    state.query = '';
-    $('search').value = '';
-    try { localStorage.setItem('miniapp_kind', next.key); } catch (e) {}
-    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
-
-    const fetchPromise = api('/api/market?kind=' + encodeURIComponent(next.key))
-      .then((data) => ({ data }))
-      .catch((err) => ({ error: err }));
-
-    if (page) {
-      page.style.transition = 'transform .21s cubic-bezier(.4,0,.2,1), opacity .21s ease, filter .21s ease';
-      page.style.transformOrigin = direction > 0 ? 'left center' : 'right center';
-      page.style.transform = 'rotateY(' + (-direction * 106) + 'deg) translateX(' +
-        (direction * 26) + 'px)';
-      page.style.opacity = '0.12';
-      page.style.filter = 'brightness(.62)';
-    }
-    await new Promise((resolve) => setTimeout(resolve, PAGE_ANIM_MS));
-
-    const result = await fetchPromise;
-    state.kind = next.key;
-    if (result.error) {
-      state.loading = false;
-      state.error = result.error.message || 'Не удалось загрузить рынок.';
+    if (animate) {
+      pagerAnimating = true;
+      track.style.transition = 'transform .28s cubic-bezier(.22,.7,.25,1)';
+      track.style.transform = 'translate3d(' + (-index * w) + 'px,0,0)';
+      setTimeout(() => {
+        pagerAnimating = false;
+        if (!pagerDrag && track) track.style.transition = '';
+      }, PAGE_SLIDE_MS + 30);
     } else {
-      const data = result.data || {};
-      state.categories = data.categories || state.categories;
-      state.counts = data.counts || {};
-      state.lots = data.lots || [];
-      state.loading = false;
-      state.error = '';
-      applyUser(data.user);
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(' + (-index * w) + 'px,0,0)';
+      void track.offsetWidth;
+      track.style.transition = '';
     }
-    renderTabs();
-    renderLots();
+  }
 
-    if (page) {
-      page.style.transition = 'none';
-      page.style.transformOrigin = direction > 0 ? 'right center' : 'left center';
-      page.style.transform = 'rotateY(' + (direction * 42) + 'deg) translateX(' +
-        (direction * 46) + 'px) scale(.97)';
-      page.style.opacity = '0.25';
-      page.style.filter = 'brightness(.7)';
-      void page.offsetWidth;
-      page.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s ease, filter .3s ease';
-      page.style.transform = 'rotateY(0deg) translateX(0) scale(1)';
-      page.style.opacity = '1';
-      page.style.filter = 'brightness(1)';
+  function goToIndex(index, animate) {
+    if (!state.categories.length) return;
+    index = Math.max(0, Math.min(state.categories.length - 1, index));
+    const nextKind = state.categories[index].key;
+    if (nextKind !== state.kind) {
+      state.kind = nextKind;
+      try { localStorage.setItem('miniapp_kind', state.kind); } catch (e) {}
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+      state.lots = (state.byKind[state.kind] && state.byKind[state.kind].lots) || [];
+      renderTabs();
+      updatePagerArrows();
     }
-    setTimeout(() => {
-      pageResetStyle();
-      pageAnimating = false;
-    }, 280);
+    placeTrack(index, animate !== false);
+  }
+
+  function switchKind(delta) {
+    if (!state.categories.length || pagerAnimating || pagerDrag) return;
+    const idx = currentKindIndex();
+    const target = Math.max(0, Math.min(state.categories.length - 1, idx + delta));
+    if (target === idx) {
+      placeTrack(idx, true);
+      return;
+    }
+    goToIndex(target, true);
   }
 
   function sellerHtml(lot) {
@@ -711,19 +662,12 @@
     btn.textContent = state.affordable ? '✓ По карману' : 'По карману';
   }
 
-  function renderLots() {
-    const box = $('lots');
-    if (state.loading) {
-      box.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
-      return;
-    }
-    if (state.error) {
-      box.innerHTML = '<div class="error">' + esc(state.error) + '</div>';
-      return;
-    }
+  function sortFilterLots(kind) {
+    const data = state.byKind[kind];
+    const source = (data && data.lots) || [];
     const query = state.query.trim().toLowerCase();
     const balance = state.user ? Number(state.user.balance) : 0;
-    const lots = state.lots.filter((lot) => {
+    const lots = source.filter((lot) => {
       if (state.affordable && lot.price > balance) return false;
       if (!query) return true;
       const sellerUser = lot.seller_username ? '@' + lot.seller_username : '';
@@ -739,43 +683,100 @@
     } else {
       lots.sort((a, b) => (a.price - b.price) || (a.id - b.id));
     }
+    return lots;
+  }
+
+  function lotsHtmlFor(kind) {
+    if (state.loading) {
+      return '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+    }
+    const data = state.byKind[kind];
+    if (data && data.error) {
+      return '<div class="error">' + esc(data.error) + '</div>';
+    }
+    if (state.error && kind === state.kind && !data) {
+      return '<div class="error">' + esc(state.error) + '</div>';
+    }
+    const query = state.query.trim().toLowerCase();
+    const lots = sortFilterLots(kind);
     if (!lots.length) {
-      const cat = state.categories.find((c) => c.key === state.kind);
-      let reason = 'В разделе «' + esc(cat ? cat.label : state.kind) + '» пока пусто.';
+      const cat = state.categories.find((c) => c.key === kind);
+      let reason = 'В разделе «' + esc(cat ? cat.label : kind) + '» пока пусто.';
       if (query) reason = 'По запросу ничего не найдено.';
       else if (state.affordable) reason = 'Нет лотов по твоему балансу.';
-      box.innerHTML = '<div class="empty">' + reason + '</div>';
+      return '<div class="empty">' + reason + '</div>';
+    }
+    return lots.map(lotCard).join('');
+  }
+
+  function renderPages() {
+    if (!track) return;
+    if (!state.categories.length) {
+      track.innerHTML = '<div class="page-panel"><main class="lots">' +
+        (state.loading ? '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>'
+          : '<div class="error">' + esc(state.error || 'Загрузка...') + '</div>') +
+        '</main></div>';
       return;
     }
-    box.innerHTML = lots.map(lotCard).join('');
+    track.innerHTML = state.categories.map((cat) => (
+      '<div class="page-panel" data-kind="' + esc(cat.key) + '"><main class="lots">' +
+        lotsHtmlFor(cat.key) + '</main></div>'
+    )).join('');
+    if (!pagerDrag) placeTrack(currentKindIndex(), false);
   }
+
+  function renderLots() { renderPages(); }
 
   async function loadMarket(showLoader) {
     if (!INIT) {
       state.loading = false;
       state.error = 'Открой рынок через кнопку «Рынок» в магазине.';
-      renderLots();
+      renderPages();
       return;
     }
     if (showLoader !== false) {
       state.loading = true;
       state.error = '';
-      renderLots();
+      renderPages();
     }
     try {
-      const data = await api('/api/market?kind=' + encodeURIComponent(state.kind));
-      state.categories = data.categories || [];
-      state.counts = data.counts || {};
-      state.lots = data.lots || [];
+      const kinds = state.categories.length
+        ? state.categories.map((c) => c.key) : DEFAULT_KINDS.slice();
+      const responses = await Promise.all(kinds.map((kind) =>
+        api('/api/market?kind=' + encodeURIComponent(kind))
+          .then((data) => ({ kind, data }))
+          .catch((err) => ({ kind, error: err }))));
+      const okData = responses.find((r) => r.data);
+      if (okData) {
+        state.categories = okData.data.categories || state.categories;
+        state.counts = okData.data.counts || state.counts || {};
+        applyUser(okData.data.user);
+      }
+      const byKind = {};
+      responses.forEach((r) => {
+        if (r.data) {
+          byKind[r.kind] = { lots: r.data.lots || [], error: '' };
+        } else {
+          byKind[r.kind] = {
+            lots: [],
+            error: (r.error && r.error.message) || 'Не удалось загрузить рынок.',
+          };
+        }
+      });
+      state.byKind = byKind;
+      if (!state.categories.some((c) => c.key === state.kind)) {
+        state.kind = state.categories[0] ? state.categories[0].key : state.kind;
+      }
       state.loading = false;
       state.error = '';
-      applyUser(data.user);
+      state.lots = (state.byKind[state.kind] && state.byKind[state.kind].lots) || [];
       renderTabs();
-      renderLots();
+      updatePagerArrows();
+      renderPages();
     } catch (err) {
       state.loading = false;
       state.error = err.message || 'Не удалось загрузить рынок.';
-      renderLots();
+      renderPages();
     }
   }
 
@@ -1152,7 +1153,7 @@
 
   $('sellBtn').addEventListener('click', () => { loadSellSheet(); });
 
-  $('lots').addEventListener('click', (event) => {
+  track.addEventListener('click', (event) => {
     const img = event.target.closest('.thumb img');
     if (img && img.getAttribute('src')) {
       openZoom(img.getAttribute('src'));
@@ -1242,70 +1243,82 @@
     updateBulkButton();
   });
 
-  let pageDrag = null;
-  const stage = $('pageStage');
-  if (stage) {
+  if (stage && track) {
     stage.addEventListener('touchstart', (event) => {
-      if (pageAnimating || event.touches.length !== 1) return;
+      if (pagerAnimating || !state.categories.length || event.touches.length !== 1) return;
       const target = event.target;
       if (target && target.closest && target.closest('input, select, textarea')) return;
       const t = event.touches[0];
-      pageDrag = {
+      pagerDrag = {
         startX: t.clientX, startY: t.clientY,
-        startT: performance.now(), axis: null,
+        startT: performance.now(), startIndex: currentKindIndex(), axis: null,
       };
     }, { passive: true });
 
     stage.addEventListener('touchmove', (event) => {
-      if (!pageDrag || pageAnimating || event.touches.length !== 1) return;
+      if (!pagerDrag || pagerAnimating || event.touches.length !== 1) return;
       const t = event.touches[0];
-      const dx = t.clientX - pageDrag.startX;
-      const dy = t.clientY - pageDrag.startY;
-      if (pageDrag.axis === null) {
+      const dx = t.clientX - pagerDrag.startX;
+      const dy = t.clientY - pagerDrag.startY;
+      if (pagerDrag.axis === null) {
         if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
         if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-          pageDrag.axis = 'y';
+          pagerDrag.axis = 'y';
           return;
         }
-        pageDrag.axis = 'x';
+        pagerDrag.axis = 'x';
       }
-      if (pageDrag.axis !== 'x') return;
+      if (pagerDrag.axis !== 'x') return;
       if (event.cancelable) event.preventDefault();
-      pageFollowStyle(dx);
+      let raw = t.clientX - pagerDrag.startX;
+      const idx = pagerDrag.startIndex;
+      const last = state.categories.length - 1;
+      if ((idx <= 0 && raw > 0) || (idx >= last && raw < 0)) raw *= 0.28;
+      const w = pageWidth();
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(' + (-idx * w + raw) + 'px,0,0)';
     }, { passive: false });
 
     stage.addEventListener('touchend', (event) => {
-      if (!pageDrag) return;
-      const drag = pageDrag;
-      pageDrag = null;
+      if (!pagerDrag) return;
+      const drag = pagerDrag;
+      pagerDrag = null;
       if (drag.axis !== 'x') return;
-      pageSwipeSuppressUntil = Date.now() + 420;
+      pagerSuppressClickUntil = Date.now() + 420;
       const t = event.changedTouches && event.changedTouches[0];
-      if (!t) { pageSnapBack(); return; }
+      if (!t) { placeTrack(currentKindIndex(), true); return; }
       const dx = t.clientX - drag.startX;
       const dt = Math.max(1, performance.now() - drag.startT);
       const velocity = Math.abs(dx) / dt;
-      const threshold = Math.min(pageWidth() * 0.22, 70);
-      if (!pageAnimating && Math.abs(dx) > 12 &&
-          (Math.abs(dx) >= threshold || velocity > 0.45)) {
-        switchKind(dx < 0 ? 1 : -1);
+      const threshold = Math.min(pageWidth() * 0.18, 64);
+      let target = drag.startIndex;
+      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
+        target = Math.max(0, Math.min(state.categories.length - 1,
+          drag.startIndex + (dx < 0 ? 1 : -1)));
+      }
+      if (target !== drag.startIndex) {
+        goToIndex(target, true);
       } else {
-        pageSnapBack();
+        placeTrack(drag.startIndex, true);
       }
     }, { passive: true });
 
     stage.addEventListener('touchcancel', () => {
-      if (!pageDrag) return;
-      pageDrag = null;
-      pageSnapBack();
+      if (!pagerDrag) return;
+      pagerDrag = null;
+      placeTrack(currentKindIndex(), true);
     }, { passive: true });
 
     stage.addEventListener('click', (event) => {
-      if (Date.now() < pageSwipeSuppressUntil) {
+      if (Date.now() < pagerSuppressClickUntil) {
         event.preventDefault();
         event.stopPropagation();
       }
     }, true);
+
+    window.addEventListener('resize', () => {
+      if (!pagerDrag) placeTrack(currentKindIndex(), false);
+    });
   }
 
   $('zoomOverlay').addEventListener('click', (event) => {
