@@ -345,6 +345,31 @@ def _bank_chart(handler):
                 return None
 
 
+def _bank_photo(handler):
+    with _LOCK:
+        m = botmod
+        _auth(handler.header("X-Telegram-Init-Data"),
+              "Открой банк заново через команду /beta.")
+        try:
+            photo = m.bank_photo()
+        except Exception:
+            return None, ""
+        if photo is None:
+            return None, ""
+        try:
+            data = photo.getvalue()
+        except Exception:
+            try:
+                photo.seek(0)
+                data = photo.read()
+            except Exception:
+                return None, ""
+        if not data:
+            return None, ""
+        ctype = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+        return data, ctype
+
+
 def _bank_account(handler, body):
     action = str(body.get("action") or "")
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
@@ -987,6 +1012,14 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(404, {"ok": False, "error": "График недоступен."})
                     return
                 self._send(200, data, "image/jpeg",
+                           {"Cache-Control": "no-store"})
+                return
+            if path == "/api/bank/photo":
+                data, ctype = _bank_photo(self)
+                if not data:
+                    self._json(404, {"ok": False, "error": "Фото банка недоступно."})
+                    return
+                self._send(200, data, ctype or "image/jpeg",
                            {"Cache-Control": "no-store"})
                 return
             if path == "/api/market":

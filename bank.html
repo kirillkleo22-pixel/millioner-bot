@@ -56,6 +56,12 @@
     border-color: rgba(57,169,255,.3);
   }
   .summary .label { color: #bfe4ff; font-size: 13px; }
+  .bank-photo {
+    width: 100%; max-height: 150px; display: block;
+    object-fit: cover; border-radius: 12px;
+    margin-bottom: 12px; background: rgba(0,0,0,.25);
+  }
+  .bank-photo.hidden-photo { display: none; }
   .big { font-size: 28px; font-weight: 800; margin-top: 2px; }
   .sub-row {
     display: flex; justify-content: space-between; gap: 10px;
@@ -166,12 +172,23 @@
   </div>
   <div id="content" style="display:none">
     <section class="card summary">
+      <img id="bankPhoto" class="bank-photo hidden-photo" alt="Банк">
       <div class="label">На счёте</div>
       <div id="accountText" class="big">$—</div>
       <div class="sub-row">
         <span>В кармане: <b id="balanceText">$—</b></span>
         <span>Всего: <b id="totalText">$—</b></span>
       </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><h2>💵 Счёт</h2></div>
+      <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
+      <div class="actions">
+        <button id="accPut" class="btn blue" type="button">Положить</button>
+        <button id="accTake" class="btn danger" type="button">Снять</button>
+      </div>
+      <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
     </section>
 
     <section class="card">
@@ -198,16 +215,6 @@
       </div>
       <p class="hint">Можно написать «всё» — купит на все деньги или продаст все MLK.</p>
     </section>
-
-    <section class="card">
-      <div class="card-title"><h2>💵 Счёт</h2></div>
-      <input id="accAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000000" autocomplete="off">
-      <div class="actions">
-        <button id="accPut" class="btn blue" type="button">Положить</button>
-        <button id="accTake" class="btn danger" type="button">Снять</button>
-      </div>
-      <p class="hint">Деньги со счёта можно снять обратно в карман в любой момент.</p>
-    </section>
   </div>
 </div>
 <div id="toast" class="toast"></div>
@@ -228,6 +235,8 @@
   let busy = false;
   let chartUrl = null;
   let chartBusy = false;
+  let bankPhotoUrl = null;
+  let bankPhotoBusy = false;
 
   function toast(text, bad) {
     const el = $('toast');
@@ -289,6 +298,7 @@
       $('loading').style.display = 'none';
       $('content').style.display = '';
       render(data);
+      loadBankPhoto();
       loadMlkChart();
     } catch (err) {
       $('loading').style.display = 'none';
@@ -297,6 +307,29 @@
       if ($('content').style.display === 'none') {
         $('content').style.display = '';
       }
+    }
+  }
+
+  async function loadBankPhoto() {
+    if (!INIT || bankPhotoBusy) return;
+    bankPhotoBusy = true;
+    const img = $('bankPhoto');
+    try {
+      const response = await fetch('/api/bank/photo', {
+        headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store',
+      });
+      if (!response.ok) throw new Error('fail');
+      const blob = await response.blob();
+      if (bankPhotoUrl) {
+        try { URL.revokeObjectURL(bankPhotoUrl); } catch (e) {}
+      }
+      bankPhotoUrl = URL.createObjectURL(blob);
+      img.src = bankPhotoUrl;
+      img.classList.remove('hidden-photo');
+    } catch (err) {
+      img.classList.add('hidden-photo');
+    } finally {
+      bankPhotoBusy = false;
     }
   }
 
