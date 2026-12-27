@@ -496,14 +496,6 @@
   <div class="search-wrap">
     <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
   </div>
-  <div class="filters">
-    <select id="sortSelect" aria-label="Сортировка">
-      <option value="price_asc">Сначала дешёвые</option>
-      <option value="price_desc">Сначала дорогие</option>
-      <option value="new">Сначала новые</option>
-    </select>
-    <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
-  </div>
   <section id="pageStage" class="page-stage" aria-label="Страница раздела">
     <div id="marketLoader" class="market-loader" aria-hidden="true">
       <span class="spinner"></span>
@@ -546,8 +538,6 @@
     query: '',
     loading: true,
     error: '',
-    sort: 'price_asc',
-    affordable: false,
     sellData: null,
     selectedLots: new Set(),
     byKind: {},
@@ -557,18 +547,6 @@
   let sheetKind = null;
   let sheetCloseTimer = null;
   let zoomOpen = false;
-
-  try {
-    const saved = localStorage.getItem('miniapp_kind');
-    if (saved && ['normal', 'custom', 'npet', 'pet', 'house'].includes(saved)) {
-      state.kind = saved;
-    }
-    const savedSort = localStorage.getItem('miniapp_sort');
-    if (savedSort && ['price_asc', 'price_desc', 'new'].includes(savedSort)) {
-      state.sort = savedSort;
-    }
-    state.affordable = localStorage.getItem('miniapp_affordable') === '1';
-  } catch (e) {}
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
@@ -761,7 +739,6 @@
     const nextKind = state.categories[index].key;
     if (nextKind !== state.kind) {
       state.kind = nextKind;
-      try { localStorage.setItem('miniapp_kind', state.kind); } catch (e) {}
       try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
       state.lots = (state.byKind[state.kind] && state.byKind[state.kind].lots) || [];
       updatePagerArrows();
@@ -818,20 +795,11 @@
     '</article>';
   }
 
-  function updateFilterUi() {
-    $('sortSelect').value = state.sort;
-    const btn = $('affordableBtn');
-    btn.classList.toggle('active', !!state.affordable);
-    btn.textContent = state.affordable ? '✓ По карману' : 'По карману';
-  }
-
   function sortFilterLots(kind) {
     const data = state.byKind[kind];
     const source = (data && data.lots) || [];
     const query = state.query.trim().toLowerCase();
-    const balance = state.user ? Number(state.user.balance) : 0;
     const lots = source.filter((lot) => {
-      if (state.affordable && lot.price > balance) return false;
       if (!query) return true;
       const sellerUser = lot.seller_username ? '@' + lot.seller_username : '';
       const hay = [lot.name, lot.code, lot.seller_name, sellerUser,
@@ -839,13 +807,7 @@
         lot.emoji, lot.stat_label, lot.stat == null ? '' : lot.stat].join(' ').toLowerCase();
       return hay.includes(query);
     });
-    if (state.sort === 'price_desc') {
-      lots.sort((a, b) => (b.price - a.price) || (b.id - a.id));
-    } else if (state.sort === 'new') {
-      lots.sort((a, b) => (b.id - a.id));
-    } else {
-      lots.sort((a, b) => (a.price - b.price) || (a.id - b.id));
-    }
+    lots.sort((a, b) => (a.price - b.price) || (a.id - b.id));
     return lots;
   }
 
@@ -866,7 +828,6 @@
       const cat = state.categories.find((c) => c.key === kind);
       let reason = 'В разделе «' + esc(cat ? cat.label : kind) + '» пока пусто.';
       if (query) reason = 'По запросу ничего не найдено.';
-      else if (state.affordable) reason = 'Нет лотов по твоему балансу.';
       return '<div class="empty">' + reason + '</div>';
     }
     return lots.map(lotCard).join('');
@@ -1395,19 +1356,6 @@
     renderFilteredWithLoading();
   });
 
-  $('sortSelect').addEventListener('change', (event) => {
-    state.sort = event.target.value || 'price_asc';
-    try { localStorage.setItem('miniapp_sort', state.sort); } catch (e) {}
-    renderFilteredWithLoading();
-  });
-
-  $('affordableBtn').addEventListener('click', () => {
-    state.affordable = !state.affordable;
-    try { localStorage.setItem('miniapp_affordable', state.affordable ? '1' : '0'); } catch (e) {}
-    updateFilterUi();
-    renderFilteredWithLoading();
-  });
-
   $('refresh').addEventListener('click', () => {
     loadMarket(true);
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
@@ -1607,7 +1555,6 @@
     }
   } catch (e) {}
 
-  updateFilterUi();
   loadMarket(true);
 })();
 </script>
