@@ -410,6 +410,25 @@ def _bank_account(handler, body):
         return result
 
 
+def _parse_mlk_amount(raw):
+    text = str(raw or "").strip().lower().replace("ё", "е")
+    text = "".join(text.split()).replace("$", "")
+    text = text.strip(".,!?")
+    if text in ("все", "all"):
+        return "all"
+    for suffix in ("штучек", "штучка", "штучки", "штука", "штуки",
+                   "штук", "штуч", "шт", "ш", "pcs"):
+        if text.endswith(suffix) and len(text) > len(suffix):
+            text = text[:-len(suffix)]
+            break
+    text = text.rstrip(".,!?")
+    if not text:
+        return None
+    if text.isdigit():
+        return int(text)
+    return botmod.parse_amount(text)
+
+
 def _bank_mlk(handler, body):
     action = str(body.get("action") or "")
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
@@ -422,7 +441,7 @@ def _bank_mlk(handler, body):
         price = int(m.mlk_price or 0)
         coins = int(m.mlk_short(uid) or 0)
         balance = int(m.balances.get(uid, 0) or 0)
-        parsed = m.parse_amount(raw) if raw else None
+        parsed = _parse_mlk_amount(raw) if raw else None
         if parsed == "all":
             if action == "buy":
                 if price < 1:
