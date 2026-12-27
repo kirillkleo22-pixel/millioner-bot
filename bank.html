@@ -177,7 +177,6 @@
       <div id="accountText" class="big">$—</div>
       <div class="sub-row">
         <span>В кармане: <b id="balanceText">$—</b></span>
-        <span>Всего: <b id="totalText">$—</b></span>
       </div>
     </section>
 
@@ -270,7 +269,6 @@
     if (!data) return;
     $('accountText').textContent = '$' + (data.account_text || '—');
     $('balanceText').textContent = '$' + (data.balance_text || '—');
-    $('totalText').textContent = '$' + (data.total_text || '—');
     const mlk = data.mlk || {};
     $('mlkQty').textContent = (mlk.qty_text || '0') + ' шт.';
     $('mlkPrice').textContent = '$' + (mlk.price_text || '—');
