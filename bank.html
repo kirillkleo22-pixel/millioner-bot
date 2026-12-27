@@ -69,21 +69,6 @@
     28% { box-shadow: 0 0 0 4px rgba(255,107,107,.16), 0 0 30px rgba(255,107,107,.3); }
     100% { box-shadow: 0 8px 24px rgba(0,0,0,.18); }
   }
-  .amount-line, .qty-wrap { position: relative; display: inline-flex; align-items: baseline; }
-  .balance-delta {
-    position: absolute; left: calc(100% + 8px); bottom: 4px;
-    font-size: 15px; font-weight: 800; white-space: nowrap;
-    color: var(--green); opacity: 0; pointer-events: none;
-    text-shadow: 0 2px 12px rgba(0,0,0,.35);
-  }
-  .balance-delta.down { color: var(--red); }
-  .balance-delta.show { animation: deltaFloat .95s ease-out forwards; }
-  .mlk-delta { left: auto; right: 100%; margin-right: 8px; bottom: 1px; font-size: 13px; }
-  @keyframes deltaFloat {
-    0% { opacity: 0; transform: translateY(7px) scale(.92); }
-    18% { opacity: 1; transform: translateY(0) scale(1); }
-    100% { opacity: 0; transform: translateY(-30px) scale(1.03); }
-  }
   .bank-photo {
     width: 100%; max-height: 150px; display: block;
     object-fit: cover; border-radius: 12px;
@@ -238,10 +223,7 @@
       <img id="bankPhoto" class="bank-photo hidden-photo" alt="Банк">
       <div class="card-title"><h2>💵 Счёт</h2></div>
       <div class="label">На счёте</div>
-      <div class="amount-line">
-        <div id="accountText" class="big">$—</div>
-        <span id="balanceDelta" class="balance-delta"></span>
-      </div>
+      <div id="accountText" class="big">$—</div>
       <div class="sub-row">
         <span>В кармане: <b id="balanceText">$—</b></span>
       </div>
@@ -262,7 +244,7 @@
       </div>
       <div class="stats">
         <div class="row"><span>Стоимость</span><b id="mlkValue">$—</b></div>
-        <div class="row"><span>У тебя</span><span class="qty-wrap"><b id="mlkQty">0 шт.</b><span id="mlkDelta" class="balance-delta mlk-delta"></span></span></div>
+        <div class="row"><span>У тебя</span><b id="mlkQty">0 шт.</b></div>
         <div class="row"><span>Курс</span><b id="mlkPrice">$—</b></div>
       </div>
       <div id="mlkChartWrap" class="chart-wrap loading">
@@ -383,22 +365,6 @@
     card._flashTimer = setTimeout(() => card.classList.remove('flash-up', 'flash-down'), 800);
   }
 
-  function showDelta(el, text, up) {
-    if (!el) return;
-    clearTimeout(el._deltaTimer);
-    el.classList.remove('show', 'down');
-    void el.offsetWidth;
-    el.textContent = text;
-    if (!up) el.classList.add('down');
-    el.classList.add('show');
-    el._deltaTimer = setTimeout(() => el.classList.remove('show'), 1000);
-  }
-
-  function signedMoney(delta) {
-    const abs = Math.abs(Number(delta) || 0);
-    return (delta >= 0 ? '+' : '−') + '$' + formatDots(abs);
-  }
-
   function render(data, animate) {
     if (!data) return;
     const mlk = data.mlk || {};
@@ -409,26 +375,24 @@
     const prev = uiState;
     const canAnimate = !!animate && prev.ready;
     if (canAnimate && prev.account !== account) {
-      tweenNumber($('accountText'), prev.account, account, 650, (v) => '$' + formatDots(v));
+      tweenNumber($('accountText'), prev.account, account, 1500, (v) => '$' + formatDots(v));
       flashCard($('summaryCard'), account > prev.account);
-      showDelta($('balanceDelta'), signedMoney(account - prev.account), account > prev.account);
     } else {
       $('accountText').textContent = '$' + (data.account_text || '—');
     }
     if (canAnimate && prev.balance !== balance) {
-      tweenNumber($('balanceText'), prev.balance, balance, 650, (v) => '$' + formatDots(v));
+      tweenNumber($('balanceText'), prev.balance, balance, 1500, (v) => '$' + formatDots(v));
     } else {
       $('balanceText').textContent = '$' + (data.balance_text || '—');
     }
     if (canAnimate && prev.qty !== qty) {
-      tweenNumber($('mlkQty'), prev.qty, qty, 650, (v) => formatDots(v) + ' шт.');
+      tweenNumber($('mlkQty'), prev.qty, qty, 1500, (v) => formatDots(v) + ' шт.');
       flashCard($('mlkCard'), qty > prev.qty);
-      showDelta($('mlkDelta'), (qty > prev.qty ? '+' : '−') + formatDots(Math.abs(qty - prev.qty)) + ' MLK', qty > prev.qty);
     } else {
       $('mlkQty').textContent = (mlk.qty_text || '0') + ' шт.';
     }
     if (canAnimate && prev.value !== value) {
-      tweenNumber($('mlkValue'), prev.value, value, 650, (v) => '$' + formatDots(v));
+      tweenNumber($('mlkValue'), prev.value, value, 1500, (v) => '$' + formatDots(v));
     } else {
       $('mlkValue').textContent = '$' + (mlk.value_text || '—');
     }
