@@ -139,6 +139,17 @@
     left: 13px; top: 50%; transform: translateY(-50%);
     opacity: .7; font-size: 14px;
   }
+  .page-stage {
+    position: relative;
+    overflow: hidden;
+    perspective: 900px;
+    touch-action: pan-y;
+  }
+  .page-content {
+    transform-origin: 50% 40%;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+  }
   .lots { display: grid; gap: 12px; }
   .lot-card {
     background: var(--card);
@@ -414,18 +425,22 @@
     </div>
     <button id="catNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
   </div>
-  <div class="search-wrap">
-    <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
-  </div>
-  <div class="filters">
-    <select id="sortSelect" aria-label="Сортировка">
-      <option value="price_asc">Сначала дешёвые</option>
-      <option value="price_desc">Сначала дорогие</option>
-      <option value="new">Сначала новые</option>
-    </select>
-    <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
-  </div>
-  <main id="lots" class="lots"></main>
+  <section id="pageStage" class="page-stage" aria-label="Страница раздела">
+    <div id="pageContent" class="page-content">
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="Поиск: название, ник, @username или ID..." autocomplete="off">
+      </div>
+      <div class="filters">
+        <select id="sortSelect" aria-label="Сортировка">
+          <option value="price_asc">Сначала дешёвые</option>
+          <option value="price_desc">Сначала дорогие</option>
+          <option value="new">Сначала новые</option>
+        </select>
+        <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
+      </div>
+      <main id="lots" class="lots"></main>
+    </div>
+  </section>
 </div>
 <div class="fab-bar">
   <button id="sellBtn" class="fab" type="button">＋ Продать</button>
@@ -539,18 +554,109 @@
     }
   }
 
-  function switchKind(delta) {
-    if (!state.categories.length) return;
+  const PAGE_ANIM_MS = 210;
+  let pageAnimating = false;
+  let pageSwipeSuppressUntil = 0;
+
+  function pageWidth() {
+    const stage = $('pageStage');
+    return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
+  }
+
+  function pageResetStyle() {
+    const page = $('pageContent');
+    if (!page) return;
+    page.style.transition = '';
+    page.style.transform = '';
+    page.style.opacity = '';
+  }
+
+  function pageFollowStyle(dx) {
+    const page = $('pageContent');
+    if (!page) return;
+    const w = pageWidth();
+    const limit = w * 0.92;
+    let shift = dx;
+    if (Math.abs(shift) > limit) {
+      shift = Math.sign(shift) * (limit + (Math.abs(shift) - limit) * 0.16);
+    }
+    const progress = Math.min(1, Math.abs(dx) / w);
+    const rotate = Math.max(-10, Math.min(10, -dx / w * 10));
+    page.style.transition = 'none';
+    page.style.transform = 'translate3d(' + shift.toFixed(2) + 'px,0,0) rotateY(' +
+      rotate.toFixed(2) + 'deg) scale(' + (1 - progress * 0.045).toFixed(4) + ')';
+    page.style.opacity = String(Math.max(0.55, 1 - progress * 0.4));
+  }
+
+  function pageSnapBack() {
+    const page = $('pageContent');
+    if (!page) return;
+    page.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s ease';
+    page.style.transform = 'translate3d(0,0,0) rotateY(0deg) scale(1)';
+    page.style.opacity = '1';
+    setTimeout(() => {
+      if (!pageAnimating) pageResetStyle();
+    }, 260);
+  }
+
+  async function switchKind(delta) {
+    if (pageAnimating || !state.categories.length) return;
     let idx = state.categories.findIndex((c) => c.key === state.kind);
     if (idx < 0) idx = 0;
     const next = state.categories[(idx + delta + state.categories.length) % state.categories.length];
     if (!next || next.key === state.kind) return;
-    state.kind = next.key;
+    pageAnimating = true;
+    const direction = delta > 0 ? 1 : -1;
+    const w = pageWidth();
+    const page = $('pageContent');
     state.query = '';
     $('search').value = '';
-    try { localStorage.setItem('miniapp_kind', state.kind); } catch (e) {}
+    try { localStorage.setItem('miniapp_kind', next.key); } catch (e) {}
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
-    loadMarket(true);
+
+    const fetchPromise = api('/api/market?kind=' + encodeURIComponent(next.key))
+      .then((data) => ({ data }))
+      .catch((err) => ({ error: err }));
+
+    if (page) {
+      page.style.transition = 'transform .19s cubic-bezier(.4,0,.2,1), opacity .19s ease';
+      page.style.transform = 'translate3d(' + (-direction * w) + 'px,0,0) rotateY(' +
+        (-direction * 10) + 'deg) scale(.965)';
+      page.style.opacity = '0.08';
+    }
+    await new Promise((resolve) => setTimeout(resolve, PAGE_ANIM_MS));
+
+    const result = await fetchPromise;
+    state.kind = next.key;
+    if (result.error) {
+      state.loading = false;
+      state.error = result.error.message || 'Не удалось загрузить рынок.';
+    } else {
+      const data = result.data || {};
+      state.categories = data.categories || state.categories;
+      state.counts = data.counts || {};
+      state.lots = data.lots || [];
+      state.loading = false;
+      state.error = '';
+      applyUser(data.user);
+    }
+    renderTabs();
+    renderLots();
+
+    if (page) {
+      page.style.transition = 'none';
+      page.style.transform = 'translate3d(' + (direction > 0 ? w : -w) +
+        'px,0,0) rotateY(' + (direction * 10) + 'deg) scale(.965)';
+      page.style.opacity = '0.08';
+      void page.offsetWidth;
+      page.style.transition = 'transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s ease';
+      page.style.transform = 'translate3d(0,0,0) rotateY(0deg) scale(1)';
+      page.style.opacity = '1';
+    }
+    setTimeout(() => {
+      pageResetStyle();
+      pageAnimating = false;
+    }, 280);
   }
 
   function sellerHtml(lot) {
@@ -1129,21 +1235,71 @@
     updateBulkButton();
   });
 
-  let touchStart = null;
-  $('lots').addEventListener('touchstart', (event) => {
-    if (event.touches.length !== 1) return;
-    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-  }, { passive: true });
-  $('lots').addEventListener('touchend', (event) => {
-    if (!touchStart) return;
-    const t = event.changedTouches[0];
-    const dx = t.clientX - touchStart.x;
-    const dy = t.clientY - touchStart.y;
-    touchStart = null;
-    if (Math.abs(dx) > 60 && Math.abs(dy) < 50) {
-      switchKind(dx < 0 ? 1 : -1);
-    }
-  }, { passive: true });
+  let pageDrag = null;
+  const stage = $('pageStage');
+  if (stage) {
+    stage.addEventListener('touchstart', (event) => {
+      if (pageAnimating || event.touches.length !== 1) return;
+      const target = event.target;
+      if (target && target.closest && target.closest('input, select, textarea')) return;
+      const t = event.touches[0];
+      pageDrag = {
+        startX: t.clientX, startY: t.clientY,
+        startT: performance.now(), axis: null,
+      };
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (event) => {
+      if (!pageDrag || pageAnimating || event.touches.length !== 1) return;
+      const t = event.touches[0];
+      const dx = t.clientX - pageDrag.startX;
+      const dy = t.clientY - pageDrag.startY;
+      if (pageDrag.axis === null) {
+        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          pageDrag.axis = 'y';
+          return;
+        }
+        pageDrag.axis = 'x';
+      }
+      if (pageDrag.axis !== 'x') return;
+      if (event.cancelable) event.preventDefault();
+      pageFollowStyle(dx);
+    }, { passive: false });
+
+    stage.addEventListener('touchend', (event) => {
+      if (!pageDrag) return;
+      const drag = pageDrag;
+      pageDrag = null;
+      if (drag.axis !== 'x') return;
+      pageSwipeSuppressUntil = Date.now() + 420;
+      const t = event.changedTouches && event.changedTouches[0];
+      if (!t) { pageSnapBack(); return; }
+      const dx = t.clientX - drag.startX;
+      const dt = Math.max(1, performance.now() - drag.startT);
+      const velocity = Math.abs(dx) / dt;
+      const threshold = Math.min(pageWidth() * 0.22, 70);
+      if (!pageAnimating && Math.abs(dx) > 12 &&
+          (Math.abs(dx) >= threshold || velocity > 0.45)) {
+        switchKind(dx < 0 ? 1 : -1);
+      } else {
+        pageSnapBack();
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchcancel', () => {
+      if (!pageDrag) return;
+      pageDrag = null;
+      pageSnapBack();
+    }, { passive: true });
+
+    stage.addEventListener('click', (event) => {
+      if (Date.now() < pageSwipeSuppressUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+  }
 
   $('zoomOverlay').addEventListener('click', (event) => {
     if (event.target === $('zoomOverlay') || event.target.id === 'zoomClose') closeZoom();
