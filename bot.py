@@ -3662,7 +3662,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1652"
+BUILD = "2026-12-21 war1653"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -45470,6 +45470,35 @@ def tg_admin_panel_markup(chat_id, target):
     return kb
 
 
+def tg_admin_demote(chat_id, target):
+    """Снимает Telegram-админку и звание; проверяет, что он больше не админ."""
+    off = dict((field, False) for _key, _label, field, _default
+               in TG_ADMIN_RIGHTS)
+    for field in TG_ADMIN_EXTRA_FIELDS:
+        off[field] = False
+    off["can_manage_video_chats"] = False
+    off["can_post_messages"] = False
+    off["can_edit_messages"] = False
+    tg_admin_apply(int(chat_id), int(target), off)
+    try:
+        bot.set_chat_administrator_custom_title(int(chat_id), int(target), "")
+    except Exception:
+        pass
+    try:
+        _CHAT_ADMIN_CACHE.pop(int(chat_id), None)
+    except Exception:
+        pass
+    try:
+        status_after = str(getattr(
+            bot.get_chat_member(int(chat_id), int(target)),
+            "status", "") or "").lower()
+    except Exception:
+        status_after = ""
+    if status_after == "administrator":
+        raise RuntimeError("Telegram всё ещё показывает его администратором")
+    return status_after
+
+
 def tg_admin_full_perms():
     perms = {}
     for _key, _label, field, _default in TG_ADMIN_RIGHTS:
@@ -45621,7 +45650,42 @@ def on_tg_admin_command(message):
         who = chat_user_who(target, target_user)
         _tw = tg_admin_words(message.text)
         _th = _tw[0].lstrip("/") if _tw else ""
-        _pref = (_th in ("+преф", "-преф", "+pref", "-pref", "разжаловать")
+        if _th == "разжаловать":
+            _cur_st, _cur_tag = tg_member_tag(chat_id, target)
+            if _cur_st == "creator":
+                bot.reply_to(message, "❌ Это владелец чата.")
+                return
+            _done = []
+            _errs = []
+            if _cur_tag:
+                try:
+                    tg_set_member_tag(chat_id, target, "")
+                    _done.append("снят тег «{}»".format(_cur_tag[:32]))
+                except Exception as _terr:
+                    print("TG TAG OFF FAIL: {}: {}".format(
+                        type(_terr).__name__, _terr), flush=True)
+                    _errs.append("тег: {}".format(str(_terr)[:120]))
+            if _cur_st == "administrator":
+                try:
+                    tg_admin_demote(chat_id, target)
+                    _done.append("снята админка")
+                except Exception as _terr:
+                    print("TG ADMIN OFF FAIL: {}: {}".format(
+                        type(_terr).__name__, _terr), flush=True)
+                    _errs.append("админка: {}".format(str(_terr)[:120]))
+            if _done:
+                _msg = "✅ {} разжалован: {}.".format(who, ", ".join(_done))
+                if _errs:
+                    _msg += "\n⚠️ " + "; ".join(_errs)
+                bot.send_message(chat_id, _msg, parse_mode="HTML")
+            elif _errs:
+                bot.reply_to(message, "❌ Не получилось: {}".format(
+                    "; ".join(_errs)))
+            else:
+                bot.reply_to(message, "❌ {} не преф и не админ.".format(who),
+                             parse_mode="HTML")
+            return
+        _pref = (_th in ("+преф", "-преф", "+pref", "-pref")
                  or (len(_tw) >= 2 and _th in ("+тг", "-тг", "+tg", "-tg")
                      and _tw[1].lstrip("@") in ("преф", "pref")))
         if _pref:
