@@ -3647,7 +3647,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1641"
+BUILD = "2026-12-21 war1642"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36289,18 +36289,8 @@ def house_consistency_fix():
             else:
                 house_owned.pop(uid, None)
 
-    # лоты домов от игроков, которые домом уже не владеют, убираем
-    try:
-        for lot in list(resale):
-            code = str(lot.get("code", ""))
-            if resale_house(code) is None:
-                continue
-            seller = int(lot.get("seller") or 0)
-            if seller and not house_owns_code(seller, code):
-                resale.remove(lot)
-                changed += 1
-    except Exception:
-        pass
+    # Лоты домов от игроков не трогаем: при выставлении дом специально
+    # снимается с владельца и лежит в resale как товар.
 
     if changed:
         try:
@@ -46911,7 +46901,7 @@ def seed_custom_lots():
         code = skin["code"]
         if is_burned(code):
             for lot in list(resale):
-                if lot["code"] == code:
+                if lot["code"] == code and not lot.get("seller"):
                     resale.remove(lot)
                     added = True
             continue
@@ -46979,7 +46969,7 @@ def seed_custom_lots():
             continue
         if is_burned(house["code"]):
             for lot in list(resale):
-                if lot["code"] == house["code"]:
+                if lot["code"] == house["code"] and not lot.get("seller"):
                     resale.remove(lot)
                     added = True
             continue
