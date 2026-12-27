@@ -92,15 +92,23 @@
   .cat-current {
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border-radius: 14px;
+    border: 1px solid rgba(57,169,255,.38);
+    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
+    color: #fff;
+  }
+  .cat-viewport { width: 100%; overflow: hidden; }
+  .cat-track { display: flex; align-items: center; gap: 40px; will-change: transform; }
+  .cat-slide {
+    flex: 0 0 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
     padding: 10px 12px;
-    border-radius: 14px;
-    border: 1px solid rgba(57,169,255,.38);
-    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
-    color: #fff;
   }
   .cat-emoji { font-size: 22px; line-height: 1; }
   .cat-text { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -140,7 +148,7 @@
     opacity: .7; font-size: 14px;
   }
   .page-stage { position: relative; overflow: hidden; touch-action: pan-y; }
-  .page-content { display: flex; align-items: flex-start; gap: 26px; will-change: transform; }
+  .page-content { display: flex; align-items: flex-start; gap: 40px; will-change: transform; }
   .page-panel { flex: 0 0 100%; min-width: 0; }
   .cat-arrow:disabled { opacity: .3; cursor: default; }
   .lots { display: grid; gap: 12px; }
@@ -410,11 +418,16 @@
   <div class="cat-pager" aria-label="Раздел рынка">
     <button id="catPrev" class="cat-arrow" type="button" aria-label="Предыдущий раздел">◀</button>
     <div id="catCurrent" class="cat-current">
-      <span id="catEmoji" class="cat-emoji">🛒</span>
-      <span class="cat-text">
-        <span id="catLabel" class="cat-label">Загрузка...</span>
-        <span id="catCount" class="cat-count" style="display:none"></span>
-      </span>
+      <div id="catViewport" class="cat-viewport">
+        <div id="catTrack" class="cat-track">
+          <div class="cat-slide">
+            <span class="cat-emoji">🛒</span>
+            <span class="cat-text">
+              <span class="cat-label">Загрузка...</span>
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
     <button id="catNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
   </div>
@@ -531,29 +544,42 @@
     $('balance').innerHTML = 'Баланс<b>$' + esc(user.balance_text) + '</b>';
   }
 
+  function catSlideHtml(cat) {
+    const count = state.counts[cat.key];
+    const countHtml = count == null ? '' :
+      '<span class="cat-count">' + esc(count) + '</span>';
+    return '<div class="cat-slide">' +
+      '<span class="cat-emoji">' + esc(cat.emoji || '🛒') + '</span>' +
+      '<span class="cat-text"><span class="cat-label">' + esc(cat.label) +
+      '</span>' + countHtml + '</span></div>';
+  }
+
   function renderTabs() {
-    const cat = state.categories.find((c) => c.key === state.kind);
-    $('catEmoji').textContent = cat ? cat.emoji : '🛒';
-    $('catLabel').textContent = cat ? cat.label : 'Загрузка...';
-    const count = state.counts[state.kind];
-    const countEl = $('catCount');
-    if (count == null) {
-      countEl.style.display = 'none';
-      countEl.textContent = '';
+    const box = $('catTrack');
+    if (!box) return;
+    if (!state.categories.length) {
+      box.innerHTML = '<div class="cat-slide"><span class="cat-emoji">🛒</span>' +
+        '<span class="cat-text"><span class="cat-label">Загрузка...</span></span></div>';
+      return;
+    }
+    const slides = state.categories.map(catSlideHtml);
+    if (slides.length > 1) {
+      box.innerHTML = slides[slides.length - 1] + slides.join('') + slides[0];
     } else {
-      countEl.style.display = 'inline-flex';
-      countEl.textContent = String(count);
+      box.innerHTML = slides.join('');
     }
   }
 
   const DEFAULT_KINDS = ['normal', 'custom', 'npet', 'pet', 'house'];
-  const PAGE_SLIDE_MS = 280;
-  const PAGE_GAP = 26;
+  const PAGE_SLIDE_MS = 420;
+  const PAGE_GAP = 40;
   let pagerAnimating = false;
   let pagerDrag = null;
   let pagerSuppressClickUntil = 0;
   const stage = $('pageStage');
   const track = $('pageContent');
+  const catViewport = $('catViewport');
+  const catTrack = $('catTrack');
 
   function pageWidth() {
     return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
@@ -561,6 +587,14 @@
 
   function pageStep() {
     return pageWidth() + PAGE_GAP;
+  }
+
+  function titleWidth() {
+    return Math.max(1, (catViewport && catViewport.clientWidth) || 1);
+  }
+
+  function titleStep() {
+    return titleWidth() + PAGE_GAP;
   }
 
   function basePosition(index) {
@@ -583,27 +617,48 @@
   function placeTrack(index, animate, wrapPos) {
     if (!track) return;
     const step = pageStep();
+    const tstep = titleStep();
     const targetPos = (wrapPos !== undefined && wrapPos !== null)
       ? wrapPos : basePosition(index);
+    const pageX = -targetPos * step;
+    const titleX = -targetPos * tstep;
+    const pageTr = 'transform .42s cubic-bezier(.22,.7,.25,1)';
     if (animate) {
       pagerAnimating = true;
-      track.style.transition = 'transform .28s cubic-bezier(.22,.7,.25,1)';
-      track.style.transform = 'translate3d(' + (-targetPos * step) + 'px,0,0)';
+      track.style.transition = pageTr;
+      track.style.transform = 'translate3d(' + pageX + 'px,0,0)';
+      if (catTrack) {
+        catTrack.style.transition = pageTr;
+        catTrack.style.transform = 'translate3d(' + titleX + 'px,0,0)';
+      }
       setTimeout(() => {
         if (wrapPos !== undefined && wrapPos !== null) {
+          const realPageX = -basePosition(index) * step;
+          const realTitleX = -basePosition(index) * tstep;
           track.style.transition = 'none';
-          track.style.transform = 'translate3d(' + (-basePosition(index) * step) + 'px,0,0)';
+          track.style.transform = 'translate3d(' + realPageX + 'px,0,0)';
+          if (catTrack) {
+            catTrack.style.transition = 'none';
+            catTrack.style.transform = 'translate3d(' + realTitleX + 'px,0,0)';
+          }
           void track.offsetWidth;
           track.style.transition = '';
+          if (catTrack) catTrack.style.transition = '';
         }
         pagerAnimating = false;
         if (!pagerDrag && track) track.style.transition = '';
+        if (!pagerDrag && catTrack) catTrack.style.transition = '';
       }, PAGE_SLIDE_MS + 30);
     } else {
       track.style.transition = 'none';
-      track.style.transform = 'translate3d(' + (-targetPos * step) + 'px,0,0)';
+      track.style.transform = 'translate3d(' + pageX + 'px,0,0)';
+      if (catTrack) {
+        catTrack.style.transition = 'none';
+        catTrack.style.transform = 'translate3d(' + titleX + 'px,0,0)';
+      }
       void track.offsetWidth;
       track.style.transition = '';
+      if (catTrack) catTrack.style.transition = '';
     }
   }
 
@@ -616,7 +671,6 @@
       try { localStorage.setItem('miniapp_kind', state.kind); } catch (e) {}
       try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
       state.lots = (state.byKind[state.kind] && state.byKind[state.kind].lots) || [];
-      renderTabs();
       updatePagerArrows();
     }
     placeTrack(index, animate !== false, wrapPos);
@@ -1300,6 +1354,12 @@
       const pos = basePosition(pagerDrag.startIndex);
       track.style.transition = 'none';
       track.style.transform = 'translate3d(' + (-pos * step + raw) + 'px,0,0)';
+      if (catTrack) {
+        const tstep = titleStep();
+        const titleRaw = raw * (tstep / step);
+        catTrack.style.transition = 'none';
+        catTrack.style.transform = 'translate3d(' + (-pos * tstep + titleRaw) + 'px,0,0)';
+      }
     }, { passive: false });
 
     stage.addEventListener('touchend', (event) => {
