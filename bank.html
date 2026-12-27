@@ -243,6 +243,23 @@
     gap: 10px; margin-bottom: 8px;
   }
   .kopilka-title-row b { font-size: 16px; overflow-wrap: anywhere; }
+  .kopilka-title-side { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .kopilka-options {
+    width: 32px; height: 32px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card);
+    color: #cfeaff; font-size: 18px; font-weight: 800; line-height: 1;
+    cursor: pointer;
+  }
+  .kopilka-options:active { background: var(--card-2); }
+  .options-box {
+    width: 100%; max-width: 380px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 18px; padding: 16px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5);
+  }
+  .options-box h3 { margin: 0 0 6px; font-size: 18px; overflow-wrap: anywhere; }
+  .kopilka-options-meta { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .options-list { display: grid; gap: 8px; }
   .kopilka-progress {
     height: 9px; border-radius: 999px; background: rgba(255,255,255,.08);
     overflow: hidden; margin-bottom: 10px;
@@ -384,6 +401,29 @@
     </div>
   </div>
 </div>
+<div id="kopilkaOptionsOverlay" class="confirm-overlay hidden" aria-hidden="true">
+  <div class="options-box" role="dialog" aria-modal="true">
+    <h3 id="kopilkaOptionsTitle">Опции копилки</h3>
+    <p id="kopilkaOptionsMeta" class="kopilka-options-meta"></p>
+    <div class="options-list">
+      <button id="kopilkaRenameBtn" class="btn blue" type="button">✏️ Изменить название</button>
+      <button id="kopilkaPriceBtn" class="btn" type="button">💲 Изменить цену</button>
+      <button id="kopilkaDeleteBtn" class="btn danger" type="button">🗑 Удалить копилку</button>
+      <button id="kopilkaOptionsCancel" class="btn" type="button">Отмена</button>
+    </div>
+  </div>
+</div>
+<div id="kopilkaEditOverlay" class="confirm-overlay hidden" aria-hidden="true">
+  <div class="confirm-box" role="dialog" aria-modal="true">
+    <h3 id="kopilkaEditTitle">Изменить название</h3>
+    <p id="kopilkaEditText" class="hint" style="margin:-4px 0 10px"></p>
+    <input id="kopilkaEditInput" class="field" type="text" autocomplete="off">
+    <div class="actions">
+      <button id="kopilkaEditCancel" class="btn" type="button">Отмена</button>
+      <button id="kopilkaEditSave" class="btn blue" type="button">Сохранить</button>
+    </div>
+  </div>
+</div>
 <div id="zoomOverlay" class="img-overlay hidden" aria-hidden="true">
   <button id="zoomClose" class="zoom-close" type="button" aria-label="Закрыть">✕</button>
   <img id="zoomImg" alt="График MLK">
@@ -419,6 +459,9 @@
   let kopilkaList = [];
   let kopilkaMax = 3;
   let confirmResolve = null;
+  let optionsGoalId = 0;
+  let editGoalId = 0;
+  let editMode = '';
   let kopilkaIndex = 0;
   let kopilkaAnimating = false;
   let kopilkaDrag = null;
@@ -524,6 +567,80 @@
     if (resolve) resolve(!!ok);
   }
 
+  function findKopilka(id) {
+    const goalId = Number(id) || 0;
+    return (kopilkaList || []).find((item) => Number(item.id) === goalId) || null;
+  }
+
+  function openKopilkaOptions(id) {
+    const goal = findKopilka(id);
+    if (!goal) return;
+    optionsGoalId = Number(goal.id) || 0;
+    $('kopilkaOptionsTitle').textContent = '⚙️ ' + (goal.title || 'Копилка');
+    $('kopilkaOptionsMeta').textContent = 'Накоплено $' + (goal.saved_text || '0') +
+      ' из $' + (goal.target_text || '0') + (goal.done ? ' · цель накоплена' : '');
+    $('kopilkaOptionsOverlay').classList.remove('hidden');
+    $('kopilkaOptionsOverlay').setAttribute('aria-hidden', 'false');
+  }
+
+  function closeKopilkaOptions() {
+    $('kopilkaOptionsOverlay').classList.add('hidden');
+    $('kopilkaOptionsOverlay').setAttribute('aria-hidden', 'true');
+  }
+
+  function openKopilkaEdit(mode) {
+    const goal = findKopilka(optionsGoalId);
+    if (!goal) {
+      closeKopilkaOptions();
+      return;
+    }
+    editGoalId = Number(goal.id) || 0;
+    editMode = mode;
+    closeKopilkaOptions();
+    const isRename = mode === 'rename';
+    $('kopilkaEditTitle').textContent = isRename ? 'Изменить название' : 'Изменить цену цели';
+    $('kopilkaEditText').textContent = isRename
+      ? 'Новое название копилки:'
+      : 'Новая цена цели (не меньше накопленного $' + (goal.saved_text || '0') + '):';
+    const input = $('kopilkaEditInput');
+    if (input) {
+      input.value = isRename ? (goal.title || '') : String(goal.target || '');
+      input.placeholder = isRename ? 'На что копишь' : 'Например: 5мк или 1000000';
+      input.maxLength = isRename ? 40 : 30;
+    }
+    $('kopilkaEditOverlay').classList.remove('hidden');
+    $('kopilkaEditOverlay').setAttribute('aria-hidden', 'false');
+    setTimeout(() => {
+      if (input) {
+        input.focus();
+        if (input.select) input.select();
+      }
+    }, 30);
+  }
+
+  function closeKopilkaEdit() {
+    $('kopilkaEditOverlay').classList.add('hidden');
+    $('kopilkaEditOverlay').setAttribute('aria-hidden', 'true');
+  }
+
+  function saveKopilkaEdit() {
+    const input = $('kopilkaEditInput');
+    const value = input ? (input.value || '').trim() : '';
+    if (!value) {
+      toast(editMode === 'rename' ? 'Напиши название.' : 'Напиши цену цели.', true);
+      if (input) input.focus();
+      return;
+    }
+    const goalId = editGoalId;
+    const mode = editMode;
+    closeKopilkaEdit();
+    if (mode === 'rename') {
+      bankAction('/api/bank/kopilka', { action: 'rename', id: goalId, title: value });
+    } else {
+      bankAction('/api/bank/kopilka', { action: 'target', id: goalId, target: value });
+    }
+  }
+
   function renderKopilkaItem(item) {
     const id = Number(item.id) || 0;
     const done = !!item.done;
@@ -545,7 +662,8 @@
     }
     return '<div class="kopilka-item' + (done ? ' done' : '') + '" data-id="' + id + '">' +
       '<div class="kopilka-title-row"><b>' + title + '</b>' +
-      '<span class="pill' + (done ? ' up' : '') + '">' + (done ? '🎉 Готово' : pct + '%') + '</span></div>' +
+      '<span class="kopilka-title-side"><span class="pill' + (done ? ' up' : '') + '">' + (done ? '🎉 Готово' : pct + '%') + '</span>' +
+      '<button class="kopilka-options" data-action="options" data-id="' + id + '" type="button" aria-label="Опции копилки">⋯</button></span></div>' +
       '<div class="kopilka-progress"><div style="width:' + pct + '%"></div></div>' +
       '<div class="row"><span>Накоплено</span><b>$' + escapeHtml(item.saved_text) + '</b></div>' +
       '<div class="row"><span>Цель</span><b>$' + escapeHtml(item.target_text) + '</b></div>' +
@@ -965,7 +1083,9 @@
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (zoomOpen) { closeZoom(); return; }
-    if (!$('confirmOverlay').classList.contains('hidden')) closeConfirm(false);
+    if (!$('confirmOverlay').classList.contains('hidden')) { closeConfirm(false); return; }
+    if (!$('kopilkaEditOverlay').classList.contains('hidden')) { closeKopilkaEdit(); return; }
+    if (!$('kopilkaOptionsOverlay').classList.contains('hidden')) closeKopilkaOptions();
   });
   try {
     if (tg && tg.BackButton && tg.BackButton.onClick) {
@@ -1044,6 +1164,40 @@
   $('confirmOverlay').addEventListener('click', (event) => {
     if (event.target === $('confirmOverlay')) closeConfirm(false);
   });
+  $('kopilkaOptionsCancel').addEventListener('click', closeKopilkaOptions);
+  $('kopilkaOptionsOverlay').addEventListener('click', (event) => {
+    if (event.target === $('kopilkaOptionsOverlay')) closeKopilkaOptions();
+  });
+  $('kopilkaRenameBtn').addEventListener('click', () => openKopilkaEdit('rename'));
+  $('kopilkaPriceBtn').addEventListener('click', () => openKopilkaEdit('target'));
+  $('kopilkaDeleteBtn').addEventListener('click', async () => {
+    const goal = findKopilka(optionsGoalId);
+    if (!goal) {
+      closeKopilkaOptions();
+      return;
+    }
+    const goalId = Number(goal.id) || 0;
+    closeKopilkaOptions();
+    const ok = await confirmDialog({
+      title: 'Удалить копилку?',
+      text: 'Копилка «' + (goal.title || 'Цель') + '» будет удалена. Накопленные $' +
+        (goal.saved_text || '0') + ' вернутся в карман.',
+      ok_text: 'Удалить',
+    });
+    if (!ok) return;
+    bankAction('/api/bank/kopilka', { action: 'delete', id: goalId });
+  });
+  $('kopilkaEditCancel').addEventListener('click', closeKopilkaEdit);
+  $('kopilkaEditOverlay').addEventListener('click', (event) => {
+    if (event.target === $('kopilkaEditOverlay')) closeKopilkaEdit();
+  });
+  $('kopilkaEditSave').addEventListener('click', saveKopilkaEdit);
+  $('kopilkaEditInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      saveKopilkaEdit();
+    }
+  });
 
   $('bankPrev').addEventListener('click', () => switchBankPage(-1));
   $('bankNext').addEventListener('click', () => switchBankPage(1));
@@ -1055,6 +1209,10 @@
     const btn = event.target.closest('button[data-action]');
     if (!btn) return;
     const action = btn.getAttribute('data-action');
+    if (action === 'options') {
+      openKopilkaOptions(Number(btn.getAttribute('data-id')) || 0);
+      return;
+    }
     if (action === 'create') {
       const titleInput = $('kopilkaTitle');
       const targetInput = $('kopilkaTarget');

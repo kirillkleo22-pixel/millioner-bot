@@ -655,6 +655,64 @@ def _bank_kopilka(handler, body):
             result = _bank_json(uid)
             result["message"] = "✅ Копилка «{}» создана".format(title)
             return result
+        if action in ("rename", "target", "delete"):
+            try:
+                goal_id = int(body.get("id") or 0)
+            except Exception:
+                goal_id = 0
+            goal = None
+            for item in items:
+                if int(item.get("id", 0) or 0) == goal_id:
+                    goal = item
+                    break
+            if goal is None:
+                raise ApiError(400, "Копилка не найдена.")
+            title = str(goal.get("title") or "Цель")
+            saved = max(0, int(goal.get("saved", 0) or 0))
+            old_target = max(0, int(goal.get("target", 0) or 0))
+            if action == "rename":
+                new_title = " ".join(str(body.get("title") or "").split()).strip()
+                if not new_title:
+                    raise ApiError(400, "Напиши новое название копилки.")
+                if len(new_title) > 40:
+                    raise ApiError(400, "Название копилки — до 40 символов.")
+                goal["title"] = new_title
+                message = "✏️ Копилка переименована в «{}»".format(new_title)
+            elif action == "target":
+                raw_target = str(body.get("target") or "").strip().lower().replace("$", "")
+                parsed = m.parse_amount(raw_target) if raw_target else None
+                if parsed is None or parsed == "all":
+                    raise ApiError(400, "Напиши цену цели, например 5мк или 1000000.")
+                new_target = int(parsed)
+                if new_target < 1:
+                    raise ApiError(400, "Минимальная цель — $1.")
+                if new_target < saved:
+                    raise ApiError(400, "Новая цена не может быть меньше накопленного ${}.".format(
+                        m.dotted(saved)))
+                was_done = bool(goal.get("done")) or (old_target > 0 and saved >= old_target)
+                goal["target"] = new_target
+                goal["done"] = new_target <= saved
+                if was_done and new_target > saved:
+                    goal["last_ts"] = time.time()
+                if goal["done"]:
+                    message = "🎉 Цель «{}» накоплена! Цена цели — ${}.".format(
+                        title, m.dotted(new_target))
+                else:
+                    message = "✅ Цена цели «{}» изменена на ${}".format(
+                        title, m.dotted(new_target))
+            else:
+                balance = int(m.balances.get(uid, 0) or 0)
+                m.balances[uid] = balance + saved
+                items.remove(goal)
+                if not items:
+                    kop.pop(uid, None)
+                message = "🗑 Копилка «{}» удалена".format(title)
+                if saved > 0:
+                    message += ", ${} вернулись в карман".format(m.dotted(saved))
+            m.save_data()
+            result = _bank_json(uid)
+            result["message"] = message
+            return result
         if action in ("put", "take"):
             try:
                 goal_id = int(body.get("id") or 0)
