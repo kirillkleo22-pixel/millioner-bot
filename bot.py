@@ -125,6 +125,16 @@ if not TOKEN:
     raise SystemExit(1)
 
 bot = telebot.TeleBot(TOKEN)
+BOT_DATA_LOCK = threading.RLock()
+_orig_process_new_updates = bot.process_new_updates
+
+
+def _locked_process_new_updates(*args, **kwargs):
+    with BOT_DATA_LOCK:
+        return _orig_process_new_updates(*args, **kwargs)
+
+
+bot.process_new_updates = _locked_process_new_updates
 
 _orig_send_message = bot.send_message
 _orig_reply_to = bot.reply_to
@@ -3616,7 +3626,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1633"
+BUILD = "2026-12-21 war1634"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 

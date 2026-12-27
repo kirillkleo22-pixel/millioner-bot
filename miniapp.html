@@ -154,6 +154,43 @@
     border-radius: var(--radius);
     overflow: hidden;
     box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    animation: cardIn .22s ease-out both;
+  }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 2px 12px;
+  }
+  .filters select {
+    flex: 1;
+    min-width: 0;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    outline: none;
+  }
+  .filters select:focus { border-color: rgba(57,169,255,.55); }
+  .chip-btn {
+    flex: 0 0 auto;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .chip-btn.active {
+    background: rgba(57,169,255,.16);
+    border-color: rgba(57,169,255,.55);
+    color: #fff;
   }
   .thumb {
     width: 100%;
@@ -162,7 +199,8 @@
     position: relative;
     overflow: hidden;
   }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; transition: transform .2s ease; }
+  .thumb img:active { transform: scale(.99); }
   .thumb-fallback {
     position: absolute; inset: 0;
     display: none; align-items: center; justify-content: center;
@@ -198,6 +236,14 @@
   .btn.wide { width: 100%; display: block; }
   .btn.small { padding: 8px 10px; font-size: 12.5px; border-radius: 10px; }
   .btn.danger { color: #ffb3b3; border-color: rgba(255,107,107,.32); background: rgba(255,107,107,.08); }
+  .btn.own-btn {
+    flex: 1;
+    background: rgba(50,199,122,.10);
+    border-color: rgba(50,199,122,.28);
+    color: #8ee4b3;
+    opacity: 1 !important;
+    cursor: default;
+  }
   .own-badge { color: var(--green); font-weight: 650; font-size: 13px; }
   .empty, .error {
     text-align: center;
@@ -230,7 +276,10 @@
     background: rgba(0,0,0,.62);
     display: flex; align-items: flex-end; justify-content: center;
     backdrop-filter: blur(3px);
+    animation: fadeIn .16s ease-out;
   }
+  .overlay.closing { animation: fadeOut .16s ease-in forwards; pointer-events: none; }
+  .overlay.closing .sheet { animation: down .16s ease-in forwards; }
   .sheet {
     width: 100%;
     max-width: 760px;
@@ -245,6 +294,32 @@
     animation: up .18s ease-out;
   }
   @keyframes up { from { transform: translateY(18px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; } }
+  @keyframes down { to { transform: translateY(24px); opacity: .5; } }
+  .img-overlay {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(0,0,0,.92);
+    display: flex; align-items: center; justify-content: center;
+    padding: 12px;
+    animation: fadeIn .16s ease-out;
+  }
+  .img-overlay img {
+    max-width: 100%;
+    max-height: 88vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .zoom-close {
+    position: fixed; top: 12px; right: 12px;
+    width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.25);
+    background: rgba(0,0,0,.55);
+    color: #fff; font-size: 20px; cursor: pointer;
+  }
   .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .sheet-head h2 { margin: 0; font-size: 20px; line-height: 1.2; }
   .sheet-head .sub { margin-top: 3px; }
@@ -274,6 +349,11 @@
   .sell-info { flex: 1; min-width: 0; }
   .sell-info .name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sell-info .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .sell-hint { color: #8fc7ff; font-size: 11.5px; margin-top: 3px; }
+  .sell-hint .link-btn { border: 0; background: none; color: #64b9ff; font-size: 11.5px; font-weight: 700; padding: 0 2px; cursor: pointer; text-decoration: underline; }
+  .worn-tag { color: #ffd88a !important; }
+  .check-box { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; margin: 0; }
+  .bulk-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; }
   .price-box { display: flex; gap: 6px; margin-top: 6px; }
   .price-box input {
     width: 100%; min-width: 0;
@@ -332,13 +412,25 @@
     <button id="catNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
   </div>
   <div class="search-wrap">
-    <input id="search" type="search" placeholder="Поиск по названию..." autocomplete="off">
+    <input id="search" type="search" placeholder="Поиск по названию или продавцу..." autocomplete="off">
+  </div>
+  <div class="filters">
+    <select id="sortSelect" aria-label="Сортировка">
+      <option value="price_asc">Сначала дешёвые</option>
+      <option value="price_desc">Сначала дорогие</option>
+      <option value="new">Сначала новые</option>
+    </select>
+    <button id="affordableBtn" class="chip-btn" type="button">По карману</button>
   </div>
   <main id="lots" class="lots"></main>
 </div>
 <button id="sellBtn" class="fab" type="button">＋ Продать</button>
 <div id="overlay" class="overlay hidden" aria-hidden="true">
   <div id="sheet" class="sheet"></div>
+</div>
+<div id="zoomOverlay" class="img-overlay hidden" aria-hidden="true">
+  <button id="zoomClose" class="zoom-close" type="button" aria-label="Закрыть">✕</button>
+  <img id="zoomImg" src="" alt="">
 </div>
 <div id="toast" class="toast"></div>
 
@@ -364,16 +456,27 @@
     query: '',
     loading: true,
     error: '',
+    sort: 'price_asc',
+    affordable: false,
+    sellData: null,
+    selectedLots: new Set(),
   };
   let toastTimer = null;
   let tryUrl = null;
   let sheetKind = null;
+  let sheetCloseTimer = null;
+  let zoomOpen = false;
 
   try {
     const saved = localStorage.getItem('miniapp_kind');
     if (saved && ['normal', 'custom', 'npet', 'pet', 'house'].includes(saved)) {
       state.kind = saved;
     }
+    const savedSort = localStorage.getItem('miniapp_sort');
+    if (savedSort && ['price_asc', 'price_desc', 'new'].includes(savedSort)) {
+      state.sort = savedSort;
+    }
+    state.affordable = localStorage.getItem('miniapp_affordable') === '1';
   } catch (e) {}
 
   function esc(value) {
@@ -460,9 +563,10 @@
   function lotCard(lot) {
     const stat = (lot.stat !== null && lot.stat !== undefined && lot.stat_label)
       ? '<span>' + esc(lot.stat_label) + ': ' + esc(lot.stat) + '</span>' : '';
-    const actions = '<button type="button" class="btn ghost" data-try="' + esc(lot.id) + '">👤 Примерить</button>' +
+    const actions = lot.own
+      ? '<button type="button" class="btn own-btn" disabled>✓ Это твой лот</button>'
+      : '<button type="button" class="btn ghost" data-try="' + esc(lot.id) + '">👤 Примерить</button>' +
         '<button type="button" class="btn buy" data-buy="' + esc(lot.id) + '">Купить за $' + esc(lot.price_text) + '</button>';
-    const ownMark = lot.own ? '<span class="own-badge">✓ Твой лот</span>' : '';
     const emoji = esc(lot.emoji || '🎁');
     return '<article class="lot-card">' +
       '<div class="thumb">' +
@@ -477,11 +581,17 @@
         '<div class="lot-meta">' +
           stat +
           '<span>Продаёт: ' + sellerHtml(lot) + '</span>' +
-          ownMark +
         '</div>' +
         '<div class="actions">' + actions + '</div>' +
       '</div>' +
     '</article>';
+  }
+
+  function updateFilterUi() {
+    $('sortSelect').value = state.sort;
+    const btn = $('affordableBtn');
+    btn.classList.toggle('active', !!state.affordable);
+    btn.textContent = state.affordable ? '✓ По карману' : 'По карману';
   }
 
   function renderLots() {
@@ -495,16 +605,27 @@
       return;
     }
     const query = state.query.trim().toLowerCase();
+    const balance = state.user ? Number(state.user.balance) : 0;
     const lots = state.lots.filter((lot) => {
+      if (state.affordable && lot.price > balance) return false;
       if (!query) return true;
-      return (lot.name + ' ' + lot.code).toLowerCase().includes(query);
+      const hay = [lot.name, lot.code, lot.seller_name, lot.emoji, lot.stat_label,
+        lot.stat == null ? '' : lot.stat].join(' ').toLowerCase();
+      return hay.includes(query);
     });
+    if (state.sort === 'price_desc') {
+      lots.sort((a, b) => (b.price - a.price) || (b.id - a.id));
+    } else if (state.sort === 'new') {
+      lots.sort((a, b) => (b.id - a.id));
+    } else {
+      lots.sort((a, b) => (a.price - b.price) || (a.id - b.id));
+    }
     if (!lots.length) {
       const cat = state.categories.find((c) => c.key === state.kind);
-      box.innerHTML = '<div class="empty">' +
-        (query ? 'По запросу ничего не найдено.' :
-          'В разделе «' + esc(cat ? cat.label : state.kind) + '» пока пусто.') +
-        '</div>';
+      let reason = 'В разделе «' + esc(cat ? cat.label : state.kind) + '» пока пусто.';
+      if (query) reason = 'По запросу ничего не найдено.';
+      else if (state.affordable) reason = 'Нет лотов по твоему балансу.';
+      box.innerHTML = '<div class="empty">' + reason + '</div>';
       return;
     }
     box.innerHTML = lots.map(lotCard).join('');
@@ -552,22 +673,50 @@
   }
 
   function openSheet(html) {
+    clearTimeout(sheetCloseTimer);
     const overlay = $('overlay');
-    const sheet = $('sheet');
-    sheet.innerHTML = html;
-    overlay.classList.remove('hidden');
+    overlay.classList.remove('hidden', 'closing');
+    $('sheet').innerHTML = html;
     overlay.setAttribute('aria-hidden', 'false');
     try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) {}
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
   }
 
   function closeSheet() {
+    const overlay = $('overlay');
+    if (overlay.classList.contains('hidden') || overlay.classList.contains('closing')) return;
     revokeTryUrl();
-    $('overlay').classList.add('hidden');
-    $('overlay').setAttribute('aria-hidden', 'true');
-    $('sheet').innerHTML = '';
-    try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) {}
+    overlay.classList.add('closing');
+    overlay.setAttribute('aria-hidden', 'true');
+    try { if (tg && tg.BackButton && !zoomOpen) tg.BackButton.hide(); } catch (e) {}
     sheetKind = null;
+    clearTimeout(sheetCloseTimer);
+    sheetCloseTimer = setTimeout(() => {
+      overlay.classList.add('hidden');
+      overlay.classList.remove('closing');
+      $('sheet').innerHTML = '';
+    }, 160);
+  }
+
+  function openZoom(src) {
+    if (!src) return;
+    const overlay = $('zoomOverlay');
+    $('zoomImg').src = src;
+    overlay.classList.remove('hidden');
+    overlay.setAttribute('aria-hidden', 'false');
+    zoomOpen = true;
+    try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) {}
+  }
+
+  function closeZoom() {
+    const overlay = $('zoomOverlay');
+    overlay.classList.add('hidden');
+    overlay.setAttribute('aria-hidden', 'true');
+    $('zoomImg').src = '';
+    zoomOpen = false;
+    try {
+      if (tg && tg.BackButton && $('overlay').classList.contains('hidden')) tg.BackButton.hide();
+    } catch (e) {}
   }
 
   function openTry(lot) {
@@ -578,7 +727,7 @@
         '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
       '</div>' +
       '<div class="try-wrap">' +
-        '<img id="tryImg" src="' + esc(lot.image_url) + '" alt="">' +
+        '<img id="tryImg" class="try-img" src="' + esc(lot.image_url) + '" alt="">' +
         '<div id="tryLoading" class="try-loading">👤 Примеряем...</div>' +
       '</div>' +
       '<p class="hint">Примерка на твоём фоне и в твоём скине.</p>' +
@@ -603,9 +752,7 @@
   }
 
   function openBuy(lot) {
-    const hint = lot.own
-      ? 'Это твой лот. Купить его можно прямо здесь: деньги не спишутся, вещь просто вернётся тебе.'
-      : 'После покупки лот сразу перейдёт тебе, а деньги — продавцу.';
+    const hint = 'После покупки лот сразу перейдёт тебе, а деньги — продавцу.';
     openSheet(
       '<div class="sheet-head">' +
         '<div><h2>Покупка</h2><div class="sub">Подтверди покупку</div></div>' +
@@ -644,14 +791,43 @@
     };
   }
 
+  function parseLocalPrice(raw) {
+    const text = String(raw || '').trim().toLowerCase().replace(/\s+/g, '').replace('$', '');
+    if (!text) return null;
+    const m = text.match(/^([\d.,]+)(мм|мк|м|к|k|kk|m|mm)?$/);
+    if (!m) return null;
+    const mult = { 'мм': 1e12, 'мк': 1e9, 'м': 1e6, 'к': 1e3,
+      'k': 1e3, 'kk': 1e6, 'm': 1e6, 'mm': 1e12 }[m[2] || ''];
+    if (mult) {
+      const num = parseFloat(m[1].replace(',', '.'));
+      return Number.isFinite(num) ? Math.round(num * mult) : null;
+    }
+    const digits = m[1].replace(/[.,]/g, '');
+    return /^\d+$/.test(digits) ? Number(digits) : null;
+  }
+
   function sellRowHtml(item) {
     const stat = (item.stat !== null && item.stat !== undefined && item.stat_label)
       ? '<div class="meta">' + esc(item.stat_label) + ': ' + esc(item.stat) + '</div>' : '';
+    const worn = item.worn
+      ? '<div class="meta worn-tag">Используется сейчас — при продаже снимется</div>' : '';
+    let hint = '';
+    if (item.market_avg_text) {
+      hint = '<div class="sell-hint">Цена рынка: средняя $' + esc(item.market_avg_text) +
+        ' · от $' + esc(item.market_min_text) + ' ' +
+        '<a href="#" class="link-btn" data-fill-price="' + esc(item.code) + '" data-fill-value="' +
+          esc(item.market_avg_text.replace(/\./g, '')) + '">средняя</a>' +
+        '<a href="#" class="link-btn" data-fill-price="' + esc(item.code) + '" data-fill-value="' +
+          esc(item.market_min_text.replace(/\./g, '')) + '">мин.</a>' +
+        '</div>';
+    } else {
+      hint = '<div class="sell-hint">На рынке сейчас нет других лотов этого предмета.</div>';
+    }
     return '<div class="sell-row">' +
       '<img class="sell-thumb" src="' + esc(item.image_url) + '" alt="">' +
       '<div class="sell-info">' +
         '<div class="name">' + esc(item.emoji) + ' ' + esc(item.name) + '</div>' +
-        stat +
+        stat + worn + hint +
         '<div class="price-box">' +
           '<input type="text" inputmode="decimal" placeholder="Цена: 500мк или 1000000" data-price-for="' +
             esc(item.code) + '">' +
@@ -662,11 +838,18 @@
   }
 
   function myLotRowHtml(lot) {
+    const checked = state.selectedLots.has(String(lot.id)) ? ' checked' : '';
     return '<div class="sell-row">' +
+      '<input type="checkbox" class="check-box" data-select-lot="' + esc(lot.id) + '"' + checked + '>' +
       '<img class="sell-thumb" src="' + esc(lot.image_url) + '" alt="">' +
       '<div class="sell-info">' +
         '<div class="name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
         '<div class="meta">$' + esc(lot.price_text) + ' · на рынке</div>' +
+        '<div class="price-box">' +
+          '<input type="text" inputmode="decimal" placeholder="Новая цена" value="' +
+            esc(lot.price_text.replace(/\./g, '')) + '" data-reprice-for="' + esc(lot.id) + '">' +
+          '<button type="button" class="btn small" data-reprice="' + esc(lot.id) + '">Изменить</button>' +
+        '</div>' +
       '</div>' +
       '<button type="button" class="btn small danger" data-unlist="' + esc(lot.id) + '">Снять</button>' +
     '</div>';
@@ -681,9 +864,16 @@
       '<div><h2>Продать</h2><div class="sub">' + esc(title) + '</div></div>' +
       '<button type="button" class="icon-btn" data-close aria-label="Закрыть">✕</button>' +
     '</div>';
+    state.sellData = data;
+    state.selectedLots = new Set(Array.from(state.selectedLots)
+      .filter((id) => myLots.some((lot) => String(lot.id) === String(id))));
     html += '<div class="section-title">Мои лоты</div>';
     if (myLots.length) {
       html += '<div class="sell-list">' + myLots.map(myLotRowHtml).join('') + '</div>';
+      html += '<div class="bulk-bar">' +
+        '<button type="button" class="btn small" id="selectAllLots">Выбрать все</button>' +
+        '<button type="button" class="btn small danger" id="unlistSelected">Снять выбранные</button>' +
+        '</div>';
     } else {
       html += '<p class="hint">У тебя пока нет лотов в этом разделе.</p>';
     }
@@ -696,6 +886,14 @@
     }
     openSheet(html);
     sheetKind = state.kind;
+    updateBulkButton();
+  }
+
+  function updateBulkButton() {
+    const btn = $('unlistSelected');
+    if (!btn) return;
+    const n = state.selectedLots ? state.selectedLots.size : 0;
+    btn.textContent = n ? 'Снять выбранные (' + n + ')' : 'Снять выбранные';
   }
 
   async function loadSellSheet() {
@@ -737,18 +935,74 @@
   }
 
   async function unlistItem(lotId, button) {
-    button.disabled = true;
-    button.textContent = '...';
+    if (button) {
+      button.disabled = true;
+      button.textContent = '...';
+    }
     try {
       const data = await api('/api/unlist', { method: 'POST', body: { lot_id: lotId } });
+      state.selectedLots.delete(String(lotId));
       applyUser(data.user);
       toast(data.message || 'Снято');
       await loadMarket(false);
       await loadSellSheet();
     } catch (err) {
       toast(err.message || 'Не удалось снять', true);
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Снять';
+      }
+      await loadSellSheet();
+    }
+  }
+
+  async function unlistSelected(button) {
+    const myLots = (state.sellData && state.sellData.my_lots) || [];
+    const ids = myLots.map((lot) => String(lot.id))
+      .filter((id) => state.selectedLots.has(id));
+    if (!ids.length) {
+      toast('Отметь лоты галочкой', true);
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Снимаем...';
+    try {
+      const data = await api('/api/unlist', { method: 'POST', body: { lot_ids: ids } });
+      state.selectedLots.clear();
+      applyUser(data.user);
+      toast(data.message || 'Снято');
+      await loadMarket(false);
+      await loadSellSheet();
+    } catch (err) {
+      toast(err.message || 'Не удалось снять', true);
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Снять выбранные';
+      }
+      await loadSellSheet();
+    }
+  }
+
+  async function repriceItem(lotId, input, button) {
+    const raw = (input.value || '').trim();
+    if (!raw) {
+      toast('Напиши новую цену.', true);
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    const old = button.textContent;
+    button.textContent = '...';
+    try {
+      const data = await api('/api/reprice', { method: 'POST', body: { lot_id: lotId, price: raw } });
+      applyUser(data.user);
+      toast(data.message || 'Цена изменена');
+      await loadMarket(false);
+      await loadSellSheet();
+    } catch (err) {
+      toast(err.message || 'Не удалось изменить цену', true);
       button.disabled = false;
-      button.textContent = 'Снять';
+      button.textContent = old;
     }
   }
 
@@ -760,6 +1014,20 @@
     renderLots();
   });
 
+  $('sortSelect').addEventListener('change', (event) => {
+    state.sort = event.target.value || 'price_asc';
+    try { localStorage.setItem('miniapp_sort', state.sort); } catch (e) {}
+    renderLots();
+  });
+
+  $('affordableBtn').addEventListener('click', () => {
+    state.affordable = !state.affordable;
+    try { localStorage.setItem('miniapp_affordable', state.affordable ? '1' : '0'); } catch (e) {}
+    updateFilterUi();
+    renderLots();
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+  });
+
   $('refresh').addEventListener('click', () => {
     loadMarket(true);
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
@@ -768,6 +1036,11 @@
   $('sellBtn').addEventListener('click', () => { loadSellSheet(); });
 
   $('lots').addEventListener('click', (event) => {
+    const img = event.target.closest('.thumb img');
+    if (img && img.getAttribute('src')) {
+      openZoom(img.getAttribute('src'));
+      return;
+    }
     const tryBtn = event.target.closest('[data-try]');
     if (tryBtn) {
       const lot = lotById(tryBtn.getAttribute('data-try'));
@@ -790,6 +1063,11 @@
       closeSheet();
       return;
     }
+    const img = event.target.closest('img.sheet-img, img.try-img, img.sell-thumb');
+    if (img && img.getAttribute('src')) {
+      openZoom(img.getAttribute('src'));
+      return;
+    }
     const listBtn = event.target.closest('[data-list]');
     if (listBtn) {
       const code = listBtn.getAttribute('data-list');
@@ -798,18 +1076,85 @@
       if (input) listItem(code, input, listBtn);
       return;
     }
+    const fillBtn = event.target.closest('[data-fill-price]');
+    if (fillBtn) {
+      event.preventDefault();
+      const code = fillBtn.getAttribute('data-fill-price');
+      const input = Array.from($('sheet').querySelectorAll('[data-price-for]'))
+        .find((el) => el.getAttribute('data-price-for') === code);
+      if (input) {
+        input.value = fillBtn.getAttribute('data-fill-value') || '';
+        input.focus();
+      }
+      return;
+    }
+    const repriceBtn = event.target.closest('[data-reprice]');
+    if (repriceBtn) {
+      const lotId = repriceBtn.getAttribute('data-reprice');
+      const input = Array.from($('sheet').querySelectorAll('[data-reprice-for]'))
+        .find((el) => el.getAttribute('data-reprice-for') === lotId);
+      if (input) repriceItem(lotId, input, repriceBtn);
+      return;
+    }
     const unlistBtn = event.target.closest('[data-unlist]');
     if (unlistBtn) {
       unlistItem(unlistBtn.getAttribute('data-unlist'), unlistBtn);
+      return;
     }
+    if (event.target.closest('#selectAllLots')) {
+      const myLots = (state.sellData && state.sellData.my_lots) || [];
+      const allSelected = myLots.length > 0 &&
+        myLots.every((lot) => state.selectedLots.has(String(lot.id)));
+      state.selectedLots = allSelected
+        ? new Set()
+        : new Set(myLots.map((lot) => String(lot.id)));
+      if (state.sellData) renderSellSheet(state.sellData);
+      return;
+    }
+    if (event.target.closest('#unlistSelected')) {
+      unlistSelected(event.target.closest('#unlistSelected'));
+    }
+  });
+
+  $('sheet').addEventListener('change', (event) => {
+    const box = event.target.closest('[data-select-lot]');
+    if (!box) return;
+    const id = String(box.getAttribute('data-select-lot'));
+    if (box.checked) state.selectedLots.add(id);
+    else state.selectedLots.delete(id);
+    updateBulkButton();
+  });
+
+  let touchStart = null;
+  $('lots').addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) return;
+    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  }, { passive: true });
+  $('lots').addEventListener('touchend', (event) => {
+    if (!touchStart) return;
+    const t = event.changedTouches[0];
+    const dx = t.clientX - touchStart.x;
+    const dy = t.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 50) {
+      switchKind(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  $('zoomOverlay').addEventListener('click', (event) => {
+    if (event.target === $('zoomOverlay') || event.target.id === 'zoomClose') closeZoom();
   });
 
   try {
     if (tg && tg.BackButton && tg.BackButton.onClick) {
-      tg.BackButton.onClick(closeSheet);
+      tg.BackButton.onClick(() => {
+        if (zoomOpen) closeZoom();
+        else closeSheet();
+      });
     }
   } catch (e) {}
 
+  updateFilterUi();
   loadMarket(true);
 })();
 </script>

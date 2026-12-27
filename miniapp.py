@@ -50,10 +50,15 @@ class _DictNamespace(object):
 
 
 def init(mod):
-    global botmod
+    global botmod, _LOCK
     if isinstance(mod, dict):
+        lock = mod.get("BOT_DATA_LOCK")
         mod = _DictNamespace(mod)
+    else:
+        lock = getattr(mod, "BOT_DATA_LOCK", None)
     botmod = mod
+    if lock is not None:
+        _LOCK = lock
 
 
 def public_url():
@@ -182,6 +187,19 @@ def _sellable_json(uid, kind):
         if info.get("type") == "item" and not info.get("name"):
             return
         seen.add(code)
+        prices = [int(lot.get("price", 0) or 0)
+                  for lot in m.resale
+                  if str(lot.get("code") or "") == code
+                  and int(lot.get("price", 0) or 0) > 0]
+        market_min = min(prices) if prices else None
+        market_avg = int(sum(prices) / len(prices)) if prices else None
+        if kind == "house":
+            worn = (code == "xmas" and m.bg_now_code(uid) == "xmas")
+            worn = worn or str(m.house_owned.get(uid) or "") == code
+        elif kind in ("pet", "npet"):
+            worn = any(str(p.get("code")) == code for p in m.player_pets(uid))
+        else:
+            worn = str(m.skin_now.get(uid) or "") == code
         found.append({
             "code": code,
             "name": info["name"],
@@ -190,6 +208,14 @@ def _sellable_json(uid, kind):
             "stat": info["stat"],
             "image_url": "/api/img/item/{}".format(
                 urllib.parse.quote(code, safe="")),
+            "worn": bool(worn),
+            "market_min": market_min,
+            "market_min_text": (m.dotted(market_min)
+                                if market_min is not None else ""),
+            "market_avg": market_avg,
+            "market_avg_text": (m.dotted(market_avg)
+                                if market_avg is not None else ""),
+            "market_count": len(prices),
         })
 
     if kind == "house":
@@ -346,12 +372,14 @@ def _do_buy(m, uid, lot):
     if kind not in CATEGORY_KEYS:
         raise ApiError(400, "Такой лот нельзя купить в мини-аппе.")
     seller = int(lot.get("seller") or 0)
-    self_buy = (seller == int(uid))
+    if seller == int(uid):
+        raise ApiError(400, "Это твой лот.")
+    self_buy = False
     price = int(lot.get("price", 0) or 0)
     if price < 1:
         raise ApiError(400, "Неверная цена лота.")
     have = int(m.balances.get(uid, 0) or 0)
-    if not self_buy and have < price:
+    if have < price:
         raise ApiError(400, "Недостаточно средств. Твой баланс ${}.".format(
             m.dotted(have)))
     info = _item_info(code)
@@ -549,10 +577,50 @@ def _list_lot(handler, body):
 
 
 def _unlist(handler, body):
+    raw_ids = body.get("lot_ids")
+    if isinstance(raw_ids, list) and raw_ids:
+        ids = []
+        for raw in raw_ids:
+            try:
+                ids.append(int(raw))
+            except Exception:
+                continue
+    else:
+        try:
+            ids = [int(body.get("lot_id"))]
+        except Exception:
+            raise ApiError(400, "Не указан лот.")
+    if not ids:
+        raise ApiError(400, "Не выбраны лоты.")
+    with _LOCK:
+        m = botmod
+        uid = _auth(handler.header("X-Telegram-Init-Data"))
+        lots = []
+        for lot_id in ids:
+            lot = m.lot_by_id(lot_id)
+            if lot is None:
+                continue
+            if int(lot.get("seller") or 0) != int(uid):
+                raise ApiError(403, "Это не твой лот.")
+            lots.append(lot)
+        if not lots:
+            raise ApiError(409, "Этого лота уже нет на рынке.")
+        text, ok = m.resale_take_many(uid, lots)
+        if not ok:
+            raise ApiError(400, text)
+        return {"ok": True, "message": text, "user": _user_json(uid)}
+
+
+def _reprice(handler, body):
     try:
         lot_id = int(body.get("lot_id"))
     except Exception:
         raise ApiError(400, "Не указан лот.")
+    price_raw = str(body.get("price") or "").strip().replace(" ", "")
+    if price_raw.startswith("$"):
+        price_raw = price_raw[1:]
+    if not price_raw:
+        raise ApiError(400, "Напиши новую цену, например 500мк.")
     with _LOCK:
         m = botmod
         uid = _auth(handler.header("X-Telegram-Init-Data"))
@@ -561,10 +629,25 @@ def _unlist(handler, body):
             raise ApiError(409, "Этого лота уже нет на рынке.")
         if int(lot.get("seller") or 0) != int(uid):
             raise ApiError(403, "Это не твой лот.")
-        text, ok = m.resale_take_many(uid, [lot])
-        if not ok:
-            raise ApiError(400, text)
-        return {"ok": True, "message": text, "user": _user_json(uid)}
+        amount = m.parse_amount(price_raw)
+        if amount is None or amount == "all" or int(amount) < 1:
+            raise ApiError(400, "Напиши цену цифрой, например 500мк.")
+        amount = int(amount)
+        try:
+            max_price = int(m.RESALE_MAX_PRICE)
+        except Exception:
+            max_price = 50 * 10 ** 12
+        if amount > max_price:
+            raise ApiError(400, "Цена больше 50мм — столько выставлять нельзя.")
+        lot["price"] = amount
+        m.save_data()
+        info = _item_info(lot.get("code"))
+        name = "{} {}".format(info.get("emoji", ""),
+                              info.get("name", lot.get("code"))).strip()
+        return {"ok": True,
+                "message": "✅ Цена лота {} теперь ${}.".format(
+                    name, m.dotted(amount)),
+                "user": _user_json(uid)}
 
 
 def _try_photo(uid, code):
@@ -619,21 +702,21 @@ def _image_for_lot(lot_id, try_on=False, uid=None):
         if lot is None:
             return None
         code = str(lot.get("code") or "")
-        if try_on and uid is not None:
-            return _try_photo(uid, code)
-        try:
-            photo = m.market_photo(code)
-        except Exception:
-            photo = None
-        if photo is None:
-            return None
-        if isinstance(photo, (bytes, bytearray)):
-            return bytes(photo)
-        try:
-            photo.seek(0)
-        except Exception:
-            pass
-        return photo.read()
+    if try_on and uid is not None:
+        return _try_photo(uid, code)
+    try:
+        photo = m.market_photo(code)
+    except Exception:
+        photo = None
+    if photo is None:
+        return None
+    if isinstance(photo, (bytes, bytearray)):
+        return bytes(photo)
+    try:
+        photo.seek(0)
+    except Exception:
+        pass
+    return photo.read()
 
 
 def _image_for_code(code):
@@ -643,21 +726,21 @@ def _image_for_code(code):
         known = (m.skin_by_code(code) is not None
                  or m.pet_by_code(code) is not None
                  or m.resale_house(code) is not None)
-        if not known:
-            return None
-        try:
-            photo = m.market_photo(code)
-        except Exception:
-            photo = None
-        if photo is None:
-            return None
-        if isinstance(photo, (bytes, bytearray)):
-            return bytes(photo)
-        try:
-            photo.seek(0)
-        except Exception:
-            pass
-        return photo.read()
+    if not known:
+        return None
+    try:
+        photo = m.market_photo(code)
+    except Exception:
+        photo = None
+    if photo is None:
+        return None
+    if isinstance(photo, (bytes, bytearray)):
+        return bytes(photo)
+    try:
+        photo.seek(0)
+    except Exception:
+        pass
+    return photo.read()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -792,6 +875,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/unlist":
                 self._json(200, _unlist(self, body))
+                return
+            if self.path == "/api/reprice":
+                self._json(200, _reprice(self, body))
                 return
             self._json(404, {"ok": False, "error": "Не найдено"})
         except ApiError as err:
