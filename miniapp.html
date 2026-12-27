@@ -829,7 +829,7 @@
         '<div class="name">' + esc(item.emoji) + ' ' + esc(item.name) + '</div>' +
         stat + worn + hint +
         '<div class="price-box">' +
-          '<input type="text" inputmode="decimal" placeholder="Цена: 500мк или 1000000" data-price-for="' +
+          '<input type="text" placeholder="Цена: 500мк или 1000000" data-price-for="' +
             esc(item.code) + '">' +
           '<button type="button" class="btn small buy" data-list="' + esc(item.code) + '">Выставить</button>' +
         '</div>' +
@@ -846,7 +846,7 @@
         '<div class="name">' + esc(lot.emoji) + ' ' + esc(lot.name) + '</div>' +
         '<div class="meta">$' + esc(lot.price_text) + ' · на рынке</div>' +
         '<div class="price-box">' +
-          '<input type="text" inputmode="decimal" placeholder="Новая цена" value="' +
+          '<input type="text" placeholder="Новая цена" value="' +
             esc(lot.price_text.replace(/\./g, '')) + '" data-reprice-for="' + esc(lot.id) + '">' +
           '<button type="button" class="btn small" data-reprice="' + esc(lot.id) + '">Изменить</button>' +
         '</div>' +
