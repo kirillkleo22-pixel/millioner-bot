@@ -284,7 +284,7 @@ def _auth(header_value):
     m = botmod
     user = _user_from_init_data(header_value)
     if user is None:
-        raise ApiError(401, "Открой рынок заново через /beta.", "unauthorized")
+        raise ApiError(401, "Открой рынок заново через кнопку «Рынок» в магазине.", "unauthorized")
     uid = int(user["id"])
     if uid not in m.names:
         raise ApiError(403, "Сначала напиши имя в лс бота.", "not_registered")
