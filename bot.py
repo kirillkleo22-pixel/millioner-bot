@@ -3662,7 +3662,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1651"
+BUILD = "2026-12-21 war1652"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -45621,7 +45621,7 @@ def on_tg_admin_command(message):
         who = chat_user_who(target, target_user)
         _tw = tg_admin_words(message.text)
         _th = _tw[0].lstrip("/") if _tw else ""
-        _pref = (_th in ("+преф", "-преф", "+pref", "-pref")
+        _pref = (_th in ("+преф", "-преф", "+pref", "-pref", "разжаловать")
                  or (len(_tw) >= 2 and _th in ("+тг", "-тг", "+tg", "-tg")
                      and _tw[1].lstrip("@") in ("преф", "pref")))
         if _pref:
