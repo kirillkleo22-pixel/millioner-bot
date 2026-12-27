@@ -501,7 +501,7 @@ def _bank_account(handler, body):
             if not body.get("confirmed") and _bank_confirm_needed(amount, total):
                 return _bank_need_confirm(
                     "Подтвердить пополнение?",
-                    "Положить ${} на счёт? На счёте станет ${}.".format(
+                    "Положить ${} на счёт?\nНа счёте станет ${}.".format(
                         m.dotted(amount), m.dotted(account + amount)))
             m.balances[uid] = balance - amount
             m.accounts[uid] = account + amount
@@ -513,7 +513,7 @@ def _bank_account(handler, body):
             if not body.get("confirmed") and _bank_confirm_needed(amount, total):
                 return _bank_need_confirm(
                     "Подтвердить снятие?",
-                    "Снять ${} со счёта? В кармане станет ${}.".format(
+                    "Снять ${} со счёта?\nВ кармане станет ${}.".format(
                         m.dotted(amount), m.dotted(balance + amount)))
             m.accounts[uid] = account - amount
             m.balances[uid] = balance + amount
