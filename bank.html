@@ -270,7 +270,7 @@
     transition: width .4s ease;
   }
   .kopilka-item .row + .row { margin-top: 4px; }
-  .kopilka-meta { color: var(--muted); font-size: 12px; margin: 7px 0 0; }
+  .kopilka-controls { margin-top: 12px; }
   .kopilka-done {
     color: #9be7bb; font-size: 13px; font-weight: 650;
     margin: 8px 0 0;
@@ -665,10 +665,10 @@
       '<span class="kopilka-title-side"><span class="pill' + (done ? ' up' : '') + '">' + (done ? '🎉 Готово' : pct + '%') + '</span>' +
       '<button class="kopilka-options" data-action="options" data-id="' + id + '" type="button" aria-label="Опции копилки">⋯</button></span></div>' +
       '<div class="kopilka-progress"><div style="width:' + pct + '%"></div></div>' +
-      '<div class="row"><span>Накоплено</span><b>$' + escapeHtml(item.saved_text) + '</b></div>' +
+      '<div class="row"><span>Создана</span><b>' + escapeHtml(item.created_text) + '</b></div>' +
       '<div class="row"><span>Цель</span><b>$' + escapeHtml(item.target_text) + '</b></div>' +
-      '<p class="kopilka-meta">Создана ' + escapeHtml(item.created_text) + ' · +5% в неделю</p>' +
-      controls + '</div>';
+      '<div class="row"><span>Накоплено</span><b>$' + escapeHtml(item.saved_text) + '</b></div>' +
+      '<div class="kopilka-controls">' + controls + '</div></div>';
   }
 
   function renderKopilkaCreate() {
