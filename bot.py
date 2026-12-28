@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1692"
+BUILD = "2026-12-21 war1693"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -33456,7 +33456,14 @@ def trade_hide_kb(trade, uid):
     if uid in hidden:
         return
     try:
-        bot.send_message(uid, "\u2063", reply_markup=types.ReplyKeyboardRemove())
+        sent = bot.send_message(uid, "\u2063",
+                                reply_markup=types.ReplyKeyboardRemove())
+        mid = int(getattr(sent, "message_id", 0) or 0)
+        if mid:
+            try:
+                bot.delete_message(uid, mid)
+            except Exception:
+                pass
     except Exception:
         return
     hidden.append(uid)
