@@ -1251,7 +1251,7 @@
     } else if (status === 'flying') {
       if (nextBet) closeBetSheet();
       if (openBtn) {
-        if (nextBet) {
+        if (bet || nextBet) {
           openBtn.classList.add('hidden');
         } else {
           openBtn.classList.remove('hidden');
