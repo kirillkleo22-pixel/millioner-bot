@@ -884,8 +884,8 @@
     const status = round ? round.status : 'betting';
     const leftPct = parseFloat(lastRocketLeft);
     const bottomPct = parseFloat(lastRocketBottom);
-    const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100 + 43;
-    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 56;
+    const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100;
+    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 52;
     ctx.clearRect(0, 0, w, h);
     if (status === 'crashed' && fxState.lastStatus !== 'crashed') {
       for (let i = 0; i < 42; i++) {
