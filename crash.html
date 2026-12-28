@@ -446,7 +446,7 @@
   }
   .rocket-wrap {
     position: absolute; left: 50%; bottom: 4%; width: 86px; height: 104px;
-    z-index: 4; will-change: left, bottom, transform;
+    z-index: 4; will-change: transform;
     transform-origin: 50% 86%;
     margin-left: -43px;
   }
@@ -1020,6 +1020,15 @@
   let animRaf = null;
   let lastRocketLeft = '50%';
   let lastRocketBottom = '4%';
+  let lastBgUpdate = 0;
+  let skyW = 360;
+  let skyH = 400;
+  function refreshSkySize() {
+    const sky = $('sky');
+    if (!sky) return;
+    skyW = sky.clientWidth || 360;
+    skyH = sky.clientHeight || 400;
+  }
   let lastRangeMax = 0;
   let lastCountdownRound = null;
   let lastCountdownSecond = null;
@@ -1624,6 +1633,7 @@
       sky.classList.remove('flying', 'crashed');
       sky.classList.add('betting');
       sky.style.setProperty('--ascent', '0');
+      lastBgUpdate = 0;
       rocket.style.display = '';
       rocket.style.left = '';
       rocket.style.bottom = '';
@@ -1676,18 +1686,22 @@
       statusPill.textContent = '🚀 Ракета летит';
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
-      sky.style.setProperty('--ascent', ratio.toFixed(3));
-      const sway = Math.sin(elapsed * 2.3) * 4.2 + Math.sin(elapsed * 5.1) * 1.4;
-      const bob = Math.sin(elapsed * 3.1) * 1.4;
-      const left = 50 + sway;
-      const bottom = 4 + 63 * ratio + bob;
-      lastRocketLeft = left.toFixed(2) + '%';
-      lastRocketBottom = bottom.toFixed(2) + '%';
-      rocket.style.left = lastRocketLeft;
-      rocket.style.bottom = lastRocketBottom;
-      rocket.style.transform = 'rotate(' +
-        (sway * 1.1 + Math.sin(elapsed * 4.2) * 1.2).toFixed(1) + 'deg) scale(' +
-        (1 + Math.min(0.16, ratio * 0.16)).toFixed(3) + ')';
+      const bgNow = performance.now();
+      if (bgNow - lastBgUpdate >= 33) {
+        sky.style.setProperty('--ascent', ratio.toFixed(3));
+        lastBgUpdate = bgNow;
+      }
+      const swayPx = Math.sin(elapsed * 1.7) * 7 + Math.sin(elapsed * 3.4) * 2.2;
+      const bobPx = Math.sin(elapsed * 2.4) * 3;
+      const climbPx = ratio * skyH * 0.63;
+      const centerX = 50 + (swayPx / Math.max(1, skyW)) * 100;
+      const bottomPct = 4 + 63 * ratio + (bobPx / Math.max(1, skyH)) * 100;
+      lastRocketLeft = centerX.toFixed(2) + '%';
+      lastRocketBottom = bottomPct.toFixed(2) + '%';
+      rocket.style.transform = 'translate3d(' + swayPx.toFixed(2) + 'px,' +
+        (-climbPx + bobPx).toFixed(2) + 'px,0) rotate(' +
+        (Math.sin(elapsed * 1.7) * 4.5 + Math.sin(elapsed * 3.4) * 1.5).toFixed(1) + 'deg) scale(' +
+        (1 + Math.min(0.14, ratio * 0.14)).toFixed(3) + ')';
       note.textContent = '';
       if (flightBar) {
         flightBar.classList.add('show');
@@ -1800,6 +1814,7 @@
         contentShown = true;
         $('loading').style.display = 'none';
         $('content').style.display = '';
+        refreshSkySize();
         startPolling();
         startAnim();
       } else {
@@ -1951,7 +1966,10 @@
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
   });
   window.addEventListener('resize', () => {
-    if (contentShown) drawFx();
+    if (contentShown) {
+      refreshSkySize();
+      drawFx();
+    }
   });
 
   loadState(true);
