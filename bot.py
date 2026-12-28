@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1696"
+BUILD = "2026-12-21 war1697"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -37039,7 +37039,7 @@ CUSTOM_HOUSES = [
      "shop": True, "market_only": True, "gov_price": 150_000_000_000},
     {"code": "sakr", "name": "\u0421\u0430\u043a\u0443\u0440\u043e\u0432\u0430\u044f \u0430\u043b\u043b\u0435\u044f",
      "emoji": "\U0001f338", "price": 1,
-     "shop": True, "market_only": True, "gov_price": 1},
+     "shop": True, "market_only": True, "gov_price": 300_000_000},
 ]
 
 
