@@ -72,7 +72,27 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .bank-stage { position: relative; overflow: hidden; touch-action: pan-y; }
-  .bank-track { display: flex; align-items: flex-start; gap: 72px; will-change: transform; }
+  .bank-track {
+    display: flex; align-items: flex-start; gap: 72px;
+    will-change: transform;
+    transition: filter .2s ease, opacity .2s ease;
+  }
+  .bank-loader {
+    position: absolute; left: 50%; top: 28px; transform: translateX(-50%);
+    z-index: 9; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px; padding: 10px 16px;
+    border-radius: 14px; background: rgba(11,16,22,.58); color: #cfeaff;
+    font-size: 14px; font-weight: 650; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease;
+  }
+  .bank-loader .spinner {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.16);
+    border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+  }
+  .bank-stage.bank-loading .bank-loader { opacity: 1; }
+  .bank-stage.bank-loading .bank-track { filter: blur(4px); opacity: .45; }
   .bank-page { flex: 0 0 100%; min-width: 0; }
   .summary {
     background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
@@ -321,6 +341,10 @@
       <button id="bankNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
     </div>
     <div id="bankStage" class="bank-stage">
+      <div id="bankLoader" class="bank-loader" aria-hidden="true">
+        <span class="spinner"></span>
+        <span>Обновляем...</span>
+      </div>
       <div id="bankTrack" class="bank-track">
         <div class="bank-page">
           <section id="summaryCard" class="card summary">
@@ -482,6 +506,7 @@
   let bankAnimating = false;
   let bankDrag = null;
   let bankSuppressClickUntil = 0;
+  let bankLoaded = false;
   const BANK_PAGES = ['💵 Счёт', '🌐 Милликоин', '🐷 Копилка'];
   const CAROUSEL_GAP = 72;
   const CAROUSEL_MS = 420;
@@ -894,14 +919,24 @@
     uiState = { ready: true, account, balance, qty, value };
   }
 
+  function setBankLoading(on) {
+    const stage = $('bankStage');
+    if (stage) stage.classList.toggle('bank-loading', !!on);
+  }
+
   async function loadBank(showLoading) {
     const errBox = $('error');
     if (showLoading !== false) {
-      $('loading').style.display = '';
-      $('content').style.display = 'none';
+      if (bankLoaded) {
+        setBankLoading(true);
+      } else {
+        $('loading').style.display = '';
+        $('content').style.display = 'none';
+      }
     }
     errBox.style.display = 'none';
     if (!HAS_AUTH) {
+      setBankLoading(false);
       $('loading').style.display = 'none';
       errBox.textContent = 'Открой банк через кнопку «Банк» в меню бота. Если не открывается — отправь /m и нажми «Банк» заново.';
       errBox.style.display = '';
@@ -909,12 +944,15 @@
     }
     try {
       const data = await api('/api/bank');
+      setBankLoading(false);
       $('loading').style.display = 'none';
       $('content').style.display = '';
       render(data);
+      bankLoaded = true;
       loadBankPhoto();
       loadMlkChart();
     } catch (err) {
+      setBankLoading(false);
       $('loading').style.display = 'none';
       errBox.textContent = err.message || 'Не удалось загрузить банк.';
       errBox.style.display = '';
