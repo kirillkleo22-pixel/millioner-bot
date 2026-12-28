@@ -166,9 +166,7 @@
       linear-gradient(180deg, #1c2045 0%, #10152c 48%, #070913 100%);
   }
   .sky.crashed {
-    background:
-      radial-gradient(circle at 55% 42%, rgba(255,80,105,.36), transparent 54%),
-      linear-gradient(180deg, #2a0f1b 0%, #0b0810 78%);
+    box-shadow: inset 0 0 110px rgba(255,93,108,.28);
     animation: crashFlash .42s ease-out;
   }
   @keyframes crashFlash {
@@ -339,15 +337,14 @@
       radial-gradient(circle at 50% 75%, rgba(160,185,255,.35), transparent 55%);
     filter: blur(3px);
   }
-  .sky.crashed .pad { opacity: 0; }
-  .sky.crashed .ground { opacity: 0; }
+
   .sky.ignite .rocket-flame { opacity: 1; animation: flamePulse .09s infinite alternate; }
   .sky.ignite .pad-smoke { opacity: .92; animation: smokePuff .35s ease-out infinite alternate; }
   @keyframes smokePuff {
     from { transform: scale(.9) translateY(0); opacity: .55; }
     to { transform: scale(1.35) translateY(-7px); opacity: .95; }
   }
-  .sky.crashed .day-sky, .sky.crashed .clouds-day, .sky.crashed .birds { opacity: 0; }
+
   .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
   .speed-lines {
     position: absolute; left: 0; right: 0; top: -90px; bottom: -90px; z-index: 2;
@@ -1647,8 +1644,8 @@
       }
       return;
     }
-    sky.classList.remove('betting', 'flying', 'ignite');
-    sky.classList.add('crashed');
+    sky.classList.remove('betting', 'ignite');
+    sky.classList.add('flying', 'crashed');
     rocket.style.display = 'none';
     multEl.classList.remove('hot');
     if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
