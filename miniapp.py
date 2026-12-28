@@ -378,7 +378,15 @@ def _auth_crash(handler, hint=None):
             chat_type = ""
         if chat_type in ("group", "supergroup", "channel"):
             raise ApiError(403, "Ракетка доступна только в личных сообщениях бота.", "dm_only")
-    return _auth_bank(handler, hint)
+    uid = _auth_bank(handler, hint)
+    m = botmod
+    try:
+        owners = {int(x) for x in (getattr(m, "OWNER_IDS", None) or ())}
+    except Exception:
+        owners = set()
+    if int(uid) not in owners:
+        raise ApiError(403, "Ракетка доступна только владельцу.", "owner_only")
+    return uid
 
 
 def _bank_kopilka_tick(uid):
