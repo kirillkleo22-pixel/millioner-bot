@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1740"
+BUILD = "2026-12-21 war1741"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11151,12 +11151,7 @@ def casino_tables_markup(uid=None):
         types.InlineKeyboardButton("\U0001f4a3 \u041c\u0438\u043d\u044b", callback_data="casino:mines"),
     ]
     try:
-        owners = {int(x) for x in (globals().get("OWNER_IDS") or ())}
-        is_bot_owner = uid is not None and int(uid) in owners
-    except Exception:
-        is_bot_owner = False
-    try:
-        crash_url = miniapp.crash_url(uid) if is_bot_owner else ""
+        crash_url = miniapp.crash_url(uid) if uid is not None else ""
     except Exception:
         crash_url = ""
     if crash_url:
