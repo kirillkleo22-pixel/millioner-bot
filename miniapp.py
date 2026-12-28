@@ -868,6 +868,7 @@ def _bank_kopilka(handler, body):
 
 CRASH_GROWTH_RATE = 0.18
 CRASH_MAX_MULTIPLIER = 20.0
+CRASH_MAX_BET = 10 ** 12
 CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "6"))
 CRASH_CRASHED_SECONDS = float(os.environ.get("CRASH_CRASHED_SECONDS", "3"))
 CRASH_HISTORY_LIMIT = 20
@@ -1252,6 +1253,8 @@ def _crash_bet(handler, body):
         amount = balance if parsed == "all" else int(parsed)
         if amount < 1:
             raise ApiError(400, "Минимальная ставка — $1.")
+        if amount > CRASH_MAX_BET:
+            raise ApiError(400, "Максимальная ставка — 1мм.")
         if amount > balance:
             raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
                 m.dotted(balance)))
