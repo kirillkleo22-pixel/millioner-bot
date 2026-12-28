@@ -636,8 +636,8 @@
   }
   .players-list { display: grid; gap: 8px; }
   .player-row {
-    display: grid; grid-template-columns: 52px minmax(0, 1fr) auto;
-    align-items: center; gap: 14px;
+    display: flex; flex-wrap: wrap;
+    align-items: center; gap: 10px 14px;
     padding: 12px 16px; border-radius: 22px;
     background: rgba(31,33,52,.94); border: 1.5px solid rgba(155,165,195,.22);
     font-size: 13px; transition: background .18s, border-color .18s;
@@ -658,7 +658,7 @@
     box-shadow: none;
   }
   .player-avatar {
-    position: relative; width: 46px; height: 46px; border-radius: 50%;
+    position: relative; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
     color: #fff; font-size: 19px; font-weight: 850; overflow: hidden;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
@@ -667,10 +667,10 @@
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; border-radius: 50%; z-index: 1;
   }
-  .player-main { min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .player-main { flex: 1 1 100px; min-width: 0; overflow: visible; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
   .player-name {
-    font-size: 16.5px; font-weight: 850; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; line-height: 1.15; letter-spacing: .1px;
+    font-size: 16.5px; font-weight: 850; overflow: visible; text-overflow: clip;
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.15; letter-spacing: .1px;
   }
   .player-link { color: #6cb6ff; text-decoration: none; cursor: pointer; }
   .player-link:active { color: #a8d4ff; }
@@ -682,15 +682,17 @@
   }
   .player-bet {
     margin-top: 0; color: #aeb6cc; font-size: 13.5px;
-    font-weight: 650; text-align: left; white-space: nowrap;
-    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 650; text-align: left; white-space: normal;
+    overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+    max-width: 100%;
   }
   .player-result {
-    display: flex; align-items: center; justify-content: flex-end;
-    gap: 18px; white-space: nowrap; text-align: right;
+    flex: 0 0 auto; margin-left: auto; max-width: 100%;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+    row-gap: 2px; column-gap: 14px; text-align: right;
   }
-  .player-mult { color: #f1f4ff; font-size: 16px; font-weight: 850; font-variant-numeric: tabular-nums; }
-  .player-payout { color: #f1f4ff; font-size: 17px; font-weight: 850; min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+  .player-mult { color: #f1f4ff; font-size: 16px; font-weight: 850; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .player-payout { color: #f1f4ff; font-size: 17px; font-weight: 850; white-space: nowrap; min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
   .player-row.win .player-mult, .player-row.win .player-payout { color: #7cf0b5; }
   .player-row.lose .player-lose { color: #ff7a86; font-size: 13px; font-weight: 800; }
   .player-row.live .player-wait { color: #9aa3bd; font-size: 12px; font-weight: 700; }
@@ -808,8 +810,9 @@
     .sky { height: 360px; }
     .multiplier { top: 46px; font-size: 15px; }
     .quick-bet { font-size: 11.5px; padding: 10px 2px; }
-    .player-row { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; border-radius: 20px; }
-    .player-avatar { width: 38px; height: 38px; font-size: 16px; }
+    .player-row { gap: 10px 12px; padding: 10px 12px; border-radius: 20px; }
+    .player-avatar { flex-basis: 38px; width: 38px; height: 38px; font-size: 16px; }
+    .player-main { flex-basis: 90px; }
     .player-name { font-size: 15px; }
     .player-bet { font-size: 12.5px; }
     .player-result { gap: 12px; }
@@ -1454,8 +1457,6 @@
     const playersHtml = players.map((player) => {
       let resultHtml;
       let rowState = '';
-      const autoMult = Number(player.auto_cashout || 0);
-      const autoText = autoMult > 0 ? ' · авто ×' + autoMult.toFixed(2).replace('.', ',') : '';
       if (player.cashed) {
         rowState = ' win';
         const multLabel = '×' + Number(player.multiplier || 1).toFixed(2).replace('.', ',');
@@ -1467,7 +1468,7 @@
       } else {
         if (round.status === 'flying') rowState = ' live';
         const waitingText = round.status === 'flying' ? '⏳ летит' : '⏳ ждёт старт';
-        resultHtml = '<span class="player-wait">' + waitingText + autoText + '</span>';
+        resultHtml = '<span class="player-wait">' + waitingText + '</span>';
       }
       const link = player.link || (player.uid ? 'tg://user?id=' + encodeURIComponent(player.uid) : '');
       const nameHtml = link
