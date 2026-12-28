@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1695"
+BUILD = "2026-12-21 war1696"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -34183,6 +34183,8 @@ def trade_apply(trade):
     a_pets = list(trade_side_pets(trade, "a"))
     b_pets = list(trade_side_pets(trade, "b"))
     a_money, b_money = trade["a_money"], trade["b_money"]
+    a_gave_house = bool(a_house or a_houses)
+    b_gave_house = bool(b_house or b_houses)
 
     for uid, skins in ((a, a_skins), (b, b_skins)):
         for skin in skins:
@@ -34262,6 +34264,10 @@ def trade_apply(trade):
     if a_houses or b_houses or a_house or b_house:
         house_hide.discard(a)
         house_hide.discard(b)
+    if a_gave_house:
+        house_relocate_tenants(a)
+    if b_gave_house:
+        house_relocate_tenants(b)
 
 
 def trial_photo(uid):
@@ -36756,6 +36762,51 @@ def house_kick_all_market(uid, house_name):
     return moved
 
 
+def house_relocate_tenants(uid, house_name=None, market=False):
+    """Жильцы переезжают за владельцем в его текущий дом или выселяются."""
+    uid = int(uid)
+    guests = list(house_tenants.get(uid) or [])
+    if not guests:
+        return []
+    if house_list(uid):
+        if not house_active(uid):
+            lst = house_list(uid)
+            if lst:
+                house_owned[uid] = lst[0]
+        return []
+    if market:
+        return house_kick_all_market(uid, house_name or "дом")
+    return house_kick_all(uid)
+
+
+SAKR_RELIST_MARK = "sakr_relist_again_1"
+
+
+def relist_sakr_once():
+    """Один раз вернуть «Сакуровую аллею» на рынок за $1."""
+    if SAKR_RELIST_MARK in one_shot:
+        return False
+    owners = set()
+    for uid, code in list(house_owned.items()):
+        if str(code) == "sakr":
+            owners.add(int(uid))
+    for uid, codes in list(house_many.items()):
+        for code in (codes or []):
+            if str(code) == "sakr":
+                owners.add(int(uid))
+    for uid in sorted(owners):
+        house_owned_remove(uid, "sakr")
+        house_relocate_tenants(uid, "Сакуровая аллея")
+    for lot in list(resale):
+        if str(lot.get("code")) == "sakr":
+            resale.remove(lot)
+    chouse_sold.discard("sakr")
+    custom_burned.discard("sakr")
+    one_shot.add(SAKR_RELIST_MARK)
+    save_data()
+    return True
+
+
 def house_detach_for_sale(uid, code, market=False):
     """Убирает дом у игрока: переключает на другой дом или выселяет жильцов."""
     uid = int(uid)
@@ -36773,13 +36824,7 @@ def house_detach_for_sale(uid, code, market=False):
         else:
             house_clear(uid)
     house_view[uid] = 0
-    kicked = []
-    if not house_list(uid):
-        if market:
-            kicked = house_kick_all_market(uid, hname)
-        else:
-            kicked = house_kick_all(uid)
-    return kicked
+    return house_relocate_tenants(uid, hname, market=market)
 
 
 _house_sell_ui = set()
@@ -46986,6 +47031,11 @@ try:
     house_consistency_fix()
 except Exception as err:
     print("HOUSE CONSISTENCY FIX FAIL: {}: {}".format(type(err).__name__, err),
+          flush=True)
+try:
+    relist_sakr_once()
+except Exception as err:
+    print("SAKR RELIST FAIL: {}: {}".format(type(err).__name__, err),
           flush=True)
 try:
     city_cleanup(max_age=3600)
