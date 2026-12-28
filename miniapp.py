@@ -867,6 +867,7 @@ def _bank_kopilka(handler, body):
 
 
 CRASH_GROWTH_RATE = 0.18
+CRASH_MAX_MULTIPLIER = 20.0
 CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "6"))
 CRASH_CRASHED_SECONDS = float(os.environ.get("CRASH_CRASHED_SECONDS", "3"))
 CRASH_HISTORY_LIMIT = 20
@@ -885,7 +886,36 @@ def _crash_crash_point():
     point = int(point * 100) / 100.0
     if point < 1.01:
         point = 1.01
-    return min(point, 1000.0)
+    return min(point, CRASH_MAX_MULTIPLIER)
+
+
+def _crash_auto_cashout_max(st):
+    """На максимуме x20 выводит все оставшиеся ставки автоматически."""
+    m = botmod
+    if m is None:
+        return False
+    paid = False
+    mult = round(float(CRASH_MAX_MULTIPLIER), 2)
+    for bet in st.get("bets") or []:
+        if bet.get("cashed"):
+            continue
+        amount = int(bet.get("amount") or 0)
+        if amount <= 0:
+            continue
+        payout = max(amount, int(amount * float(CRASH_MAX_MULTIPLIER)))
+        bet["cashed"] = True
+        bet["multiplier"] = mult
+        bet["payout"] = payout
+        uid = int(bet.get("uid") or 0)
+        if uid:
+            m.balances[uid] = int(m.balances.get(uid, 0) or 0) + payout
+            paid = True
+    if paid:
+        try:
+            m.save_data()
+        except Exception:
+            pass
+    return paid
 
 
 def _crash_next_round(now):
@@ -912,10 +942,15 @@ def _crash_tick(now=None):
     if st["status"] == "betting" and now >= st["phase_end_at"]:
         st["status"] = "flying"
         st["started_at"] = now
-        point = float(_crash_crash_point())
+        point = min(float(_crash_crash_point()), float(CRASH_MAX_MULTIPLIER))
+        point = int(point * 100) / 100.0
+        if point < 1.01:
+            point = 1.01
         st["crash_multiplier"] = point
         st["crash_time"] = now + max(0.0, math.log(point) / CRASH_GROWTH_RATE)
     if st["status"] == "flying" and now >= st["crash_time"]:
+        if float(st["crash_multiplier"]) >= CRASH_MAX_MULTIPLIER - 1e-9:
+            _crash_auto_cashout_max(st)
         st["status"] = "crashed"
         st["phase_end_at"] = now + CRASH_CRASHED_SECONDS
         _CRASH_HISTORY.insert(0, {
@@ -936,7 +971,8 @@ def _crash_current_multiplier(st, now):
         return round(float(st["crash_multiplier"]), 2)
     elapsed = max(0.0, now - float(st["started_at"] or now))
     value = math.exp(CRASH_GROWTH_RATE * elapsed)
-    return round(min(value, float(st["crash_multiplier"])), 2)
+    return round(min(value, float(st["crash_multiplier"]),
+                     float(CRASH_MAX_MULTIPLIER)), 2)
 
 
 def _crash_json(uid):
@@ -982,6 +1018,7 @@ def _crash_json(uid):
             "started_at": started_ms,
             "crash_multiplier": crash_mult,
             "current_multiplier": _crash_current_multiplier(st, now),
+            "max_multiplier": CRASH_MAX_MULTIPLIER,
             "growth_rate": CRASH_GROWTH_RATE,
             "players": players,
             "my_bet": my_bet,
@@ -1056,6 +1093,7 @@ def _crash_cashout(handler, body):
             raise ApiError(400, "Ты уже забрал выигрыш.")
         elapsed = max(0.0, now - float(st["started_at"] or now))
         mult = min(float(st["crash_multiplier"]),
+                   float(CRASH_MAX_MULTIPLIER),
                    math.exp(CRASH_GROWTH_RATE * elapsed))
         mult = round(max(1.0, mult), 2)
         payout = max(int(bet.get("amount") or 0),

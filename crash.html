@@ -382,7 +382,7 @@
                 <button id="betBtn" class="btn blue" type="button">Поставить</button>
               </div>
               <button id="cashBtn" class="btn primary hidden" type="button">Забрать</button>
-              <p class="hint">Ставка списывается с кармана. Успей забрать до взрыва ракеты!</p>
+              <p class="hint">Ставка списывается с кармана. Успей забрать до взрыва ракеты! Максимум — x20, на x20 ставка выводится сама.</p>
             </div>
           </section>
           <section class="card">
@@ -694,10 +694,11 @@
 
   function multiplierFor(round, now) {
     if (round.status === 'betting') return 1;
-    if (round.status === 'crashed') return Number(round.crash_multiplier) || 1;
+    if (round.status === 'crashed') return Math.min(Number(round.crash_multiplier) || 1,
+      Number(round.max_multiplier) || 20);
     const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
     const rate = Number(round.growth_rate) || 0.18;
-    return Math.exp(rate * elapsed);
+    return Math.min(Number(round.max_multiplier) || 20, Math.exp(rate * elapsed));
   }
 
   function updateGameView(now) {
@@ -759,12 +760,17 @@
     sky.classList.remove('betting', 'flying');
     sky.classList.add('crashed');
     rocket.style.display = 'none';
-    const crash = Number(round.crash_multiplier) || 1;
+    const maxMult = Number(round.max_multiplier) || 20;
+    const crash = Math.min(Number(round.crash_multiplier) || 1, maxMult);
+    const atMax = crash >= maxMult - 0.001;
     multEl.textContent = 'x' + crash.toFixed(2);
-    statusPill.textContent = '💥 Ракета взорвалась';
+    statusPill.textContent = atMax
+      ? '🏁 Максимум x' + maxMult.toFixed(0) + ' — ставки выведены'
+      : '💥 Ракета взорвалась';
     boom.style.left = lastRocketLeft;
     boom.style.bottom = lastRocketBottom;
-    boom.classList.add('show');
+    if (atMax) boom.classList.remove('show');
+    else boom.classList.add('show');
     const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
     const total = Math.max(0.1, Number(round.crashed_seconds) || 3);
     fill.style.width = Math.max(0, Math.min(100, remaining / total * 100)) + '%';
