@@ -524,7 +524,7 @@
     color: #fff; font-size: 32px; font-weight: 850; padding: 12px 0;
   }
   .amount-field:focus-within { border-color: rgba(124,92,255,.75); }
-  .quick-bets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 12px 0 16px; }
+  .quick-bets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 12px 0 16px; }
   .quick-bet {
     border-radius: 13px; border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.045); color: #cbd2ea;
@@ -716,11 +716,10 @@
       </div>
     </div>
     <div class="quick-bets">
-      <button class="quick-bet" type="button" data-bet="50">50</button>
-      <button class="quick-bet" type="button" data-bet="100">100</button>
-      <button class="quick-bet" type="button" data-bet="500">500</button>
-      <button class="quick-bet" type="button" data-bet="1000">1 000</button>
-      <button class="quick-bet" type="button" data-bet="all">Всё</button>
+      <button class="quick-bet" type="button" data-pct="10" title="10% от баланса">10%</button>
+      <button class="quick-bet" type="button" data-pct="25" title="25% от баланса">25%</button>
+      <button class="quick-bet" type="button" data-pct="50" title="50% от баланса">50%</button>
+      <button class="quick-bet" type="button" data-pct="100" title="100% от баланса">100%</button>
     </div>
     <div id="betAutoRow" class="auto-row">
       <input id="autoToggle" class="auto-check" type="checkbox">
@@ -1141,10 +1140,6 @@
     backdrop.classList.remove('hidden');
     updateBetButtonLabel();
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
-    setTimeout(() => {
-      const input = $('betAmount');
-      if (input) input.focus();
-    }, 120);
   }
 
   function closeBetSheet() {
@@ -1481,7 +1476,6 @@
     const amount = input ? (input.value || '').trim() : '';
     if (!amount) {
       toast('Напиши сумму ставки.', true);
-      if (input) input.focus();
       return;
     }
     const autoInput = $('autoCashout');
@@ -1565,10 +1559,11 @@
     btn.addEventListener('click', () => {
       const input = $('betAmount');
       if (!input) return;
-      const val = btn.getAttribute('data-bet') || '';
-      input.value = val === 'all' ? 'всё' : val;
+      const pct = Number(btn.getAttribute('data-pct')) || 0;
+      const balance = currentState && typeof currentState.balance === 'number' ? currentState.balance : 0;
+      const amount = Math.floor(balance * pct / 100);
+      input.value = amount > 0 ? String(amount) : '';
       updateBetButtonLabel();
-      input.focus();
     });
   });
   const betAmountInput = $('betAmount');
@@ -1579,7 +1574,6 @@
     autoCashoutInput.disabled = !autoToggle.checked;
     autoToggle.addEventListener('change', () => {
       autoCashoutInput.disabled = !autoToggle.checked;
-      if (autoToggle.checked) autoCashoutInput.focus();
     });
   }
   document.addEventListener('click', (event) => {
