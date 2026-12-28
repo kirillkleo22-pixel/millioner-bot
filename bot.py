@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1693"
+BUILD = "2026-12-21 war1694"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36495,6 +36495,8 @@ def house_owned_add(uid, code):
     """Добавляет дом игроку и делает его текущим."""
     uid = int(uid)
     code = str(code)
+    if house_is_tenant(uid):
+        house_release(uid)
     for other, codes in list(house_many.items()):
         try:
             other = int(other)
