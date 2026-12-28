@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1710"
+BUILD = "2026-12-21 war1711"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -44059,6 +44059,8 @@ def on_gang_muster(message):
 
 @bot.message_handler(commands=["beta"])
 def cmd_beta(message):
+    if in_group(message):
+        return
     uid = int(message.from_user.id)
     if uid not in names:
         bot.send_message(message.chat.id,
@@ -44070,11 +44072,8 @@ def cmd_beta(message):
                          "Мини-приложение ещё не настроено: нужен домен Bothost.")
         return
     markup = types.InlineKeyboardMarkup()
-    if in_group(message):
-        markup.row(types.InlineKeyboardButton("🚀 Ракетка", url=url))
-    else:
-        markup.row(types.InlineKeyboardButton(
-            "🚀 Ракетка", web_app=types.WebAppInfo(url=url)))
+    markup.row(types.InlineKeyboardButton(
+        "🚀 Ракетка", web_app=types.WebAppInfo(url=url)))
     bot.send_message(message.chat.id,
                      "🚀 Ракетка — краш-игра\n\nНажми кнопку ниже и успей забрать до взрыва!",
                      reply_markup=markup)
