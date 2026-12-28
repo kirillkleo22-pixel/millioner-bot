@@ -868,146 +868,6 @@ def _bank_kopilka(handler, body):
 
 CRASH_GROWTH_RATE = 0.18
 CRASH_MAX_MULTIPLIER = 20.0
-_CHAT_MESSAGES = []
-_CHAT_SEQ = 0
-_CHAT_LOADED = False
-_CHAT_LAST_SENT = {}
-CHAT_MAX_MESSAGES = 100
-CHAT_TEXT_MAX = 300
-
-
-def _chat_file_path():
-    data_file = ""
-    if botmod is not None:
-        try:
-            data_file = str(getattr(botmod, "DATA_FILE", "") or "")
-        except Exception:
-            data_file = ""
-    if data_file:
-        return os.path.join(os.path.dirname(os.path.abspath(data_file)),
-                            "crash_chat.json")
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "crash_chat.json")
-
-
-def _chat_load():
-    global _CHAT_LOADED, _CHAT_MESSAGES, _CHAT_SEQ
-    if _CHAT_LOADED:
-        return
-    _CHAT_LOADED = True
-    try:
-        with open(_chat_file_path(), "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        data = None
-    except Exception as err:
-        print("CHAT LOAD FAIL: {}: {}".format(type(err).__name__, err),
-              flush=True)
-        data = None
-    if isinstance(data, dict):
-        try:
-            _CHAT_SEQ = max(0, int(data.get("seq") or 0))
-        except Exception:
-            _CHAT_SEQ = 0
-        clean = []
-        for item in (data.get("messages") or []):
-            if not isinstance(item, dict):
-                continue
-            try:
-                text = str(item.get("text") or "").strip()
-                if not text:
-                    continue
-                clean.append({
-                    "id": int(item.get("id") or 0),
-                    "uid": int(item.get("uid") or 0),
-                    "name": str(item.get("name") or "Игрок"),
-                    "username": str(item.get("username") or ""),
-                    "text": text[:CHAT_TEXT_MAX],
-                    "at": int(item.get("at") or 0),
-                })
-            except Exception:
-                continue
-        _CHAT_MESSAGES = clean[-CHAT_MAX_MESSAGES:]
-        if _CHAT_MESSAGES:
-            _CHAT_SEQ = max(_CHAT_SEQ, int(_CHAT_MESSAGES[-1]["id"]))
-
-
-def _chat_save():
-    payload = {
-        "seq": int(_CHAT_SEQ),
-        "messages": [dict(item) for item in _CHAT_MESSAGES[-CHAT_MAX_MESSAGES:]],
-    }
-    path = _chat_file_path()
-    try:
-        folder = os.path.dirname(os.path.abspath(path))
-        if folder:
-            os.makedirs(folder, exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
-        os.replace(tmp, path)
-    except Exception as err:
-        print("CHAT SAVE FAIL: {}: {}".format(type(err).__name__, err),
-              flush=True)
-
-
-def _chat_json(uid):
-    _chat_load()
-    uid = int(uid)
-    out = []
-    for item in _CHAT_MESSAGES[-CHAT_MAX_MESSAGES:]:
-        out.append({
-            "id": int(item.get("id") or 0),
-            "uid": int(item.get("uid") or 0),
-            "name": str(item.get("name") or "Игрок"),
-            "username": str(item.get("username") or ""),
-            "text": str(item.get("text") or ""),
-            "at": int(item.get("at") or 0),
-            "is_me": int(item.get("uid") or 0) == uid,
-        })
-    return {"ok": True, "messages": out}
-
-
-def _chat_state(handler):
-    with _LOCK:
-        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
-        return _chat_json(uid)
-
-
-def _chat_send(handler, body):
-    global _CHAT_SEQ
-    with _LOCK:
-        m = botmod
-        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
-        raw = str(body.get("text") or "")
-        text = " ".join(raw.split()).strip()
-        if not text:
-            raise ApiError(400, "Напиши сообщение.")
-        text = text[:CHAT_TEXT_MAX]
-        now = time.time()
-        last = float(_CHAT_LAST_SENT.get(int(uid)) or 0)
-        if now - last < 0.4:
-            raise ApiError(400, "Не так быстро — подожди немного.")
-        _CHAT_LAST_SENT[int(uid)] = now
-        _chat_load()
-        _CHAT_SEQ += 1
-        names = getattr(m, "names", {}) or {}
-        usernames = getattr(m, "usernames", {}) or {}
-        msg = {
-            "id": int(_CHAT_SEQ),
-            "uid": int(uid),
-            "name": str(names.get(uid) or "Игрок")[:40],
-            "username": str(usernames.get(uid) or "").strip().lstrip("@")[:40],
-            "text": text,
-            "at": int(now * 1000),
-        }
-        _CHAT_MESSAGES.append(msg)
-        if len(_CHAT_MESSAGES) > CHAT_MAX_MESSAGES:
-            del _CHAT_MESSAGES[:-CHAT_MAX_MESSAGES]
-        _chat_save()
-        result = _chat_json(uid)
-        result["message"] = "Сообщение отправлено"
-        return result
 CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "6"))
 CRASH_CRASHED_SECONDS = float(os.environ.get("CRASH_CRASHED_SECONDS", "3"))
 CRASH_HISTORY_LIMIT = 20
@@ -1139,21 +999,6 @@ def _crash_crash_point():
     return min(point, CRASH_MAX_MULTIPLIER)
 
 
-def _crash_feed_add(st, kind, text):
-    if st is None:
-        return
-    seq = int(st.get("feed_seq") or 0) + 1
-    st["feed_seq"] = seq
-    feed = st.setdefault("feed", [])
-    feed.append({
-        "id": int(st.get("id") or 0) * 10000 + seq,
-        "kind": str(kind),
-        "text": str(text),
-        "at": int(time.time() * 1000),
-    })
-    del feed[:-40]
-
-
 def _crash_auto_cashout_bets(st, now):
     """Авто-вывод ставок, у которых указан целевой множитель."""
     m = botmod
@@ -1191,9 +1036,6 @@ def _crash_auto_cashout_bets(st, now):
         if uid:
             m.balances[uid] = int(m.balances.get(uid, 0) or 0) + payout
             paid = True
-        _crash_feed_add(
-            st, "auto", "{} — авто-вывод ${} на x{}".format(
-                str(bet.get("name") or "Игрок"), m.dotted(payout), mult))
     if paid:
         try:
             m.save_data()
@@ -1223,9 +1065,6 @@ def _crash_auto_cashout_max(st):
         if uid:
             m.balances[uid] = int(m.balances.get(uid, 0) or 0) + payout
             paid = True
-        _crash_feed_add(
-            st, "auto", "{} — авто-вывод ${} на x{}".format(
-                str(bet.get("name") or "Игрок"), m.dotted(payout), mult))
     if paid:
         try:
             m.save_data()
@@ -1248,11 +1087,7 @@ def _crash_next_round(now):
         "crash_multiplier": None,
         "crash_time": None,
         "bets": [],
-        "feed": [],
-        "feed_seq": 0,
     }
-    _crash_feed_add(_CRASH_STATE, "start",
-                    "Раунд #{} — приём ставок".format(_CRASH_STATE["id"]))
     return _CRASH_STATE
 
 
@@ -1273,7 +1108,6 @@ def _crash_tick(now=None):
             point = 1.01
         st["crash_multiplier"] = point
         st["crash_time"] = now + max(0.0, math.log(point) / CRASH_GROWTH_RATE)
-        _crash_feed_add(st, "launch", "🚀 Ракета стартовала!")
     if st["status"] == "flying":
         _crash_auto_cashout_bets(st, now)
     if st["status"] == "flying" and now >= st["crash_time"]:
@@ -1282,13 +1116,6 @@ def _crash_tick(now=None):
         crash_value = round(float(st["crash_multiplier"]), 2)
         st["status"] = "crashed"
         st["phase_end_at"] = now + CRASH_CRASHED_SECONDS
-        if crash_value >= CRASH_MAX_MULTIPLIER - 0.001:
-            _crash_feed_add(
-                st, "max", "🏁 Максимум x{} — все ставки выведены".format(
-                    int(CRASH_MAX_MULTIPLIER)))
-        else:
-            _crash_feed_add(
-                st, "crash", "💥 Ракета взорвалась на x{}".format(crash_value))
         _CRASH_HISTORY.insert(0, {
             "id": int(st["id"]),
             "multiplier": crash_value,
@@ -1382,7 +1209,6 @@ def _crash_json(uid):
             "growth_rate": CRASH_GROWTH_RATE,
             "players": players,
             "my_bet": my_bet,
-            "feed": [dict(item) for item in (st.get("feed") or [])],
             "betting_seconds": CRASH_BETTING_SECONDS,
             "crashed_seconds": CRASH_CRASHED_SECONDS,
         },
@@ -1440,8 +1266,6 @@ def _crash_bet(handler, body):
             "multiplier": 0.0,
             "payout": 0,
         })
-        _crash_feed_add(st, "bet", "{} поставил ${}".format(
-            name, m.dotted(amount)))
         m.save_data()
         result = _crash_json(uid)
         result["message"] = "🚀 Ставка ${} принята".format(m.dotted(amount))
@@ -1480,8 +1304,6 @@ def _crash_cashout(handler, body):
         bet["multiplier"] = mult
         bet["payout"] = payout
         m.balances[uid] = int(m.balances.get(uid, 0) or 0) + payout
-        _crash_feed_add(st, "cash", "{} забрал ${} на x{}".format(
-            str(bet.get("name") or "Игрок"), m.dotted(payout), mult))
         m.save_data()
         result = _crash_json(uid)
         result["message"] = "✅ Забрал ${} на x{}".format(
@@ -2066,9 +1888,6 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/crash/state":
                 self._json(200, _crash_state(self))
                 return
-            if path == "/api/chat":
-                self._json(200, _chat_state(self))
-                return
             if path == "/api/bank/chart":
                 data = _bank_chart(self)
                 if not data:
@@ -2155,9 +1974,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/crash/cashout":
                 self._json(200, _crash_cashout(self, body))
-                return
-            if self.path == "/api/chat/send":
-                self._json(200, _chat_send(self, body))
                 return
             if self.path == "/api/buy":
                 self._json(200, _buy(self, body))

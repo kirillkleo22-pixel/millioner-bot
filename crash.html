@@ -425,53 +425,6 @@
     animation: barShine 1.4s linear infinite;
   }
   @keyframes barShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  .round-feed { display: grid; gap: 6px; max-height: 215px; overflow-y: auto; padding-right: 2px; }
-  .feed-empty { color: var(--muted); font-size: 12.5px; padding: 6px 0; }
-  .feed-row {
-    display: flex; gap: 8px; align-items: flex-start; padding: 7px 9px;
-    border-radius: 10px; background: rgba(255,255,255,.035);
-    border: 1px solid rgba(255,255,255,.04); font-size: 12.5px; line-height: 1.3;
-  }
-  .feed-row.feed-bet { background: rgba(57,169,255,.08); }
-  .feed-row.feed-cash, .feed-row.feed-auto { background: rgba(50,199,122,.10); color: #b9f0d0; }
-  .feed-row.feed-crash { background: rgba(255,107,107,.10); color: #ffc2c2; }
-  .feed-row.feed-max { background: rgba(255,204,102,.12); color: #ffe0a3; }
-  .feed-icon { flex: 0 0 auto; }
-  .feed-text { min-width: 0; overflow-wrap: anywhere; }
-  .chat-messages {
-    display: grid; gap: 8px; max-height: 360px; overflow-y: auto;
-    padding: 4px 2px 8px;
-  }
-  .chat-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 22px 6px; }
-  .chat-msg { display: flex; gap: 8px; align-items: flex-end; max-width: 94%; }
-  .chat-msg.me { margin-left: auto; flex-direction: row-reverse; }
-  .chat-avatar {
-    width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 12px; font-weight: 800; color: #fff;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
-  }
-  .chat-bubble {
-    min-width: 0; padding: 7px 10px; border-radius: 14px 14px 14px 4px;
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08);
-  }
-  .chat-msg.me .chat-bubble {
-    border-radius: 14px 14px 4px 14px;
-    background: linear-gradient(135deg, rgba(47,143,230,.28), rgba(28,111,194,.22));
-    border-color: rgba(57,169,255,.35);
-  }
-  .chat-meta {
-    display: flex; gap: 8px; align-items: baseline; justify-content: space-between;
-    gap: 10px; margin-bottom: 2px; font-size: 11px; color: var(--muted);
-  }
-  .chat-meta b {
-    color: #dff3ff; font-weight: 700; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; max-width: 180px;
-  }
-  .chat-user { color: var(--muted); font-weight: 500; }
-  .chat-text { font-size: 13.5px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
-  .chat-input-row { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
-  .chat-input-row .field { margin-bottom: 0; flex: 1; min-width: 0; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -558,32 +511,12 @@
             </div>
             <div id="playersList" class="players-list"></div>
           </section>
-          <section class="card">
-            <div class="card-title">
-              <h2>⚡ Живая лента</h2>
-              <span id="feedRound" class="pill">#—</span>
-            </div>
-            <div id="roundFeed" class="round-feed"></div>
-          </section>
         </div>
         <div class="page">
           <section class="card">
             <div class="card-title"><h2>📜 История</h2></div>
             <div id="historyChips" class="history-chips"></div>
             <div id="historyList" class="history-list"></div>
-          </section>
-        </div>
-        <div class="page">
-          <section class="card chat-card">
-            <div class="card-title">
-              <h2>💬 Чат игроков</h2>
-              <span id="chatCount" class="pill">0</span>
-            </div>
-            <div id="chatMessages" class="chat-messages"></div>
-            <div class="chat-input-row">
-              <input id="chatInput" class="field" type="text" maxlength="300" placeholder="Напиши сообщение..." autocomplete="off">
-              <button id="chatSend" class="btn blue" type="button">Отправить</button>
-            </div>
           </section>
         </div>
       </div>
@@ -608,7 +541,7 @@
   const AUTH_SIG = PARAMS.get('sig') || '';
   const HAS_AUTH = !!INIT || !!(AUTH_UID && AUTH_SIG);
   const $ = (id) => document.getElementById(id);
-  const PAGE_NAMES = ['🚀 Игра', '📜 История', '💬 Чат'];
+  const PAGE_NAMES = ['🚀 Игра', '📜 История'];
   const PAGE_GAP = 72;
   const PAGE_MS = 420;
   const REFRESH_MIN_MS = 650;
@@ -629,11 +562,7 @@
   let pageAnimating = false;
   let pageDrag = null;
   let pageSuppressClickUntil = 0;
-  let lastFeedSig = '';
   let lastRangeMax = 0;
-  let chatMessages = [];
-  let chatPollingTimer = null;
-  let chatSending = false;
   const fxState = { particles: [], trail: [], lastStatus: null, lastNow: 0 };
 
   function authHeaders() {
@@ -837,7 +766,6 @@
   function updatePager() {
     const label = $('pageLabel');
     if (label) label.textContent = PAGE_NAMES[pageIndex] || PAGE_NAMES[0];
-    if (pageIndex === 2 && HAS_AUTH) fetchChat();
   }
 
   function pageWidth() {
@@ -950,117 +878,6 @@
     }).join('');
   }
 
-  const FEED_ICONS = {
-    start: '🟢', bet: '🎯', launch: '🚀', cash: '💸', auto: '💰', crash: '💥', max: '🏁',
-  };
-
-  function renderFeed(round) {
-    const box = $('roundFeed');
-    if (!box) return;
-    const badge = $('feedRound');
-    if (badge) badge.textContent = '#' + (round && round.id != null ? round.id : '—');
-    const items = round && Array.isArray(round.feed) ? round.feed : [];
-    const lastItem = items.length ? items[items.length - 1] : null;
-    const sig = String(round && round.id) + ':' + items.length + ':' + (lastItem ? lastItem.id : '');
-    if (sig === lastFeedSig) return;
-    lastFeedSig = sig;
-    if (!items.length) {
-      box.innerHTML = '<div class="feed-empty">Пока тихо — сделай первую ставку!</div>';
-      return;
-    }
-    box.innerHTML = items.map((item) => {
-      const kind = String(item.kind || 'info');
-      const icon = FEED_ICONS[kind] || '•';
-      return '<div class="feed-row feed-' + escapeHtml(kind) + '">' +
-        '<span class="feed-icon">' + icon + '</span>' +
-        '<span class="feed-text">' + escapeHtml(item.text || '') + '</span></div>';
-    }).join('');
-    box.scrollTop = box.scrollHeight;
-  }
-
-  const CHAT_COLORS = ['#2f8fe6', '#39c5ff', '#7c6cff', '#f08a5d', '#e05d8a', '#32c77a', '#c78a32', '#8d6ce0'];
-
-  function chatTime(ms) {
-    try {
-      return new Date(Number(ms) || Date.now()).toLocaleTimeString('ru-RU', {
-        hour: '2-digit', minute: '2-digit',
-      });
-    } catch (e) {
-      return '';
-    }
-  }
-
-  function renderChat() {
-    const box = $('chatMessages');
-    if (!box) return;
-    const count = $('chatCount');
-    if (count) count.textContent = String(chatMessages.length);
-    if (!chatMessages.length) {
-      box.innerHTML = '<div class="chat-empty">Пока никто не писал — напиши первым!</div>';
-      return;
-    }
-    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
-    box.innerHTML = chatMessages.map((msg) => {
-      const name = String(msg.name || 'Игрок');
-      const initial = name.trim().charAt(0).toUpperCase() || '?';
-      const color = CHAT_COLORS[Math.abs(Number(msg.uid) || 0) % CHAT_COLORS.length];
-      const metaUser = msg.username ? ' <span class="chat-user">@' + escapeHtml(msg.username) + '</span>' : '';
-      return '<div class="chat-msg' + (msg.is_me ? ' me' : '') + '">' +
-        '<div class="chat-avatar" style="background:' + color + '">' + escapeHtml(initial) + '</div>' +
-        '<div class="chat-bubble"><div class="chat-meta"><b>' + escapeHtml(name) + metaUser + '</b>' +
-        '<span>' + escapeHtml(chatTime(msg.at)) + '</span></div>' +
-        '<div class="chat-text">' + escapeHtml(msg.text || '') + '</div></div></div>';
-    }).join('');
-    if (nearBottom || chatMessages.some((m) => m.is_me)) box.scrollTop = box.scrollHeight;
-  }
-
-  async function fetchChat() {
-    if (!HAS_AUTH || chatSending) return;
-    try {
-      const data = await api('/api/chat');
-      if (data && Array.isArray(data.messages)) {
-        chatMessages = data.messages;
-        renderChat();
-      }
-    } catch (e) {}
-  }
-
-  async function sendChat() {
-    if (chatSending) return;
-    const input = $('chatInput');
-    const text = input ? (input.value || '').trim() : '';
-    if (!text) {
-      toast('Напиши сообщение.', true);
-      if (input) input.focus();
-      return;
-    }
-    chatSending = true;
-    const btn = $('chatSend');
-    if (btn) btn.disabled = true;
-    try {
-      const data = await api('/api/chat/send', { method: 'POST', body: { text: text } });
-      if (data && Array.isArray(data.messages)) {
-        chatMessages = data.messages;
-        renderChat();
-      }
-      if (input) input.value = '';
-      if (data && data.message) toast(data.message);
-    } catch (err) {
-      toast(err.message || 'Не удалось отправить.', true);
-    } finally {
-      chatSending = false;
-      if (btn) btn.disabled = false;
-    }
-  }
-
-  function startChatPolling() {
-    if (chatPollingTimer) clearInterval(chatPollingTimer);
-    chatPollingTimer = setInterval(() => {
-      if (!document.hidden) fetchChat();
-    }, 2500);
-    fetchChat();
-  }
-
   function positionFlightRange(maxMult) {
     const box = $('flightRange');
     if (!box) return;
@@ -1141,7 +958,6 @@
     $('balanceText').textContent = '$' + (data.balance_text || '0');
     const round = data.round;
     renderPlayers(round);
-    renderFeed(round);
     renderHistory(data.history || []);
     renderControls(round);
     if (lastStatus === 'flying' && round.status === 'crashed') {
@@ -1334,7 +1150,6 @@
         $('content').style.display = '';
         placeTrack(pageIndex, false);
         startPolling();
-        startChatPolling();
         startAnim();
       } else {
         toast('Обновлено');
@@ -1409,13 +1224,6 @@
     if (event.key === 'Enter') {
       event.preventDefault();
       placeBet();
-    }
-  });
-  $('chatSend').addEventListener('click', sendChat);
-  $('chatInput').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      sendChat();
     }
   });
   document.addEventListener('click', (event) => {
