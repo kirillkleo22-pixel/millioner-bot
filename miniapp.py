@@ -1219,7 +1219,7 @@ def _crash_json(uid):
 
 def _crash_state(handler):
     with _LOCK:
-        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
+        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
         return _crash_json(uid)
 
 
@@ -1227,7 +1227,7 @@ def _crash_bet(handler, body):
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
     with _LOCK:
         m = botmod
-        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
+        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
         now = time.time()
         st = _crash_tick(now)
         if st["status"] != "betting":
@@ -1280,7 +1280,7 @@ def _crash_bet(handler, body):
 def _crash_cashout(handler, body):
     with _LOCK:
         m = botmod
-        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
+        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
         now = time.time()
         st = _crash_tick(now)
         if st["status"] == "betting":
