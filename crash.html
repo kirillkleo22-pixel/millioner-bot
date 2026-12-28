@@ -292,6 +292,8 @@
     background: rgba(57,169,255,.09); border-color: rgba(57,169,255,.3);
   }
   .player-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player-link { color: #6ec6ff; text-decoration: underline; text-underline-offset: 2px; }
+  .player-link:active { color: #b5e5ff; }
   .player-name .you { font-size: 10px; color: #9fd6ff; font-weight: 650; }
   .player-bet { color: #dff3ff; font-weight: 700; }
   .player-win { color: #8ee4b3; font-weight: 700; }
@@ -892,8 +894,12 @@
       } else {
         stateHtml = '<span class="player-wait">⏳ в игре</span>';
       }
+      const link = player.link || (player.uid ? 'tg://user?id=' + encodeURIComponent(player.uid) : '');
+      const nameHtml = link
+        ? '<a class="player-link" href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' + escapeHtml(player.name) + '</a>'
+        : escapeHtml(player.name);
       return '<div class="player-row' + (player.is_me ? ' me' : '') + '">' +
-        '<div class="player-name">' + escapeHtml(player.name) +
+        '<div class="player-name">' + nameHtml +
         (player.is_me ? ' <span class="you">ты</span>' : '') + '</div>' +
         '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div>' +
         stateHtml + '</div>';
@@ -1394,6 +1400,16 @@
     if (event.key === 'Enter') {
       event.preventDefault();
       sendChat();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    const link = target && target.closest ? target.closest('a.player-link') : null;
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (tg && tg.openTelegramLink && href.indexOf('https://t.me/') === 0) {
+      event.preventDefault();
+      try { tg.openTelegramLink(href); } catch (e) {}
     }
   });
   $('refresh').addEventListener('click', () => {

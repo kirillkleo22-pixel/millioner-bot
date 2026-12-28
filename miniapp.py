@@ -1262,15 +1262,31 @@ def _crash_current_multiplier(st, now):
                      float(CRASH_MAX_MULTIPLIER)), 2)
 
 
+def _crash_profile_link(uid, username=""):
+    uid = int(uid or 0)
+    if uid <= 0:
+        return ""
+    uname = str(username or "").strip().lstrip("@")
+    if uname and all(ch.isalnum() or ch == "_" for ch in uname):
+        return "https://t.me/{}".format(uname)
+    return "tg://user?id={}".format(uid)
+
+
 def _crash_json(uid):
     m = botmod
     now = time.time()
     st = _crash_tick(now)
     players = []
     my_bet = None
+    usernames = getattr(m, "usernames", {}) or {}
     for bet in st["bets"]:
-        is_me = int(bet.get("uid") or 0) == int(uid)
+        player_uid = int(bet.get("uid") or 0)
+        is_me = player_uid == int(uid)
+        username = str(usernames.get(player_uid) or "").strip().lstrip("@")
         entry = {
+            "uid": player_uid,
+            "username": username,
+            "link": _crash_profile_link(player_uid, username),
             "name": str(bet.get("name") or "Игрок"),
             "amount": int(bet.get("amount") or 0),
             "amount_text": m.dotted(int(bet.get("amount") or 0)),
