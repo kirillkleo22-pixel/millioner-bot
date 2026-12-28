@@ -194,7 +194,7 @@
     color: #ffd6d6; padding: 0 12px;
   }
   .rocket-wrap {
-    position: absolute; left: 10%; bottom: 14%; width: 66px; height: 66px;
+    position: absolute; left: 44%; bottom: 9%; width: 66px; height: 66px;
     z-index: 3; will-change: left, bottom, transform;
     transform-origin: center center;
   }
@@ -204,7 +204,7 @@
   @keyframes rocketIdle { from { transform: translateY(3px) rotate(-4deg); } to { transform: translateY(-4px) rotate(2deg); } }
   .rocket-emoji {
     position: relative; z-index: 2; font-size: 46px; line-height: 1;
-    transform: rotate(-6deg);
+    transform: rotate(-45deg);
     filter: drop-shadow(0 0 12px rgba(120,190,255,.45));
   }
   .sky.flying .rocket-emoji { filter: drop-shadow(0 0 16px rgba(255,180,80,.75)); }
@@ -336,21 +336,23 @@
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.bad { background: #ffe4e4; color: #5b1212; }
   .speed-lines {
-    position: absolute; inset: 0; opacity: 0; pointer-events: none;
-    background: repeating-linear-gradient(100deg, transparent 0 42px,
-      rgba(170,220,255,.16) 42px 44px, transparent 44px 110px);
+    position: absolute; left: 0; right: 0; top: -90px; bottom: -90px;
+    opacity: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 46px,
+      rgba(170,220,255,.13) 46px 48px, transparent 48px 96px);
   }
-  .sky.flying .speed-lines { opacity: 1; animation: speedLines .38s linear infinite; }
-  @keyframes speedLines { from { transform: translateX(0); } to { transform: translateX(-110px); } }
+  .sky.flying .speed-lines { opacity: 1; animation: speedLines .32s linear infinite; }
+  @keyframes speedLines { from { transform: translateY(-48px); } to { transform: translateY(48px); } }
   .rocket-trail {
-    position: absolute; right: 44px; top: 34px; width: 0; height: 9px;
-    z-index: 1; border-radius: 999px; opacity: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgba(255,140,55,0), rgba(255,180,80,.45), rgba(255,240,180,.95));
-    filter: blur(1px); transform-origin: right center;
-    transition: opacity .15s ease, width .2s ease;
+    position: absolute; left: 50%; top: 56px; width: 12px; height: 0;
+    margin-left: -6px; z-index: 1; border-radius: 999px; opacity: 0;
+    pointer-events: none; transform-origin: center top;
+    background: linear-gradient(180deg, rgba(255,240,180,.95), rgba(255,180,80,.45) 38%, rgba(110,180,255,0));
+    filter: blur(1px);
+    transition: opacity .15s ease, height .2s ease;
   }
-  .sky.flying .rocket-trail { opacity: .95; width: 150px; animation: trailFlicker .1s linear infinite alternate; }
-  @keyframes trailFlicker { from { transform: scaleY(.8); } to { transform: scaleY(1.15); } }
+  .sky.flying .rocket-trail { opacity: .95; height: 132px; animation: trailFlicker .12s linear infinite alternate; }
+  @keyframes trailFlicker { from { transform: scaleX(.8); } to { transform: scaleX(1.15); } }
   .flight-bar {
     opacity: 0; max-height: 0; overflow: hidden; margin: 0 2px;
     transition: opacity .2s ease, max-height .2s ease, margin .2s ease;
@@ -408,7 +410,7 @@
   }
   .sky.flying .rocket-glow { opacity: 1; animation: glowPulse .42s ease-in-out infinite alternate; }
   @keyframes glowPulse { from { transform: scale(.85); opacity: .65; } to { transform: scale(1.18); opacity: 1; } }
-  .sky.flying .rocket-trail { width: 172px; height: 12px; box-shadow: 0 0 14px rgba(255,170,70,.55); }
+  .sky.flying .rocket-trail { box-shadow: 0 0 14px rgba(255,170,70,.45); }
   .sky.flying .rocket-flame { filter: blur(3px) drop-shadow(0 0 10px rgba(255,140,50,.8)); }
   .flight-range {
     position: relative; height: 15px; margin-top: 4px;
@@ -642,8 +644,8 @@
     const status = round ? round.status : 'betting';
     const leftPct = parseFloat(lastRocketLeft);
     const bottomPct = parseFloat(lastRocketBottom);
-    const rx = w * (isFinite(leftPct) ? leftPct : 8) / 100 + 24;
-    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 14) / 100 - 30;
+    const rx = w * (isFinite(leftPct) ? leftPct : 44) / 100 + 33;
+    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 9) / 100 - 33;
     ctx.clearRect(0, 0, w, h);
     if (status === 'crashed' && fxState.lastStatus !== 'crashed') {
       for (let i = 0; i < 38; i++) {
@@ -660,11 +662,11 @@
         fxState.trail.push({ x: rx, y: ry, t: tick });
         if (fxState.trail.length > 40) fxState.trail.shift();
       }
-      for (let i = 0; i < 3; i++) {
-        fxAddSpark(rx - 14 + Math.random() * 14, ry + 8 + Math.random() * 14,
-          -28 - Math.random() * 70, 24 + Math.random() * 85,
-          0.35 + Math.random() * 0.35, 1 + Math.random() * 2.6,
-          Math.random() < 0.4 ? '#fff2b0' : (Math.random() < 0.5 ? '#ffb347' : '#ff7a45'));
+      for (let i = 0; i < 4; i++) {
+        fxAddSpark(rx - 10 + Math.random() * 20, ry + 16 + Math.random() * 18,
+          (Math.random() - 0.5) * 42, 34 + Math.random() * 85,
+          0.4 + Math.random() * 0.45, 1 + Math.random() * 2.8,
+          Math.random() < 0.35 ? '#bfe7ff' : (Math.random() < 0.5 ? '#ffd166' : '#ff8a45'));
       }
     } else if (status === 'betting') {
       fxState.trail = [];
@@ -681,16 +683,52 @@
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
-      for (let i = 1; i < fxState.trail.length; i++) {
-        const p0 = fxState.trail[i - 1];
-        const p1 = fxState.trail[i];
-        const a = i / fxState.trail.length;
-        ctx.strokeStyle = 'rgba(255,' + Math.round(145 + 70 * a) + ',70,' + (a * 0.55).toFixed(3) + ')';
-        ctx.lineWidth = Math.max(1, 7 * a);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 1; i < fxState.trail.length; i++) {
+          const p0 = fxState.trail[i - 1];
+          const p1 = fxState.trail[i];
+          const a = i / fxState.trail.length;
+          if (pass === 0) {
+            ctx.strokeStyle = 'rgba(100,190,255,' + (a * 0.25).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(2, 12 * a);
+          } else {
+            ctx.strokeStyle = 'rgba(255,' + Math.round(150 + 65 * a) + ',90,' + (a * 0.55).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(1, 5 * a);
+          }
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    if (status === 'flying') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const t = tick / 1000;
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2 + t * 0.35;
+        const rad = 32 + (i % 3) * 13 + Math.sin(t * 1.8 + i) * 4;
+        const sx = rx + Math.cos(ang) * rad;
+        const sy = ry + Math.sin(ang * 0.9) * rad * 0.75;
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.8 + i * 1.7));
+        if (sx < -8 || sx > w + 8 || sy < -8 || sy > h + 8) continue;
+        ctx.globalAlpha = tw;
+        ctx.fillStyle = i % 3 === 0 ? '#fff2b0' : '#c6eaff';
         ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
+        ctx.arc(sx, sy, 1.1 + tw * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        if (i % 2 === 0) {
+          ctx.strokeStyle = 'rgba(190,230,255,' + (tw * 0.55).toFixed(3) + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(sx - 3.5, sy);
+          ctx.lineTo(sx + 3.5, sy);
+          ctx.moveTo(sx, sy - 3.5);
+          ctx.lineTo(sx, sy + 3.5);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -1026,16 +1064,17 @@
       statusPill.textContent = 'Ракета в игре';
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
-      const left = 8 + 78 * ratio;
-      const bottom = 14 + 58 * Math.pow(ratio, 0.8);
-      const wobble = Math.sin(elapsed * 5.2) * 1.8;
+      const sway = Math.sin(elapsed * 2.3) * 3.8 + Math.sin(elapsed * 5.6) * 1.3;
+      const bob = Math.sin(elapsed * 3.1) * 1.2;
+      const left = 44 + sway;
+      const bottom = 9 + 59 * ratio + bob;
       lastRocketLeft = left.toFixed(2) + '%';
       lastRocketBottom = bottom.toFixed(2) + '%';
       rocket.style.left = lastRocketLeft;
       rocket.style.bottom = lastRocketBottom;
-      rocket.style.transform = 'translateY(' + (-wobble).toFixed(2) + 'px) rotate(' +
-        (-18 + ratio * 14 + Math.sin(elapsed * 4) * 3).toFixed(1) + 'deg) scale(' +
-        (1 + Math.min(0.24, ratio * 0.24)).toFixed(3) + ')';
+      rocket.style.transform = 'rotate(' +
+        (sway * 1.6 + Math.sin(elapsed * 4.2) * 1.6).toFixed(1) + 'deg) scale(' +
+        (1 + Math.min(0.18, ratio * 0.18)).toFixed(3) + ')';
       fill.style.width = '100%';
       note.textContent = '';
       if (flightBar) {
