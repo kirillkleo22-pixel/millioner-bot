@@ -267,7 +267,7 @@
     color: #ffd6da; padding: 0 16px;
   }
   .rocket-wrap {
-    position: absolute; left: 50%; bottom: 10%; width: 86px; height: 104px;
+    position: absolute; left: 50%; bottom: 4%; width: 86px; height: 104px;
     z-index: 4; will-change: left, bottom, transform;
     transform-origin: 50% 86%;
     margin-left: -43px;
@@ -799,7 +799,7 @@
   let lastErrorToast = 0;
   let animRaf = null;
   let lastRocketLeft = '50%';
-  let lastRocketBottom = '10%';
+  let lastRocketBottom = '4%';
   let lastRangeMax = 0;
   let lastCountdownRound = null;
   let lastCountdownSecond = null;
@@ -955,7 +955,7 @@
     const leftPct = parseFloat(lastRocketLeft);
     const bottomPct = parseFloat(lastRocketBottom);
     const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100;
-    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 22;
+    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 4) / 100 - 22;
     ctx.clearRect(0, 0, w, h);
     if (status !== 'crashed') fxState.fire = [];
     if (status === 'crashed' && fxState.lastStatus !== 'crashed') {
@@ -1454,7 +1454,7 @@
       const sway = Math.sin(elapsed * 2.3) * 4.2 + Math.sin(elapsed * 5.1) * 1.4;
       const bob = Math.sin(elapsed * 3.1) * 1.4;
       const left = 50 + sway;
-      const bottom = 10 + 57 * ratio + bob;
+      const bottom = 4 + 63 * ratio + bob;
       lastRocketLeft = left.toFixed(2) + '%';
       lastRocketBottom = bottom.toFixed(2) + '%';
       rocket.style.left = lastRocketLeft;
