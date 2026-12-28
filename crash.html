@@ -269,6 +269,8 @@
     border-radius: 12px; padding: 10px 12px;
     font-size: 13.5px; font-weight: 650; color: #dff3ff;
   }
+  .bet-auto-row { display: flex; align-items: center; gap: 8px; }
+  .bet-auto-row .field { margin-bottom: 0; }
   .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 0; }
   .card-title {
     display: flex; align-items: center; justify-content: space-between;
@@ -541,6 +543,9 @@
               <div id="betInputRow" class="bet-input-row">
                 <input id="betAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000" autocomplete="off">
                 <button id="betBtn" class="btn blue" type="button">Поставить</button>
+              </div>
+              <div id="betAutoRow" class="bet-auto-row">
+                <input id="autoCashout" class="field" type="text" placeholder="Авто-вывод x (напр. 2.5)" autocomplete="off">
               </div>
               <button id="cashBtn" class="btn primary hidden" type="button">Забрать</button>
               <p class="hint">Ставка списывается с кармана. Успей забрать до взрыва ракеты! Максимум — x20, на x20 ставка выводится сама.</p>
@@ -886,13 +891,15 @@
     }
     box.innerHTML = players.map((player) => {
       let stateHtml;
+      const autoMult = Number(player.auto_cashout || 0);
+      const autoText = autoMult > 0 ? ' · авто x' + autoMult.toFixed(2) : '';
       if (player.cashed) {
         stateHtml = '<span class="player-win">✅ x' + Number(player.multiplier || 1).toFixed(2) +
           ' · $' + escapeHtml(player.payout_text) + '</span>';
       } else if (round.status === 'crashed') {
         stateHtml = '<span class="player-lose">💥 сгорела</span>';
       } else {
-        stateHtml = '<span class="player-wait">⏳ в игре</span>';
+        stateHtml = '<span class="player-wait">⏳ в игре' + autoText + '</span>';
       }
       const link = player.link || (player.uid ? 'tg://user?id=' + encodeURIComponent(player.uid) : '');
       const nameHtml = link
@@ -1070,32 +1077,38 @@
     const bet = round.my_bet;
     const status = round.status;
     const inputRow = $('betInputRow');
+    const autoRow = $('betAutoRow');
     const betBtn = $('betBtn');
     const cashBtn = $('cashBtn');
     const info = $('betInfo');
+    const autoMult = bet && Number(bet.auto_cashout || 0) > 0 ? Number(bet.auto_cashout) : 0;
+    const autoText = autoMult > 0 ? ' · авто x' + autoMult.toFixed(2) : '';
     if (status === 'betting') {
       cashBtn.classList.add('hidden');
       if (bet) {
         inputRow.classList.add('hidden');
+        if (autoRow) autoRow.classList.add('hidden');
         info.classList.remove('hidden');
-        info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + ' · ждём старт ракеты';
+        info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + ' · ждём старт ракеты' + autoText;
       } else {
         inputRow.classList.remove('hidden');
+        if (autoRow) autoRow.classList.remove('hidden');
         info.classList.add('hidden');
         betBtn.disabled = false;
         betBtn.textContent = 'Поставить';
       }
     } else if (status === 'flying') {
       inputRow.classList.add('hidden');
+      if (autoRow) autoRow.classList.add('hidden');
       info.classList.remove('hidden');
       if (bet && !bet.cashed) {
-        info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0');
+        info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + autoText;
         cashBtn.classList.remove('hidden');
         cashBtn.disabled = false;
         cashBtn.textContent = 'Забрать x' + Number(round.current_multiplier || 1).toFixed(2);
       } else if (bet && bet.cashed) {
         info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
-          Number(bet.multiplier || 1).toFixed(2);
+          Number(bet.multiplier || 1).toFixed(2) + (bet.auto_cashed ? ' (авто)' : '');
         cashBtn.classList.add('hidden');
       } else {
         info.textContent = 'Раунд уже идёт — жди следующий';
@@ -1103,12 +1116,13 @@
       }
     } else {
       inputRow.classList.add('hidden');
+      if (autoRow) autoRow.classList.add('hidden');
       cashBtn.classList.add('hidden');
       info.classList.remove('hidden');
       if (bet) {
         if (bet.cashed) {
           info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
-            Number(bet.multiplier || 1).toFixed(2);
+            Number(bet.multiplier || 1).toFixed(2) + (bet.auto_cashed ? ' (авто)' : '');
         } else {
           info.textContent = '💥 Ставка $' + (bet.amount_text || '0') + ' сгорела';
         }
@@ -1352,10 +1366,12 @@
       if (input) input.focus();
       return;
     }
+    const autoInput = $('autoCashout');
+    const autoValue = autoInput ? (autoInput.value || '').trim() : '';
     actionBusy = true;
     setActionButtonsDisabled(true);
     try {
-      const data = await api('/api/crash/bet', { method: 'POST', body: { amount } });
+      const data = await api('/api/crash/bet', { method: 'POST', body: { amount: amount, auto_cashout: autoValue } });
       applyState(data);
       if (input) input.value = '';
       if (data.message) toast(data.message);

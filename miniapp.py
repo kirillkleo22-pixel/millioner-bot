@@ -1154,6 +1154,54 @@ def _crash_feed_add(st, kind, text):
     del feed[:-40]
 
 
+def _crash_auto_cashout_bets(st, now):
+    """Авто-вывод ставок, у которых указан целевой множитель."""
+    m = botmod
+    if m is None or st.get("status") != "flying":
+        return False
+    elapsed = max(0.0, now - float(st.get("started_at") or now))
+    crash_point = float(st.get("crash_multiplier") or CRASH_MAX_MULTIPLIER)
+    current = min(math.exp(CRASH_GROWTH_RATE * elapsed), crash_point,
+                  float(CRASH_MAX_MULTIPLIER))
+    paid = False
+    for bet in st.get("bets") or []:
+        if bet.get("cashed"):
+            continue
+        target = bet.get("auto_cashout")
+        if target is None:
+            continue
+        try:
+            target = float(target)
+        except Exception:
+            continue
+        if target < 1.01 or target > CRASH_MAX_MULTIPLIER:
+            continue
+        if current + 1e-9 < target:
+            continue
+        amount = int(bet.get("amount") or 0)
+        if amount <= 0:
+            continue
+        mult = round(target, 2)
+        payout = max(amount, int(amount * mult))
+        bet["cashed"] = True
+        bet["multiplier"] = mult
+        bet["payout"] = payout
+        bet["auto_cashed"] = True
+        uid = int(bet.get("uid") or 0)
+        if uid:
+            m.balances[uid] = int(m.balances.get(uid, 0) or 0) + payout
+            paid = True
+        _crash_feed_add(
+            st, "auto", "{} — авто-вывод ${} на x{}".format(
+                str(bet.get("name") or "Игрок"), m.dotted(payout), mult))
+    if paid:
+        try:
+            m.save_data()
+        except Exception:
+            pass
+    return paid
+
+
 def _crash_auto_cashout_max(st):
     """На максимуме x20 выводит все оставшиеся ставки автоматически."""
     m = botmod
@@ -1226,6 +1274,8 @@ def _crash_tick(now=None):
         st["crash_multiplier"] = point
         st["crash_time"] = now + max(0.0, math.log(point) / CRASH_GROWTH_RATE)
         _crash_feed_add(st, "launch", "🚀 Ракета стартовала!")
+    if st["status"] == "flying":
+        _crash_auto_cashout_bets(st, now)
     if st["status"] == "flying" and now >= st["crash_time"]:
         if float(st["crash_multiplier"]) >= CRASH_MAX_MULTIPLIER - 1e-9:
             _crash_auto_cashout_max(st)
@@ -1283,6 +1333,11 @@ def _crash_json(uid):
         player_uid = int(bet.get("uid") or 0)
         is_me = player_uid == int(uid)
         username = str(usernames.get(player_uid) or "").strip().lstrip("@")
+        auto_target = bet.get("auto_cashout")
+        try:
+            auto_target = round(float(auto_target), 2) if auto_target else None
+        except Exception:
+            auto_target = None
         entry = {
             "uid": player_uid,
             "username": username,
@@ -1291,6 +1346,8 @@ def _crash_json(uid):
             "amount": int(bet.get("amount") or 0),
             "amount_text": m.dotted(int(bet.get("amount") or 0)),
             "cashed": bool(bet.get("cashed")),
+            "auto_cashed": bool(bet.get("auto_cashed")),
+            "auto_cashout": auto_target,
             "multiplier": float(bet.get("multiplier") or 0),
             "payout": int(bet.get("payout") or 0),
             "payout_text": m.dotted(int(bet.get("payout") or 0)),
@@ -1351,6 +1408,17 @@ def _crash_bet(handler, body):
         for bet in st["bets"]:
             if int(bet.get("uid") or 0) == int(uid):
                 raise ApiError(400, "Ты уже поставил в этом раунде.")
+        raw_auto = str(body.get("auto_cashout") or "").strip().lower()
+        raw_auto = raw_auto.replace(",", ".").replace("x", "").replace("х", "")
+        auto_cashout = None
+        if raw_auto and raw_auto not in ("0", "off", "нет", "none"):
+            try:
+                auto_val = float(raw_auto)
+            except Exception:
+                raise ApiError(400, "Авто-вывод: напиши число от 1.01 до 20.")
+            if not math.isfinite(auto_val) or auto_val < 1.01 or auto_val > CRASH_MAX_MULTIPLIER:
+                raise ApiError(400, "Авто-вывод: от 1.01 до 20.")
+            auto_cashout = round(auto_val, 2)
         balance = int(m.balances.get(uid, 0) or 0)
         parsed = m.parse_amount(raw) if raw else None
         if parsed is None:
@@ -1368,6 +1436,7 @@ def _crash_bet(handler, body):
             "name": name,
             "amount": amount,
             "cashed": False,
+            "auto_cashout": auto_cashout,
             "multiplier": 0.0,
             "payout": 0,
         })
@@ -1376,6 +1445,8 @@ def _crash_bet(handler, body):
         m.save_data()
         result = _crash_json(uid)
         result["message"] = "🚀 Ставка ${} принята".format(m.dotted(amount))
+        if auto_cashout is not None:
+            result["message"] += " · авто-вывод x{}".format(auto_cashout)
         return result
 
 
