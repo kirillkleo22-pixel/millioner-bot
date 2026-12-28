@@ -638,28 +638,23 @@
     display: grid; grid-template-columns: 52px minmax(0, 1fr) auto;
     align-items: center; gap: 14px;
     padding: 12px 16px; border-radius: 22px;
-    background: rgba(31,33,52,.94); border: 1.5px solid rgba(255,255,255,.09);
+    background: rgba(31,33,52,.94); border: 1.5px solid rgba(155,165,195,.22);
     font-size: 13px; transition: background .18s, border-color .18s;
   }
   .player-row.me {
-    background: rgba(29,58,53,.95); border-color: rgba(76,207,155,.55);
-    box-shadow: inset 0 0 0 1px rgba(76,207,155,.12);
+    background: rgba(31,33,52,.94); border-color: rgba(155,165,195,.22);
   }
   .player-row.win {
-    border-color: rgba(255,255,255,.09); background: rgba(31,33,52,.94);
-    box-shadow: none;
-  }
-  .player-row.win.me {
     border-color: rgba(76,207,155,.55); background: rgba(29,58,53,.95);
     box-shadow: inset 0 0 0 1px rgba(76,207,155,.12);
   }
   .player-row.lose {
-    border-color: rgba(255,93,108,.78); background: rgba(255,93,108,.09);
+    border-color: rgba(255,93,108,.78); background: rgba(255,93,108,.10);
     box-shadow: inset 0 0 0 1px rgba(255,93,108,.2), 0 0 14px rgba(255,93,108,.12);
   }
   .player-row.live {
-    border-color: rgba(91,140,255,.82); background: rgba(91,140,255,.10);
-    box-shadow: inset 0 0 0 1px rgba(91,140,255,.22), 0 0 14px rgba(91,140,255,.14);
+    border-color: rgba(155,165,195,.22); background: rgba(31,33,52,.94);
+    box-shadow: none;
   }
   .player-avatar {
     width: 46px; height: 46px; border-radius: 50%;
@@ -672,8 +667,8 @@
     font-size: 16.5px; font-weight: 850; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; line-height: 1.15; letter-spacing: .1px;
   }
-  .player-link { color: inherit; text-decoration: none; cursor: pointer; }
-  .player-link:active { opacity: .72; }
+  .player-link { color: #6cb6ff; text-decoration: none; cursor: pointer; }
+  .player-link:active { color: #a8d4ff; }
   .player-name .you {
     display: inline-block; margin-left: 5px; padding: 1px 6px;
     border-radius: 999px; background: rgba(124,92,255,.32);
@@ -689,11 +684,13 @@
   }
   .player-mult { color: #f1f4ff; font-size: 16px; font-weight: 850; font-variant-numeric: tabular-nums; }
   .player-payout { color: #f1f4ff; font-size: 17px; font-weight: 850; min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
-  .player-row.me .player-mult, .player-row.me .player-payout { color: #7cf0b5; }
+  .player-row.win .player-mult, .player-row.win .player-payout { color: #7cf0b5; }
+  .player-row.lose .player-lose { color: #ff7a86; font-size: 13px; font-weight: 800; }
+  .player-row.live .player-wait { color: #9aa3bd; font-size: 12px; font-weight: 700; }
   .player-result .player-wait { font-size: 12px; }
   .player-win { color: #86efb9; }
   .player-lose { color: #ff9ba5; }
-  .player-wait { color: var(--muted); }
+  .player-wait { color: #9aa3bd; }
   .players-empty {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 18px 8px 12px; color: var(--muted); text-align: center; font-size: 13px;
@@ -1435,7 +1432,7 @@
       } else {
         let bank = 0;
         for (let i = 0; i < players.length; i++) bank += Number(players[i].amount || 0);
-        summaryText = 'Игроков ' + players.length + ' · банк ' + formatDots(bank) + ' ₽';
+        summaryText = 'Игроков ' + players.length + ' · банк $' + formatDots(bank);
       }
       if (summary.textContent !== summaryText) summary.textContent = summaryText;
     }
@@ -1456,7 +1453,7 @@
         rowState = ' win';
         const multLabel = '×' + Number(player.multiplier || 1).toFixed(2).replace('.', ',');
         resultHtml = '<span class="player-mult">' + multLabel + '</span>' +
-          '<span class="player-payout">' + escapeHtml(player.payout_text) + ' ₽</span>';
+          '<span class="player-payout">$' + escapeHtml(player.payout_text) + '</span>';
       } else if (round.status === 'crashed') {
         rowState = ' lose';
         resultHtml = '<span class="player-lose">💥 сгорела</span>';
@@ -1473,7 +1470,7 @@
         '<span class="player-avatar" style="' + avatarStyle(player) + '">' + escapeHtml(avatarLetter(player.name)) + '</span>' +
         '<div class="player-main"><div class="player-name">' + nameHtml +
         (player.is_me ? ' <span class="you">ты</span>' : '') + '</div>' +
-        '<div class="player-bet">' + escapeHtml(player.amount_text) + ' ₽</div></div>' +
+        '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div></div>' +
         '<div class="player-result">' + resultHtml + '</div></div>';
     }).join('');
     if (playersHtml !== lastPlayersHtml) {
