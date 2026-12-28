@@ -141,25 +141,23 @@
   }
   .sky {
     --ascent: 0;
-    --ground: 1;
-    --birds: 1;
-    --clouds-day: 0;
-    --space: 0;
     position: relative; height: 400px; overflow: hidden;
     background:
-      radial-gradient(circle at 50% 14%, rgba(112,92,255,.34), transparent 42%),
-      radial-gradient(circle at 10% 72%, rgba(28,128,255,.20), transparent 40%),
-      linear-gradient(180deg, #171a38 0%, #0f1328 48%, #070913 100%);
+      radial-gradient(circle at 50% 10%, rgba(92,72,220,.30), transparent 40%),
+      radial-gradient(circle at 80% 72%, rgba(24,120,220,.16), transparent 45%),
+      linear-gradient(180deg, #070a18 0%, #0b1024 50%, #05060d 100%);
     transition: background .25s ease;
     touch-action: pan-y;
   }
   .day-sky {
     position: absolute; inset: 0; z-index: 1; pointer-events: none;
     background:
-      radial-gradient(circle at 50% 20%, rgba(255,255,255,.38), transparent 40%),
-      linear-gradient(180deg, #2b6fd1 0%, #65b7ff 48%, #d6f2ff 100%);
-    opacity: calc(1 - var(--space));
-    transition: opacity .12s linear;
+      radial-gradient(ellipse at 50% 100%, rgba(255,255,255,.30), transparent 58%),
+      linear-gradient(180deg, #1e4f9f 0%, #3f82d8 30%, #74b8f7 58%, #c7ebff 82%, #e8f8ff 100%);
+    opacity: 1;
+    transform: translateY(calc(var(--ascent) * 100%));
+    transition: transform .12s linear;
+    will-change: transform;
   }
   .sky.flying {
     background:
@@ -182,7 +180,7 @@
     background:
       radial-gradient(ellipse at 78% 16%, rgba(124,92,255,.30), transparent 43%),
       radial-gradient(ellipse at 12% 88%, rgba(0,180,255,.18), transparent 46%);
-    opacity: calc(var(--space) * .78); filter: blur(2px);
+    opacity: .7; filter: blur(2px);
     animation: nebulaFloat 8s ease-in-out infinite alternate;
   }
   @keyframes nebulaFloat {
@@ -190,7 +188,7 @@
     to { transform: translate3d(2%, -1%, 0) scale(1.06); }
   }
   .stars {
-    position: absolute; inset: 0; z-index: 0; opacity: calc(var(--space) * 0.88);
+    position: absolute; inset: 0; z-index: 0; opacity: .82;
     background-image:
       radial-gradient(1.6px 1.6px at 9% 14%, #fff, transparent),
       radial-gradient(1px 1px at 25% 34%, #cbd9ff, transparent),
@@ -204,7 +202,7 @@
     animation: starsDrift 12s linear infinite alternate;
   }
   .stars-2 {
-    opacity: calc(var(--space) * 0.50);
+    opacity: .45;
     background-image:
       radial-gradient(1px 1px at 14% 28%, #fff, transparent),
       radial-gradient(1px 1px at 34% 8%, #cbd9ff, transparent),
@@ -219,7 +217,7 @@
   @keyframes starsDrift2 { from { transform: translateY(3px); } to { transform: translateY(-4px); } }
   .sky.flying .stars { animation-duration: 1.6s; }
   .sky.flying .stars-2 { animation-duration: 1.5s; }
-  .clouds { position: absolute; left: -8%; right: -8%; bottom: -34px; height: 150px; z-index: 1; pointer-events: none; opacity: var(--space); }
+  .clouds { display: none; }
   .cloud {
     position: absolute; border-radius: 50%;
     background: radial-gradient(circle at 42% 34%, rgba(128,154,255,.26), rgba(20,27,62,.92) 68%);
@@ -232,25 +230,35 @@
   .sky.flying .clouds { animation: cloudsMove 1.4s linear infinite alternate; }
   @keyframes cloudsMove { from { transform: translateY(3px); } to { transform: translateY(-5px); } }
   .clouds-day {
-    position: absolute; left: -10%; right: -10%; top: 30px;
-    height: 160px; z-index: 2; pointer-events: none;
-    opacity: var(--clouds-day); transition: opacity .15s linear;
-    transform: translateY(calc(var(--ascent) * 380px));
+    position: absolute; left: -10%; right: -10%; top: 16px;
+    height: 170px; z-index: 2; pointer-events: none;
+    opacity: 1;
+    transform: translateY(calc(var(--ascent) * 460px));
+    transition: transform .12s linear;
+    will-change: transform;
   }
   .day-cloud {
     position: absolute; border-radius: 50%;
-    background: radial-gradient(circle at 45% 35%, #ffffff, rgba(214,239,255,.94) 55%, rgba(150,205,255,.55) 100%);
-    filter: blur(1px); box-shadow: 0 12px 32px rgba(90,150,255,.2);
+    background: radial-gradient(circle at 36% 30%, rgba(255,255,255,.98), rgba(232,246,255,.95) 42%, rgba(186,220,255,.72) 70%, rgba(140,190,255,.35) 100%);
+    filter: blur(.6px);
+    box-shadow: 0 14px 34px rgba(80,145,255,.18);
   }
+  .day-cloud::before, .day-cloud::after {
+    content: ''; position: absolute; border-radius: 50%;
+    background: rgba(248,252,255,.92); filter: blur(.8px);
+  }
+  .day-cloud::before { width: 52%; height: 76%; left: 10%; top: -26%; }
+  .day-cloud::after { width: 46%; height: 68%; right: 8%; top: -18%; }
   .day-cloud.dc1 { width: 190px; height: 90px; left: -30px; bottom: 20px; }
   .day-cloud.dc2 { width: 220px; height: 110px; left: 100px; bottom: -10px; }
   .day-cloud.dc3 { width: 180px; height: 85px; right: 60px; bottom: 10px; }
   .day-cloud.dc4 { width: 200px; height: 100px; right: -40px; bottom: 24px; }
-  .sky.flying .clouds-day { animation: cloudsMove 2s linear infinite alternate; }
   .birds {
     position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    opacity: var(--birds); transition: opacity .15s linear;
-    transform: translateY(calc(var(--ascent) * 300px));
+    opacity: .9;
+    transform: translateY(calc(var(--ascent) * 380px));
+    transition: transform .12s linear;
+    will-change: transform;
   }
   .bird {
     position: absolute; display: block; width: 30px; height: 16px;
@@ -267,12 +275,15 @@
   .ground {
     position: absolute; left: -10%; right: -10%; bottom: -8px; height: 120px;
     z-index: 2; pointer-events: none;
-    opacity: var(--ground);
-    transform: translateY(calc((1 - var(--ground)) * 140px));
+    opacity: 1;
+    transform: translateY(calc(var(--ascent) * 520px));
+    transition: transform .12s linear, opacity .2s ease;
+    will-change: transform;
   }
   .hill {
     position: absolute; bottom: 0; border-radius: 50% 50% 0 0;
-    background: radial-gradient(ellipse at 50% 100%, #2f7d65 0%, #18424d 72%, #102b3a 100%);
+    background: radial-gradient(ellipse at 50% 100%, #3e9275 0%, #286673 48%, #17394a 100%);
+    box-shadow: inset 0 6px 14px rgba(170,255,225,.12);
   }
   .hill.h1 { left: 2%; width: 46%; height: 88px; }
   .hill.h2 { left: 32%; width: 54%; height: 106px; opacity: .92; }
@@ -280,9 +291,10 @@
   .pad {
     position: absolute; left: 50%; bottom: 0; width: 180px; height: 120px;
     margin-left: -90px; z-index: 3; pointer-events: none;
-    opacity: var(--ground);
-    transform: translateY(calc((1 - var(--ground)) * 140px));
-    transition: opacity .15s linear;
+    opacity: 1;
+    transform: translateY(calc(var(--ascent) * 520px));
+    transition: transform .12s linear, opacity .2s ease;
+    will-change: transform;
   }
   .pad-platform {
     position: absolute; left: 50%; bottom: 24px; width: 150px; height: 13px;
@@ -1555,10 +1567,6 @@
       sky.classList.remove('flying', 'crashed');
       sky.classList.add('betting');
       sky.style.setProperty('--ascent', '0');
-      sky.style.setProperty('--ground', '1');
-      sky.style.setProperty('--birds', '1');
-      sky.style.setProperty('--clouds-day', '0');
-      sky.style.setProperty('--space', '0');
       rocket.style.display = '';
       rocket.style.left = '';
       rocket.style.bottom = '';
@@ -1612,14 +1620,6 @@
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
       sky.style.setProperty('--ascent', ratio.toFixed(3));
-      const groundAlpha = Math.max(0, 1 - ratio / 0.22);
-      const birdsAlpha = ratio < 0.12 ? 1 : Math.max(0, 1 - (ratio - 0.12) / 0.32);
-      const cloudsAlpha = ratio < 0.22 ? 0 : (ratio < 0.48 ? (ratio - 0.22) / 0.26 : Math.max(0, 1 - (ratio - 0.48) / 0.28));
-      const spaceAlpha = Math.max(0, Math.min(1, (ratio - 0.62) / 0.25));
-      sky.style.setProperty('--ground', groundAlpha.toFixed(3));
-      sky.style.setProperty('--birds', birdsAlpha.toFixed(3));
-      sky.style.setProperty('--clouds-day', cloudsAlpha.toFixed(3));
-      sky.style.setProperty('--space', spaceAlpha.toFixed(3));
       const sway = Math.sin(elapsed * 2.3) * 4.2 + Math.sin(elapsed * 5.1) * 1.4;
       const bob = Math.sin(elapsed * 3.1) * 1.4;
       const left = 50 + sway;
