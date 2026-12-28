@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#070b14">
+<title>Ракетка — мини-приложение</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #070b14;
+    --bg-2: #0d1422;
+    --card: #111a2a;
+    --card-2: #172338;
+    --line: rgba(255,255,255,.08);
+    --text: #eaf1f8;
+    --muted: #8a9aae;
+    --accent: #39a9ff;
+    --green: #32c77a;
+    --red: #ff6b6b;
+    --gold: #ffcc66;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(circle at 50% 0%, #101b33 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  button, input { font: inherit; }
+  .app { max-width: 760px; margin: 0 auto; padding: 12px 14px 36px; }
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 14px 2px 12px;
+  }
+  h1 { margin: 0; font-size: 25px; line-height: 1.1; white-space: nowrap; }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .balance {
+    min-width: 98px; text-align: center; padding: 5px 10px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--muted);
+    font-size: 11px; line-height: 1.25;
+  }
+  .balance b { display: block; font-size: 14px; color: #fff; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font-size: 18px; cursor: pointer;
+  }
+  .icon-btn:active { background: var(--card-2); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+  }
+  .page-pager { display: flex; align-items: stretch; gap: 8px; margin: 0 2px 10px; }
+  .cat-arrow {
+    flex: 0 0 46px; min-height: 50px; border-radius: 14px;
+    border: 1px solid rgba(57,169,255,.32); background: var(--card);
+    color: #8fd3ff; font-size: 17px; font-weight: 800; cursor: pointer;
+    transition: background .15s, transform .05s, border-color .15s;
+  }
+  .cat-arrow:active { transform: scale(.96); background: var(--card-2); }
+  .page-current {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    padding: 10px 12px; border-radius: 14px; text-align: center;
+    border: 1px solid rgba(57,169,255,.38);
+    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
+    color: #fff; font-size: 16px; font-weight: 750;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .stage { position: relative; overflow: hidden; touch-action: pan-y; }
+  .track {
+    display: flex; align-items: flex-start; gap: 72px;
+    will-change: transform;
+    transition: filter .2s ease, opacity .2s ease;
+  }
+  .page { flex: 0 0 100%; min-width: 0; }
+  .refresh-loader {
+    position: absolute; left: 50%; top: 28px; transform: translateX(-50%);
+    z-index: 9; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px; padding: 10px 16px;
+    border-radius: 14px; background: rgba(7,11,20,.7); color: #cfeaff;
+    font-size: 14px; font-weight: 650; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease;
+  }
+  .refresh-loader .spinner {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.16);
+    border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+  }
+  .stage.refreshing .refresh-loader { opacity: 1; }
+  .stage.refreshing .track { filter: blur(4px); opacity: .45; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .crash-loading {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 72px 10px 80px;
+    color: #cfeaff; text-align: center;
+  }
+  .loading-orbit { width: 96px; height: 96px; position: relative; }
+  .loading-rocket {
+    position: absolute; left: 50%; top: 50%; margin: -24px;
+    font-size: 46px; line-height: 1; display: block;
+    animation: orbitRocket 1.7s linear infinite;
+    filter: drop-shadow(0 0 12px rgba(255,180,80,.55));
+  }
+  @keyframes orbitRocket {
+    from { transform: rotate(0deg) translateX(34px) rotate(0deg); }
+    to { transform: rotate(360deg) translateX(34px) rotate(-360deg); }
+  }
+  .crash-loading .spinner {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.16);
+    border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+  }
+  .loading-text { font-size: 14px; font-weight: 650; color: #cfeaff; }
+  .error {
+    background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.35);
+    color: #ffd6d6; border-radius: 14px; padding: 12px; margin-bottom: 12px;
+  }
+  .sky {
+    position: relative; height: 292px; border-radius: 16px;
+    overflow: hidden; border: 1px solid rgba(57,169,255,.18);
+    background:
+      radial-gradient(circle at 20% 85%, rgba(43,98,178,.45), transparent 45%),
+      radial-gradient(circle at 80% 20%, rgba(90,63,180,.4), transparent 50%),
+      linear-gradient(160deg, #0b1a35 0%, #070d1d 70%);
+    margin-bottom: 12px;
+    transition: background .25s ease, border-color .25s ease;
+  }
+  .sky .stars {
+    position: absolute; inset: 0; opacity: .75;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
+      radial-gradient(1px 1px at 28% 42%, #cfe8ff, transparent),
+      radial-gradient(1.8px 1.8px at 46% 14%, #fff, transparent),
+      radial-gradient(1px 1px at 64% 32%, #cfe8ff, transparent),
+      radial-gradient(1.5px 1.5px at 82% 16%, #fff, transparent),
+      radial-gradient(1px 1px at 90% 62%, #cfe8ff, transparent),
+      radial-gradient(1.4px 1.4px at 18% 68%, #fff, transparent),
+      radial-gradient(1px 1px at 54% 76%, #cfe8ff, transparent),
+      radial-gradient(1.2px 1.2px at 74% 52%, #fff, transparent);
+    animation: starsDrift 12s linear infinite alternate;
+  }
+  @keyframes starsDrift { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+  .sky.flying .stars { animation-duration: 1.8s; }
+  .sky.flying {
+    border-color: rgba(57,169,255,.45);
+    background:
+      radial-gradient(circle at 20% 85%, rgba(43,98,178,.58), transparent 45%),
+      radial-gradient(circle at 80% 20%, rgba(90,63,180,.5), transparent 50%),
+      linear-gradient(160deg, #0d2248 0%, #07101f 70%);
+  }
+  .sky.crashed {
+    border-color: rgba(255,107,107,.55);
+    background:
+      radial-gradient(circle at 55% 45%, rgba(255,80,80,.34), transparent 55%),
+      linear-gradient(160deg, #2a0f1a 0%, #0b0810 75%);
+    animation: crashFlash .4s ease-out;
+  }
+  @keyframes crashFlash {
+    0% { filter: brightness(1.8); }
+    100% { filter: brightness(1); }
+  }
+  .status-pill {
+    position: absolute; left: 12px; top: 12px; z-index: 4;
+    padding: 5px 10px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.14);
+    background: rgba(7,11,20,.55); color: #dff3ff;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .sky.flying .status-pill { color: #9be7bb; border-color: rgba(50,199,122,.38); }
+  .sky.crashed .status-pill { color: #ffb3b3; border-color: rgba(255,107,107,.45); }
+  .multiplier {
+    position: absolute; left: 0; right: 0; top: 46px; z-index: 4;
+    text-align: center; font-size: 40px; line-height: 1;
+    font-weight: 850; letter-spacing: .5px; color: #fff;
+    text-shadow: 0 4px 20px rgba(0,0,0,.35);
+  }
+  .sky.flying .multiplier { color: #9be7bb; animation: multPulse .32s ease-in-out infinite alternate; }
+  .sky.crashed .multiplier { color: #ff8a8a; }
+  @keyframes multPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  .crash-note {
+    position: absolute; left: 0; right: 0; top: 94px; z-index: 4;
+    text-align: center; font-size: 12.5px; font-weight: 650;
+    color: #ffd6d6; padding: 0 12px;
+  }
+  .rocket-wrap {
+    position: absolute; left: 10%; bottom: 14%; width: 66px; height: 66px;
+    z-index: 3; will-change: left, bottom, transform;
+    transform-origin: center center;
+  }
+  .sky.betting .rocket-wrap { animation: rocketIdle 1.15s ease-in-out infinite alternate; }
+  .sky.flying .rocket-wrap { animation: none; }
+  .sky.crashed .rocket-wrap { display: none; }
+  @keyframes rocketIdle { from { transform: translateY(3px) rotate(-4deg); } to { transform: translateY(-4px) rotate(2deg); } }
+  .rocket-emoji {
+    position: relative; z-index: 2; font-size: 46px; line-height: 1;
+    transform: rotate(-6deg);
+    filter: drop-shadow(0 0 12px rgba(120,190,255,.45));
+  }
+  .sky.flying .rocket-emoji { filter: drop-shadow(0 0 16px rgba(255,180,80,.75)); }
+  .rocket-flame {
+    position: absolute; left: -4px; bottom: -2px; width: 42px; height: 42px;
+    border-radius: 50%; z-index: 1; opacity: 0;
+    background: radial-gradient(circle, rgba(255,235,150,.95) 0%, rgba(255,130,50,.75) 38%, rgba(255,70,30,0) 70%);
+    filter: blur(2px); pointer-events: none;
+  }
+  .sky.flying .rocket-flame { opacity: 1; animation: flamePulse .12s infinite alternate; }
+  @keyframes flamePulse { from { transform: scale(.86); opacity: .85; } to { transform: scale(1.12); opacity: 1; } }
+  .boom {
+    position: absolute; left: 70%; bottom: 55%; z-index: 4;
+    font-size: 50px; line-height: 1; pointer-events: none;
+    opacity: 0; transform: translate(-50%, 45%) scale(.2);
+  }
+  .boom.show { animation: boomPop .78s ease-out forwards; }
+  @keyframes boomPop {
+    0% { opacity: 1; transform: translate(-50%, 45%) scale(.35); }
+    55% { opacity: 1; transform: translate(-50%, 45%) scale(1.5); }
+    100% { opacity: .95; transform: translate(-50%, 45%) scale(1.05); }
+  }
+  .countdown {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+    background: rgba(255,255,255,.08); z-index: 5; overflow: hidden;
+  }
+  .countdown-fill {
+    height: 100%; width: 0%; border-radius: 0 999px 999px 0;
+    background: linear-gradient(90deg, #2f8fe6, #39d4ff);
+    transition: width .1s linear;
+  }
+  .sky.flying .countdown-fill { background: linear-gradient(90deg, #2fa66d, #8ee4b3); }
+  .sky.crashed .countdown-fill { background: linear-gradient(90deg, #d64545, #ff9b9b); }
+  .bet-panel { display: grid; gap: 8px; }
+  .bet-input-row { display: flex; gap: 8px; align-items: stretch; }
+  .bet-input-row .field { margin-bottom: 0; flex: 1; min-width: 0; }
+  .field {
+    width: 100%; min-width: 0;
+    background: var(--bg-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px 12px; outline: none;
+  }
+  .field:focus { border-color: rgba(57,169,255,.55); }
+  .btn {
+    border-radius: 12px; padding: 11px 14px; font-weight: 750;
+    font-size: 14px; cursor: pointer; color: var(--text);
+    background: var(--card-2); border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.blue {
+    background: linear-gradient(135deg, #2f8fe6, #1c6fc2);
+    border-color: transparent; color: #fff;
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #2fa66d, #1e8b58);
+    border-color: transparent; color: #fff;
+    width: 100%; padding: 13px 14px; font-size: 15px;
+  }
+  .bet-info {
+    background: rgba(57,169,255,.1); border: 1px solid rgba(57,169,255,.25);
+    border-radius: 12px; padding: 10px 12px;
+    font-size: 13.5px; font-weight: 650; color: #dff3ff;
+  }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 0; }
+  .card-title {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .card-title h2 { margin: 0; font-size: 18px; }
+  .pill {
+    font-size: 12px; font-weight: 700; padding: 3px 8px;
+    border-radius: 999px; background: rgba(255,255,255,.08);
+    color: #cfeaff;
+  }
+  .players-list { display: grid; gap: 8px; }
+  .player-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 12px;
+    background: rgba(255,255,255,.04); border: 1px solid transparent;
+    font-size: 13px;
+  }
+  .player-row.me {
+    background: rgba(57,169,255,.09); border-color: rgba(57,169,255,.3);
+  }
+  .player-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player-name .you { font-size: 10px; color: #9fd6ff; font-weight: 650; }
+  .player-bet { color: #dff3ff; font-weight: 700; }
+  .player-win { color: #8ee4b3; font-weight: 700; }
+  .player-lose { color: #ff9b9b; font-weight: 700; }
+  .player-wait { color: var(--muted); font-size: 12px; }
+  .players-empty { color: var(--muted); font-size: 13px; padding: 6px 0 2px; }
+  .history-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .history-chip {
+    padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 750;
+    background: rgba(50,199,122,.14); color: #8ee4b3;
+  }
+  .history-chip.mid { background: rgba(255,204,102,.15); color: #ffd98a; }
+  .history-chip.high { background: rgba(255,107,107,.16); color: #ffb3b3; }
+  .history-list { display: grid; gap: 8px; }
+  .history-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px; align-items: center; padding: 9px 10px;
+    border-radius: 12px; background: rgba(255,255,255,.04);
+    color: var(--muted); font-size: 13px;
+  }
+  .history-mult { font-size: 16px; font-weight: 800; color: #8ee4b3; }
+  .history-mult.mid { color: #ffd98a; }
+  .history-mult.high { color: #ffb3b3; }
+  .history-time { font-size: 12px; }
+  .history-empty { color: var(--muted); font-size: 13px; padding: 4px 0; }
+  .toast {
+    position: fixed; z-index: 80; left: 50%; bottom: 22px;
+    transform: translateX(-50%) translateY(10px);
+    max-width: min(90vw, 620px);
+    background: #eaf4ff; color: #0b1016;
+    border-radius: 14px; padding: 11px 14px;
+    font-size: 13.5px; font-weight: 650; line-height: 1.35;
+    box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; text-align: center;
+    white-space: pre-line;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { background: #ffe4e4; color: #5b1212; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>🚀 Ракетка</h1>
+    <div class="top-right">
+      <div class="balance">Карман<b id="balanceText">$—</b></div>
+      <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
+    </div>
+  </header>
+  <div id="error" class="error" style="display:none"></div>
+  <div id="loading" class="crash-loading">
+    <div class="loading-orbit"><span class="loading-rocket">🚀</span></div>
+    <div class="spinner"></div>
+    <div class="loading-text">Запускаем ракету...</div>
+  </div>
+  <div id="content" style="display:none">
+    <div class="page-pager" aria-label="Разделы ракетки">
+      <button id="pagePrev" class="cat-arrow" type="button" aria-label="Предыдущий раздел">◀</button>
+      <div id="pageLabel" class="page-current">🚀 Игра</div>
+      <button id="pageNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
+    </div>
+    <div id="stage" class="stage">
+      <div id="refreshLoader" class="refresh-loader" aria-hidden="true">
+        <span class="spinner"></span>
+        <span>Обновляем...</span>
+      </div>
+      <div id="track" class="track">
+        <div class="page">
+          <section class="card game-card">
+            <div id="sky" class="sky betting">
+              <div class="stars"></div>
+              <div id="statusPill" class="status-pill">Приём ставок</div>
+              <div id="multiplier" class="multiplier">x1.00</div>
+              <div id="crashNote" class="crash-note"></div>
+              <div id="rocketWrap" class="rocket-wrap">
+                <div id="flame" class="rocket-flame"></div>
+                <div class="rocket-emoji">🚀</div>
+              </div>
+              <div id="boom" class="boom">💥</div>
+              <div class="countdown"><div id="countdownFill" class="countdown-fill"></div></div>
+            </div>
+            <div class="bet-panel">
+              <div id="betInfo" class="bet-info hidden"></div>
+              <div id="betInputRow" class="bet-input-row">
+                <input id="betAmount" class="field" type="text" placeholder="Сумма: 5мк или 1000" autocomplete="off">
+                <button id="betBtn" class="btn blue" type="button">Поставить</button>
+              </div>
+              <button id="cashBtn" class="btn primary hidden" type="button">Забрать</button>
+              <p class="hint">Ставка списывается с кармана. Успей забрать до взрыва ракеты!</p>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-title">
+              <h2>👥 Игроки в раунде</h2>
+              <span id="playersCount" class="pill">0</span>
+            </div>
+            <div id="playersList" class="players-list"></div>
+          </section>
+        </div>
+        <div class="page">
+          <section class="card">
+            <div class="card-title"><h2>📜 История</h2></div>
+            <div id="historyChips" class="history-chips"></div>
+            <div id="historyList" class="history-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+(function () {
+  const tg = window.Telegram.WebApp;
+  try {
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#070b14');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#070b14');
+    }
+  } catch (e) {}
+  const INIT = (tg && tg.initData) || '';
+  const PARAMS = new URLSearchParams(window.location.search || '');
+  const AUTH_UID = PARAMS.get('uid') || '';
+  const AUTH_SIG = PARAMS.get('sig') || '';
+  const HAS_AUTH = !!INIT || !!(AUTH_UID && AUTH_SIG);
+  const $ = (id) => document.getElementById(id);
+  const PAGE_NAMES = ['🚀 Игра', '📜 История'];
+  const PAGE_GAP = 72;
+  const PAGE_MS = 420;
+  const REFRESH_MIN_MS = 650;
+  let toastTimer = null;
+  let contentShown = false;
+  let refreshInFlight = false;
+  let stateBusy = false;
+  let pollingTimer = null;
+  let actionBusy = false;
+  let currentState = null;
+  let serverOffset = 0;
+  let lastStatus = null;
+  let lastErrorToast = 0;
+  let animRaf = null;
+  let lastRocketLeft = '70%';
+  let lastRocketBottom = '55%';
+  let pageIndex = 0;
+  let pageAnimating = false;
+  let pageDrag = null;
+  let pageSuppressClickUntil = 0;
+
+  function authHeaders() {
+    const headers = { 'X-Telegram-Init-Data': INIT };
+    if (AUTH_UID && AUTH_SIG) {
+      headers['X-Bank-Uid'] = AUTH_UID;
+      headers['X-Bank-Sig'] = AUTH_SIG;
+    }
+    return headers;
+  }
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function formatDots(value) {
+    return String(Math.max(0, Math.round(Number(value) || 0)))
+      .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function toast(text, bad) {
+    const el = $('toast');
+    el.textContent = text;
+    el.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast' + (bad ? ' bad' : ''); }, 3000);
+  }
+
+  function showError(text) {
+    const box = $('error');
+    box.textContent = text || 'Не удалось загрузить ракетку.';
+    box.style.display = '';
+  }
+
+  function hideError() {
+    $('error').style.display = 'none';
+  }
+
+  async function api(path, options) {
+    const opts = options || {};
+    const headers = authHeaders();
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store',
+    });
+    let data = {};
+    try { data = await response.json(); } catch (e) {}
+    if (!response.ok || data.ok === false) {
+      const err = new Error(data.error || ('Ошибка ' + response.status));
+      err.code = data.code || '';
+      throw err;
+    }
+    return data;
+  }
+
+  function setRefreshLoading(on) {
+    const stage = $('stage');
+    if (stage) stage.classList.toggle('refreshing', !!on);
+  }
+
+  function updatePager() {
+    const label = $('pageLabel');
+    if (label) label.textContent = PAGE_NAMES[pageIndex] || PAGE_NAMES[0];
+  }
+
+  function pageWidth() {
+    const stage = $('stage');
+    return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
+  }
+
+  function pageStep() {
+    return pageWidth() + PAGE_GAP;
+  }
+
+  function placeTrack(index, animate) {
+    const track = $('track');
+    if (!track) return;
+    pageIndex = Math.max(0, Math.min(PAGE_NAMES.length - 1, index));
+    updatePager();
+    const x = -pageIndex * pageStep();
+    const tr = 'transform .42s cubic-bezier(.22,.7,.25,1)';
+    if (animate) {
+      pageAnimating = true;
+      track.style.transition = tr;
+      track.style.transform = 'translate3d(' + x + 'px,0,0)';
+      setTimeout(() => {
+        pageAnimating = false;
+        if (!pageDrag) track.style.transition = '';
+      }, PAGE_MS + 30);
+    } else {
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(' + x + 'px,0,0)';
+      void track.offsetWidth;
+      track.style.transition = '';
+    }
+  }
+
+  function switchPage(delta) {
+    if (pageAnimating || pageDrag) return;
+    const n = PAGE_NAMES.length;
+    const target = (pageIndex + delta + n) % n;
+    if (target === pageIndex) return;
+    placeTrack(target, true);
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+  }
+
+  function renderPlayers(round) {
+    const box = $('playersList');
+    const players = Array.isArray(round.players) ? round.players : [];
+    $('playersCount').textContent = String(players.length);
+    if (!players.length) {
+      box.innerHTML = '<div class="players-empty">Пока никто не поставил — будь первым!</div>';
+      return;
+    }
+    box.innerHTML = players.map((player) => {
+      let stateHtml;
+      if (player.cashed) {
+        stateHtml = '<span class="player-win">✅ x' + Number(player.multiplier || 1).toFixed(2) +
+          ' · $' + escapeHtml(player.payout_text) + '</span>';
+      } else if (round.status === 'crashed') {
+        stateHtml = '<span class="player-lose">💥 сгорела</span>';
+      } else {
+        stateHtml = '<span class="player-wait">⏳ в игре</span>';
+      }
+      return '<div class="player-row' + (player.is_me ? ' me' : '') + '">' +
+        '<div class="player-name">' + escapeHtml(player.name) +
+        (player.is_me ? ' <span class="you">ты</span>' : '') + '</div>' +
+        '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div>' +
+        stateHtml + '</div>';
+    }).join('');
+  }
+
+  function historyClass(mult) {
+    if (mult >= 5) return ' high';
+    if (mult >= 2) return ' mid';
+    return '';
+  }
+
+  function renderHistory(history) {
+    const chips = $('historyChips');
+    const list = $('historyList');
+    const items = Array.isArray(history) ? history : [];
+    if (!items.length) {
+      chips.innerHTML = '<span class="history-empty">Пока пусто</span>';
+      list.innerHTML = '<div class="history-empty">Сыграй первый раунд — тут появится история.</div>';
+      return;
+    }
+    chips.innerHTML = items.slice(0, 8).map((item) => {
+      const mult = Number(item.multiplier) || 1;
+      return '<span class="history-chip' + historyClass(mult) + '">x' + mult.toFixed(2) + '</span>';
+    }).join('');
+    list.innerHTML = items.map((item) => {
+      const mult = Number(item.multiplier) || 1;
+      const cls = historyClass(mult);
+      let timeText = '';
+      if (item.at) {
+        try {
+          timeText = new Date(Number(item.at)).toLocaleTimeString('ru-RU', {
+            hour: '2-digit', minute: '2-digit',
+          });
+        } catch (e) {}
+      }
+      return '<div class="history-row">' +
+        '<span>Раунд #' + escapeHtml(item.id || '—') + '</span>' +
+        '<b class="history-mult' + cls + '">x' + mult.toFixed(2) + '</b>' +
+        '<span class="history-time">' + escapeHtml(timeText) + '</span></div>';
+    }).join('');
+  }
+
+  function renderControls(round) {
+    const bet = round.my_bet;
+    const status = round.status;
+    const inputRow = $('betInputRow');
+    const betBtn = $('betBtn');
+    const cashBtn = $('cashBtn');
+    const info = $('betInfo');
+    if (status === 'betting') {
+      cashBtn.classList.add('hidden');
+      if (bet) {
+        inputRow.classList.add('hidden');
+        info.classList.remove('hidden');
+        info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + ' · ждём старт ракеты';
+      } else {
+        inputRow.classList.remove('hidden');
+        info.classList.add('hidden');
+        betBtn.disabled = false;
+        betBtn.textContent = 'Поставить';
+      }
+    } else if (status === 'flying') {
+      inputRow.classList.add('hidden');
+      info.classList.remove('hidden');
+      if (bet && !bet.cashed) {
+        info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0');
+        cashBtn.classList.remove('hidden');
+        cashBtn.disabled = false;
+        cashBtn.textContent = 'Забрать x' + Number(round.current_multiplier || 1).toFixed(2);
+      } else if (bet && bet.cashed) {
+        info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
+          Number(bet.multiplier || 1).toFixed(2);
+        cashBtn.classList.add('hidden');
+      } else {
+        info.textContent = 'Раунд уже идёт — жди следующий';
+        cashBtn.classList.add('hidden');
+      }
+    } else {
+      inputRow.classList.add('hidden');
+      cashBtn.classList.add('hidden');
+      info.classList.remove('hidden');
+      if (bet) {
+        if (bet.cashed) {
+          info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
+            Number(bet.multiplier || 1).toFixed(2);
+        } else {
+          info.textContent = '💥 Ставка $' + (bet.amount_text || '0') + ' сгорела';
+        }
+      } else {
+        info.textContent = 'Раунд завершён — следующий скоро начнётся';
+      }
+    }
+  }
+
+  function applyState(data) {
+    if (!data || !data.round) return;
+    currentState = data;
+    if (typeof data.server_now === 'number') {
+      serverOffset = data.server_now - Date.now();
+    }
+    $('balanceText').textContent = '$' + (data.balance_text || '0');
+    const round = data.round;
+    renderPlayers(round);
+    renderHistory(data.history || []);
+    renderControls(round);
+    if (lastStatus === 'flying' && round.status === 'crashed') {
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+    } else if (lastStatus === 'betting' && round.status === 'flying') {
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+    }
+    lastStatus = round.status;
+    updateGameView(Date.now() + serverOffset);
+  }
+
+  function multiplierFor(round, now) {
+    if (round.status === 'betting') return 1;
+    if (round.status === 'crashed') return Number(round.crash_multiplier) || 1;
+    const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
+    const rate = Number(round.growth_rate) || 0.18;
+    return Math.exp(rate * elapsed);
+  }
+
+  function updateGameView(now) {
+    if (!currentState || !currentState.round) return;
+    const round = currentState.round;
+    const sky = $('sky');
+    const statusPill = $('statusPill');
+    const multEl = $('multiplier');
+    const rocket = $('rocketWrap');
+    const boom = $('boom');
+    const note = $('crashNote');
+    const fill = $('countdownFill');
+    if (round.status === 'betting') {
+      sky.classList.remove('flying', 'crashed');
+      sky.classList.add('betting');
+      rocket.style.display = '';
+      rocket.style.left = '';
+      rocket.style.bottom = '';
+      rocket.style.transform = '';
+      boom.classList.remove('show');
+      multEl.textContent = 'x1.00';
+      const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
+      const total = Math.max(0.1, Number(round.betting_seconds) || 6);
+      statusPill.textContent = 'Приём ставок · ' + remaining.toFixed(1) + ' с';
+      note.textContent = '';
+      fill.style.width = Math.max(0, Math.min(100, remaining / total * 100)) + '%';
+      return;
+    }
+    if (round.status === 'flying') {
+      sky.classList.remove('betting', 'crashed');
+      sky.classList.add('flying');
+      rocket.style.display = '';
+      boom.classList.remove('show');
+      const mult = multiplierFor(round, now);
+      multEl.textContent = 'x' + mult.toFixed(2);
+      statusPill.textContent = 'Ракета в игре';
+      const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
+      const progress = 1 - Math.exp(-0.085 * elapsed);
+      const left = 8 + 76 * progress;
+      const bottom = 16 + 56 * progress;
+      const wobble = Math.sin(elapsed * 5.2) * 1.8;
+      lastRocketLeft = left.toFixed(2) + '%';
+      lastRocketBottom = bottom.toFixed(2) + '%';
+      rocket.style.left = lastRocketLeft;
+      rocket.style.bottom = lastRocketBottom;
+      rocket.style.transform = 'translateY(' + (-wobble).toFixed(2) + 'px) rotate(' +
+        (-18 + progress * 10 + Math.sin(elapsed * 4) * 3).toFixed(1) + 'deg) scale(' +
+        (1 + Math.min(0.22, elapsed * 0.018)).toFixed(3) + ')';
+      fill.style.width = '100%';
+      note.textContent = '';
+      const bet = round.my_bet;
+      const cashBtn = $('cashBtn');
+      if (bet && !bet.cashed && cashBtn && !cashBtn.classList.contains('hidden')) {
+        const payout = Math.floor(Number(bet.amount || 0) * mult);
+        cashBtn.textContent = 'Забрать x' + mult.toFixed(2) + ' · $' + formatDots(payout);
+      }
+      return;
+    }
+    sky.classList.remove('betting', 'flying');
+    sky.classList.add('crashed');
+    rocket.style.display = 'none';
+    const crash = Number(round.crash_multiplier) || 1;
+    multEl.textContent = 'x' + crash.toFixed(2);
+    statusPill.textContent = '💥 Ракета взорвалась';
+    boom.style.left = lastRocketLeft;
+    boom.style.bottom = lastRocketBottom;
+    boom.classList.add('show');
+    const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
+    const total = Math.max(0.1, Number(round.crashed_seconds) || 3);
+    fill.style.width = Math.max(0, Math.min(100, remaining / total * 100)) + '%';
+    note.textContent = 'Следующий раунд через ' + remaining.toFixed(1) + ' с';
+  }
+
+  function startAnim() {
+    if (animRaf) cancelAnimationFrame(animRaf);
+    const step = () => {
+      updateGameView(Date.now() + serverOffset);
+      animRaf = requestAnimationFrame(step);
+    };
+    animRaf = requestAnimationFrame(step);
+  }
+
+  async function pollTick() {
+    if (document.hidden || stateBusy || refreshInFlight || actionBusy || !HAS_AUTH) return;
+    stateBusy = true;
+    try {
+      const data = await api('/api/crash/state');
+      hideError();
+      applyState(data);
+    } catch (err) {
+      if (Date.now() - lastErrorToast > 5000) {
+        lastErrorToast = Date.now();
+        if (err && err.message) toast(err.message, true);
+      }
+    } finally {
+      stateBusy = false;
+    }
+  }
+
+  function startPolling() {
+    if (pollingTimer) clearInterval(pollingTimer);
+    pollingTimer = setInterval(pollTick, 350);
+    pollTick();
+  }
+
+  async function loadState(initial) {
+    if (!HAS_AUTH) {
+      $('loading').style.display = 'none';
+      showError('Открой ракетку через команду /beta в боте.');
+      return;
+    }
+    if (refreshInFlight) return;
+    refreshInFlight = true;
+    const needInitial = !contentShown;
+    const started = performance.now();
+    if (needInitial) {
+      $('loading').style.display = 'flex';
+      $('content').style.display = 'none';
+    } else {
+      setRefreshLoading(true);
+    }
+    while (stateBusy) await sleep(30);
+    let data = null;
+    let err = null;
+    stateBusy = true;
+    try {
+      data = await api('/api/crash/state');
+    } catch (e) {
+      err = e;
+    } finally {
+      stateBusy = false;
+    }
+    if (!needInitial) {
+      const left = REFRESH_MIN_MS - (performance.now() - started);
+      if (left > 0) await sleep(left);
+      setRefreshLoading(false);
+    }
+    refreshInFlight = false;
+    if (data) {
+      hideError();
+      applyState(data);
+      if (needInitial) {
+        contentShown = true;
+        $('loading').style.display = 'none';
+        $('content').style.display = '';
+        placeTrack(pageIndex, false);
+        startPolling();
+        startAnim();
+      } else {
+        toast('Обновлено');
+      }
+    } else {
+      const msg = (err && err.message) || 'Не удалось загрузить ракетку.';
+      if (needInitial) {
+        $('loading').style.display = 'none';
+        showError(msg);
+      } else {
+        toast(msg, true);
+      }
+    }
+  }
+
+  function setActionButtonsDisabled(disabled) {
+    const betBtn = $('betBtn');
+    const cashBtn = $('cashBtn');
+    if (betBtn) betBtn.disabled = !!disabled;
+    if (cashBtn) cashBtn.disabled = !!disabled;
+  }
+
+  async function placeBet() {
+    if (actionBusy || refreshInFlight) return;
+    const input = $('betAmount');
+    const amount = input ? (input.value || '').trim() : '';
+    if (!amount) {
+      toast('Напиши сумму ставки.', true);
+      if (input) input.focus();
+      return;
+    }
+    actionBusy = true;
+    setActionButtonsDisabled(true);
+    try {
+      const data = await api('/api/crash/bet', { method: 'POST', body: { amount } });
+      applyState(data);
+      if (input) input.value = '';
+      if (data.message) toast(data.message);
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+    } catch (err) {
+      toast(err.message || 'Не получилось поставить.', true);
+      if (currentState && currentState.round) renderControls(currentState.round);
+    } finally {
+      actionBusy = false;
+      setActionButtonsDisabled(false);
+    }
+  }
+
+  async function cashout() {
+    if (actionBusy || refreshInFlight) return;
+    actionBusy = true;
+    setActionButtonsDisabled(true);
+    try {
+      const data = await api('/api/crash/cashout', { method: 'POST', body: {} });
+      applyState(data);
+      if (data.message) toast(data.message);
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+    } catch (err) {
+      toast(err.message || 'Не получилось забрать.', true);
+      if (currentState && currentState.round) renderControls(currentState.round);
+    } finally {
+      actionBusy = false;
+      setActionButtonsDisabled(false);
+    }
+  }
+
+  $('betBtn').addEventListener('click', placeBet);
+  $('cashBtn').addEventListener('click', cashout);
+  $('betAmount').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      placeBet();
+    }
+  });
+  $('refresh').addEventListener('click', () => {
+    loadState(false);
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+  });
+  $('pagePrev').addEventListener('click', () => switchPage(-1));
+  $('pageNext').addEventListener('click', () => switchPage(1));
+
+  const stage = $('stage');
+  const track = $('track');
+  if (stage && track) {
+    stage.addEventListener('touchstart', (event) => {
+      if (pageAnimating || pageDrag || event.touches.length !== 1) return;
+      const target = event.target;
+      if (target && target.closest && target.closest('input, textarea, select')) return;
+      const t = event.touches[0];
+      pageDrag = {
+        startX: t.clientX, startY: t.clientY,
+        startT: performance.now(), startIndex: pageIndex, axis: null,
+      };
+    }, { passive: true });
+    stage.addEventListener('touchmove', (event) => {
+      if (!pageDrag || pageAnimating || event.touches.length !== 1) return;
+      const t = event.touches[0];
+      const dx = t.clientX - pageDrag.startX;
+      const dy = t.clientY - pageDrag.startY;
+      if (pageDrag.axis === null) {
+        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          pageDrag.axis = 'y';
+          return;
+        }
+        pageDrag.axis = 'x';
+      }
+      if (pageDrag.axis !== 'x') return;
+      if (event.cancelable) event.preventDefault();
+      const step = pageStep();
+      let raw = t.clientX - pageDrag.startX;
+      if (raw > step) raw = step + (raw - step) * 0.14;
+      else if (raw < -step) raw = -step + (raw + step) * 0.14;
+      const baseX = -pageDrag.startIndex * step;
+      track.style.transition = 'none';
+      track.style.transform = 'translate3d(' + (baseX + raw) + 'px,0,0)';
+    }, { passive: false });
+    stage.addEventListener('touchend', (event) => {
+      if (!pageDrag) return;
+      const drag = pageDrag;
+      pageDrag = null;
+      if (drag.axis !== 'x') return;
+      pageSuppressClickUntil = Date.now() + 420;
+      const t = event.changedTouches && event.changedTouches[0];
+      if (!t) { placeTrack(pageIndex, true); return; }
+      const dx = t.clientX - drag.startX;
+      const dt = Math.max(1, performance.now() - drag.startT);
+      const velocity = Math.abs(dx) / dt;
+      const threshold = Math.min(pageWidth() * 0.18, 64);
+      let target = drag.startIndex;
+      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
+        const delta = dx < 0 ? 1 : -1;
+        target = (drag.startIndex + delta + PAGE_NAMES.length) % PAGE_NAMES.length;
+      }
+      if (target !== drag.startIndex) placeTrack(target, true);
+      else placeTrack(drag.startIndex, true);
+    }, { passive: true });
+    stage.addEventListener('touchcancel', () => {
+      if (!pageDrag) return;
+      pageDrag = null;
+      placeTrack(pageIndex, true);
+    }, { passive: true });
+    stage.addEventListener('click', (event) => {
+      if (Date.now() < pageSuppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+    window.addEventListener('resize', () => {
+      if (!pageDrag) placeTrack(pageIndex, false);
+    });
+  }
+
+  updatePager();
+  loadState(true);
+})();
+</script>
+</body>
+</html>

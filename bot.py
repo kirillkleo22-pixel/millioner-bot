@@ -52,7 +52,8 @@ def _sync_miniapp_files():
 
     for name, marker in (("miniapp.py", b"def start_server"),
                          ("miniapp.html", b"<!DOCTYPE html>"),
-                         ("bank.html", b"<!DOCTYPE html>")):
+                         ("bank.html", b"<!DOCTYPE html>"),
+                         ("crash.html", b"<!DOCTYPE html>")):
         try:
             data = _fetch(name)
             if not data or marker not in data:
@@ -3703,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1690"
+BUILD = "2026-12-21 war1691"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -43994,6 +43995,28 @@ def on_gang_muster(message):
             print("MUSTER FAIL: {}: {}".format(type(err).__name__, err), flush=True)
 
     threading.Thread(target=_muster_worker, daemon=True).start()
+
+
+@bot.message_handler(commands=["beta"])
+def cmd_beta(message):
+    if in_group(message):
+        return
+    uid = int(message.from_user.id)
+    if uid not in names:
+        bot.send_message(message.chat.id,
+                         "Сначала напиши имя в лс, чтобы зарегистрироваться.")
+        return
+    url = miniapp.crash_url(uid)
+    if not url:
+        bot.send_message(message.chat.id,
+                         "Мини-приложение ещё не настроено: нужен домен Bothost.")
+        return
+    markup = types.InlineKeyboardMarkup()
+    markup.row(types.InlineKeyboardButton(
+        "🚀 Ракетка", web_app=types.WebAppInfo(url=url)))
+    bot.send_message(message.chat.id,
+                     "🚀 Ракетка — краш-игра\n\nНажми кнопку ниже и успей забрать до взрыва!",
+                     reply_markup=markup)
 
 
 @bot.message_handler(content_types=['text'])

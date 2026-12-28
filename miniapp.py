@@ -4,7 +4,9 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import os
+import random
 import threading
 import time
 import traceback
@@ -21,6 +23,8 @@ _INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "miniapp.html")
 _BANK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "bank.html")
+_CRASH_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "crash.html")
 
 CATEGORIES = [
     ("normal", "Обычные скины", "👕"),
@@ -91,6 +95,22 @@ def bank_url(uid=None):
     if not base:
         return ""
     url = base.rstrip("/") + "/bank"
+    if uid is None:
+        return url
+    try:
+        uid = int(uid)
+        if not str(getattr(botmod, "TOKEN", "") or ""):
+            return url
+        return "{}?uid={}&sig={}".format(url, uid, _bank_sig(uid))
+    except Exception:
+        return url
+
+
+def crash_url(uid=None):
+    base = public_url()
+    if not base:
+        return ""
+    url = base.rstrip("/") + "/beta"
     if uid is None:
         return url
     try:
@@ -322,9 +342,9 @@ def _auth(header_value, hint=None):
     return uid
 
 
-def _auth_bank(handler):
+def _auth_bank(handler, hint=None):
     m = botmod
-    hint = "Открой банк заново через кнопку «Банк» в меню бота (если не открывается — отправь /m)."
+    hint = hint or "Открой банк заново через кнопку «Банк» в меню бота (если не открывается — отправь /m)."
     raw_init = handler.header("X-Telegram-Init-Data")
     if raw_init:
         try:
@@ -844,6 +864,231 @@ def _bank_kopilka(handler, body):
             result["message"] = message
             return result
         raise ApiError(400, "Неизвестное действие.")
+
+
+CRASH_GROWTH_RATE = 0.18
+CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "6"))
+CRASH_CRASHED_SECONDS = float(os.environ.get("CRASH_CRASHED_SECONDS", "3"))
+CRASH_HISTORY_LIMIT = 20
+_CRASH_STATE = None
+_CRASH_HISTORY = []
+_CRASH_ROUND_SEQ = 0
+_CRASH_THREAD = None
+
+
+def _crash_crash_point():
+    u = random.random()
+    if u >= 0.999:
+        point = 1000.0
+    else:
+        point = 0.95 / max(0.001, 1.0 - u)
+    point = int(point * 100) / 100.0
+    if point < 1.01:
+        point = 1.01
+    return min(point, 1000.0)
+
+
+def _crash_next_round(now):
+    global _CRASH_STATE, _CRASH_ROUND_SEQ
+    _CRASH_ROUND_SEQ += 1
+    _CRASH_STATE = {
+        "id": _CRASH_ROUND_SEQ,
+        "status": "betting",
+        "phase_end_at": now + CRASH_BETTING_SECONDS,
+        "started_at": None,
+        "crash_multiplier": None,
+        "crash_time": None,
+        "bets": [],
+    }
+    return _CRASH_STATE
+
+
+def _crash_tick(now=None):
+    if now is None:
+        now = time.time()
+    if _CRASH_STATE is None:
+        return _crash_next_round(now)
+    st = _CRASH_STATE
+    if st["status"] == "betting" and now >= st["phase_end_at"]:
+        st["status"] = "flying"
+        st["started_at"] = now
+        point = float(_crash_crash_point())
+        st["crash_multiplier"] = point
+        st["crash_time"] = now + max(0.0, math.log(point) / CRASH_GROWTH_RATE)
+    if st["status"] == "flying" and now >= st["crash_time"]:
+        st["status"] = "crashed"
+        st["phase_end_at"] = now + CRASH_CRASHED_SECONDS
+        _CRASH_HISTORY.insert(0, {
+            "id": int(st["id"]),
+            "multiplier": round(float(st["crash_multiplier"]), 2),
+            "at": int(now * 1000),
+        })
+        del _CRASH_HISTORY[CRASH_HISTORY_LIMIT:]
+    elif st["status"] == "crashed" and now >= st["phase_end_at"]:
+        _crash_next_round(now)
+    return _CRASH_STATE
+
+
+def _crash_current_multiplier(st, now):
+    if st["status"] == "betting":
+        return 1.0
+    if st["status"] == "crashed":
+        return round(float(st["crash_multiplier"]), 2)
+    elapsed = max(0.0, now - float(st["started_at"] or now))
+    value = math.exp(CRASH_GROWTH_RATE * elapsed)
+    return round(min(value, float(st["crash_multiplier"])), 2)
+
+
+def _crash_json(uid):
+    m = botmod
+    now = time.time()
+    st = _crash_tick(now)
+    players = []
+    my_bet = None
+    for bet in st["bets"]:
+        is_me = int(bet.get("uid") or 0) == int(uid)
+        entry = {
+            "name": str(bet.get("name") or "Игрок"),
+            "amount": int(bet.get("amount") or 0),
+            "amount_text": m.dotted(int(bet.get("amount") or 0)),
+            "cashed": bool(bet.get("cashed")),
+            "multiplier": float(bet.get("multiplier") or 0),
+            "payout": int(bet.get("payout") or 0),
+            "payout_text": m.dotted(int(bet.get("payout") or 0)),
+            "is_me": is_me,
+        }
+        players.append(entry)
+        if is_me:
+            my_bet = entry
+    phase_end_ms = None
+    if st["status"] in ("betting", "crashed"):
+        phase_end_ms = int(float(st["phase_end_at"]) * 1000)
+    started_ms = None
+    if st.get("started_at"):
+        started_ms = int(float(st["started_at"]) * 1000)
+    crash_mult = None
+    if st["status"] == "crashed":
+        crash_mult = round(float(st["crash_multiplier"]), 2)
+    balance = int(m.balances.get(uid, 0) or 0)
+    return {
+        "ok": True,
+        "server_now": int(now * 1000),
+        "balance": balance,
+        "balance_text": m.dotted(balance),
+        "round": {
+            "id": int(st["id"]),
+            "status": st["status"],
+            "phase_end_at": phase_end_ms,
+            "started_at": started_ms,
+            "crash_multiplier": crash_mult,
+            "current_multiplier": _crash_current_multiplier(st, now),
+            "growth_rate": CRASH_GROWTH_RATE,
+            "players": players,
+            "my_bet": my_bet,
+            "betting_seconds": CRASH_BETTING_SECONDS,
+            "crashed_seconds": CRASH_CRASHED_SECONDS,
+        },
+        "history": [dict(item) for item in _CRASH_HISTORY],
+    }
+
+
+def _crash_state(handler):
+    with _LOCK:
+        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
+        return _crash_json(uid)
+
+
+def _crash_bet(handler, body):
+    raw = str(body.get("amount") or "").strip().lower().replace("$", "")
+    with _LOCK:
+        m = botmod
+        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
+        now = time.time()
+        st = _crash_tick(now)
+        if st["status"] != "betting":
+            raise ApiError(400, "Ставки уже закрыты — жди следующий раунд.")
+        for bet in st["bets"]:
+            if int(bet.get("uid") or 0) == int(uid):
+                raise ApiError(400, "Ты уже поставил в этом раунде.")
+        balance = int(m.balances.get(uid, 0) or 0)
+        parsed = m.parse_amount(raw) if raw else None
+        if parsed is None:
+            raise ApiError(400, "Напиши сумму, например 50 или 5мк.")
+        amount = balance if parsed == "all" else int(parsed)
+        if amount < 1:
+            raise ApiError(400, "Минимальная ставка — $1.")
+        if amount > balance:
+            raise ApiError(400, "Недостаточно средств. В кармане ${}.".format(
+                m.dotted(balance)))
+        m.balances[uid] = balance - amount
+        st["bets"].append({
+            "uid": uid,
+            "name": str(m.names.get(uid) or "Игрок"),
+            "amount": amount,
+            "cashed": False,
+            "multiplier": 0.0,
+            "payout": 0,
+        })
+        m.save_data()
+        result = _crash_json(uid)
+        result["message"] = "🚀 Ставка ${} принята".format(m.dotted(amount))
+        return result
+
+
+def _crash_cashout(handler, body):
+    with _LOCK:
+        m = botmod
+        uid = _auth_bank(handler, "Открой ракетку заново через команду /beta.")
+        now = time.time()
+        st = _crash_tick(now)
+        if st["status"] == "betting":
+            raise ApiError(400, "Ракета ещё не стартовала.")
+        if st["status"] == "crashed":
+            raise ApiError(400, "Ракета уже взорвалась.")
+        bet = None
+        for item in st["bets"]:
+            if int(item.get("uid") or 0) == int(uid):
+                bet = item
+                break
+        if bet is None:
+            raise ApiError(400, "Ты не делал ставку в этом раунде.")
+        if bet.get("cashed"):
+            raise ApiError(400, "Ты уже забрал выигрыш.")
+        elapsed = max(0.0, now - float(st["started_at"] or now))
+        mult = min(float(st["crash_multiplier"]),
+                   math.exp(CRASH_GROWTH_RATE * elapsed))
+        mult = round(max(1.0, mult), 2)
+        payout = max(int(bet.get("amount") or 0),
+                     int(int(bet.get("amount") or 0) * mult))
+        bet["cashed"] = True
+        bet["multiplier"] = mult
+        bet["payout"] = payout
+        m.balances[uid] = int(m.balances.get(uid, 0) or 0) + payout
+        m.save_data()
+        result = _crash_json(uid)
+        result["message"] = "✅ Забрал ${} на x{}".format(
+            m.dotted(payout), mult)
+        return result
+
+
+def _crash_loop():
+    while True:
+        try:
+            with _LOCK:
+                _crash_tick()
+        except Exception as err:
+            print("CRASH LOOP FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        time.sleep(0.1)
+
+
+def _ensure_crash_loop():
+    global _CRASH_THREAD
+    if _CRASH_THREAD is not None and _CRASH_THREAD.is_alive():
+        return
+    thread = threading.Thread(target=_crash_loop, name="crash-loop", daemon=True)
+    thread.start()
+    _CRASH_THREAD = thread
 
 
 def _market(handler):
@@ -1383,11 +1628,25 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, html_data, "text/html; charset=utf-8",
                            {"Cache-Control": "no-store"})
                 return
+            if path in ("/beta", "/beta.html", "/crash", "/crash.html"):
+                try:
+                    with open(_CRASH_FILE, "rb") as f:
+                        html_data = f.read()
+                except Exception as err:
+                    self._send(500, "Ракетка не найдена: {}".format(err),
+                               "text/plain; charset=utf-8")
+                    return
+                self._send(200, html_data, "text/html; charset=utf-8",
+                           {"Cache-Control": "no-store"})
+                return
             if path == "/health":
                 self._json(200, {"ok": True, "build": getattr(botmod, "BUILD", "")})
                 return
             if path == "/api/bank":
                 self._json(200, _bank(self))
+                return
+            if path == "/api/crash/state":
+                self._json(200, _crash_state(self))
                 return
             if path == "/api/bank/chart":
                 data = _bank_chart(self)
@@ -1470,6 +1729,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/bank/kopilka":
                 self._json(200, _bank_kopilka(self, body))
                 return
+            if self.path == "/api/crash/bet":
+                self._json(200, _crash_bet(self, body))
+                return
+            if self.path == "/api/crash/cashout":
+                self._json(200, _crash_cashout(self, body))
+                return
             if self.path == "/api/buy":
                 self._json(200, _buy(self, body))
                 return
@@ -1517,6 +1782,13 @@ def start_server():
     thread = threading.Thread(target=server.serve_forever,
                               name="miniapp-http", daemon=True)
     thread.start()
+    try:
+        with _LOCK:
+            _crash_tick()
+        _ensure_crash_loop()
+    except Exception as err:
+        print("CRASH START FAIL: {}: {}".format(
+            type(err).__name__, err), flush=True)
     print("MINIAPP: HTTP сервер запущен на 0.0.0.0:{} (url={})".format(
         port, public_url() or "не задан"), flush=True)
     return server
