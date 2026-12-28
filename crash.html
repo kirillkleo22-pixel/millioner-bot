@@ -140,6 +140,7 @@
     margin-bottom: 14px;
   }
   .sky {
+    --ascent: 0;
     position: relative; height: 400px; overflow: hidden;
     background:
       radial-gradient(circle at 50% 14%, rgba(112,92,255,.34), transparent 42%),
@@ -147,6 +148,14 @@
       linear-gradient(180deg, #171a38 0%, #0f1328 48%, #070913 100%);
     transition: background .25s ease;
     touch-action: pan-y;
+  }
+  .day-sky {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 20%, rgba(255,255,255,.38), transparent 40%),
+      linear-gradient(180deg, #2b6fd1 0%, #65b7ff 48%, #d6f2ff 100%);
+    opacity: calc(1 - var(--ascent));
+    transition: opacity .12s linear;
   }
   .sky.flying {
     background:
@@ -169,7 +178,7 @@
     background:
       radial-gradient(ellipse at 78% 16%, rgba(124,92,255,.30), transparent 43%),
       radial-gradient(ellipse at 12% 88%, rgba(0,180,255,.18), transparent 46%);
-    opacity: .7; filter: blur(2px);
+    opacity: calc(var(--ascent) * .78); filter: blur(2px);
     animation: nebulaFloat 8s ease-in-out infinite alternate;
   }
   @keyframes nebulaFloat {
@@ -177,7 +186,7 @@
     to { transform: translate3d(2%, -1%, 0) scale(1.06); }
   }
   .stars {
-    position: absolute; inset: 0; z-index: 0; opacity: .8;
+    position: absolute; inset: 0; z-index: 0; opacity: calc(0.10 + var(--ascent) * 0.78);
     background-image:
       radial-gradient(1.6px 1.6px at 9% 14%, #fff, transparent),
       radial-gradient(1px 1px at 25% 34%, #cbd9ff, transparent),
@@ -191,7 +200,7 @@
     animation: starsDrift 12s linear infinite alternate;
   }
   .stars-2 {
-    opacity: .45;
+    opacity: calc(0.04 + var(--ascent) * 0.46);
     background-image:
       radial-gradient(1px 1px at 14% 28%, #fff, transparent),
       radial-gradient(1px 1px at 34% 8%, #cbd9ff, transparent),
@@ -218,6 +227,98 @@
   .cloud.c4 { width: 185px; height: 118px; right: -34px; bottom: 12px; opacity: .88; }
   .sky.flying .clouds { animation: cloudsMove 1.4s linear infinite alternate; }
   @keyframes cloudsMove { from { transform: translateY(3px); } to { transform: translateY(-5px); } }
+  .clouds-day {
+    position: absolute; left: -10%; right: -10%; bottom: -24px;
+    height: 190px; z-index: 2; pointer-events: none;
+    opacity: calc(1 - var(--ascent)); transition: opacity .15s linear;
+  }
+  .day-cloud {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle at 45% 35%, #ffffff, rgba(214,239,255,.94) 55%, rgba(150,205,255,.55) 100%);
+    filter: blur(1px); box-shadow: 0 12px 32px rgba(90,150,255,.2);
+  }
+  .day-cloud.dc1 { width: 190px; height: 90px; left: -30px; bottom: 20px; }
+  .day-cloud.dc2 { width: 220px; height: 110px; left: 100px; bottom: -10px; }
+  .day-cloud.dc3 { width: 180px; height: 85px; right: 60px; bottom: 10px; }
+  .day-cloud.dc4 { width: 200px; height: 100px; right: -40px; bottom: 24px; }
+  .sky.flying .clouds-day { animation: cloudsMove 2s linear infinite alternate; }
+  .birds {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    opacity: calc(0.9 - var(--ascent) * 0.9); transition: opacity .15s linear;
+  }
+  .bird {
+    position: absolute; display: block; width: 30px; height: 16px;
+    animation: birdFly 6s linear infinite alternate;
+  }
+  .bird svg { display: block; width: 100%; height: 100%; }
+  .bird.b1 { left: 12%; top: 33%; animation-duration: 7s; }
+  .bird.b2 { left: 68%; top: 22%; width: 24px; height: 13px; animation-duration: 9s; animation-delay: -2s; }
+  .bird.b3 { left: 45%; top: 43%; width: 20px; height: 11px; animation-duration: 6s; animation-delay: -4s; }
+  @keyframes birdFly {
+    from { transform: translate(-14px, 0); }
+    to { transform: translate(18px, -8px); }
+  }
+  .pad {
+    position: absolute; left: 50%; bottom: 0; width: 180px; height: 120px;
+    margin-left: -90px; z-index: 3; pointer-events: none;
+    transition: opacity .25s ease, transform .45s ease;
+  }
+  .pad-platform {
+    position: absolute; left: 50%; bottom: 24px; width: 150px; height: 13px;
+    margin-left: -75px; border-radius: 4px;
+    background: linear-gradient(180deg, #8794c7 0%, #3f4c7d 55%, #222b4f 100%);
+    box-shadow: 0 5px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .pad-platform::before {
+    content: ''; position: absolute; left: 50%; bottom: 100%;
+    width: 14px; height: 12px; margin-left: -7px;
+    background: linear-gradient(180deg, #9aa7d6, #3f4c7d);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .pad-tower {
+    position: absolute; left: 22px; bottom: 37px; width: 18px; height: 74px;
+    border-radius: 4px 4px 0 0;
+    background: repeating-linear-gradient(180deg, #6c7bb0 0 4px, #38446e 4px 8px);
+    box-shadow: inset 1px 0 0 rgba(255,255,255,.22);
+  }
+  .pad-tower::before {
+    content: ''; position: absolute; left: 16px; top: 8px;
+    width: 56px; height: 7px; border-radius: 3px;
+    background: linear-gradient(180deg, #8794c7, #3f4c7d);
+  }
+  .pad-tower::after {
+    content: ''; position: absolute; left: 30px; top: 34px;
+    width: 44px; height: 6px; border-radius: 3px;
+    background: linear-gradient(180deg, #7b88bb, #35416b);
+  }
+  .pad-leg {
+    position: absolute; bottom: 30px; width: 34px; height: 6px;
+    border-radius: 4px; background: #4b5888;
+  }
+  .pad-leg.left { left: 28px; transform: rotate(22deg); }
+  .pad-leg.right { right: 28px; transform: rotate(-22deg); }
+  .pad-smoke {
+    position: absolute; left: 50%; bottom: 30px; width: 110px; height: 44px;
+    margin-left: -55px; border-radius: 50%; opacity: 0;
+    background:
+      radial-gradient(circle at 30% 60%, rgba(255,255,255,.72), transparent 42%),
+      radial-gradient(circle at 68% 58%, rgba(210,225,255,.6), transparent 40%),
+      radial-gradient(circle at 50% 75%, rgba(160,185,255,.35), transparent 55%);
+    filter: blur(3px);
+  }
+  .sky.flying .pad, .sky.crashed .pad { opacity: 0; transform: translateY(46px) scale(.82); }
+  .sky.ignite .rocket-wrap { animation: rocketRumble .08s linear infinite alternate; }
+  @keyframes rocketRumble {
+    from { transform: translateX(-2px) translateY(1px); }
+    to { transform: translateX(2px) translateY(-1px); }
+  }
+  .sky.ignite .rocket-flame { opacity: 1; animation: flamePulse .09s infinite alternate; }
+  .sky.ignite .pad-smoke { opacity: .92; animation: smokePuff .35s ease-out infinite alternate; }
+  @keyframes smokePuff {
+    from { transform: scale(.9) translateY(0); opacity: .55; }
+    to { transform: scale(1.35) translateY(-7px); opacity: .95; }
+  }
+  .sky.crashed .day-sky, .sky.crashed .clouds-day, .sky.crashed .birds { opacity: 0; }
   .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
   .speed-lines {
     position: absolute; left: 0; right: 0; top: -90px; bottom: -90px; z-index: 2;
@@ -641,6 +742,7 @@
         <div class="nebula"></div>
         <div class="stars"></div>
         <div class="stars stars-2"></div>
+        <div class="day-sky"></div>
         <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
         <div class="speed-lines"></div>
         <div class="clouds">
@@ -648,6 +750,24 @@
           <span class="cloud c2"></span>
           <span class="cloud c3"></span>
           <span class="cloud c4"></span>
+        </div>
+        <div class="clouds-day">
+          <span class="day-cloud dc1"></span>
+          <span class="day-cloud dc2"></span>
+          <span class="day-cloud dc3"></span>
+          <span class="day-cloud dc4"></span>
+        </div>
+        <div class="birds">
+          <span class="bird b1"><svg viewBox="0 0 34 18"><path d="M2 9 C8 2 13 4 17 9 C21 4 26 2 32 9" fill="none" stroke="#1b2b4a" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <span class="bird b2"><svg viewBox="0 0 34 18"><path d="M2 9 C8 2 13 4 17 9 C21 4 26 2 32 9" fill="none" stroke="#1b2b4a" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <span class="bird b3"><svg viewBox="0 0 34 18"><path d="M2 9 C8 2 13 4 17 9 C21 4 26 2 32 9" fill="none" stroke="#1b2b4a" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        </div>
+        <div id="launchPad" class="pad" aria-hidden="true">
+          <div class="pad-smoke"></div>
+          <div class="pad-tower"></div>
+          <div class="pad-platform"></div>
+          <div class="pad-leg left"></div>
+          <div class="pad-leg right"></div>
         </div>
         <div class="arena-top">
           <span id="roundBadge" class="round-badge">Раунд #—</span>
@@ -1403,6 +1523,7 @@
     if (round.status === 'betting') {
       sky.classList.remove('flying', 'crashed');
       sky.classList.add('betting');
+      sky.style.setProperty('--ascent', '0');
       rocket.style.display = '';
       rocket.style.left = '';
       rocket.style.bottom = '';
@@ -1413,6 +1534,7 @@
       if (flightBar) flightBar.classList.remove('show');
       const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
       const total = Math.max(0.1, Number(round.betting_seconds) || 10);
+      sky.classList.toggle('ignite', remaining > 0 && remaining <= 1);
       statusPill.textContent = 'Приём ставок';
       note.textContent = '';
       if (countdownCircle) {
@@ -1433,7 +1555,7 @@
       return;
     }
     if (round.status === 'flying') {
-      sky.classList.remove('betting', 'crashed');
+      sky.classList.remove('betting', 'crashed', 'ignite');
       sky.classList.add('flying');
       rocket.style.display = '';
       boom.classList.remove('show');
@@ -1451,6 +1573,7 @@
       statusPill.textContent = '🚀 Ракета летит';
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
+      sky.style.setProperty('--ascent', ratio.toFixed(3));
       const sway = Math.sin(elapsed * 2.3) * 4.2 + Math.sin(elapsed * 5.1) * 1.4;
       const bob = Math.sin(elapsed * 3.1) * 1.4;
       const left = 50 + sway;
@@ -1478,7 +1601,7 @@
       }
       return;
     }
-    sky.classList.remove('betting', 'flying');
+    sky.classList.remove('betting', 'flying', 'ignite');
     sky.classList.add('crashed');
     rocket.style.display = 'none';
     multEl.classList.remove('hot');
