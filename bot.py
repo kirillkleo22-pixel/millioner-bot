@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1694"
+BUILD = "2026-12-21 war1695"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -36328,12 +36328,14 @@ def house_consistency_fix():
             house_live.pop(tenant, None)
             changed += 1
             continue
+        # если у «жильца» уже есть свой дом, он перестаёт быть жильцом,
+        # а дом остаётся за ним (например, получил его в трейде/трае)
+        if house_owned.get(tenant) or house_many.get(tenant):
+            house_live.pop(tenant, None)
+            house_invites.pop(tenant, None)
+            changed += 1
+            continue
         live_ok[tenant] = owner
-        # у жильца не может быть своих реальных домов
-        if house_many.pop(tenant, None):
-            changed += 1
-        if house_owned.pop(tenant, None):
-            changed += 1
         if house_view.get(tenant, 0):
             house_view[tenant] = 0
             changed += 1
