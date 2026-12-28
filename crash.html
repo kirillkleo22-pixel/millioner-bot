@@ -440,21 +440,34 @@
     fill: rgba(6,7,13,.48); stroke: rgba(255,255,255,.10); stroke-width: 7;
   }
   .countdown-ring .ring-fill {
-    fill: none; stroke: #7c8cff; stroke-width: 7; stroke-linecap: round;
+    fill: none; stroke: #38d98b; stroke-width: 7; stroke-linecap: round;
     stroke-dasharray: 339.292; stroke-dashoffset: 0;
-    filter: drop-shadow(0 0 6px rgba(124,140,255,.6));
+    filter: drop-shadow(0 0 6px rgba(56,217,139,.6));
     transition: stroke-dashoffset .12s linear, stroke .18s ease;
   }
   .countdown-number {
     position: relative; z-index: 2; font-size: 52px; line-height: 1;
-    font-weight: 900; color: #fff; letter-spacing: -1px;
+    font-weight: 900; color: #7df0b7; letter-spacing: -1px;
     text-shadow: 0 4px 18px rgba(0,0,0,.45);
     font-variant-numeric: tabular-nums;
+    transition: color .18s ease, text-shadow .18s ease;
   }
-  .countdown-circle.urgent .ring-fill {
+  .countdown-circle.green .ring-fill {
+    stroke: #38d98b; filter: drop-shadow(0 0 6px rgba(56,217,139,.6));
+  }
+  .countdown-circle.green .countdown-number {
+    color: #7df0b7; text-shadow: 0 4px 18px rgba(0,0,0,.45);
+  }
+  .countdown-circle.yellow .ring-fill {
+    stroke: #ffd166; filter: drop-shadow(0 0 7px rgba(255,209,102,.65));
+  }
+  .countdown-circle.yellow .countdown-number {
+    color: #ffd98a; text-shadow: 0 0 14px rgba(255,209,102,.42), 0 4px 18px rgba(0,0,0,.45);
+  }
+  .countdown-circle.red .ring-fill {
     stroke: #ff5d6c; filter: drop-shadow(0 0 8px rgba(255,93,108,.65));
   }
-  .countdown-circle.urgent .countdown-number {
+  .countdown-circle.red .countdown-number {
     color: #ff6a78; text-shadow: 0 0 20px rgba(255,93,108,.55);
     animation: countdownTick .5s ease-in-out infinite alternate;
   }
@@ -986,7 +999,7 @@
     } catch (e) {}
   }
 
-  function countdownBeep() {
+  function countdownBeep(highPitch) {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
@@ -995,7 +1008,7 @@
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.value = 880;
+      osc.frequency.value = highPitch ? 920 : 740;
       gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.16);
@@ -1543,10 +1556,13 @@
         const pct = Math.max(0, Math.min(1, remaining / total));
         if (countdownNumber) countdownNumber.textContent = String(sec);
         if (ringFill) ringFill.style.strokeDashoffset = (339.292 * (1 - pct)).toFixed(2);
-        const urgent = sec > 0 && sec <= 3;
-        countdownCircle.classList.toggle('urgent', urgent);
-        if (urgent && (lastCountdownRound !== round.id || lastCountdownSecond !== sec)) {
-          countdownBeep();
+        const phase = sec > 5 ? 'green' : (sec > 3 ? 'yellow' : 'red');
+        countdownCircle.classList.toggle('green', phase === 'green');
+        countdownCircle.classList.toggle('yellow', phase === 'yellow');
+        countdownCircle.classList.toggle('red', phase === 'red');
+        const beep = sec > 0 && sec <= 5;
+        if (beep && (lastCountdownRound !== round.id || lastCountdownSecond !== sec)) {
+          countdownBeep(sec <= 3);
           haptic('tick');
         }
         lastCountdownRound = round.id;
@@ -1559,7 +1575,7 @@
       sky.classList.add('flying');
       rocket.style.display = '';
       boom.classList.remove('show');
-      if (countdownCircle) countdownCircle.classList.remove('show', 'urgent');
+      if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
       lastCountdownSecond = null;
       lastCountdownRound = null;
       const maxMult = Number(round.max_multiplier) || 20;
@@ -1605,7 +1621,7 @@
     sky.classList.add('crashed');
     rocket.style.display = 'none';
     multEl.classList.remove('hot');
-    if (countdownCircle) countdownCircle.classList.remove('show', 'urgent');
+    if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
     lastCountdownSecond = null;
     lastCountdownRound = null;
     if (flightBar) flightBar.classList.remove('show');
