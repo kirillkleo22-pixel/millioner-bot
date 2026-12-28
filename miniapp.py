@@ -11,6 +11,7 @@ import threading
 import time
 import traceback
 import urllib.parse
+import urllib.request
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -19,6 +20,12 @@ _LOCK = threading.RLock()
 _SERVER = None
 _TRY_CACHE = OrderedDict()
 _TRY_CACHE_LIMIT = 24
+_AVATAR_CACHE = OrderedDict()
+_AVATAR_MISS = {}
+_AVATAR_LOCK = threading.Lock()
+_AVATAR_CACHE_LIMIT = 300
+_AVATAR_CACHE_TTL = 6 * 3600
+_AVATAR_MISS_TTL = 300
 _INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "miniapp.html")
 _BANK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -1168,6 +1175,82 @@ def _crash_profile_link(uid, username=""):
     return "tg://user?id={}".format(uid)
 
 
+def _crash_avatar_url(uid):
+    uid = int(uid or 0)
+    if uid <= 0:
+        return ""
+    return "/api/crash/avatar?uid={}".format(uid)
+
+
+def _crash_avatar(uid):
+    uid = int(uid or 0)
+    if uid <= 0:
+        return None, None
+    now = time.time()
+    with _AVATAR_LOCK:
+        cached = _AVATAR_CACHE.get(uid)
+        if cached and now - cached[0] < _AVATAR_CACHE_TTL:
+            _AVATAR_CACHE.move_to_end(uid)
+            return cached[1], cached[2]
+        missed = _AVATAR_MISS.get(uid)
+        if missed and now - missed < _AVATAR_MISS_TTL:
+            return None, None
+    data = None
+    ctype = "image/jpeg"
+    try:
+        api = getattr(botmod, "tg_api_call", None)
+        if not callable(api):
+            raise LookupError("tg_api_call недоступен")
+        photos = api("getUserProfilePhotos", {"user_id": uid, "limit": 1, "offset": 0})
+        rows = photos.get("photos") if isinstance(photos, dict) else None
+        if not rows or not rows[0]:
+            raise LookupError("нет аватарки")
+        sizes = rows[0]
+        chosen = None
+        for size in sizes:
+            if int((size or {}).get("width") or 0) >= 120:
+                chosen = size
+                break
+        if chosen is None:
+            chosen = sizes[0]
+        file_id = str((chosen or {}).get("file_id") or "")
+        if not file_id:
+            raise LookupError("нет file_id")
+        info = api("getFile", {"file_id": file_id})
+        file_path = str((info or {}).get("file_path") or "") if isinstance(info, dict) else ""
+        tok = str(getattr(botmod, "TOKEN", "") or "")
+        if not file_path or not tok:
+            raise LookupError("нет пути к файлу")
+        req = urllib.request.Request(
+            "https://api.telegram.org/file/bot{}/{}".format(tok, file_path),
+            headers={"User-Agent": "MultiToolMiniApp/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = resp.read(512 * 1024)
+            try:
+                got_type = resp.headers.get_content_type()
+            except Exception:
+                got_type = ""
+            if got_type and got_type.startswith("image/"):
+                ctype = got_type
+        if not data:
+            raise LookupError("пустой файл")
+    except Exception:
+        data = None
+    with _AVATAR_LOCK:
+        if data:
+            _AVATAR_CACHE[uid] = (now, bytes(data), ctype)
+            _AVATAR_CACHE.move_to_end(uid)
+            while len(_AVATAR_CACHE) > _AVATAR_CACHE_LIMIT:
+                _AVATAR_CACHE.popitem(last=False)
+            _AVATAR_MISS.pop(uid, None)
+            return bytes(data), ctype
+        _AVATAR_MISS[uid] = now
+        if len(_AVATAR_MISS) > 1000:
+            for key in list(_AVATAR_MISS.keys())[:200]:
+                _AVATAR_MISS.pop(key, None)
+    return None, None
+
+
 def _crash_bet_entry(bet, uid, usernames):
     m = botmod
     player_uid = int(bet.get("uid") or 0)
@@ -1183,6 +1266,7 @@ def _crash_bet_entry(bet, uid, usernames):
         "uid": player_uid,
         "username": username,
         "link": _crash_profile_link(player_uid, username),
+        "avatar_url": _crash_avatar_url(player_uid),
         "name": str(bet.get("name") or "Игрок"),
         "amount": amount,
         "amount_text": m.dotted(amount),
@@ -1969,6 +2053,19 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/crash/state":
                 self._json(200, _crash_state(self))
+                return
+            if path == "/api/crash/avatar":
+                try:
+                    avatar_uid = int((self.query.get("uid") or ["0"])[0])
+                except Exception:
+                    avatar_uid = 0
+                data, ctype = _crash_avatar(avatar_uid)
+                if not data:
+                    self._send(404, b"", "image/jpeg",
+                               {"Cache-Control": "no-store"})
+                    return
+                self._send(200, data, ctype or "image/jpeg",
+                           {"Cache-Control": "public, max-age=3600"})
                 return
             if path == "/api/bank/chart":
                 data = _bank_chart(self)

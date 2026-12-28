@@ -658,12 +658,16 @@
     box-shadow: none;
   }
   .player-avatar {
-    width: 46px; height: 46px; border-radius: 50%;
+    position: relative; width: 46px; height: 46px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    color: #fff; font-size: 19px; font-weight: 850;
+    color: #fff; font-size: 19px; font-weight: 850; overflow: hidden;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
   }
-  .player-main { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .player-avatar-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; border-radius: 50%; z-index: 1;
+  }
+  .player-main { min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
   .player-name {
     font-size: 16.5px; font-weight: 850; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; line-height: 1.15; letter-spacing: .1px;
@@ -679,6 +683,7 @@
   .player-bet {
     margin-top: 0; color: #aeb6cc; font-size: 13.5px;
     font-weight: 650; text-align: left; white-space: nowrap;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
   .player-result {
     display: flex; align-items: center; justify-content: flex-end;
@@ -1468,8 +1473,13 @@
       const nameHtml = link
         ? '<a class="player-link" href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' + escapeHtml(player.name) + '</a>'
         : escapeHtml(player.name);
+      const avatarUrl = player.avatar_url ? String(player.avatar_url) : '';
+      const avatarHtml = '<span class="player-avatar" style="' + avatarStyle(player) + '">' +
+        escapeHtml(avatarLetter(player.name)) +
+        (avatarUrl ? '<img class="player-avatar-img" src="' + escapeHtml(avatarUrl) +
+          '" alt="" loading="lazy">' : '') + '</span>';
       return '<div class="player-row' + rowState + (player.is_me ? ' me' : '') + '">' +
-        '<span class="player-avatar" style="' + avatarStyle(player) + '">' + escapeHtml(avatarLetter(player.name)) + '</span>' +
+        avatarHtml +
         '<div class="player-main"><div class="player-name">' + nameHtml +
         (player.is_me ? ' <span class="you">ты</span>' : '') + '</div>' +
         '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div></div>' +
@@ -2036,6 +2046,12 @@
       autoCashoutInput.disabled = !autoToggle.checked;
     });
   }
+  document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (img && img.classList && img.classList.contains('player-avatar-img')) {
+      img.style.display = 'none';
+    }
+  }, true);
   document.addEventListener('click', (event) => {
     const target = event.target;
     const link = target && target.closest ? target.closest('a.player-link') : null;
