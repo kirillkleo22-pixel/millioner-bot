@@ -1200,18 +1200,20 @@
           openBtn.textContent = 'Сделать ставку на следующий раунд';
         }
       }
-      info.classList.remove('hidden');
       if (bet && !bet.cashed) {
+        info.classList.remove('hidden');
         info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + autoText;
         cashBtn.classList.remove('hidden');
         cashBtn.disabled = false;
         cashBtn.textContent = 'Забрать x' + Number(round.current_multiplier || 1).toFixed(2);
       } else if (bet && bet.cashed) {
+        info.classList.remove('hidden');
         info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
           Number(bet.multiplier || 1).toFixed(2) + (bet.auto_cashed ? ' (авто)' : '');
         cashBtn.classList.add('hidden');
       } else {
-        info.textContent = nextBet ? 'Раунд уже идёт — ставка на следующий раунд принята' : 'Раунд уже идёт — жди следующий';
+        info.classList.add('hidden');
+        info.textContent = '';
         cashBtn.classList.add('hidden');
       }
       updateBetButtonLabel();
@@ -1226,8 +1228,8 @@
         }
       }
       cashBtn.classList.add('hidden');
-      info.classList.remove('hidden');
       if (bet) {
+        info.classList.remove('hidden');
         if (bet.cashed) {
           info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
             Number(bet.multiplier || 1).toFixed(2) + (bet.auto_cashed ? ' (авто)' : '');
@@ -1235,7 +1237,8 @@
           info.textContent = '💥 Ставка $' + (bet.amount_text || '0') + ' сгорела';
         }
       } else {
-        info.textContent = nextBet ? 'Ставка на следующий раунд уже принята' : 'Раунд завершён — следующий скоро начнётся';
+        info.classList.add('hidden');
+        info.textContent = '';
       }
       updateBetButtonLabel();
     }
