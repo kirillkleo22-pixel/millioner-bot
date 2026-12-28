@@ -331,6 +331,52 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.bad { background: #ffe4e4; color: #5b1212; }
+  .speed-lines {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    background: repeating-linear-gradient(100deg, transparent 0 42px,
+      rgba(170,220,255,.16) 42px 44px, transparent 44px 110px);
+  }
+  .sky.flying .speed-lines { opacity: 1; animation: speedLines .38s linear infinite; }
+  @keyframes speedLines { from { transform: translateX(0); } to { transform: translateX(-110px); } }
+  .rocket-trail {
+    position: absolute; right: 44px; top: 34px; width: 0; height: 9px;
+    z-index: 1; border-radius: 999px; opacity: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(255,140,55,0), rgba(255,180,80,.45), rgba(255,240,180,.95));
+    filter: blur(1px); transform-origin: right center;
+    transition: opacity .15s ease, width .2s ease;
+  }
+  .sky.flying .rocket-trail { opacity: .95; width: 150px; animation: trailFlicker .1s linear infinite alternate; }
+  @keyframes trailFlicker { from { transform: scaleY(.8); } to { transform: scaleY(1.15); } }
+  .flight-bar {
+    opacity: 0; max-height: 0; overflow: hidden; margin: 0 2px;
+    transition: opacity .2s ease, max-height .2s ease, margin .2s ease;
+  }
+  .flight-bar.show { opacity: 1; max-height: 72px; margin: 2px 2px 10px; }
+  .flight-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--muted); margin-bottom: 5px;
+  }
+  .flight-head b { color: #bde7ff; font-size: 12.5px; }
+  .flight-track {
+    position: relative; height: 10px; border-radius: 999px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(57,169,255,.2);
+  }
+  .flight-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2f8fe6, #39d4ff, #ffd166);
+    box-shadow: 0 0 10px rgba(57,212,255,.4);
+    transition: width .12s linear;
+  }
+  .flight-dot {
+    position: absolute; top: 50%; left: 0%; transform: translate(-50%, -50%);
+    font-size: 14px; transition: left .12s linear;
+    filter: drop-shadow(0 0 5px rgba(255,200,80,.8));
+  }
+  .sky.flying .multiplier.hot {
+    color: #ffd166;
+    text-shadow: 0 0 22px rgba(255,180,80,.65), 0 4px 20px rgba(0,0,0,.35);
+  }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -365,15 +411,27 @@
           <section class="card game-card">
             <div id="sky" class="sky betting">
               <div class="stars"></div>
+              <div class="speed-lines"></div>
               <div id="statusPill" class="status-pill">Приём ставок</div>
               <div id="multiplier" class="multiplier">x1.00</div>
               <div id="crashNote" class="crash-note"></div>
               <div id="rocketWrap" class="rocket-wrap">
+                <div class="rocket-trail"></div>
                 <div id="flame" class="rocket-flame"></div>
                 <div class="rocket-emoji">🚀</div>
               </div>
               <div id="boom" class="boom">💥</div>
               <div class="countdown"><div id="countdownFill" class="countdown-fill"></div></div>
+            </div>
+            <div id="flightBar" class="flight-bar" aria-hidden="true">
+              <div class="flight-head">
+                <span>Полёт ракеты</span>
+                <b id="flightBarText">x1.00 / x20</b>
+              </div>
+              <div class="flight-track">
+                <div id="flightBarFill" class="flight-fill"></div>
+                <div id="flightBarDot" class="flight-dot">🚀</div>
+              </div>
             </div>
             <div class="bet-panel">
               <div id="betInfo" class="bet-info hidden"></div>
@@ -711,6 +769,10 @@
     const boom = $('boom');
     const note = $('crashNote');
     const fill = $('countdownFill');
+    const flightBar = $('flightBar');
+    const flightFill = $('flightBarFill');
+    const flightDot = $('flightBarDot');
+    const flightText = $('flightBarText');
     if (round.status === 'betting') {
       sky.classList.remove('flying', 'crashed');
       sky.classList.add('betting');
@@ -719,7 +781,9 @@
       rocket.style.bottom = '';
       rocket.style.transform = '';
       boom.classList.remove('show');
+      multEl.classList.remove('hot');
       multEl.textContent = 'x1.00';
+      if (flightBar) flightBar.classList.remove('show');
       const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
       const total = Math.max(0.1, Number(round.betting_seconds) || 6);
       statusPill.textContent = 'Приём ставок · ' + remaining.toFixed(1) + ' с';
@@ -732,23 +796,32 @@
       sky.classList.add('flying');
       rocket.style.display = '';
       boom.classList.remove('show');
-      const mult = multiplierFor(round, now);
+      const maxMult = Number(round.max_multiplier) || 20;
+      const mult = Math.min(maxMult, multiplierFor(round, now));
       multEl.textContent = 'x' + mult.toFixed(2);
+      multEl.classList.toggle('hot', mult >= 5);
       statusPill.textContent = 'Ракета в игре';
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
-      const progress = 1 - Math.exp(-0.085 * elapsed);
-      const left = 8 + 76 * progress;
-      const bottom = 16 + 56 * progress;
+      const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
+      const left = 8 + 78 * ratio;
+      const bottom = 14 + 58 * Math.pow(ratio, 0.8);
       const wobble = Math.sin(elapsed * 5.2) * 1.8;
       lastRocketLeft = left.toFixed(2) + '%';
       lastRocketBottom = bottom.toFixed(2) + '%';
       rocket.style.left = lastRocketLeft;
       rocket.style.bottom = lastRocketBottom;
       rocket.style.transform = 'translateY(' + (-wobble).toFixed(2) + 'px) rotate(' +
-        (-18 + progress * 10 + Math.sin(elapsed * 4) * 3).toFixed(1) + 'deg) scale(' +
-        (1 + Math.min(0.22, elapsed * 0.018)).toFixed(3) + ')';
+        (-18 + ratio * 14 + Math.sin(elapsed * 4) * 3).toFixed(1) + 'deg) scale(' +
+        (1 + Math.min(0.24, ratio * 0.24)).toFixed(3) + ')';
       fill.style.width = '100%';
       note.textContent = '';
+      if (flightBar) {
+        flightBar.classList.add('show');
+        const barPct = (ratio * 100).toFixed(1) + '%';
+        if (flightFill) flightFill.style.width = barPct;
+        if (flightDot) flightDot.style.left = barPct;
+        if (flightText) flightText.textContent = 'x' + mult.toFixed(2) + ' / x' + maxMult.toFixed(0);
+      }
       const bet = round.my_bet;
       const cashBtn = $('cashBtn');
       if (bet && !bet.cashed && cashBtn && !cashBtn.classList.contains('hidden')) {
@@ -760,6 +833,8 @@
     sky.classList.remove('betting', 'flying');
     sky.classList.add('crashed');
     rocket.style.display = 'none';
+    multEl.classList.remove('hot');
+    if (flightBar) flightBar.classList.remove('show');
     const maxMult = Number(round.max_multiplier) || 20;
     const crash = Math.min(Number(round.crash_multiplier) || 1, maxMult);
     const atMax = crash >= maxMult - 0.001;

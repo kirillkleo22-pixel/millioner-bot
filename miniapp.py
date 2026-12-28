@@ -875,6 +875,116 @@ _CRASH_STATE = None
 _CRASH_HISTORY = []
 _CRASH_ROUND_SEQ = 0
 _CRASH_THREAD = None
+_CRASH_META_LOADED = False
+_CRASH_DAY_KEY = None
+CRASH_TZ_OFFSET = 3 * 3600
+
+
+def _crash_meta_path():
+    data_file = ""
+    if botmod is not None:
+        try:
+            data_file = str(getattr(botmod, "DATA_FILE", "") or "")
+        except Exception:
+            data_file = ""
+    if data_file:
+        return os.path.join(os.path.dirname(os.path.abspath(data_file)),
+                            "crash_state.json")
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "crash_state.json")
+
+
+def _crash_day_key(now=None):
+    ts = time.time() if now is None else float(now)
+    return time.strftime("%Y-%m-%d", time.gmtime(ts + CRASH_TZ_OFFSET))
+
+
+def _crash_save_meta():
+    day = _CRASH_DAY_KEY or _crash_day_key()
+    payload = {
+        "seq": int(_CRASH_ROUND_SEQ),
+        "day": str(day),
+        "history": [dict(item) for item in _CRASH_HISTORY[:CRASH_HISTORY_LIMIT]],
+    }
+    path = _crash_meta_path()
+    try:
+        folder = os.path.dirname(os.path.abspath(path))
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+    except Exception as err:
+        print("CRASH META SAVE FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+
+
+def _crash_load_meta():
+    global _CRASH_META_LOADED, _CRASH_ROUND_SEQ, _CRASH_HISTORY, _CRASH_DAY_KEY
+    if _CRASH_META_LOADED:
+        return
+    _CRASH_META_LOADED = True
+    now_day = _crash_day_key()
+    data = None
+    try:
+        with open(_crash_meta_path(), "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = None
+    except Exception as err:
+        print("CRASH META LOAD FAIL: {}: {}".format(type(err).__name__, err),
+              flush=True)
+    saved_day = ""
+    seq = 0
+    hist = []
+    if isinstance(data, dict):
+        saved_day = str(data.get("day") or "")
+        try:
+            seq = max(0, int(data.get("seq") or 0))
+        except Exception:
+            seq = 0
+        raw_hist = data.get("history")
+        if isinstance(raw_hist, list):
+            hist = raw_hist
+    if saved_day == now_day:
+        _CRASH_ROUND_SEQ = seq
+        clean = []
+        for item in hist:
+            if not isinstance(item, dict):
+                continue
+            try:
+                clean.append({
+                    "id": int(item.get("id") or 0),
+                    "multiplier": round(float(item.get("multiplier") or 1), 2),
+                    "at": int(item.get("at") or 0),
+                })
+            except Exception:
+                continue
+        _CRASH_HISTORY = clean[:CRASH_HISTORY_LIMIT]
+    else:
+        _CRASH_ROUND_SEQ = 0
+        _CRASH_HISTORY = []
+    _CRASH_DAY_KEY = now_day
+    if data is not None and saved_day != now_day:
+        _crash_save_meta()
+
+
+def _crash_check_daily_reset(now=None):
+    """В 00:00 МСК номер раундов сбрасывается до 0, история очищается."""
+    global _CRASH_ROUND_SEQ, _CRASH_HISTORY, _CRASH_DAY_KEY
+    _crash_load_meta()
+    day = _crash_day_key(now)
+    if _CRASH_DAY_KEY is None:
+        _CRASH_DAY_KEY = day
+        return False
+    if day == _CRASH_DAY_KEY:
+        return False
+    _CRASH_DAY_KEY = day
+    _CRASH_ROUND_SEQ = 0
+    _CRASH_HISTORY = []
+    _crash_save_meta()
+    return True
 
 
 def _crash_crash_point():
@@ -920,7 +1030,10 @@ def _crash_auto_cashout_max(st):
 
 def _crash_next_round(now):
     global _CRASH_STATE, _CRASH_ROUND_SEQ
+    _crash_load_meta()
+    _crash_check_daily_reset(now)
     _CRASH_ROUND_SEQ += 1
+    _crash_save_meta()
     _CRASH_STATE = {
         "id": _CRASH_ROUND_SEQ,
         "status": "betting",
@@ -936,6 +1049,8 @@ def _crash_next_round(now):
 def _crash_tick(now=None):
     if now is None:
         now = time.time()
+    _crash_load_meta()
+    _crash_check_daily_reset(now)
     if _CRASH_STATE is None:
         return _crash_next_round(now)
     st = _CRASH_STATE
@@ -959,6 +1074,7 @@ def _crash_tick(now=None):
             "at": int(now * 1000),
         })
         del _CRASH_HISTORY[CRASH_HISTORY_LIMIT:]
+        _crash_save_meta()
     elif st["status"] == "crashed" and now >= st["phase_end_at"]:
         _crash_next_round(now)
     return _CRASH_STATE
