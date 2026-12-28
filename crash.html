@@ -407,9 +407,15 @@
   .sky.flying .rocket-trail { width: 172px; height: 12px; box-shadow: 0 0 14px rgba(255,170,70,.55); }
   .sky.flying .rocket-flame { filter: blur(3px) drop-shadow(0 0 10px rgba(255,140,50,.8)); }
   .flight-range {
-    display: flex; justify-content: space-between; margin-top: 4px;
+    position: relative; height: 15px; margin-top: 4px;
     color: var(--muted); font-size: 10.5px; font-weight: 650;
   }
+  .flight-range .range-label {
+    position: absolute; top: 0; line-height: 1; white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .flight-range .range-label:first-child { transform: translateX(0); }
+  .flight-range .range-label:last-child { transform: translateX(-100%); }
   .flight-bar.show .flight-fill {
     background-size: 200% 100%;
     animation: barShine 1.4s linear infinite;
@@ -520,7 +526,12 @@
                 <div id="flightBarFill" class="flight-fill"></div>
                 <div id="flightBarDot" class="flight-dot">🚀</div>
               </div>
-              <div class="flight-range"><span>x1</span><span>x5</span><span>x10</span><span>x20</span></div>
+              <div class="flight-range" id="flightRange">
+                <span class="range-label" data-value="1">x1</span>
+                <span class="range-label" data-value="5">x5</span>
+                <span class="range-label" data-value="10">x10</span>
+                <span class="range-label" data-value="20">x20</span>
+              </div>
             </div>
             <div class="bet-panel">
               <div id="betInfo" class="bet-info hidden"></div>
@@ -611,6 +622,7 @@
   let pageDrag = null;
   let pageSuppressClickUntil = 0;
   let lastFeedSig = '';
+  let lastRangeMax = 0;
   let chatMessages = [];
   let chatPollingTimer = null;
   let chatSending = false;
@@ -1035,6 +1047,18 @@
     fetchChat();
   }
 
+  function positionFlightRange(maxMult) {
+    const box = $('flightRange');
+    if (!box) return;
+    const maxValue = Math.max(2, Number(maxMult) || 20);
+    const labels = box.querySelectorAll('.range-label');
+    for (let i = 0; i < labels.length; i++) {
+      const value = Number(labels[i].getAttribute('data-value')) || 1;
+      const pct = value <= 1 ? 0 : Math.min(100, Math.log(value) / Math.log(maxValue) * 100);
+      labels[i].style.left = pct.toFixed(1) + '%';
+    }
+  }
+
   function renderControls(round) {
     const bet = round.my_bet;
     const status = round.status;
@@ -1155,6 +1179,10 @@
       rocket.style.display = '';
       boom.classList.remove('show');
       const maxMult = Number(round.max_multiplier) || 20;
+      if (lastRangeMax !== maxMult) {
+        lastRangeMax = maxMult;
+        positionFlightRange(maxMult);
+      }
       const mult = Math.min(maxMult, multiplierFor(round, now));
       multEl.textContent = 'x' + mult.toFixed(2);
       multEl.classList.toggle('hot', mult >= 5);
