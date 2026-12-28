@@ -691,6 +691,15 @@
     display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
     row-gap: 2px; column-gap: 14px; text-align: right;
   }
+  .player-row.wrapped { row-gap: 8px; }
+  .player-row.wrapped .player-result {
+    flex: 1 0 100%; width: 100%; max-width: 100%;
+    margin-left: 0; padding-top: 8px;
+    border-top: 1px dashed rgba(255,255,255,.10);
+    justify-content: flex-end;
+  }
+  .player-row.win.wrapped .player-result { border-top-color: rgba(76,207,155,.28); }
+  .player-row.lose.wrapped .player-result { border-top-color: rgba(255,93,108,.30); }
   .player-mult { color: #f1f4ff; font-size: 16px; font-weight: 850; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .player-payout { color: #f1f4ff; font-size: 17px; font-weight: 850; white-space: nowrap; min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
   .player-row.win .player-mult, .player-row.win .player-payout { color: #7cf0b5; }
@@ -1489,7 +1498,28 @@
     if (playersHtml !== lastPlayersHtml) {
       box.innerHTML = playersHtml;
       lastPlayersHtml = playersHtml;
+      requestAnimationFrame(markWrappedPlayerRows);
     }
+  }
+
+  function markWrappedPlayerRows() {
+    const box = $('playersList');
+    if (!box) return;
+    const rows = box.querySelectorAll('.player-row');
+    if (!rows.length) return;
+    for (let i = 0; i < rows.length; i++) rows[i].classList.remove('wrapped');
+    const wrappedRows = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const avatar = row.querySelector('.player-avatar');
+      const main = row.querySelector('.player-main');
+      const result = row.querySelector('.player-result');
+      if (!avatar || !main || !result) continue;
+      const lineBottom = Math.max(avatar.offsetTop + avatar.offsetHeight,
+        main.offsetTop + main.offsetHeight);
+      if (result.offsetTop >= lineBottom - 2) wrappedRows.push(row);
+    }
+    for (let i = 0; i < wrappedRows.length; i++) wrappedRows[i].classList.add('wrapped');
   }
 
   function historyClass(mult) {
@@ -1911,6 +1941,7 @@
         $('loading').style.display = 'none';
         $('content').style.display = '';
         refreshSkySize();
+        markWrappedPlayerRows();
         startPolling();
         startAnim();
       } else {
@@ -2072,6 +2103,7 @@
   window.addEventListener('resize', () => {
     if (contentShown) {
       refreshSkySize();
+      markWrappedPlayerRows();
       fxDirty = true;
       drawFx();
     }
