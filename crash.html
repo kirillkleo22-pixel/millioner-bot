@@ -308,6 +308,18 @@
   .player-row.me {
     background: rgba(111,99,255,.14); border-color: rgba(111,99,255,.42);
   }
+  .player-row.win {
+    border-color: rgba(69,214,138,.78); background: rgba(69,214,138,.09);
+    box-shadow: inset 0 0 0 1px rgba(69,214,138,.22), 0 0 14px rgba(69,214,138,.14);
+  }
+  .player-row.lose {
+    border-color: rgba(255,107,117,.78); background: rgba(255,107,117,.09);
+    box-shadow: inset 0 0 0 1px rgba(255,107,117,.22), 0 0 14px rgba(255,107,117,.14);
+  }
+  .player-row.live {
+    border-color: rgba(90,140,255,.82); background: rgba(90,140,255,.10);
+    box-shadow: inset 0 0 0 1px rgba(90,140,255,.24), 0 0 14px rgba(90,140,255,.16);
+  }
   .player-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .player-link { color: #b7b1ff; text-decoration: underline; text-underline-offset: 2px; }
   .player-link:active { color: #e2deff; }
@@ -993,21 +1005,25 @@
     }
     box.innerHTML = players.map((player) => {
       let stateHtml;
+      let rowState = '';
       const autoMult = Number(player.auto_cashout || 0);
       const autoText = autoMult > 0 ? ' · авто x' + autoMult.toFixed(2) : '';
       if (player.cashed) {
+        rowState = ' win';
         stateHtml = '<span class="player-win">✅ x' + Number(player.multiplier || 1).toFixed(2) +
           ' · $' + escapeHtml(player.payout_text) + '</span>';
       } else if (round.status === 'crashed') {
+        rowState = ' lose';
         stateHtml = '<span class="player-lose">💥 сгорела</span>';
       } else {
+        if (round.status === 'flying') rowState = ' live';
         stateHtml = '<span class="player-wait">⏳ в игре' + autoText + '</span>';
       }
       const link = player.link || (player.uid ? 'tg://user?id=' + encodeURIComponent(player.uid) : '');
       const nameHtml = link
         ? '<a class="player-link" href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' + escapeHtml(player.name) + '</a>'
         : escapeHtml(player.name);
-      return '<div class="player-row' + (player.is_me ? ' me' : '') + '">' +
+      return '<div class="player-row' + rowState + (player.is_me ? ' me' : '') + '">' +
         '<div class="player-name">' + nameHtml +
         (player.is_me ? ' <span class="you">ты</span>' : '') + '</div>' +
         '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div>' +
