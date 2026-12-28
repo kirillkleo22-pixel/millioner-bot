@@ -329,11 +329,6 @@
   }
   .sky.crashed .pad { opacity: 0; }
   .sky.crashed .ground { opacity: 0; }
-  .sky.ignite .rocket-wrap { animation: rocketRumble .08s linear infinite alternate; }
-  @keyframes rocketRumble {
-    from { transform: translateX(-2px) translateY(1px); }
-    to { transform: translateX(2px) translateY(-1px); }
-  }
   .sky.ignite .rocket-flame { opacity: 1; animation: flamePulse .09s infinite alternate; }
   .sky.ignite .pad-smoke { opacity: .92; animation: smokePuff .35s ease-out infinite alternate; }
   @keyframes smokePuff {
@@ -395,13 +390,9 @@
     transform-origin: 50% 86%;
     margin-left: -43px;
   }
-  .sky.betting .rocket-wrap { animation: rocketIdle 1.25s ease-in-out infinite alternate; }
+  .sky.betting .rocket-wrap { animation: none; }
   .sky.flying .rocket-wrap { animation: none; }
   .sky.crashed .rocket-wrap { display: none; }
-  @keyframes rocketIdle {
-    from { transform: translateY(4px) rotate(-2deg); }
-    to { transform: translateY(-5px) rotate(2deg); }
-  }
   .rocket-svg {
     position: relative; z-index: 2; display: block;
     width: 86px; height: 104px;
