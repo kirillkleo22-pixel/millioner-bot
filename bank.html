@@ -897,7 +897,6 @@
   async function loadBank(showLoading) {
     const errBox = $('error');
     if (showLoading !== false) {
-      resetBankToStart();
       $('loading').style.display = '';
       $('content').style.display = 'none';
     }
@@ -913,7 +912,6 @@
       $('loading').style.display = 'none';
       $('content').style.display = '';
       render(data);
-      if (showLoading !== false) resetBankToStart();
       loadBankPhoto();
       loadMlkChart();
     } catch (err) {
@@ -1166,10 +1164,8 @@
     if (chart && chart.getAttribute('src')) openZoom(chart.getAttribute('src'));
   });
 
-  $('refresh').addEventListener('click', async () => {
-    resetBankToStart();
-    await loadBank(true);
-    resetBankToStart();
+  $('refresh').addEventListener('click', () => {
+    loadBank(true);
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
   });
 
