@@ -367,6 +367,20 @@ def _auth_bank(handler, hint=None):
     raise ApiError(401, hint, "unauthorized")
 
 
+def _auth_crash(handler, hint=None):
+    hint = hint or "Открой ракетку заново через кнопку «🚀 Ракетка» в казино в личных сообщениях."
+    raw_init = handler.header("X-Telegram-Init-Data")
+    if raw_init:
+        try:
+            pairs = urllib.parse.parse_qs(raw_init, keep_blank_values=True)
+            chat_type = str((pairs.get("chat_type") or [""])[0]).lower()
+        except Exception:
+            chat_type = ""
+        if chat_type in ("group", "supergroup", "channel"):
+            raise ApiError(403, "Ракетка доступна только в личных сообщениях бота.", "dm_only")
+    return _auth_bank(handler, hint)
+
+
 def _bank_kopilka_tick(uid):
     m = botmod
     items = (getattr(m, "kopilkas", None) or {}).get(uid) or []
@@ -1235,7 +1249,7 @@ def _crash_json(uid):
 
 def _crash_state(handler):
     with _LOCK:
-        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
+        uid = _auth_crash(handler)
         return _crash_json(uid)
 
 
@@ -1243,7 +1257,7 @@ def _crash_bet(handler, body):
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
     with _LOCK:
         m = botmod
-        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
+        uid = _auth_crash(handler)
         now = time.time()
         st = _crash_tick(now)
         betting_now = st["status"] == "betting"
@@ -1305,7 +1319,7 @@ def _crash_bet(handler, body):
 def _crash_cancel(handler, body):
     with _LOCK:
         m = botmod
-        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
+        uid = _auth_crash(handler)
         now = time.time()
         st = _crash_tick(now)
         refund = 0
@@ -1345,7 +1359,7 @@ def _crash_cancel(handler, body):
 def _crash_cashout(handler, body):
     with _LOCK:
         m = botmod
-        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
+        uid = _auth_crash(handler)
         now = time.time()
         st = _crash_tick(now)
         if st["status"] == "betting":
