@@ -323,17 +323,41 @@
     55% { opacity: 1; transform: translate(-50%, 45%) scale(1.55); }
     100% { opacity: .95; transform: translate(-50%, 45%) scale(1.05); }
   }
-  .countdown {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
-    background: rgba(255,255,255,.08); z-index: 8; overflow: hidden;
+  .countdown-circle {
+    position: absolute; left: 50%; top: 50%; width: 132px; height: 132px;
+    margin: -66px 0 0 -66px; z-index: 5; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: scale(.9);
+    transition: opacity .18s ease, transform .18s ease;
   }
-  .countdown-fill {
-    height: 100%; width: 0%; border-radius: 0 999px 999px 0;
-    background: linear-gradient(90deg, #4d7dff, #7c5cff);
-    transition: width .1s linear;
+  .countdown-circle.show { opacity: 1; transform: scale(1); }
+  .countdown-ring {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transform: rotate(-90deg); overflow: visible;
   }
-  .sky.flying .countdown-fill { background: linear-gradient(90deg, #2fa66d, #8ee4b3); }
-  .sky.crashed .countdown-fill { background: linear-gradient(90deg, #d64545, #ff9b9b); }
+  .countdown-ring .ring-bg {
+    fill: rgba(6,7,13,.48); stroke: rgba(255,255,255,.10); stroke-width: 7;
+  }
+  .countdown-ring .ring-fill {
+    fill: none; stroke: #7c8cff; stroke-width: 7; stroke-linecap: round;
+    stroke-dasharray: 339.292; stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 6px rgba(124,140,255,.6));
+    transition: stroke-dashoffset .12s linear, stroke .18s ease;
+  }
+  .countdown-number {
+    position: relative; z-index: 2; font-size: 52px; line-height: 1;
+    font-weight: 900; color: #fff; letter-spacing: -1px;
+    text-shadow: 0 4px 18px rgba(0,0,0,.45);
+    font-variant-numeric: tabular-nums;
+  }
+  .countdown-circle.urgent .ring-fill {
+    stroke: #ff5d6c; filter: drop-shadow(0 0 8px rgba(255,93,108,.65));
+  }
+  .countdown-circle.urgent .countdown-number {
+    color: #ff6a78; text-shadow: 0 0 20px rgba(255,93,108,.55);
+    animation: countdownTick .5s ease-in-out infinite alternate;
+  }
+  @keyframes countdownTick { from { transform: scale(1); } to { transform: scale(1.08); } }
   .flight-bar {
     opacity: 0; max-height: 0; overflow: hidden; padding: 0 16px;
     transition: opacity .2s ease, max-height .2s ease, padding .2s ease;
@@ -659,7 +683,13 @@
           </svg>
         </div>
         <div id="boom" class="boom">💥</div>
-        <div class="countdown"><div id="countdownFill" class="countdown-fill"></div></div>
+        <div id="countdownCircle" class="countdown-circle" aria-hidden="true">
+          <svg class="countdown-ring" viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="54"></circle>
+            <circle id="countdownRingFill" class="ring-fill" cx="60" cy="60" r="54"></circle>
+          </svg>
+          <span id="countdownNumber" class="countdown-number">10</span>
+        </div>
       </div>
       <div id="flightBar" class="flight-bar" aria-hidden="true">
         <div class="flight-head">
@@ -771,6 +801,9 @@
   let lastRocketLeft = '50%';
   let lastRocketBottom = '10%';
   let lastRangeMax = 0;
+  let lastCountdownRound = null;
+  let lastCountdownSecond = null;
+  let audioCtx = null;
   const fxState = { particles: [], trail: [], lastStatus: null, lastNow: 0 };
 
   function authHeaders() {
@@ -824,7 +857,32 @@
           if (tg.HapticFeedback.impactOccurred) tg.HapticFeedback.impactOccurred('heavy');
         }
         if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([70, 45, 120]);
+      } else if (kind === 'tick') {
+        if (tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred) {
+          tg.HapticFeedback.impactOccurred('medium');
+        }
+        if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(45);
       }
+    } catch (e) {}
+  }
+
+  function countdownBeep() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.18);
     } catch (e) {}
   }
 
@@ -1287,7 +1345,9 @@
     const rocket = $('rocketWrap');
     const boom = $('boom');
     const note = $('crashNote');
-    const fill = $('countdownFill');
+    const countdownCircle = $('countdownCircle');
+    const countdownNumber = $('countdownNumber');
+    const ringFill = $('countdownRingFill');
     const flightBar = $('flightBar');
     const flightFill = $('flightBarFill');
     const flightDot = $('flightBarDot');
@@ -1304,10 +1364,24 @@
       multEl.textContent = 'x1.00';
       if (flightBar) flightBar.classList.remove('show');
       const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
-      const total = Math.max(0.1, Number(round.betting_seconds) || 6);
-      statusPill.textContent = 'Приём ставок · ' + remaining.toFixed(1) + ' с';
+      const total = Math.max(0.1, Number(round.betting_seconds) || 10);
+      statusPill.textContent = 'Приём ставок';
       note.textContent = '';
-      fill.style.width = Math.max(0, Math.min(100, remaining / total * 100)) + '%';
+      if (countdownCircle) {
+        countdownCircle.classList.add('show');
+        const sec = Math.max(0, Math.ceil(remaining));
+        const pct = Math.max(0, Math.min(1, remaining / total));
+        if (countdownNumber) countdownNumber.textContent = String(sec);
+        if (ringFill) ringFill.style.strokeDashoffset = (339.292 * (1 - pct)).toFixed(2);
+        const urgent = sec > 0 && sec <= 3;
+        countdownCircle.classList.toggle('urgent', urgent);
+        if (urgent && (lastCountdownRound !== round.id || lastCountdownSecond !== sec)) {
+          countdownBeep();
+          haptic('tick');
+        }
+        lastCountdownRound = round.id;
+        lastCountdownSecond = sec;
+      }
       return;
     }
     if (round.status === 'flying') {
@@ -1315,6 +1389,9 @@
       sky.classList.add('flying');
       rocket.style.display = '';
       boom.classList.remove('show');
+      if (countdownCircle) countdownCircle.classList.remove('show', 'urgent');
+      lastCountdownSecond = null;
+      lastCountdownRound = null;
       const maxMult = Number(round.max_multiplier) || 20;
       if (lastRangeMax !== maxMult) {
         lastRangeMax = maxMult;
@@ -1337,7 +1414,6 @@
       rocket.style.transform = 'rotate(' +
         (sway * 1.1 + Math.sin(elapsed * 4.2) * 1.2).toFixed(1) + 'deg) scale(' +
         (1 + Math.min(0.16, ratio * 0.16)).toFixed(3) + ')';
-      fill.style.width = '100%';
       note.textContent = '';
       if (flightBar) {
         flightBar.classList.add('show');
@@ -1358,6 +1434,9 @@
     sky.classList.add('crashed');
     rocket.style.display = 'none';
     multEl.classList.remove('hot');
+    if (countdownCircle) countdownCircle.classList.remove('show', 'urgent');
+    lastCountdownSecond = null;
+    lastCountdownRound = null;
     if (flightBar) flightBar.classList.remove('show');
     const maxMult = Number(round.max_multiplier) || 20;
     const crash = Math.min(Number(round.crash_multiplier) || 1, maxMult);
@@ -1371,8 +1450,6 @@
     if (atMax) boom.classList.remove('show');
     else boom.classList.add('show');
     const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
-    const total = Math.max(0.1, Number(round.crashed_seconds) || 3);
-    fill.style.width = Math.max(0, Math.min(100, remaining / total * 100)) + '%';
     note.textContent = 'Следующий раунд через ' + remaining.toFixed(1) + ' с';
   }
 
