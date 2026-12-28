@@ -510,6 +510,7 @@
   const BANK_PAGES = ['💵 Счёт', '🌐 Милликоин', '🐷 Копилка'];
   const CAROUSEL_GAP = 72;
   const CAROUSEL_MS = 420;
+  const BANK_REFRESH_LOADING_MS = 650;
 
   function toast(text, bad) {
     const el = $('toast');
@@ -926,8 +927,10 @@
 
   async function loadBank(showLoading) {
     const errBox = $('error');
+    let refreshStarted = 0;
     if (showLoading !== false) {
       if (bankLoaded) {
+        refreshStarted = performance.now();
         setBankLoading(true);
       } else {
         $('loading').style.display = '';
@@ -944,6 +947,10 @@
     }
     try {
       const data = await api('/api/bank');
+      if (refreshStarted) {
+        const left = BANK_REFRESH_LOADING_MS - (performance.now() - refreshStarted);
+        if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+      }
       setBankLoading(false);
       $('loading').style.display = 'none';
       $('content').style.display = '';
