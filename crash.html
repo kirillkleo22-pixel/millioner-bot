@@ -3,52 +3,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#070b14">
+<meta name="theme-color" content="#06070d">
 <title>Ракетка — мини-приложение</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #070b14;
-    --bg-2: #0d1422;
-    --card: #111a2a;
-    --card-2: #172338;
+    --bg: #06070d;
+    --bg-2: #0d101b;
+    --card: #111523;
+    --card-2: #181e31;
     --line: rgba(255,255,255,.08);
-    --text: #eaf1f8;
-    --muted: #8a9aae;
-    --accent: #39a9ff;
-    --green: #32c77a;
-    --red: #ff6b6b;
-    --gold: #ffcc66;
-    --radius: 18px;
+    --text: #f1f5ff;
+    --muted: #8c96b2;
+    --accent: #6f63ff;
+    --accent-2: #8f7bff;
+    --green: #45d68a;
+    --red: #ff6b75;
+    --gold: #ffd166;
+    --radius: 20px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
   body {
-    background: radial-gradient(circle at 50% 0%, #101b33 0%, var(--bg) 55%);
+    background:
+      radial-gradient(circle at 50% 0%, #161b36 0%, var(--bg) 58%),
+      linear-gradient(180deg, #080a14 0%, #05060b 100%);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     font-size: 15px;
     line-height: 1.4;
   }
   button, input { font: inherit; }
-  .app { max-width: 760px; margin: 0 auto; padding: 12px 14px 36px; }
+  .app { max-width: 520px; margin: 0 auto; padding: 10px 14px 38px; }
   .top {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 14px 2px 12px;
+    gap: 10px; padding: 8px 2px 12px;
   }
-  h1 { margin: 0; font-size: 25px; line-height: 1.1; white-space: nowrap; }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand h1 { margin: 0; font-size: 23px; line-height: 1.1; white-space: nowrap; }
+  .brand small { color: var(--muted); font-size: 12px; font-weight: 600; }
   .top-right { display: flex; align-items: center; gap: 8px; }
   .balance {
-    min-width: 98px; text-align: center; padding: 5px 10px;
-    border-radius: 12px; border: 1px solid var(--line);
-    background: var(--card); color: var(--muted);
+    min-width: 108px; text-align: center; padding: 6px 12px;
+    border-radius: 14px; border: 1px solid var(--line);
+    background: rgba(17,21,35,.9); color: var(--muted);
     font-size: 11px; line-height: 1.25;
   }
   .balance b { display: block; font-size: 14px; color: #fff; }
   .icon-btn {
-    width: 40px; height: 40px; border-radius: 12px;
+    width: 42px; height: 42px; border-radius: 14px;
     border: 1px solid var(--line); background: var(--card);
-    color: var(--text); font-size: 18px; cursor: pointer;
+    color: var(--text); font-size: 19px; cursor: pointer;
   }
   .icon-btn:active { background: var(--card-2); }
   .card {
@@ -57,22 +62,23 @@
     border-radius: var(--radius);
     padding: 14px;
     margin-bottom: 12px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,.26);
   }
+  .game-card { padding: 0; overflow: hidden; background: transparent; border: 0; box-shadow: none; }
   .page-pager { display: flex; align-items: stretch; gap: 8px; margin: 0 2px 10px; }
   .cat-arrow {
     flex: 0 0 46px; min-height: 50px; border-radius: 14px;
-    border: 1px solid rgba(57,169,255,.32); background: var(--card);
-    color: #8fd3ff; font-size: 17px; font-weight: 800; cursor: pointer;
+    border: 1px solid rgba(111,99,255,.4); background: var(--card);
+    color: #cfc9ff; font-size: 17px; font-weight: 800; cursor: pointer;
     transition: background .15s, transform .05s, border-color .15s;
   }
   .cat-arrow:active { transform: scale(.96); background: var(--card-2); }
   .page-current {
     flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
     padding: 10px 12px; border-radius: 14px; text-align: center;
-    border: 1px solid rgba(57,169,255,.38);
-    background: linear-gradient(135deg, rgba(57,169,255,.18), rgba(28,126,214,.08));
-    color: #fff; font-size: 16px; font-weight: 750;
+    border: 1px solid rgba(111,99,255,.46);
+    background: linear-gradient(135deg, rgba(111,99,255,.24), rgba(85,216,255,.08));
+    color: #fff; font-size: 16px; font-weight: 800;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .stage { position: relative; overflow: hidden; touch-action: pan-y; }
@@ -86,7 +92,7 @@
     position: absolute; left: 50%; top: 28px; transform: translateX(-50%);
     z-index: 9; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 8px; padding: 10px 16px;
-    border-radius: 14px; background: rgba(7,11,20,.7); color: #cfeaff;
+    border-radius: 14px; background: rgba(6,7,13,.8); color: #d8d5ff;
     font-size: 14px; font-weight: 650; white-space: nowrap;
     opacity: 0; pointer-events: none; transition: opacity .18s ease;
   }
@@ -102,7 +108,7 @@
   .crash-loading {
     display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 14px; padding: 72px 10px 80px;
-    color: #cfeaff; text-align: center;
+    color: #d8d5ff; text-align: center;
   }
   .loading-orbit { width: 96px; height: 96px; position: relative; }
   .loading-rocket {
@@ -121,49 +127,49 @@
     border-top-color: var(--accent);
     animation: spin .7s linear infinite;
   }
-  .loading-text { font-size: 14px; font-weight: 650; color: #cfeaff; }
+  .loading-text { font-size: 14px; font-weight: 650; color: #d8d5ff; }
   .error {
-    background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.35);
-    color: #ffd6d6; border-radius: 14px; padding: 12px; margin-bottom: 12px;
+    background: rgba(255,107,117,.12); border: 1px solid rgba(255,107,117,.4);
+    color: #ffd6da; border-radius: 14px; padding: 12px; margin-bottom: 12px;
   }
   .sky {
-    position: relative; height: 292px; border-radius: 16px;
-    overflow: hidden; border: 1px solid rgba(57,169,255,.18);
+    position: relative; height: 390px; border-radius: 22px;
+    overflow: hidden; border: 1px solid rgba(111,99,255,.22);
     background:
-      radial-gradient(circle at 20% 85%, rgba(43,98,178,.45), transparent 45%),
-      radial-gradient(circle at 80% 20%, rgba(90,63,180,.4), transparent 50%),
-      linear-gradient(160deg, #0b1a35 0%, #070d1d 70%);
+      radial-gradient(circle at 50% 18%, rgba(84,72,220,.30), transparent 44%),
+      radial-gradient(circle at 15% 75%, rgba(26,120,220,.22), transparent 44%),
+      linear-gradient(180deg, #191b3a 0%, #10142b 48%, #070912 100%);
     margin-bottom: 12px;
     transition: background .25s ease, border-color .25s ease;
   }
   .sky .stars {
-    position: absolute; inset: 0; opacity: .75;
+    position: absolute; inset: 0; opacity: .78;
     background-image:
-      radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
-      radial-gradient(1px 1px at 28% 42%, #cfe8ff, transparent),
-      radial-gradient(1.8px 1.8px at 46% 14%, #fff, transparent),
-      radial-gradient(1px 1px at 64% 32%, #cfe8ff, transparent),
-      radial-gradient(1.5px 1.5px at 82% 16%, #fff, transparent),
-      radial-gradient(1px 1px at 90% 62%, #cfe8ff, transparent),
-      radial-gradient(1.4px 1.4px at 18% 68%, #fff, transparent),
-      radial-gradient(1px 1px at 54% 76%, #cfe8ff, transparent),
-      radial-gradient(1.2px 1.2px at 74% 52%, #fff, transparent);
+      radial-gradient(1.6px 1.6px at 9% 14%, #fff, transparent),
+      radial-gradient(1px 1px at 25% 34%, #cbd9ff, transparent),
+      radial-gradient(1.8px 1.8px at 43% 10%, #fff, transparent),
+      radial-gradient(1px 1px at 61% 26%, #cbd9ff, transparent),
+      radial-gradient(1.5px 1.5px at 78% 12%, #fff, transparent),
+      radial-gradient(1px 1px at 91% 46%, #cbd9ff, transparent),
+      radial-gradient(1.4px 1.4px at 17% 62%, #fff, transparent),
+      radial-gradient(1px 1px at 52% 72%, #cbd9ff, transparent),
+      radial-gradient(1.2px 1.2px at 72% 50%, #fff, transparent);
     animation: starsDrift 12s linear infinite alternate;
   }
   @keyframes starsDrift { from { transform: translateY(0); } to { transform: translateY(-6px); } }
   .sky.flying .stars { animation-duration: 1.8s; }
   .sky.flying {
-    border-color: rgba(57,169,255,.45);
+    border-color: rgba(111,99,255,.5);
     background:
-      radial-gradient(circle at 20% 85%, rgba(43,98,178,.58), transparent 45%),
-      radial-gradient(circle at 80% 20%, rgba(90,63,180,.5), transparent 50%),
-      linear-gradient(160deg, #0d2248 0%, #07101f 70%);
+      radial-gradient(circle at 50% 18%, rgba(110,93,255,.36), transparent 44%),
+      radial-gradient(circle at 15% 75%, rgba(26,140,240,.28), transparent 44%),
+      linear-gradient(180deg, #1d2046 0%, #10142b 48%, #070912 100%);
   }
   .sky.crashed {
-    border-color: rgba(255,107,107,.55);
+    border-color: rgba(255,107,117,.55);
     background:
-      radial-gradient(circle at 55% 45%, rgba(255,80,80,.34), transparent 55%),
-      linear-gradient(160deg, #2a0f1a 0%, #0b0810 75%);
+      radial-gradient(circle at 55% 45%, rgba(255,80,100,.32), transparent 55%),
+      linear-gradient(180deg, #2a0f1d 0%, #0b0810 75%);
     animation: crashFlash .4s ease-out;
   }
   @keyframes crashFlash {
@@ -171,45 +177,49 @@
     100% { filter: brightness(1); }
   }
   .status-pill {
-    position: absolute; left: 12px; top: 12px; z-index: 4;
+    position: absolute; left: 12px; top: 12px; z-index: 5;
     padding: 5px 10px; border-radius: 999px;
     border: 1px solid rgba(255,255,255,.14);
-    background: rgba(7,11,20,.55); color: #dff3ff;
+    background: rgba(6,7,13,.56); color: #e3e1ff;
     font-size: 12px; font-weight: 700; white-space: nowrap;
   }
-  .sky.flying .status-pill { color: #9be7bb; border-color: rgba(50,199,122,.38); }
-  .sky.crashed .status-pill { color: #ffb3b3; border-color: rgba(255,107,107,.45); }
+  .sky.flying .status-pill { color: #b9ffd8; border-color: rgba(69,214,138,.38); }
+  .sky.crashed .status-pill { color: #ffb3bb; border-color: rgba(255,107,117,.45); }
   .multiplier {
-    position: absolute; left: 0; right: 0; top: 46px; z-index: 4;
-    text-align: center; font-size: 40px; line-height: 1;
-    font-weight: 850; letter-spacing: .5px; color: #fff;
-    text-shadow: 0 4px 20px rgba(0,0,0,.35);
+    position: absolute; left: 0; right: 0; top: 24px; z-index: 4;
+    text-align: center; font-size: 58px; line-height: 1;
+    font-weight: 900; letter-spacing: 0; color: #fff;
+    text-shadow: 0 6px 30px rgba(0,0,0,.42);
   }
-  .sky.flying .multiplier { color: #9be7bb; animation: multPulse .32s ease-in-out infinite alternate; }
-  .sky.crashed .multiplier { color: #ff8a8a; }
-  @keyframes multPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  .sky.flying .multiplier { color: #f5f2ff; animation: multPulse .32s ease-in-out infinite alternate; }
+  .sky.crashed .multiplier { color: #ff8d95; }
+  @keyframes multPulse { from { transform: scale(1); } to { transform: scale(1.045); } }
+  .sky.flying .multiplier.hot {
+    color: #ffd166;
+    text-shadow: 0 0 22px rgba(255,180,80,.65), 0 6px 30px rgba(0,0,0,.42);
+  }
   .crash-note {
-    position: absolute; left: 0; right: 0; top: 94px; z-index: 4;
+    position: absolute; left: 0; right: 0; top: 92px; z-index: 4;
     text-align: center; font-size: 12.5px; font-weight: 650;
-    color: #ffd6d6; padding: 0 12px;
+    color: #ffd6da; padding: 0 12px;
   }
   .rocket-wrap {
-    position: absolute; left: 44%; bottom: 9%; width: 66px; height: 66px;
+    position: absolute; left: 50%; bottom: 10%; width: 78px; height: 78px;
     z-index: 3; will-change: left, bottom, transform;
     transform-origin: center center;
   }
   .sky.betting .rocket-wrap { animation: rocketIdle 1.15s ease-in-out infinite alternate; }
   .sky.flying .rocket-wrap { animation: none; }
   .sky.crashed .rocket-wrap { display: none; }
-  @keyframes rocketIdle { from { transform: translateY(3px) rotate(-4deg); } to { transform: translateY(-4px) rotate(2deg); } }
+  @keyframes rocketIdle { from { transform: translateY(4px) rotate(-5deg); } to { transform: translateY(-4px) rotate(3deg); } }
   .rocket-emoji {
-    position: relative; z-index: 2; font-size: 46px; line-height: 1;
+    position: relative; z-index: 2; font-size: 54px; line-height: 1;
     transform: rotate(-45deg);
-    filter: drop-shadow(0 0 12px rgba(120,190,255,.45));
+    filter: drop-shadow(0 0 14px rgba(140,170,255,.55));
   }
-  .sky.flying .rocket-emoji { filter: drop-shadow(0 0 16px rgba(255,180,80,.75)); }
+  .sky.flying .rocket-emoji { filter: drop-shadow(0 0 18px rgba(255,180,80,.78)); }
   .rocket-flame {
-    position: absolute; left: -4px; bottom: -2px; width: 42px; height: 42px;
+    position: absolute; left: -2px; bottom: -4px; width: 46px; height: 46px;
     border-radius: 50%; z-index: 1; opacity: 0;
     background: radial-gradient(circle, rgba(255,235,150,.95) 0%, rgba(255,130,50,.75) 38%, rgba(255,70,30,0) 70%);
     filter: blur(2px); pointer-events: none;
@@ -218,7 +228,7 @@
   @keyframes flamePulse { from { transform: scale(.86); opacity: .85; } to { transform: scale(1.12); opacity: 1; } }
   .boom {
     position: absolute; left: 70%; bottom: 55%; z-index: 4;
-    font-size: 50px; line-height: 1; pointer-events: none;
+    font-size: 54px; line-height: 1; pointer-events: none;
     opacity: 0; transform: translate(-50%, 45%) scale(.2);
   }
   .boom.show { animation: boomPop .78s ease-out forwards; }
@@ -228,46 +238,51 @@
     100% { opacity: .95; transform: translate(-50%, 45%) scale(1.05); }
   }
   .countdown {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
-    background: rgba(255,255,255,.08); z-index: 5; overflow: hidden;
+    position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
+    background: rgba(255,255,255,.08); z-index: 6; overflow: hidden;
   }
   .countdown-fill {
     height: 100%; width: 0%; border-radius: 0 999px 999px 0;
-    background: linear-gradient(90deg, #2f8fe6, #39d4ff);
+    background: linear-gradient(90deg, #4d7dff, #6f63ff);
     transition: width .1s linear;
   }
   .sky.flying .countdown-fill { background: linear-gradient(90deg, #2fa66d, #8ee4b3); }
   .sky.crashed .countdown-fill { background: linear-gradient(90deg, #d64545, #ff9b9b); }
-  .bet-panel { display: grid; gap: 8px; }
+  .bet-panel {
+    display: grid; gap: 9px; padding: 14px;
+    border-radius: 20px; border: 1px solid var(--line);
+    background: linear-gradient(180deg, #151a2c 0%, #101421 100%);
+  }
   .bet-input-row { display: flex; gap: 8px; align-items: stretch; }
   .bet-input-row .field { margin-bottom: 0; flex: 1; min-width: 0; }
   .field {
     width: 100%; min-width: 0;
     background: var(--bg-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 12px;
-    padding: 11px 12px; outline: none;
+    border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px 13px; outline: none;
   }
-  .field:focus { border-color: rgba(57,169,255,.55); }
+  .field:focus { border-color: rgba(111,99,255,.65); }
   .btn {
-    border-radius: 12px; padding: 11px 14px; font-weight: 750;
+    border-radius: 14px; padding: 12px 14px; font-weight: 800;
     font-size: 14px; cursor: pointer; color: var(--text);
     background: var(--card-2); border: 1px solid var(--line);
     white-space: nowrap;
   }
   .btn:disabled { opacity: .5; cursor: default; }
   .btn.blue {
-    background: linear-gradient(135deg, #2f8fe6, #1c6fc2);
+    background: linear-gradient(135deg, #6f63ff, #4f8cff);
     border-color: transparent; color: #fff;
+    box-shadow: 0 6px 18px rgba(79,102,255,.25);
   }
   .btn.primary {
-    background: linear-gradient(135deg, #2fa66d, #1e8b58);
+    background: linear-gradient(135deg, #35c77d, #1e8b58);
     border-color: transparent; color: #fff;
-    width: 100%; padding: 13px 14px; font-size: 15px;
+    width: 100%; padding: 14px 14px; font-size: 16px;
   }
   .bet-info {
-    background: rgba(57,169,255,.1); border: 1px solid rgba(57,169,255,.25);
-    border-radius: 12px; padding: 10px 12px;
-    font-size: 13.5px; font-weight: 650; color: #dff3ff;
+    background: rgba(111,99,255,.12); border: 1px solid rgba(111,99,255,.3);
+    border-radius: 14px; padding: 10px 12px;
+    font-size: 13.5px; font-weight: 650; color: #e5e2ff;
   }
   .bet-auto-row { display: flex; align-items: center; gap: 8px; }
   .bet-auto-row .field { margin-bottom: 0; }
@@ -280,35 +295,35 @@
   .pill {
     font-size: 12px; font-weight: 700; padding: 3px 8px;
     border-radius: 999px; background: rgba(255,255,255,.08);
-    color: #cfeaff;
+    color: #dedbff;
   }
   .players-list { display: grid; gap: 8px; }
   .player-row {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center; gap: 8px;
-    padding: 9px 10px; border-radius: 12px;
+    padding: 9px 10px; border-radius: 14px;
     background: rgba(255,255,255,.04); border: 1px solid transparent;
     font-size: 13px;
   }
   .player-row.me {
-    background: rgba(57,169,255,.09); border-color: rgba(57,169,255,.3);
+    background: rgba(111,99,255,.14); border-color: rgba(111,99,255,.42);
   }
   .player-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .player-link { color: #6ec6ff; text-decoration: underline; text-underline-offset: 2px; }
-  .player-link:active { color: #b5e5ff; }
-  .player-name .you { font-size: 10px; color: #9fd6ff; font-weight: 650; }
-  .player-bet { color: #dff3ff; font-weight: 700; }
+  .player-link { color: #b7b1ff; text-decoration: underline; text-underline-offset: 2px; }
+  .player-link:active { color: #e2deff; }
+  .player-name .you { font-size: 10px; color: #cfcbff; font-weight: 650; }
+  .player-bet { color: #e3e1ff; font-weight: 700; }
   .player-win { color: #8ee4b3; font-weight: 700; }
-  .player-lose { color: #ff9b9b; font-weight: 700; }
+  .player-lose { color: #ff9ba5; font-weight: 700; }
   .player-wait { color: var(--muted); font-size: 12px; }
   .players-empty { color: var(--muted); font-size: 13px; padding: 6px 0 2px; }
   .history-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .history-chip {
     padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 750;
-    background: rgba(50,199,122,.14); color: #8ee4b3;
+    background: rgba(69,214,138,.14); color: #8ee4b3;
   }
-  .history-chip.mid { background: rgba(255,204,102,.15); color: #ffd98a; }
-  .history-chip.high { background: rgba(255,107,107,.16); color: #ffb3b3; }
+  .history-chip.mid { background: rgba(255,209,102,.15); color: #ffd98a; }
+  .history-chip.high { background: rgba(255,107,117,.16); color: #ffb3bb; }
   .history-list { display: grid; gap: 8px; }
   .history-row {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
@@ -318,23 +333,23 @@
   }
   .history-mult { font-size: 16px; font-weight: 800; color: #8ee4b3; }
   .history-mult.mid { color: #ffd98a; }
-  .history-mult.high { color: #ffb3b3; }
+  .history-mult.high { color: #ffb3bb; }
   .history-time { font-size: 12px; }
   .history-empty { color: var(--muted); font-size: 13px; padding: 4px 0; }
   .toast {
     position: fixed; z-index: 80; left: 50%; bottom: 22px;
     transform: translateX(-50%) translateY(10px);
-    max-width: min(90vw, 620px);
-    background: #eaf4ff; color: #0b1016;
+    max-width: min(90vw, 520px);
+    background: #eef2ff; color: #0b1016;
     border-radius: 14px; padding: 11px 14px;
     font-size: 13.5px; font-weight: 650; line-height: 1.35;
-    box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    box-shadow: 0 12px 36px rgba(0,0,0,.45);
     opacity: 0; pointer-events: none;
     transition: opacity .18s, transform .18s; text-align: center;
     white-space: pre-line;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .toast.bad { background: #ffe4e4; color: #5b1212; }
+  .toast.bad { background: #ffe4e7; color: #5b1218; }
   .speed-lines {
     position: absolute; left: 0; right: 0; top: -90px; bottom: -90px;
     opacity: 0; pointer-events: none;
@@ -344,7 +359,7 @@
   .sky.flying .speed-lines { opacity: 1; animation: speedLines .32s linear infinite; }
   @keyframes speedLines { from { transform: translateY(-48px); } to { transform: translateY(48px); } }
   .rocket-trail {
-    position: absolute; left: 50%; top: 56px; width: 12px; height: 0;
+    position: absolute; left: 50%; top: 62px; width: 12px; height: 0;
     margin-left: -6px; z-index: 1; border-radius: 999px; opacity: 0;
     pointer-events: none; transform-origin: center top;
     background: linear-gradient(180deg, rgba(255,240,180,.95), rgba(255,180,80,.45) 38%, rgba(110,180,255,0));
@@ -362,16 +377,16 @@
     display: flex; justify-content: space-between; align-items: center;
     font-size: 12px; color: var(--muted); margin-bottom: 5px;
   }
-  .flight-head b { color: #bde7ff; font-size: 12.5px; }
+  .flight-head b { color: #d9d6ff; font-size: 12.5px; }
   .flight-track {
     position: relative; height: 10px; border-radius: 999px;
-    background: rgba(255,255,255,.08); border: 1px solid rgba(57,169,255,.2);
+    background: rgba(255,255,255,.08); border: 1px solid rgba(111,99,255,.28);
   }
   .flight-fill {
     position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #2f8fe6, #39d4ff, #ffd166);
-    box-shadow: 0 0 10px rgba(57,212,255,.4);
+    background: linear-gradient(90deg, #5a8cff, #7b68ff, #ffd166);
+    box-shadow: 0 0 10px rgba(111,99,255,.45);
     transition: width .12s linear;
   }
   .flight-dot {
@@ -379,39 +394,6 @@
     font-size: 14px; transition: left .12s linear;
     filter: drop-shadow(0 0 5px rgba(255,200,80,.8));
   }
-  .sky.flying .multiplier.hot {
-    color: #ffd166;
-    text-shadow: 0 0 22px rgba(255,180,80,.65), 0 4px 20px rgba(0,0,0,.35);
-  }
-  .nebula {
-    position: absolute; inset: -18%; z-index: 0; pointer-events: none;
-    background:
-      radial-gradient(ellipse at 78% 18%, rgba(107,82,255,.30), transparent 42%),
-      radial-gradient(ellipse at 12% 88%, rgba(0,180,255,.20), transparent 45%);
-    opacity: .7; filter: blur(2px);
-    animation: nebulaFloat 8s ease-in-out infinite alternate;
-  }
-  @keyframes nebulaFloat {
-    from { transform: translate3d(-2%, 1%, 0) scale(1); }
-    to { transform: translate3d(2%, -1%, 0) scale(1.06); }
-  }
-  .sky::after {
-    content: ''; position: absolute; left: -10%; right: -10%; bottom: -32px;
-    height: 74px; z-index: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, rgba(57,169,255,.28), transparent 66%);
-  }
-  .sky.flying::after { background: radial-gradient(ellipse at center, rgba(64,255,170,.25), transparent 66%); }
-  .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-  .rocket-glow {
-    position: absolute; left: 50%; top: 50%; width: 98px; height: 98px;
-    margin: -49px 0 0 -49px; z-index: 0; border-radius: 50%; opacity: 0;
-    background: radial-gradient(circle, rgba(255,196,96,.38), rgba(255,122,56,.14) 45%, transparent 70%);
-    pointer-events: none;
-  }
-  .sky.flying .rocket-glow { opacity: 1; animation: glowPulse .42s ease-in-out infinite alternate; }
-  @keyframes glowPulse { from { transform: scale(.85); opacity: .65; } to { transform: scale(1.18); opacity: 1; } }
-  .sky.flying .rocket-trail { box-shadow: 0 0 14px rgba(255,170,70,.45); }
-  .sky.flying .rocket-flame { filter: blur(3px) drop-shadow(0 0 10px rgba(255,140,50,.8)); }
   .flight-range {
     position: relative; height: 15px; margin-top: 4px;
     color: var(--muted); font-size: 10.5px; font-weight: 650;
@@ -427,13 +409,46 @@
     animation: barShine 1.4s linear infinite;
   }
   @keyframes barShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .nebula {
+    position: absolute; inset: -18%; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 78% 18%, rgba(111,99,255,.30), transparent 42%),
+      radial-gradient(ellipse at 12% 88%, rgba(0,180,255,.20), transparent 45%);
+    opacity: .7; filter: blur(2px);
+    animation: nebulaFloat 8s ease-in-out infinite alternate;
+  }
+  @keyframes nebulaFloat {
+    from { transform: translate3d(-2%, 1%, 0) scale(1); }
+    to { transform: translate3d(2%, -1%, 0) scale(1.06); }
+  }
+  .sky::after {
+    content: ''; position: absolute; left: -10%; right: -10%; bottom: -32px;
+    height: 74px; z-index: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(111,99,255,.28), transparent 66%);
+  }
+  .sky.flying::after { background: radial-gradient(ellipse at center, rgba(64,255,170,.25), transparent 66%); }
+  .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  .rocket-glow {
+    position: absolute; left: 50%; top: 50%; width: 104px; height: 104px;
+    margin: -52px 0 0 -52px; z-index: 0; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, rgba(255,196,96,.38), rgba(255,122,56,.14) 45%, transparent 70%);
+    pointer-events: none;
+  }
+  .sky.flying .rocket-glow { opacity: 1; animation: glowPulse .42s ease-in-out infinite alternate; }
+  @keyframes glowPulse { from { transform: scale(.85); opacity: .65; } to { transform: scale(1.18); opacity: 1; } }
+  .sky.flying .rocket-trail { box-shadow: 0 0 14px rgba(255,170,70,.45); }
+  .sky.flying .rocket-flame { filter: blur(3px) drop-shadow(0 0 10px rgba(255,140,50,.8)); }
   .hidden { display: none !important; }
+  .toast { pointer-events: none; }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <h1>🚀 Ракетка</h1>
+    <div class="brand">
+      <h1>🚀 Ракетка</h1>
+      <small>краш-игра</small>
+    </div>
     <div class="top-right">
       <div class="balance">Карман<b id="balanceText">$—</b></div>
       <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
@@ -533,8 +548,8 @@
     if (tg) {
       tg.ready();
       tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#070b14');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#070b14');
+      if (tg.setHeaderColor) tg.setHeaderColor('#06070d');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#06070d');
     }
   } catch (e) {}
   const INIT = (tg && tg.initData) || '';
@@ -558,8 +573,8 @@
   let lastStatus = null;
   let lastErrorToast = 0;
   let animRaf = null;
-  let lastRocketLeft = '70%';
-  let lastRocketBottom = '55%';
+  let lastRocketLeft = '50%';
+  let lastRocketBottom = '10%';
   let pageIndex = 0;
   let pageAnimating = false;
   let pageDrag = null;
@@ -618,8 +633,8 @@
     const sky = $('sky');
     if (!canvas || !sky) return null;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, sky.clientWidth || 320);
-    const h = Math.max(1, sky.clientHeight || 292);
+    const w = Math.max(1, sky.clientWidth || 360);
+    const h = Math.max(1, sky.clientHeight || 390);
     const tw = Math.round(w * dpr);
     const th = Math.round(h * dpr);
     if (canvas.width !== tw || canvas.height !== th) {
@@ -644,8 +659,8 @@
     const status = round ? round.status : 'betting';
     const leftPct = parseFloat(lastRocketLeft);
     const bottomPct = parseFloat(lastRocketBottom);
-    const rx = w * (isFinite(leftPct) ? leftPct : 44) / 100 + 33;
-    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 9) / 100 - 33;
+    const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100 + 39;
+    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 39;
     ctx.clearRect(0, 0, w, h);
     if (status === 'crashed' && fxState.lastStatus !== 'crashed') {
       for (let i = 0; i < 38; i++) {
@@ -709,7 +724,7 @@
       const t = tick / 1000;
       for (let i = 0; i < 10; i++) {
         const ang = (i / 10) * Math.PI * 2 + t * 0.35;
-        const rad = 32 + (i % 3) * 13 + Math.sin(t * 1.8 + i) * 4;
+        const rad = 34 + (i % 3) * 13 + Math.sin(t * 1.8 + i) * 4;
         const sx = rx + Math.cos(ang) * rad;
         const sy = ry + Math.sin(ang * 0.9) * rad * 0.75;
         const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.8 + i * 1.7));
@@ -1066,8 +1081,8 @@
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
       const sway = Math.sin(elapsed * 2.3) * 3.8 + Math.sin(elapsed * 5.6) * 1.3;
       const bob = Math.sin(elapsed * 3.1) * 1.2;
-      const left = 44 + sway;
-      const bottom = 9 + 59 * ratio + bob;
+      const left = 50 + sway;
+      const bottom = 10 + 57 * ratio + bob;
       lastRocketLeft = left.toFixed(2) + '%';
       lastRocketBottom = bottom.toFixed(2) + '%';
       rocket.style.left = lastRocketLeft;
@@ -1150,7 +1165,7 @@
   async function loadState(initial) {
     if (!HAS_AUTH) {
       $('loading').style.display = 'none';
-      showError('Открой ракетку через команду /beta в боте.');
+      showError('Открой ракетку через кнопку «🚀 Ракетка» в казино.');
       return;
     }
     if (refreshInFlight) return;
