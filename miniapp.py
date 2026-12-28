@@ -78,6 +78,30 @@ def public_url():
     return raw.rstrip("/")
 
 
+def _bank_sig(uid):
+    secret = str(getattr(botmod, "TOKEN", "") or "")
+    return hmac.new(
+        secret.encode("utf-8"),
+        ("bank:{}".format(int(uid))).encode("utf-8"),
+        hashlib.sha256).hexdigest()
+
+
+def bank_url(uid=None):
+    base = public_url()
+    if not base:
+        return ""
+    url = base.rstrip("/") + "/bank"
+    if uid is None:
+        return url
+    try:
+        uid = int(uid)
+        if not str(getattr(botmod, "TOKEN", "") or ""):
+            return url
+        return "{}?uid={}&sig={}".format(url, uid, _bank_sig(uid))
+    except Exception:
+        return url
+
+
 def _normalize_kind(kind):
     if kind in CATEGORY_KEYS:
         return kind
@@ -298,6 +322,31 @@ def _auth(header_value, hint=None):
     return uid
 
 
+def _auth_bank(handler):
+    m = botmod
+    hint = "Открой банк заново через кнопку «Банк» в меню бота (если не открывается — отправь /m)."
+    raw_init = handler.header("X-Telegram-Init-Data")
+    if raw_init:
+        try:
+            return _auth(raw_init, hint)
+        except ApiError as err:
+            if err.status == 403:
+                raise
+    raw_uid = str(handler.header("X-Bank-Uid") or "").strip()
+    sig = str(handler.header("X-Bank-Sig") or "").strip()
+    if raw_uid and sig:
+        try:
+            uid = int(raw_uid)
+        except Exception:
+            uid = 0
+        if uid > 0 and str(getattr(m, "TOKEN", "") or "") and hmac.compare_digest(
+                _bank_sig(uid), sig):
+            if uid not in m.names:
+                raise ApiError(403, "Сначала напиши имя в лс бота.", "not_registered")
+            return uid
+    raise ApiError(401, hint, "unauthorized")
+
+
 def _bank_kopilka_tick(uid):
     m = botmod
     items = (getattr(m, "kopilkas", None) or {}).get(uid) or []
@@ -425,16 +474,14 @@ def _bank_json(uid):
 
 def _bank(handler):
     with _LOCK:
-        uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через кнопку «Банк» в меню бота.")
+        uid = _auth_bank(handler)
         return _bank_json(uid)
 
 
 def _bank_chart(handler):
     with _LOCK:
         m = botmod
-        _auth(handler.header("X-Telegram-Init-Data"),
-              "Открой банк заново через кнопку «Банк» в меню бота.")
+        _auth_bank(handler)
         chart = m.mlk_chart_png()
         if chart is None:
             return None
@@ -451,8 +498,7 @@ def _bank_chart(handler):
 def _bank_photo(handler):
     with _LOCK:
         m = botmod
-        _auth(handler.header("X-Telegram-Init-Data"),
-              "Открой банк заново через кнопку «Банк» в меню бота.")
+        _auth_bank(handler)
         try:
             photo = m.bank_photo()
         except Exception:
@@ -478,8 +524,7 @@ def _bank_account(handler, body):
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
     with _LOCK:
         m = botmod
-        uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через кнопку «Банк» в меню бота.")
+        uid = _auth_bank(handler)
         if action not in ("put", "take"):
             raise ApiError(400, "Неизвестное действие.")
         _bank_kopilka_tick(uid)
@@ -549,8 +594,7 @@ def _bank_mlk(handler, body):
     raw = str(body.get("amount") or "").strip().lower().replace("$", "")
     with _LOCK:
         m = botmod
-        uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через кнопку «Банк» в меню бота.")
+        uid = _auth_bank(handler)
         if action not in ("buy", "sell"):
             raise ApiError(400, "Неизвестное действие.")
         _bank_kopilka_tick(uid)
@@ -615,8 +659,7 @@ def _bank_kopilka(handler, body):
     action = str(body.get("action") or "")
     with _LOCK:
         m = botmod
-        uid = _auth(handler.header("X-Telegram-Init-Data"),
-                    "Открой банк заново через кнопку «Банк» в меню бота.")
+        uid = _auth_bank(handler)
         _bank_kopilka_tick(uid)
         kop = getattr(m, "kopilkas", None)
         if kop is None:

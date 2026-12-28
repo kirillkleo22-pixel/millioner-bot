@@ -3703,7 +3703,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1685"
+BUILD = "2026-12-21 war1686"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -4133,17 +4133,16 @@ AUTO_BUTTON = "\U0001f697 \u0410\u0432\u0442\u043e"
 GANG_BUTTON = "\U0001f465 \u0411\u0430\u043d\u0434\u0430"
 
 
-def bank_menu_button():
+def bank_menu_button(uid=None):
     text = "\u0411\u0430\u043d\u043a"
     try:
-        url = miniapp.public_url()
+        url = miniapp.bank_url(uid)
     except Exception:
         url = ""
     if not url:
         return types.KeyboardButton(text)
     try:
-        return types.KeyboardButton(
-            text, web_app=types.WebAppInfo(url=url.rstrip("/") + "/bank"))
+        return types.KeyboardButton(text, web_app=types.WebAppInfo(url=url))
     except Exception:
         return types.KeyboardButton(text)
 
@@ -4194,7 +4193,7 @@ def main_keyboard(uid=None):
                  types.KeyboardButton("\U0001f5fa \u041a\u0430\u0440\u0442\u0430"))
     keyboard.row(
         types.KeyboardButton("\u0420\u0430\u0431\u043e\u0442\u0430"),
-        bank_menu_button(),
+        bank_menu_button(uid),
         types.KeyboardButton(donat),
         types.KeyboardButton("\u041a\u0430\u0437\u0438\u043d\u043e"),
     )

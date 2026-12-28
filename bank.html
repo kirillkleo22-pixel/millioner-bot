@@ -441,6 +441,18 @@
     }
   } catch (e) {}
   const INIT = (tg && tg.initData) || '';
+  const BANK_PARAMS = new URLSearchParams(window.location.search || '');
+  const BANK_UID = BANK_PARAMS.get('uid') || '';
+  const BANK_SIG = BANK_PARAMS.get('sig') || '';
+  const HAS_AUTH = !!INIT || !!(BANK_UID && BANK_SIG);
+  function authHeaders() {
+    const headers = { 'X-Telegram-Init-Data': INIT };
+    if (BANK_UID && BANK_SIG) {
+      headers['X-Bank-Uid'] = BANK_UID;
+      headers['X-Bank-Sig'] = BANK_SIG;
+    }
+    return headers;
+  }
   const $ = (id) => document.getElementById(id);
   let toastTimer = null;
   let busy = false;
@@ -484,7 +496,7 @@
 
   async function api(path, options) {
     const opts = options || {};
-    const headers = { 'X-Telegram-Init-Data': INIT };
+    const headers = authHeaders();
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch(path, {
       method: opts.method || 'GET',
@@ -886,9 +898,9 @@
       $('content').style.display = 'none';
     }
     errBox.style.display = 'none';
-    if (!INIT) {
+    if (!HAS_AUTH) {
       $('loading').style.display = 'none';
-      errBox.textContent = 'Открой банк через кнопку «Банк» в меню бота.';
+      errBox.textContent = 'Открой банк через кнопку «Банк» в меню бота. Если не открывается — отправь /m и нажми «Банк» заново.';
       errBox.style.display = '';
       return;
     }
@@ -910,12 +922,12 @@
   }
 
   async function loadBankPhoto() {
-    if (!INIT || bankPhotoBusy) return;
+    if (!HAS_AUTH || bankPhotoBusy) return;
     bankPhotoBusy = true;
     const img = $('bankPhoto');
     try {
       const response = await fetch('/api/bank/photo', {
-        headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store',
+        headers: authHeaders(), cache: 'no-store',
       });
       if (!response.ok) throw new Error('fail');
       const blob = await response.blob();
@@ -933,7 +945,7 @@
   }
 
   async function loadMlkChart() {
-    if (!INIT || chartBusy) return;
+    if (!HAS_AUTH || chartBusy) return;
     chartBusy = true;
     const wrap = $('mlkChartWrap');
     const loading = $('mlkChartLoading');
@@ -945,7 +957,7 @@
     }
     try {
       const response = await fetch('/api/bank/chart', {
-        headers: { 'X-Telegram-Init-Data': INIT }, cache: 'no-store',
+        headers: authHeaders(), cache: 'no-store',
       });
       if (!response.ok) throw new Error('fail');
       const blob = await response.blob();
