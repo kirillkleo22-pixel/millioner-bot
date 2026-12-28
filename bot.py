@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1711"
+BUILD = "2026-12-21 war1712"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -11137,7 +11137,7 @@ def on_job_back(message):
 CASINO_ADD = "\u2795 \u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0431\u043e\u0442\u0430 \u0432 \u0447\u0430\u0442"
 
 
-def casino_tables_markup():
+def casino_tables_markup(uid=None):
     keyboard = types.InlineKeyboardMarkup()
     keyboard.row(
         types.InlineKeyboardButton("\U0001f3a1 \u0420\u0443\u043b\u0435\u0442\u043a\u0430", callback_data="casino:roulette"),
@@ -11147,9 +11147,17 @@ def casino_tables_markup():
         types.InlineKeyboardButton("\U0001f3b2 \u041a\u043e\u0441\u0442\u0438", callback_data="casino:dice"),
         types.InlineKeyboardButton("\U0001f3b0 \u0410\u0432\u0442\u043e\u043c\u0430\u0442", callback_data="casino:slots"),
     )
-    keyboard.row(
+    bottom_row = [
         types.InlineKeyboardButton("\U0001f4a3 \u041c\u0438\u043d\u044b", callback_data="casino:mines"),
-    )
+    ]
+    try:
+        crash_url = miniapp.crash_url(uid) if uid is not None else ""
+    except Exception:
+        crash_url = ""
+    if crash_url:
+        bottom_row.append(types.InlineKeyboardButton(
+            "🚀 Ракетка", web_app=types.WebAppInfo(url=crash_url)))
+    keyboard.row(*bottom_row)
     return keyboard
 
 
@@ -11185,10 +11193,10 @@ def show_casino(message):
 
     try:
         bot.send_photo(chat_id, casino_photo(), caption="\u0417\u0430 \u043a\u0430\u043a\u043e\u0439 \u0441\u0442\u043e\u043b \u0441\u044f\u0434\u0435\u0442\u0435?",
-                       reply_markup=casino_tables_markup())
+                       reply_markup=casino_tables_markup(uid))
     except Exception as err:
         print("CASINO PHOTO FAIL: {}: {}".format(type(err).__name__, err), flush=True)
-        bot.send_message(chat_id, "\u0417\u0430 \u043a\u0430\u043a\u043e\u0439 \u0441\u0442\u043e\u043b \u0441\u044f\u0434\u0435\u0442\u0435?", reply_markup=casino_tables_markup())
+        bot.send_message(chat_id, "\u0417\u0430 \u043a\u0430\u043a\u043e\u0439 \u0441\u0442\u043e\u043b \u0441\u044f\u0434\u0435\u0442\u0435?", reply_markup=casino_tables_markup(uid))
 
 
 @bot.message_handler(commands=['casino'])
