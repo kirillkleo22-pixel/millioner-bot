@@ -804,7 +804,7 @@
   let lastCountdownRound = null;
   let lastCountdownSecond = null;
   let audioCtx = null;
-  const fxState = { particles: [], trail: [], lastStatus: null, lastNow: 0 };
+  const fxState = { particles: [], fire: [], trail: [], lastStatus: null, lastNow: 0 };
 
   function authHeaders() {
     const headers = { 'X-Telegram-Init-Data': INIT };
@@ -910,6 +910,38 @@
     return { ctx: ctx, w: w, h: h };
   }
 
+  function drawFire(ctx, dt) {
+    if (!fxState.fire || !fxState.fire.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const next = [];
+    for (let i = 0; i < fxState.fire.length; i++) {
+      const p = fxState.fire[i];
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.975;
+      p.vy = p.vy * 0.975 - 4 * dt;
+      const age = Math.max(0, Math.min(1, 1 - p.life / p.max));
+      const fade = Math.pow(1 - age, 1.45);
+      const radius = p.r * (0.65 + age * 2.1);
+      const alpha = fade * 0.72;
+      const c = p.rgb;
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius);
+      grad.addColorStop(0, 'rgba(255,248,214,' + (alpha * 0.95).toFixed(3) + ')');
+      grad.addColorStop(0.38, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (alpha * 0.62).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      next.push(p);
+    }
+    ctx.restore();
+    fxState.fire = next;
+  }
+
   function drawFx() {
     const cv = fxResizeCanvas();
     if (!cv) return;
@@ -925,7 +957,22 @@
     const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100;
     const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 22;
     ctx.clearRect(0, 0, w, h);
+    if (status !== 'crashed') fxState.fire = [];
     if (status === 'crashed' && fxState.lastStatus !== 'crashed') {
+      fxState.fire = [];
+      for (let i = 0; i < 16; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const speed = 12 + Math.random() * 46;
+        const rgb = i % 3 === 0 ? [255, 225, 140] : (i % 3 === 1 ? [255, 145, 70] : [255, 92, 60]);
+        fxState.fire.push({
+          x: rx + Math.cos(ang) * (4 + Math.random() * 18),
+          y: ry + Math.sin(ang) * (4 + Math.random() * 18),
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 10,
+          r: 14 + Math.random() * 30,
+          life: 1.8, max: 1.8, rgb: rgb,
+        });
+      }
       for (let i = 0; i < 42; i++) {
         const ang = Math.random() * Math.PI * 2;
         const speed = 35 + Math.random() * 170;
@@ -957,6 +1004,7 @@
       fxState.trail = [];
     }
     fxState.lastStatus = status;
+    drawFire(ctx, dt);
     if (fxState.trail.length > 1) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -1647,7 +1695,8 @@
       if (!isFinite(amount) || amount < 0) amount = 0;
       if (amount > maxQuickBet) amount = maxQuickBet;
       const integerAmount = Math.trunc(amount);
-      input.value = integerAmount > 0 ? String(integerAmount) : '';
+      const formattedAmount = formatDots(integerAmount);
+      input.value = integerAmount > 0 ? formattedAmount : '';
       updateBetButtonLabel();
     });
   });
