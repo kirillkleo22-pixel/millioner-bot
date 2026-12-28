@@ -3,147 +3,173 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#06070d">
+<meta name="theme-color" content="#05060d">
 <title>Ракетка — мини-приложение</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #06070d;
-    --bg-2: #0d101b;
-    --card: #111523;
-    --card-2: #181e31;
+    --bg: #05060d;
+    --panel: #0e1220;
+    --panel-2: #151b30;
     --line: rgba(255,255,255,.08);
-    --text: #f1f5ff;
-    --muted: #8c96b2;
-    --accent: #6f63ff;
-    --accent-2: #8f7bff;
-    --green: #45d68a;
-    --red: #ff6b75;
+    --text: #f3f6ff;
+    --muted: #8b96b8;
+    --blue: #5b7cff;
+    --purple: #7c5cff;
+    --green: #38d98b;
+    --red: #ff5d6c;
     --gold: #ffd166;
-    --radius: 20px;
+    --radius: 22px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
   body {
     background:
-      radial-gradient(circle at 50% 0%, #161b36 0%, var(--bg) 58%),
-      linear-gradient(180deg, #080a14 0%, #05060b 100%);
+      radial-gradient(circle at 15% 0%, rgba(91,124,255,.16), transparent 38%),
+      radial-gradient(circle at 88% 22%, rgba(124,92,255,.14), transparent 40%),
+      linear-gradient(180deg, #070912 0%, var(--bg) 55%, #04050a 100%);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     font-size: 15px;
     line-height: 1.4;
+    min-height: 100vh;
   }
   button, input { font: inherit; }
-  .app { max-width: 520px; margin: 0 auto; padding: 10px 14px 38px; }
-  .top {
+  button { -webkit-appearance: none; appearance: none; }
+  .app { max-width: 560px; margin: 0 auto; padding: 12px 14px 42px; position: relative; z-index: 1; }
+  .topbar {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 8px 2px 12px;
+    gap: 10px; padding: 6px 0 12px;
   }
-  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-  .brand h1 { margin: 0; font-size: 23px; line-height: 1.1; white-space: nowrap; }
-  .brand small { color: var(--muted); font-size: 12px; font-weight: 600; }
-  .top-right { display: flex; align-items: center; gap: 8px; }
-  .balance {
-    min-width: 108px; text-align: center; padding: 6px 12px;
-    border-radius: 14px; border: 1px solid var(--line);
-    background: rgba(17,21,35,.9); color: var(--muted);
-    font-size: 11px; line-height: 1.25;
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-icon {
+    width: 42px; height: 42px; flex: 0 0 42px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; font-size: 23px;
+    background: linear-gradient(135deg, #6f63ff, #4f9cff);
+    box-shadow: 0 8px 22px rgba(91,124,255,.32);
   }
-  .balance b { display: block; font-size: 14px; color: #fff; }
+  .brand h1 { margin: 0; font-size: 22px; line-height: 1.05; letter-spacing: -.2px; }
+  .brand span { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 700; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .wallet {
+    min-width: 108px; padding: 6px 12px; border-radius: 15px;
+    border: 1px solid var(--line); background: rgba(14,18,32,.86);
+    text-align: center; line-height: 1.2;
+  }
+  .wallet span { display: block; color: var(--muted); font-size: 10.5px; font-weight: 700; }
+  .wallet b { display: block; color: #fff; font-size: 14px; }
   .icon-btn {
-    width: 42px; height: 42px; border-radius: 14px;
-    border: 1px solid var(--line); background: var(--card);
+    width: 42px; height: 42px; border-radius: 15px;
+    border: 1px solid var(--line); background: var(--panel);
     color: var(--text); font-size: 19px; cursor: pointer;
   }
-  .icon-btn:active { background: var(--card-2); }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 14px;
-    margin-bottom: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.26);
+  .icon-btn:active { background: var(--panel-2); transform: scale(.96); }
+  .error {
+    background: rgba(255,93,108,.12); border: 1px solid rgba(255,93,108,.4);
+    color: #ffd6da; border-radius: 15px; padding: 12px 14px; margin-bottom: 12px;
+    font-size: 13px; font-weight: 650;
   }
-  .game-card { padding: 0; overflow: hidden; background: transparent; border: 0; box-shadow: none; }
-  .page-pager { display: flex; align-items: stretch; gap: 8px; margin: 0 2px 10px; }
-  .cat-arrow {
-    flex: 0 0 46px; min-height: 50px; border-radius: 14px;
-    border: 1px solid rgba(111,99,255,.4); background: var(--card);
-    color: #cfc9ff; font-size: 17px; font-weight: 800; cursor: pointer;
-    transition: background .15s, transform .05s, border-color .15s;
+  .loading-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 110px 10px 120px; color: #d9ddff; text-align: center;
   }
-  .cat-arrow:active { transform: scale(.96); background: var(--card-2); }
-  .page-current {
-    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
-    padding: 10px 12px; border-radius: 14px; text-align: center;
-    border: 1px solid rgba(111,99,255,.46);
-    background: linear-gradient(135deg, rgba(111,99,255,.24), rgba(85,216,255,.08));
-    color: #fff; font-size: 16px; font-weight: 800;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .stage { position: relative; overflow: hidden; touch-action: pan-y; }
-  .track {
-    display: flex; align-items: flex-start; gap: 72px;
-    will-change: transform;
-    transition: filter .2s ease, opacity .2s ease;
-  }
-  .page { flex: 0 0 100%; min-width: 0; }
-  .refresh-loader {
-    position: absolute; left: 50%; top: 28px; transform: translateX(-50%);
-    z-index: 9; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 8px; padding: 10px 16px;
-    border-radius: 14px; background: rgba(6,7,13,.8); color: #d8d5ff;
-    font-size: 14px; font-weight: 650; white-space: nowrap;
-    opacity: 0; pointer-events: none; transition: opacity .18s ease;
-  }
-  .refresh-loader .spinner {
-    width: 28px; height: 28px; border-radius: 50%;
-    border: 3px solid rgba(255,255,255,.16);
-    border-top-color: var(--accent);
-    animation: spin .7s linear infinite;
-  }
-  .stage.refreshing .refresh-loader { opacity: 1; }
-  .stage.refreshing .track { filter: blur(4px); opacity: .45; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .crash-loading {
-    display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 14px; padding: 72px 10px 80px;
-    color: #d8d5ff; text-align: center;
-  }
-  .loading-orbit { width: 96px; height: 96px; position: relative; }
+  .loading-orbit { width: 104px; height: 104px; position: relative; }
   .loading-rocket {
-    position: absolute; left: 50%; top: 50%; margin: -24px;
-    font-size: 46px; line-height: 1; display: block;
+    position: absolute; left: 50%; top: 50%; margin: -25px;
+    font-size: 48px; line-height: 1; display: block;
     animation: orbitRocket 1.7s linear infinite;
-    filter: drop-shadow(0 0 12px rgba(255,180,80,.55));
+    filter: drop-shadow(0 0 14px rgba(255,180,80,.6));
   }
   @keyframes orbitRocket {
-    from { transform: rotate(0deg) translateX(34px) rotate(0deg); }
-    to { transform: rotate(360deg) translateX(34px) rotate(-360deg); }
+    from { transform: rotate(0deg) translateX(36px) rotate(0deg); }
+    to { transform: rotate(360deg) translateX(36px) rotate(-360deg); }
   }
-  .crash-loading .spinner {
+  .spinner {
     width: 28px; height: 28px; border-radius: 50%;
-    border: 3px solid rgba(255,255,255,.16);
-    border-top-color: var(--accent);
+    border: 3px solid rgba(255,255,255,.14); border-top-color: var(--blue);
     animation: spin .7s linear infinite;
   }
-  .loading-text { font-size: 14px; font-weight: 650; color: #d8d5ff; }
-  .error {
-    background: rgba(255,107,117,.12); border: 1px solid rgba(255,107,117,.4);
-    color: #ffd6da; border-radius: 14px; padding: 12px; margin-bottom: 12px;
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; font-weight: 700; color: #d9ddff; }
+  .refresh-loader {
+    position: fixed; left: 50%; top: 24px; transform: translateX(-50%);
+    z-index: 65; display: flex; align-items: center; gap: 8px;
+    padding: 9px 14px; border-radius: 14px;
+    background: rgba(8,10,20,.88); border: 1px solid var(--line);
+    color: #dce2ff; font-size: 13px; font-weight: 700; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .16s ease;
+  }
+  .refresh-loader .spinner { width: 18px; height: 18px; border-width: 2px; }
+  .refreshing .refresh-loader { opacity: 1; }
+  .history-strip-wrap { margin: 0 -2px 12px; overflow: hidden; }
+  .history-chips {
+    display: flex; gap: 7px; overflow-x: auto; padding: 2px;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .history-chips::-webkit-scrollbar { display: none; }
+  .history-chip {
+    flex: 0 0 auto; padding: 6px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; letter-spacing: .1px;
+    background: rgba(56,217,139,.12); color: #7df0b7;
+    border: 1px solid rgba(56,217,139,.22);
+  }
+  .history-chip.mid {
+    background: rgba(255,209,102,.12); color: #ffd98a;
+    border-color: rgba(255,209,102,.22);
+  }
+  .history-chip.high {
+    background: rgba(255,93,108,.13); color: #ff9ba5;
+    border-color: rgba(255,93,108,.25);
+  }
+  .history-empty {
+    color: var(--muted); font-size: 12px; font-weight: 650;
+    padding: 4px 2px;
+  }
+  .arena-card {
+    border-radius: 26px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line);
+    box-shadow: 0 18px 46px rgba(0,0,0,.34);
+    margin-bottom: 14px;
   }
   .sky {
-    position: relative; height: 390px; border-radius: 22px;
-    overflow: hidden; border: 1px solid rgba(111,99,255,.22);
+    position: relative; height: 400px; overflow: hidden;
     background:
-      radial-gradient(circle at 50% 18%, rgba(84,72,220,.30), transparent 44%),
-      radial-gradient(circle at 15% 75%, rgba(26,120,220,.22), transparent 44%),
-      linear-gradient(180deg, #191b3a 0%, #10142b 48%, #070912 100%);
-    margin-bottom: 12px;
-    transition: background .25s ease, border-color .25s ease;
+      radial-gradient(circle at 50% 14%, rgba(112,92,255,.34), transparent 42%),
+      radial-gradient(circle at 10% 72%, rgba(28,128,255,.20), transparent 40%),
+      linear-gradient(180deg, #171a38 0%, #0f1328 48%, #070913 100%);
+    transition: background .25s ease;
+    touch-action: pan-y;
   }
-  .sky .stars {
-    position: absolute; inset: 0; opacity: .78;
+  .sky.flying {
+    background:
+      radial-gradient(circle at 50% 14%, rgba(120,100,255,.42), transparent 42%),
+      radial-gradient(circle at 10% 72%, rgba(28,150,255,.26), transparent 40%),
+      linear-gradient(180deg, #1c2045 0%, #10152c 48%, #070913 100%);
+  }
+  .sky.crashed {
+    background:
+      radial-gradient(circle at 55% 42%, rgba(255,80,105,.36), transparent 54%),
+      linear-gradient(180deg, #2a0f1b 0%, #0b0810 78%);
+    animation: crashFlash .42s ease-out;
+  }
+  @keyframes crashFlash {
+    0% { filter: brightness(1.7); }
+    100% { filter: brightness(1); }
+  }
+  .nebula {
+    position: absolute; inset: -18%; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 78% 16%, rgba(124,92,255,.30), transparent 43%),
+      radial-gradient(ellipse at 12% 88%, rgba(0,180,255,.18), transparent 46%);
+    opacity: .7; filter: blur(2px);
+    animation: nebulaFloat 8s ease-in-out infinite alternate;
+  }
+  @keyframes nebulaFloat {
+    from { transform: translate3d(-2%, 1%, 0) scale(1); }
+    to { transform: translate3d(2%, -1%, 0) scale(1.06); }
+  }
+  .stars {
+    position: absolute; inset: 0; z-index: 0; opacity: .8;
     background-image:
       radial-gradient(1.6px 1.6px at 9% 14%, #fff, transparent),
       radial-gradient(1px 1px at 25% 34%, #cbd9ff, transparent),
@@ -156,257 +182,168 @@
       radial-gradient(1.2px 1.2px at 72% 50%, #fff, transparent);
     animation: starsDrift 12s linear infinite alternate;
   }
-  @keyframes starsDrift { from { transform: translateY(0); } to { transform: translateY(-6px); } }
-  .sky.flying .stars { animation-duration: 1.8s; }
-  .sky.flying {
-    border-color: rgba(111,99,255,.5);
-    background:
-      radial-gradient(circle at 50% 18%, rgba(110,93,255,.36), transparent 44%),
-      radial-gradient(circle at 15% 75%, rgba(26,140,240,.28), transparent 44%),
-      linear-gradient(180deg, #1d2046 0%, #10142b 48%, #070912 100%);
+  .stars-2 {
+    opacity: .45;
+    background-image:
+      radial-gradient(1px 1px at 14% 28%, #fff, transparent),
+      radial-gradient(1px 1px at 34% 8%, #cbd9ff, transparent),
+      radial-gradient(1.4px 1.4px at 68% 18%, #fff, transparent),
+      radial-gradient(1px 1px at 84% 34%, #cbd9ff, transparent),
+      radial-gradient(1px 1px at 48% 54%, #fff, transparent),
+      radial-gradient(1.2px 1.2px at 88% 68%, #cbd9ff, transparent),
+      radial-gradient(1px 1px at 8% 82%, #fff, transparent);
+    animation: starsDrift2 17s linear infinite alternate;
   }
-  .sky.crashed {
-    border-color: rgba(255,107,117,.55);
-    background:
-      radial-gradient(circle at 55% 45%, rgba(255,80,100,.32), transparent 55%),
-      linear-gradient(180deg, #2a0f1d 0%, #0b0810 75%);
-    animation: crashFlash .4s ease-out;
+  @keyframes starsDrift { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+  @keyframes starsDrift2 { from { transform: translateY(3px); } to { transform: translateY(-4px); } }
+  .sky.flying .stars { animation-duration: 1.6s; }
+  .sky.flying .stars-2 { animation-duration: 1.5s; }
+  .clouds { position: absolute; left: -8%; right: -8%; bottom: -34px; height: 150px; z-index: 1; pointer-events: none; }
+  .cloud {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle at 42% 34%, rgba(128,154,255,.26), rgba(20,27,62,.92) 68%);
+    filter: blur(1px);
   }
-  @keyframes crashFlash {
-    0% { filter: brightness(1.8); }
-    100% { filter: brightness(1); }
+  .cloud.c1 { width: 170px; height: 110px; left: -20px; bottom: 8px; opacity: .9; }
+  .cloud.c2 { width: 210px; height: 125px; left: 78px; bottom: -12px; opacity: .95; }
+  .cloud.c3 { width: 190px; height: 112px; right: 70px; bottom: 0; opacity: .9; }
+  .cloud.c4 { width: 185px; height: 118px; right: -34px; bottom: 12px; opacity: .88; }
+  .sky.flying .clouds { animation: cloudsMove 1.4s linear infinite alternate; }
+  @keyframes cloudsMove { from { transform: translateY(3px); } to { transform: translateY(-5px); } }
+  .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+  .speed-lines {
+    position: absolute; left: 0; right: 0; top: -90px; bottom: -90px; z-index: 2;
+    opacity: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 46px,
+      rgba(170,220,255,.12) 46px 48px, transparent 48px 96px);
+  }
+  .sky.flying .speed-lines { opacity: 1; animation: speedLines .32s linear infinite; }
+  @keyframes speedLines { from { transform: translateY(-48px); } to { transform: translateY(48px); } }
+  .arena-top {
+    position: absolute; left: 12px; right: 12px; top: 12px; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
   }
   .status-pill {
-    position: absolute; left: 12px; top: 12px; z-index: 5;
+    display: inline-flex; align-items: center; gap: 5px;
     padding: 5px 10px; border-radius: 999px;
     border: 1px solid rgba(255,255,255,.14);
-    background: rgba(6,7,13,.56); color: #e3e1ff;
-    font-size: 12px; font-weight: 700; white-space: nowrap;
+    background: rgba(6,7,13,.55); color: #e2e5ff;
+    font-size: 11.5px; font-weight: 750; white-space: nowrap;
+    backdrop-filter: blur(6px);
   }
-  .sky.flying .status-pill { color: #b9ffd8; border-color: rgba(69,214,138,.38); }
-  .sky.crashed .status-pill { color: #ffb3bb; border-color: rgba(255,107,117,.45); }
+  .sky.flying .status-pill { color: #b9ffd8; border-color: rgba(56,217,139,.4); }
+  .sky.crashed .status-pill { color: #ffb3bb; border-color: rgba(255,93,108,.45); }
+  .round-badge {
+    padding: 5px 9px; border-radius: 999px;
+    background: rgba(6,7,13,.5); border: 1px solid rgba(255,255,255,.1);
+    color: #c6cbe8; font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
   .multiplier {
-    position: absolute; left: 0; right: 0; top: 24px; z-index: 4;
-    text-align: center; font-size: 58px; line-height: 1;
-    font-weight: 900; letter-spacing: 0; color: #fff;
-    text-shadow: 0 6px 30px rgba(0,0,0,.42);
+    position: absolute; left: 0; right: 0; top: 58px; z-index: 5;
+    text-align: center; font-size: clamp(58px, 17vw, 78px); line-height: 1;
+    font-weight: 900; letter-spacing: -1.5px; color: #fff;
+    text-shadow: 0 8px 34px rgba(0,0,0,.44);
   }
-  .sky.flying .multiplier { color: #f5f2ff; animation: multPulse .32s ease-in-out infinite alternate; }
-  .sky.crashed .multiplier { color: #ff8d95; }
-  @keyframes multPulse { from { transform: scale(1); } to { transform: scale(1.045); } }
+  .sky.flying .multiplier { animation: multPulse .32s ease-in-out infinite alternate; }
   .sky.flying .multiplier.hot {
-    color: #ffd166;
-    text-shadow: 0 0 22px rgba(255,180,80,.65), 0 6px 30px rgba(0,0,0,.42);
+    color: var(--gold);
+    text-shadow: 0 0 26px rgba(255,209,102,.58), 0 8px 34px rgba(0,0,0,.44);
   }
+  .sky.crashed .multiplier { color: #ff8d96; }
+  @keyframes multPulse { from { transform: scale(1); } to { transform: scale(1.04); } }
   .crash-note {
-    position: absolute; left: 0; right: 0; top: 92px; z-index: 4;
-    text-align: center; font-size: 12.5px; font-weight: 650;
-    color: #ffd6da; padding: 0 12px;
+    position: absolute; left: 0; right: 0; top: 146px; z-index: 6;
+    text-align: center; font-size: 12.5px; font-weight: 700;
+    color: #ffd6da; padding: 0 16px;
   }
   .rocket-wrap {
-    position: absolute; left: 50%; bottom: 10%; width: 78px; height: 78px;
-    z-index: 3; will-change: left, bottom, transform;
-    transform-origin: center center;
+    position: absolute; left: 50%; bottom: 10%; width: 86px; height: 104px;
+    z-index: 4; will-change: left, bottom, transform;
+    transform-origin: 50% 86%;
+    margin-left: -43px;
   }
-  .sky.betting .rocket-wrap { animation: rocketIdle 1.15s ease-in-out infinite alternate; }
+  .sky.betting .rocket-wrap { animation: rocketIdle 1.25s ease-in-out infinite alternate; }
   .sky.flying .rocket-wrap { animation: none; }
   .sky.crashed .rocket-wrap { display: none; }
-  @keyframes rocketIdle { from { transform: translateY(4px) rotate(-5deg); } to { transform: translateY(-4px) rotate(3deg); } }
-  .rocket-emoji {
-    position: relative; z-index: 2; font-size: 54px; line-height: 1;
-    transform: rotate(-45deg);
-    filter: drop-shadow(0 0 14px rgba(140,170,255,.55));
+  @keyframes rocketIdle {
+    from { transform: translateY(4px) rotate(-2deg); }
+    to { transform: translateY(-5px) rotate(2deg); }
   }
-  .sky.flying .rocket-emoji { filter: drop-shadow(0 0 18px rgba(255,180,80,.78)); }
+  .rocket-svg {
+    position: relative; z-index: 2; display: block;
+    width: 86px; height: 104px;
+    filter: drop-shadow(0 0 14px rgba(130,160,255,.45));
+  }
+  .sky.flying .rocket-svg { filter: drop-shadow(0 0 18px rgba(255,180,80,.6)); }
+  .rocket-glow {
+    position: absolute; left: 50%; top: 50%; width: 150px; height: 150px;
+    margin: -76px 0 0 -75px; z-index: 0; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, rgba(255,190,96,.36), rgba(255,120,60,.12) 45%, transparent 70%);
+    pointer-events: none;
+  }
+  .sky.flying .rocket-glow { opacity: 1; animation: glowPulse .42s ease-in-out infinite alternate; }
+  @keyframes glowPulse { from { transform: scale(.85); opacity: .65; } to { transform: scale(1.18); opacity: 1; } }
+  .rocket-trail {
+    position: absolute; left: 50%; top: 94px; width: 14px; height: 0;
+    margin-left: -7px; z-index: 1; border-radius: 999px; opacity: 0;
+    pointer-events: none; transform-origin: center top;
+    background: linear-gradient(180deg, rgba(255,238,170,.95), rgba(255,154,72,.52) 36%, rgba(124,92,255,0));
+    filter: blur(1px);
+    transition: opacity .15s ease, height .2s ease;
+  }
+  .sky.flying .rocket-trail { opacity: .95; height: 168px; animation: trailFlicker .12s linear infinite alternate; }
+  @keyframes trailFlicker { from { transform: scaleX(.78); } to { transform: scaleX(1.18); } }
   .rocket-flame {
-    position: absolute; left: -2px; bottom: -4px; width: 46px; height: 46px;
-    border-radius: 50%; z-index: 1; opacity: 0;
-    background: radial-gradient(circle, rgba(255,235,150,.95) 0%, rgba(255,130,50,.75) 38%, rgba(255,70,30,0) 70%);
-    filter: blur(2px); pointer-events: none;
+    position: absolute; left: 50%; bottom: -8px; width: 30px; height: 62px;
+    margin-left: -15px; z-index: 1; opacity: 0; pointer-events: none;
+    border-radius: 50% 50% 46% 46% / 28% 28% 72% 72%;
+    background: linear-gradient(180deg, rgba(255,245,190,.98) 0%, rgba(255,170,72,.9) 35%, rgba(255,84,60,.42) 68%, rgba(255,84,60,0) 100%);
+    filter: blur(2px);
   }
-  .sky.flying .rocket-flame { opacity: 1; animation: flamePulse .12s infinite alternate; }
-  @keyframes flamePulse { from { transform: scale(.86); opacity: .85; } to { transform: scale(1.12); opacity: 1; } }
+  .sky.flying .rocket-flame { opacity: 1; animation: flamePulse .1s infinite alternate; }
+  @keyframes flamePulse { from { transform: scale(.86) translateY(0); opacity: .82; } to { transform: scale(1.12) translateY(2px); opacity: 1; } }
   .boom {
-    position: absolute; left: 70%; bottom: 55%; z-index: 4;
-    font-size: 54px; line-height: 1; pointer-events: none;
+    position: absolute; left: 50%; bottom: 40%; z-index: 7;
+    font-size: 58px; line-height: 1; pointer-events: none;
     opacity: 0; transform: translate(-50%, 45%) scale(.2);
   }
-  .boom.show { animation: boomPop .78s ease-out forwards; }
+  .boom.show { animation: boomPop .8s ease-out forwards; }
   @keyframes boomPop {
     0% { opacity: 1; transform: translate(-50%, 45%) scale(.35); }
-    55% { opacity: 1; transform: translate(-50%, 45%) scale(1.5); }
+    55% { opacity: 1; transform: translate(-50%, 45%) scale(1.55); }
     100% { opacity: .95; transform: translate(-50%, 45%) scale(1.05); }
   }
   .countdown {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
-    background: rgba(255,255,255,.08); z-index: 6; overflow: hidden;
+    position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+    background: rgba(255,255,255,.08); z-index: 8; overflow: hidden;
   }
   .countdown-fill {
     height: 100%; width: 0%; border-radius: 0 999px 999px 0;
-    background: linear-gradient(90deg, #4d7dff, #6f63ff);
+    background: linear-gradient(90deg, #4d7dff, #7c5cff);
     transition: width .1s linear;
   }
   .sky.flying .countdown-fill { background: linear-gradient(90deg, #2fa66d, #8ee4b3); }
   .sky.crashed .countdown-fill { background: linear-gradient(90deg, #d64545, #ff9b9b); }
-  .bet-panel {
-    display: grid; gap: 9px; padding: 14px;
-    border-radius: 20px; border: 1px solid var(--line);
-    background: linear-gradient(180deg, #151a2c 0%, #101421 100%);
-  }
-  .bet-input-row { display: flex; gap: 8px; align-items: stretch; }
-  .bet-input-row .field { margin-bottom: 0; flex: 1; min-width: 0; }
-  .field {
-    width: 100%; min-width: 0;
-    background: var(--bg-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 14px;
-    padding: 12px 13px; outline: none;
-  }
-  .field:focus { border-color: rgba(111,99,255,.65); }
-  .btn {
-    border-radius: 14px; padding: 12px 14px; font-weight: 800;
-    font-size: 14px; cursor: pointer; color: var(--text);
-    background: var(--card-2); border: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  .btn:disabled { opacity: .5; cursor: default; }
-  .btn.blue {
-    background: linear-gradient(135deg, #6f63ff, #4f8cff);
-    border-color: transparent; color: #fff;
-    box-shadow: 0 6px 18px rgba(79,102,255,.25);
-  }
-  .btn.primary {
-    background: linear-gradient(135deg, #35c77d, #1e8b58);
-    border-color: transparent; color: #fff;
-    width: 100%; padding: 14px 14px; font-size: 16px;
-  }
-  .bet-info {
-    background: rgba(111,99,255,.12); border: 1px solid rgba(111,99,255,.3);
-    border-radius: 14px; padding: 10px 12px;
-    font-size: 13.5px; font-weight: 650; color: #e5e2ff;
-  }
-  .next-bet {
-    background: rgba(69,214,138,.10); border-color: rgba(69,214,138,.30);
-    color: #d7ffe9;
-  }
-  .cancel-bet {
-    width: 100%; background: rgba(255,107,117,.10);
-    border-color: rgba(255,107,117,.38); color: #ffb3bb; box-shadow: none;
-  }
-  .bet-auto-row { display: flex; align-items: center; gap: 8px; }
-  .bet-auto-row .field { margin-bottom: 0; }
-  .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 0; }
-  .card-title {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 10px;
-  }
-  .card-title h2 { margin: 0; font-size: 18px; }
-  .pill {
-    font-size: 12px; font-weight: 700; padding: 3px 8px;
-    border-radius: 999px; background: rgba(255,255,255,.08);
-    color: #dedbff;
-  }
-  .players-list { display: grid; gap: 8px; }
-  .player-row {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center; gap: 8px;
-    padding: 9px 10px; border-radius: 14px;
-    background: rgba(255,255,255,.04); border: 1px solid transparent;
-    font-size: 13px;
-  }
-  .player-row.me {
-    background: rgba(111,99,255,.14); border-color: rgba(111,99,255,.42);
-  }
-  .player-row.win {
-    border-color: rgba(69,214,138,.78); background: rgba(69,214,138,.09);
-    box-shadow: inset 0 0 0 1px rgba(69,214,138,.22), 0 0 14px rgba(69,214,138,.14);
-  }
-  .player-row.lose {
-    border-color: rgba(255,107,117,.78); background: rgba(255,107,117,.09);
-    box-shadow: inset 0 0 0 1px rgba(255,107,117,.22), 0 0 14px rgba(255,107,117,.14);
-  }
-  .player-row.live {
-    border-color: rgba(90,140,255,.82); background: rgba(90,140,255,.10);
-    box-shadow: inset 0 0 0 1px rgba(90,140,255,.24), 0 0 14px rgba(90,140,255,.16);
-  }
-  .player-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .player-link { color: #b7b1ff; text-decoration: underline; text-underline-offset: 2px; }
-  .player-link:active { color: #e2deff; }
-  .player-name .you { font-size: 10px; color: #cfcbff; font-weight: 650; }
-  .player-bet { color: #e3e1ff; font-weight: 700; }
-  .player-win { color: #8ee4b3; font-weight: 700; }
-  .player-lose { color: #ff9ba5; font-weight: 700; }
-  .player-wait { color: var(--muted); font-size: 12px; }
-  .players-empty { color: var(--muted); font-size: 13px; padding: 6px 0 2px; }
-  .history-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-  .history-chip {
-    padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 750;
-    background: rgba(69,214,138,.14); color: #8ee4b3;
-  }
-  .history-chip.mid { background: rgba(255,209,102,.15); color: #ffd98a; }
-  .history-chip.high { background: rgba(255,107,117,.16); color: #ffb3bb; }
-  .history-list { display: grid; gap: 8px; }
-  .history-row {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 10px; align-items: center; padding: 9px 10px;
-    border-radius: 12px; background: rgba(255,255,255,.04);
-    color: var(--muted); font-size: 13px;
-  }
-  .history-mult { font-size: 16px; font-weight: 800; color: #8ee4b3; }
-  .history-mult.mid { color: #ffd98a; }
-  .history-mult.high { color: #ffb3bb; }
-  .history-time { font-size: 12px; }
-  .history-empty { color: var(--muted); font-size: 13px; padding: 4px 0; }
-  .toast {
-    position: fixed; z-index: 80; left: 50%; bottom: 22px;
-    transform: translateX(-50%) translateY(10px);
-    max-width: min(90vw, 520px);
-    background: #eef2ff; color: #0b1016;
-    border-radius: 14px; padding: 11px 14px;
-    font-size: 13.5px; font-weight: 650; line-height: 1.35;
-    box-shadow: 0 12px 36px rgba(0,0,0,.45);
-    opacity: 0; pointer-events: none;
-    transition: opacity .18s, transform .18s; text-align: center;
-    white-space: pre-line;
-  }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .toast.bad { background: #ffe4e7; color: #5b1218; }
-  .speed-lines {
-    position: absolute; left: 0; right: 0; top: -90px; bottom: -90px;
-    opacity: 0; pointer-events: none;
-    background: repeating-linear-gradient(90deg, transparent 0 46px,
-      rgba(170,220,255,.13) 46px 48px, transparent 48px 96px);
-  }
-  .sky.flying .speed-lines { opacity: 1; animation: speedLines .32s linear infinite; }
-  @keyframes speedLines { from { transform: translateY(-48px); } to { transform: translateY(48px); } }
-  .rocket-trail {
-    position: absolute; left: 50%; top: 62px; width: 12px; height: 0;
-    margin-left: -6px; z-index: 1; border-radius: 999px; opacity: 0;
-    pointer-events: none; transform-origin: center top;
-    background: linear-gradient(180deg, rgba(255,240,180,.95), rgba(255,180,80,.45) 38%, rgba(110,180,255,0));
-    filter: blur(1px);
-    transition: opacity .15s ease, height .2s ease;
-  }
-  .sky.flying .rocket-trail { opacity: .95; height: 132px; animation: trailFlicker .12s linear infinite alternate; }
-  @keyframes trailFlicker { from { transform: scaleX(.8); } to { transform: scaleX(1.15); } }
   .flight-bar {
-    opacity: 0; max-height: 0; overflow: hidden; margin: 0 2px;
-    transition: opacity .2s ease, max-height .2s ease, margin .2s ease;
+    opacity: 0; max-height: 0; overflow: hidden; padding: 0 16px;
+    transition: opacity .2s ease, max-height .2s ease, padding .2s ease;
   }
-  .flight-bar.show { opacity: 1; max-height: 72px; margin: 2px 2px 10px; }
+  .flight-bar.show { opacity: 1; max-height: 78px; padding: 13px 16px 2px; }
   .flight-head {
     display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; color: var(--muted); margin-bottom: 5px;
+    font-size: 11.5px; color: var(--muted); margin-bottom: 6px;
   }
-  .flight-head b { color: #d9d6ff; font-size: 12.5px; }
+  .flight-head b { color: #e1e5ff; font-size: 12px; }
   .flight-track {
-    position: relative; height: 10px; border-radius: 999px;
-    background: rgba(255,255,255,.08); border: 1px solid rgba(111,99,255,.28);
+    position: relative; height: 9px; border-radius: 999px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(124,92,255,.25);
   }
   .flight-fill {
     position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
     border-radius: 999px;
     background: linear-gradient(90deg, #5a8cff, #7b68ff, #ffd166);
-    box-shadow: 0 0 10px rgba(111,99,255,.45);
+    box-shadow: 0 0 12px rgba(124,92,255,.5);
     transition: width .12s linear;
   }
   .flight-dot {
@@ -415,7 +352,7 @@
     filter: drop-shadow(0 0 5px rgba(255,200,80,.8));
   }
   .flight-range {
-    position: relative; height: 15px; margin-top: 4px;
+    position: relative; height: 16px; margin-top: 5px;
     color: var(--muted); font-size: 10.5px; font-weight: 650;
   }
   .flight-range .range-label {
@@ -424,245 +361,371 @@
   }
   .flight-range .range-label:first-child { transform: translateX(0); }
   .flight-range .range-label:last-child { transform: translateX(-100%); }
-  .flight-bar.show .flight-fill {
-    background-size: 200% 100%;
-    animation: barShine 1.4s linear infinite;
+  .action-zone { display: grid; gap: 9px; padding: 14px; }
+  .bet-info {
+    background: rgba(91,124,255,.11); border: 1px solid rgba(91,124,255,.28);
+    border-radius: 15px; padding: 11px 13px;
+    font-size: 13.5px; font-weight: 650; color: #e6e9ff;
   }
-  @keyframes barShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  .nebula {
-    position: absolute; inset: -18%; z-index: 0; pointer-events: none;
-    background:
-      radial-gradient(ellipse at 78% 18%, rgba(111,99,255,.30), transparent 42%),
-      radial-gradient(ellipse at 12% 88%, rgba(0,180,255,.20), transparent 45%);
-    opacity: .7; filter: blur(2px);
-    animation: nebulaFloat 8s ease-in-out infinite alternate;
+  .next-bet {
+    background: rgba(56,217,139,.10); border-color: rgba(56,217,139,.3);
+    color: #d7ffe9;
   }
-  @keyframes nebulaFloat {
-    from { transform: translate3d(-2%, 1%, 0) scale(1); }
-    to { transform: translate3d(2%, -1%, 0) scale(1.06); }
+  .btn-main {
+    width: 100%; border: 0; border-radius: 16px; padding: 15px 16px;
+    font-size: 16px; font-weight: 850; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, #6f63ff 0%, #5b8cff 100%);
+    box-shadow: 0 10px 26px rgba(91,124,255,.34);
+    transition: transform .06s, filter .15s;
   }
-  .sky::after {
-    content: ''; position: absolute; left: -10%; right: -10%; bottom: -32px;
-    height: 74px; z-index: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, rgba(111,99,255,.28), transparent 66%);
+  .btn-main:active { transform: scale(.985); filter: brightness(1.08); }
+  .btn-cash {
+    width: 100%; border: 0; border-radius: 16px; padding: 15px 16px;
+    font-size: 16px; font-weight: 850; color: #05321d; cursor: pointer;
+    background: linear-gradient(135deg, #4ff0a0 0%, #22bd76 100%);
+    box-shadow: 0 10px 26px rgba(56,217,139,.28);
+    transition: transform .06s, filter .15s;
   }
-  .sky.flying::after { background: radial-gradient(ellipse at center, rgba(64,255,170,.25), transparent 66%); }
-  .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-  .rocket-glow {
-    position: absolute; left: 50%; top: 50%; width: 104px; height: 104px;
-    margin: -52px 0 0 -52px; z-index: 0; border-radius: 50%; opacity: 0;
-    background: radial-gradient(circle, rgba(255,196,96,.38), rgba(255,122,56,.14) 45%, transparent 70%);
-    pointer-events: none;
+  .btn-cash:active { transform: scale(.985); filter: brightness(1.06); }
+  .btn-cancel {
+    width: 100%; border-radius: 16px; padding: 13px 16px;
+    font-size: 14px; font-weight: 800; cursor: pointer;
+    color: #ffb3bb; background: rgba(255,93,108,.10);
+    border: 1px solid rgba(255,93,108,.36);
   }
-  .sky.flying .rocket-glow { opacity: 1; animation: glowPulse .42s ease-in-out infinite alternate; }
-  @keyframes glowPulse { from { transform: scale(.85); opacity: .65; } to { transform: scale(1.18); opacity: 1; } }
-  .sky.flying .rocket-trail { box-shadow: 0 0 14px rgba(255,170,70,.45); }
-  .sky.flying .rocket-flame { filter: blur(3px) drop-shadow(0 0 10px rgba(255,140,50,.8)); }
-  .open-bet-btn {
-    width: 100%; padding: 15px 16px; font-size: 16px;
-    box-shadow: 0 8px 24px rgba(79,102,255,.35);
+  .btn-cancel:active { background: rgba(255,93,108,.18); }
+  .btn-main:disabled, .btn-cash:disabled, .btn-cancel:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--muted); font-size: 12px; margin: 2px 0 0; text-align: center; line-height: 1.45; }
+  .hint b { color: #cfd5f5; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 15px 14px; margin-bottom: 14px;
+    box-shadow: 0 12px 34px rgba(0,0,0,.2);
   }
+  .panel-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 10px; margin-bottom: 11px;
+  }
+  .panel-head h2 { margin: 0; font-size: 17px; line-height: 1.2; }
+  .panel-sub { margin: 3px 0 0; color: var(--muted); font-size: 11.5px; font-weight: 650; }
+  .pill {
+    font-size: 12px; font-weight: 800; padding: 4px 9px;
+    border-radius: 999px; background: rgba(255,255,255,.07);
+    color: #e0e4ff; white-space: nowrap;
+  }
+  .players-list { display: grid; gap: 8px; }
+  .player-row {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 16px;
+    background: rgba(255,255,255,.035); border: 1px solid transparent;
+    font-size: 13px; transition: background .18s, border-color .18s;
+  }
+  .player-row.me {
+    background: rgba(124,92,255,.13); border-color: rgba(124,92,255,.42);
+  }
+  .player-row.win {
+    border-color: rgba(56,217,139,.78); background: rgba(56,217,139,.09);
+    box-shadow: inset 0 0 0 1px rgba(56,217,139,.2), 0 0 14px rgba(56,217,139,.12);
+  }
+  .player-row.lose {
+    border-color: rgba(255,93,108,.78); background: rgba(255,93,108,.09);
+    box-shadow: inset 0 0 0 1px rgba(255,93,108,.2), 0 0 14px rgba(255,93,108,.12);
+  }
+  .player-row.live {
+    border-color: rgba(91,140,255,.82); background: rgba(91,140,255,.10);
+    box-shadow: inset 0 0 0 1px rgba(91,140,255,.22), 0 0 14px rgba(91,140,255,.14);
+  }
+  .player-avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 14px; font-weight: 850;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+  }
+  .player-main { min-width: 0; }
+  .player-name {
+    font-weight: 750; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; line-height: 1.25;
+  }
+  .player-link { color: #dfe4ff; text-decoration: none; border-bottom: 1px dashed rgba(223,228,255,.35); }
+  .player-link:active { color: #fff; }
+  .player-name .you {
+    display: inline-block; margin-left: 4px; padding: 1px 5px;
+    border-radius: 999px; background: rgba(124,92,255,.32);
+    color: #e2dcff; font-size: 9.5px; font-weight: 800; vertical-align: 1px;
+  }
+  .player-state { margin-top: 3px; font-size: 11.5px; font-weight: 650; line-height: 1.25; }
+  .player-bet { color: #fff; font-weight: 800; font-size: 13px; text-align: right; white-space: nowrap; }
+  .player-win { color: #86efb9; }
+  .player-lose { color: #ff9ba5; }
+  .player-wait { color: var(--muted); }
+  .players-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 18px 8px 12px; color: var(--muted); text-align: center; font-size: 13px;
+  }
+  .players-empty b { color: #dfe4ff; font-size: 14px; }
+  .history-list { display: grid; gap: 7px; }
+  .history-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px; align-items: center; padding: 9px 11px;
+    border-radius: 13px; background: rgba(255,255,255,.035);
+    color: var(--muted); font-size: 12.5px;
+  }
+  .history-mult { font-size: 15px; font-weight: 850; color: #7df0b7; }
+  .history-mult.mid { color: #ffd98a; }
+  .history-mult.high { color: #ff9ba5; }
+  .history-time { font-size: 11.5px; }
+  .toast {
+    position: fixed; z-index: 120; left: 50%; bottom: 22px;
+    transform: translateX(-50%) translateY(10px);
+    max-width: min(90vw, 520px);
+    background: #eef2ff; color: #0b1016;
+    border-radius: 14px; padding: 11px 14px;
+    font-size: 13.5px; font-weight: 700; line-height: 1.35;
+    box-shadow: 0 12px 36px rgba(0,0,0,.48);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; text-align: center;
+    white-space: pre-line;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { background: #ffe4e7; color: #5b1218; }
   .bet-sheet-backdrop {
-    position: fixed; inset: 0; z-index: 70;
-    background: rgba(3,4,9,.72); backdrop-filter: blur(4px);
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(2,3,8,.74); backdrop-filter: blur(5px);
     display: flex; align-items: flex-end; justify-content: center;
     animation: fadeIn .18s ease;
   }
   .bet-sheet {
-    width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto;
-    background: linear-gradient(180deg, #171b2e 0%, #10131f 100%);
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    background: linear-gradient(180deg, #191e34 0%, #0f1322 100%);
     border: 1px solid rgba(255,255,255,.09); border-bottom: 0;
-    border-radius: 26px 26px 0 0;
-    padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -18px 50px rgba(0,0,0,.5);
-    animation: sheetUp .24s cubic-bezier(.22,.7,.25,1);
+    border-radius: 28px 28px 0 0;
+    padding: 10px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -18px 54px rgba(0,0,0,.55);
+    animation: sheetUp .25s cubic-bezier(.22,.7,.25,1);
   }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-  .sheet-handle {
-    width: 44px; height: 5px; margin: 0 auto 14px; border-radius: 999px;
-    background: rgba(255,255,255,.24);
-  }
-  .sheet-head {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 16px;
-  }
+  .sheet-handle { width: 44px; height: 5px; margin: 0 auto 15px; border-radius: 999px; background: rgba(255,255,255,.22); }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .sheet-kicker { display: block; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1.4px; margin-bottom: 3px; }
   .sheet-head h2 { margin: 0; font-size: 23px; line-height: 1.1; }
   .sheet-close {
     width: 36px; height: 36px; border-radius: 12px;
     border: 1px solid var(--line); background: rgba(255,255,255,.05);
     color: var(--muted); font-size: 16px; cursor: pointer;
   }
-  .sheet-label {
-    display: block; color: var(--muted); font-size: 12.5px;
-    font-weight: 650; margin: 0 0 6px 2px;
+  .sheet-label { display: block; color: var(--muted); font-size: 12.5px; font-weight: 700; margin: 0 0 7px 2px; }
+  .amount-field {
+    display: flex; align-items: center; gap: 4px;
+    background: #171c2e; border: 1px solid rgba(255,255,255,.09);
+    border-radius: 17px; padding: 0 15px;
   }
+  .amount-currency { color: var(--muted); font-size: 26px; font-weight: 800; }
   .sheet-amount {
-    width: 100%; background: #171c2e; color: #fff;
-    border: 1px solid rgba(255,255,255,.09); border-radius: 16px;
-    font-size: 30px; font-weight: 850; padding: 12px 14px; outline: none;
+    width: 100%; min-width: 0; background: transparent; border: 0; outline: none;
+    color: #fff; font-size: 32px; font-weight: 850; padding: 12px 0;
   }
-  .sheet-amount:focus { border-color: rgba(111,99,255,.75); }
-  .quick-bets {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 7px; margin: 12px 0 16px;
-  }
+  .amount-field:focus-within { border-color: rgba(124,92,255,.75); }
+  .quick-bets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 12px 0 16px; }
   .quick-bet {
     border-radius: 13px; border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.045); color: #cbd2ea;
-    font-size: 13px; font-weight: 750; padding: 11px 4px; cursor: pointer;
+    font-size: 12.5px; font-weight: 750; padding: 11px 4px; cursor: pointer;
   }
-  .quick-bet:active {
-    background: rgba(111,99,255,.22); border-color: rgba(111,99,255,.55); color: #fff;
-  }
+  .quick-bet:active { background: rgba(124,92,255,.22); border-color: rgba(124,92,255,.55); color: #fff; }
   .auto-row {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 16px; padding: 12px 13px;
-    border-radius: 16px; background: rgba(255,255,255,.04);
+    gap: 10px; margin-bottom: 14px; padding: 12px 13px;
+    border-radius: 17px; background: rgba(255,255,255,.04);
     border: 1px solid rgba(255,255,255,.07);
-  }
-  .auto-text { flex: 1; min-width: 0; }
-  .auto-title { display: block; font-size: 14px; font-weight: 800; color: #fff; }
-  .auto-sub {
-    display: block; margin-top: 2px; font-size: 11.5px;
-    color: var(--muted); line-height: 1.25;
   }
   .auto-check { position: absolute; opacity: 0; pointer-events: none; }
   .switch {
-    flex: 0 0 auto; width: 48px; height: 28px; border-radius: 999px;
+    flex: 0 0 auto; width: 46px; height: 27px; border-radius: 999px;
     background: rgba(255,255,255,.14); position: relative; cursor: pointer;
     transition: background .18s;
   }
   .switch::after {
     content: ''; position: absolute; left: 3px; top: 3px;
-    width: 22px; height: 22px; border-radius: 50%; background: #fff;
+    width: 21px; height: 21px; border-radius: 50%; background: #fff;
     transition: transform .18s;
   }
-  .auto-check:checked + .switch { background: linear-gradient(135deg, #6f63ff, #4f8cff); }
-  .auto-check:checked + .switch::after { transform: translateX(20px); }
-  .auto-mult {
-    flex: 0 0 92px; width: 92px; text-align: center;
-    font-size: 20px; font-weight: 850; padding: 10px 8px;
-    border-radius: 14px; background: #171c2e; color: #fff;
-    border: 1px solid rgba(255,255,255,.09); outline: none;
+  .auto-check:checked + .switch { background: linear-gradient(135deg, #6f63ff, #5b8cff); }
+  .auto-check:checked + .switch::after { transform: translateX(19px); }
+  .auto-text { flex: 1; min-width: 0; }
+  .auto-title { display: block; font-size: 14px; font-weight: 800; color: #fff; }
+  .auto-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); line-height: 1.25; }
+  .auto-mult-wrap {
+    flex: 0 0 86px; display: flex; align-items: center; justify-content: center; gap: 2px;
+    padding: 9px 8px; border-radius: 14px; background: #171c2e;
+    border: 1px solid rgba(255,255,255,.09);
   }
-  .auto-mult:disabled { opacity: .55; }
+  .auto-mult-wrap span { color: var(--muted); font-size: 14px; font-weight: 700; }
+  .auto-mult {
+    width: 54px; text-align: center; background: transparent; border: 0; outline: none;
+    font-size: 18px; font-weight: 850; color: #fff; padding: 0;
+  }
+  .auto-mult:disabled { opacity: .5; }
+  .sheet-limits { color: var(--muted); font-size: 11.5px; text-align: center; margin: 0 0 12px; }
   .sheet-submit {
-    width: 100%; border: 0; border-radius: 16px; padding: 15px 16px;
+    width: 100%; border: 0; border-radius: 17px; padding: 15px 16px;
     font-size: 16px; font-weight: 850; color: #fff; cursor: pointer;
-    background: linear-gradient(135deg, #7466ff 0%, #5a7dff 100%);
-    box-shadow: 0 10px 26px rgba(90,102,255,.35);
+    background: linear-gradient(135deg, #7466ff 0%, #5a8dff 100%);
+    box-shadow: 0 10px 28px rgba(90,110,255,.36);
   }
   .sheet-submit:disabled { opacity: .55; }
-  .bet-sheet-backdrop.hidden { display: none !important; }
   .hidden { display: none !important; }
-  .toast { pointer-events: none; }
+  @media (max-width: 380px) {
+    .sky { height: 360px; }
+    .multiplier { top: 52px; }
+    .quick-bet { font-size: 11.5px; padding: 10px 2px; }
+    .player-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; }
+    .player-avatar { width: 30px; height: 30px; font-size: 13px; }
+  }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
+  <div id="refreshLoader" class="refresh-loader" aria-hidden="true">
+    <span class="spinner"></span>
+    <span>Обновляем...</span>
+  </div>
+  <header class="topbar">
     <div class="brand">
-      <h1>🚀 Ракетка</h1>
-      <small>краш-игра</small>
+      <div class="brand-icon">🚀</div>
+      <div>
+        <h1>Ракетка</h1>
+        <span>краш-игра · до x20</span>
+      </div>
     </div>
-    <div class="top-right">
-      <div class="balance">Карман<b id="balanceText">$—</b></div>
+    <div class="top-actions">
+      <div class="wallet"><span>Карман</span><b id="balanceText">$—</b></div>
       <button id="refresh" class="icon-btn" type="button" aria-label="Обновить">↻</button>
     </div>
   </header>
   <div id="error" class="error" style="display:none"></div>
-  <div id="loading" class="crash-loading">
+  <div id="loading" class="loading-screen">
     <div class="loading-orbit"><span class="loading-rocket">🚀</span></div>
     <div class="spinner"></div>
     <div class="loading-text">Запускаем ракету...</div>
   </div>
-  <div id="content" style="display:none">
-    <div class="page-pager" aria-label="Разделы ракетки">
-      <button id="pagePrev" class="cat-arrow" type="button" aria-label="Предыдущий раздел">◀</button>
-      <div id="pageLabel" class="page-current">🚀 Игра</div>
-      <button id="pageNext" class="cat-arrow" type="button" aria-label="Следующий раздел">▶</button>
+  <main id="content" style="display:none">
+    <div class="history-strip-wrap">
+      <div id="historyChips" class="history-chips"></div>
     </div>
-    <div id="stage" class="stage">
-      <div id="refreshLoader" class="refresh-loader" aria-hidden="true">
-        <span class="spinner"></span>
-        <span>Обновляем...</span>
-      </div>
-      <div id="track" class="track">
-        <div class="page">
-          <section class="card game-card">
-            <div id="sky" class="sky betting">
-              <div class="nebula"></div>
-              <div class="stars"></div>
-              <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
-              <div class="speed-lines"></div>
-              <div id="statusPill" class="status-pill">Приём ставок</div>
-              <div id="multiplier" class="multiplier">x1.00</div>
-              <div id="crashNote" class="crash-note"></div>
-              <div id="rocketWrap" class="rocket-wrap">
-                <div class="rocket-glow"></div>
-                <div class="rocket-trail"></div>
-                <div id="flame" class="rocket-flame"></div>
-                <div class="rocket-emoji">🚀</div>
-              </div>
-              <div id="boom" class="boom">💥</div>
-              <div class="countdown"><div id="countdownFill" class="countdown-fill"></div></div>
-            </div>
-            <div id="flightBar" class="flight-bar" aria-hidden="true">
-              <div class="flight-head">
-                <span>Полёт ракеты</span>
-                <b id="flightBarText">x1.00 / x20</b>
-              </div>
-              <div class="flight-track">
-                <div id="flightBarFill" class="flight-fill"></div>
-                <div id="flightBarDot" class="flight-dot">🚀</div>
-              </div>
-              <div class="flight-range" id="flightRange">
-                <span class="range-label" data-value="1">x1</span>
-                <span class="range-label" data-value="2.5">x2.5</span>
-                <span class="range-label" data-value="5">x5</span>
-                <span class="range-label" data-value="10">x10</span>
-                <span class="range-label" data-value="20">x20</span>
-              </div>
-            </div>
-            <div class="bet-panel">
-              <div id="betInfo" class="bet-info hidden"></div>
-              <div id="nextBetInfo" class="bet-info next-bet hidden"></div>
-              <button id="openBetBtn" class="btn blue open-bet-btn" type="button">Сделать ставку</button>
-              <button id="cashBtn" class="btn primary hidden" type="button">Забрать</button>
-              <button id="cancelBetBtn" class="btn cancel-bet hidden" type="button">Снять ставку</button>
-              <p class="hint">Ставка списывается с кармана. Максимальная ставка — 1мм. Успей забрать до взрыва ракеты! Максимум — x20, на x20 ставка выводится сама.</p>
-            </div>
-          </section>
-          <section class="card">
-            <div class="card-title">
-              <h2>👥 Игроки в раунде</h2>
-              <span id="playersCount" class="pill">0</span>
-            </div>
-            <div id="playersList" class="players-list"></div>
-          </section>
+    <section class="arena-card">
+      <div id="sky" class="sky betting">
+        <div class="nebula"></div>
+        <div class="stars"></div>
+        <div class="stars stars-2"></div>
+        <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+        <div class="speed-lines"></div>
+        <div class="clouds">
+          <span class="cloud c1"></span>
+          <span class="cloud c2"></span>
+          <span class="cloud c3"></span>
+          <span class="cloud c4"></span>
         </div>
-        <div class="page">
-          <section class="card">
-            <div class="card-title"><h2>📜 История</h2></div>
-            <div id="historyChips" class="history-chips"></div>
-            <div id="historyList" class="history-list"></div>
-          </section>
+        <div class="arena-top">
+          <span id="statusPill" class="status-pill">Приём ставок</span>
+          <span id="roundBadge" class="round-badge">Раунд #—</span>
+        </div>
+        <div id="multiplier" class="multiplier">x1.00</div>
+        <div id="crashNote" class="crash-note"></div>
+        <div id="rocketWrap" class="rocket-wrap">
+          <div class="rocket-glow"></div>
+          <div class="rocket-trail"></div>
+          <div id="flame" class="rocket-flame"></div>
+          <svg class="rocket-svg" viewBox="0 0 120 140" aria-hidden="true">
+            <defs>
+              <linearGradient id="bodyGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff"/>
+                <stop offset=".52" stop-color="#d5dcff"/>
+                <stop offset="1" stop-color="#8294ff"/>
+              </linearGradient>
+              <linearGradient id="finGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#7c5cff"/>
+                <stop offset="1" stop-color="#4b6eff"/>
+              </linearGradient>
+            </defs>
+            <path d="M60 6 C82 28 88 58 82 94 H38 C32 58 38 28 60 6 Z" fill="url(#bodyGrad)"/>
+            <path d="M60 6 C73 22 79 39 80 54 H40 C41 39 47 22 60 6 Z" fill="#ff6678"/>
+            <path d="M40 78 L17 109 L43 101 Z" fill="url(#finGrad)"/>
+            <path d="M80 78 L103 109 L77 101 Z" fill="url(#finGrad)"/>
+            <rect x="37" y="86" width="46" height="10" rx="4" fill="#7c5cff"/>
+            <path d="M47 96 H73 L67 112 H53 Z" fill="#9aa6c9"/>
+            <circle cx="60" cy="62" r="14" fill="#0d1635" stroke="#9fd4ff" stroke-width="5"/>
+            <circle cx="55" cy="57" r="4" fill="rgba(255,255,255,.55)"/>
+            <path d="M51 82 H69" stroke="rgba(255,255,255,.45)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div id="boom" class="boom">💥</div>
+        <div class="countdown"><div id="countdownFill" class="countdown-fill"></div></div>
+      </div>
+      <div id="flightBar" class="flight-bar" aria-hidden="true">
+        <div class="flight-head">
+          <span>Полёт ракеты</span>
+          <b id="flightBarText">x1.00 / x20</b>
+        </div>
+        <div class="flight-track">
+          <div id="flightBarFill" class="flight-fill"></div>
+          <div id="flightBarDot" class="flight-dot">🚀</div>
+        </div>
+        <div class="flight-range" id="flightRange">
+          <span class="range-label" data-value="1">x1</span>
+          <span class="range-label" data-value="2.5">x2.5</span>
+          <span class="range-label" data-value="5">x5</span>
+          <span class="range-label" data-value="10">x10</span>
+          <span class="range-label" data-value="20">x20</span>
         </div>
       </div>
-    </div>
-  </div>
+      <div class="action-zone">
+        <div id="betInfo" class="bet-info hidden"></div>
+        <div id="nextBetInfo" class="bet-info next-bet hidden"></div>
+        <button id="openBetBtn" class="btn-main" type="button">Сделать ставку</button>
+        <button id="cashBtn" class="btn-cash hidden" type="button">Забрать</button>
+        <button id="cancelBetBtn" class="btn-cancel hidden" type="button">Снять ставку</button>
+        <p class="hint">Ставка до <b>1мм</b> · Максимум — x20, на x20 ставка выводится сама. Ставка списывается с кармана.</p>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Игроки в раунде</h2>
+          <p id="playersSummary" class="panel-sub">Пока никто не ставил</p>
+        </div>
+        <span id="playersCount" class="pill">0</span>
+      </div>
+      <div id="playersList" class="players-list"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>История раундов</h2>
+          <p class="panel-sub">Последние результаты</p>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
 </div>
 <div id="betSheetBackdrop" class="bet-sheet-backdrop hidden">
   <div id="betSheet" class="bet-sheet" role="dialog" aria-modal="true" aria-label="Ставка в Ракетке">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
-      <h2>Ставка в Ракетке</h2>
+      <div>
+        <span class="sheet-kicker">РАКЕТКА</span>
+        <h2 id="sheetTitle">Ставка в Ракетке</h2>
+      </div>
       <button id="sheetClose" class="sheet-close" type="button" aria-label="Закрыть">✕</button>
     </div>
     <div id="betInputRow" class="sheet-amount-row">
       <label class="sheet-label" for="betAmount">Сумма, $</label>
-      <input id="betAmount" class="sheet-amount" type="text" placeholder="Например 1000" autocomplete="off">
+      <div class="amount-field">
+        <span class="amount-currency">$</span>
+        <input id="betAmount" class="sheet-amount" type="text" placeholder="1000" autocomplete="off">
+      </div>
     </div>
     <div class="quick-bets">
       <button class="quick-bet" type="button" data-bet="50">50</button>
@@ -678,8 +741,12 @@
         <span class="auto-title">Автовывод</span>
         <span class="auto-sub">Заберёт само на этом множителе</span>
       </div>
-      <input id="autoCashout" class="auto-mult" type="text" value="2.00" inputmode="decimal" autocomplete="off">
+      <div class="auto-mult-wrap">
+        <span>x</span>
+        <input id="autoCashout" class="auto-mult" type="text" value="2.00" inputmode="decimal" autocomplete="off">
+      </div>
     </div>
+    <p class="sheet-limits">Максимальная ставка — 1мм · множитель до x20</p>
     <button id="betBtn" class="sheet-submit" type="button">Поставить</button>
   </div>
 </div>
@@ -691,8 +758,8 @@
     if (tg) {
       tg.ready();
       tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#06070d');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#06070d');
+      if (tg.setHeaderColor) tg.setHeaderColor('#05060d');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#05060d');
     }
   } catch (e) {}
   const INIT = (tg && tg.initData) || '';
@@ -701,9 +768,6 @@
   const AUTH_SIG = PARAMS.get('sig') || '';
   const HAS_AUTH = !!INIT || !!(AUTH_UID && AUTH_SIG);
   const $ = (id) => document.getElementById(id);
-  const PAGE_NAMES = ['🚀 Игра', '📜 История'];
-  const PAGE_GAP = 72;
-  const PAGE_MS = 420;
   const REFRESH_MIN_MS = 650;
   let toastTimer = null;
   let contentShown = false;
@@ -718,10 +782,6 @@
   let animRaf = null;
   let lastRocketLeft = '50%';
   let lastRocketBottom = '10%';
-  let pageIndex = 0;
-  let pageAnimating = false;
-  let pageDrag = null;
-  let pageSuppressClickUntil = 0;
   let lastRangeMax = 0;
   const fxState = { particles: [], trail: [], lastStatus: null, lastNow: 0 };
 
@@ -767,7 +827,7 @@
   }
 
   function fxAddSpark(x, y, vx, vy, life, size, color) {
-    if (fxState.particles.length > 130) fxState.particles.shift();
+    if (fxState.particles.length > 150) fxState.particles.shift();
     fxState.particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, size: size, color: color });
   }
 
@@ -777,7 +837,7 @@
     if (!canvas || !sky) return null;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, sky.clientWidth || 360);
-    const h = Math.max(1, sky.clientHeight || 390);
+    const h = Math.max(1, sky.clientHeight || 400);
     const tw = Math.round(w * dpr);
     const th = Math.round(h * dpr);
     if (canvas.width !== tw || canvas.height !== th) {
@@ -802,15 +862,15 @@
     const status = round ? round.status : 'betting';
     const leftPct = parseFloat(lastRocketLeft);
     const bottomPct = parseFloat(lastRocketBottom);
-    const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100 + 39;
-    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 39;
+    const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100 + 43;
+    const ry = h - h * (isFinite(bottomPct) ? bottomPct : 10) / 100 - 56;
     ctx.clearRect(0, 0, w, h);
     if (status === 'crashed' && fxState.lastStatus !== 'crashed') {
-      for (let i = 0; i < 38; i++) {
+      for (let i = 0; i < 42; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const speed = 35 + Math.random() * 150;
+        const speed = 35 + Math.random() * 170;
         fxAddSpark(rx, ry, Math.cos(ang) * speed, Math.sin(ang) * speed + 30,
-          0.45 + Math.random() * 0.45, 1.5 + Math.random() * 3,
+          0.45 + Math.random() * 0.5, 1.5 + Math.random() * 3.2,
           Math.random() < 0.5 ? '#ffd166' : '#ff7a59');
       }
       fxState.trail = [];
@@ -818,18 +878,18 @@
       const last = fxState.trail[fxState.trail.length - 1];
       if (!last || Math.abs(last.x - rx) + Math.abs(last.y - ry) > 2.5) {
         fxState.trail.push({ x: rx, y: ry, t: tick });
-        if (fxState.trail.length > 40) fxState.trail.shift();
+        if (fxState.trail.length > 42) fxState.trail.shift();
       }
       for (let i = 0; i < 4; i++) {
-        fxAddSpark(rx - 10 + Math.random() * 20, ry + 16 + Math.random() * 18,
-          (Math.random() - 0.5) * 42, 34 + Math.random() * 85,
-          0.4 + Math.random() * 0.45, 1 + Math.random() * 2.8,
+        fxAddSpark(rx - 12 + Math.random() * 24, ry + 26 + Math.random() * 24,
+          (Math.random() - 0.5) * 46, 36 + Math.random() * 92,
+          0.4 + Math.random() * 0.48, 1 + Math.random() * 3,
           Math.random() < 0.35 ? '#bfe7ff' : (Math.random() < 0.5 ? '#ffd166' : '#ff8a45'));
       }
     } else if (status === 'betting') {
       fxState.trail = [];
-      if (Math.random() < 0.18) {
-        fxAddSpark(rx + (Math.random() - 0.5) * 70, ry + 30 + Math.random() * 20,
+      if (Math.random() < 0.16) {
+        fxAddSpark(rx + (Math.random() - 0.5) * 72, ry + 34 + Math.random() * 22,
           (Math.random() - 0.5) * 14, -14 - Math.random() * 20,
           0.6 + Math.random() * 0.5, 0.8 + Math.random() * 1.8, '#7fd8ff');
       }
@@ -847,8 +907,8 @@
           const p1 = fxState.trail[i];
           const a = i / fxState.trail.length;
           if (pass === 0) {
-            ctx.strokeStyle = 'rgba(100,190,255,' + (a * 0.25).toFixed(3) + ')';
-            ctx.lineWidth = Math.max(2, 12 * a);
+            ctx.strokeStyle = 'rgba(110,170,255,' + (a * 0.22).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(2, 13 * a);
           } else {
             ctx.strokeStyle = 'rgba(255,' + Math.round(150 + 65 * a) + ',90,' + (a * 0.55).toFixed(3) + ')';
             ctx.lineWidth = Math.max(1, 5 * a);
@@ -865,9 +925,9 @@
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const t = tick / 1000;
-      for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2 + t * 0.35;
-        const rad = 34 + (i % 3) * 13 + Math.sin(t * 1.8 + i) * 4;
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + t * 0.35;
+        const rad = 38 + (i % 3) * 14 + Math.sin(t * 1.8 + i) * 4;
         const sx = rx + Math.cos(ang) * rad;
         const sy = ry + Math.sin(ang * 0.9) * rad * 0.75;
         const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.8 + i * 1.7));
@@ -955,62 +1015,43 @@
   }
 
   function setRefreshLoading(on) {
-    const stage = $('stage');
-    if (stage) stage.classList.toggle('refreshing', !!on);
+    document.body.classList.toggle('refreshing', !!on);
   }
 
-  function updatePager() {
-    const label = $('pageLabel');
-    if (label) label.textContent = PAGE_NAMES[pageIndex] || PAGE_NAMES[0];
+  function avatarStyle(player) {
+    const palette = [
+      ['#5b7cff', '#7c5cff'], ['#ff6b8a', '#ff9f43'], ['#2ec4b6', '#38bdf8'],
+      ['#7c5cff', '#f472b6'], ['#36d399', '#22a06b'], ['#ff9f43', '#ff6b6b'],
+      ['#38bdf8', '#5b7cff'], ['#f472b6', '#7c5cff'],
+    ];
+    const key = String(player.uid || player.name || 'x');
+    let sum = 0;
+    for (let i = 0; i < key.length; i++) sum = (sum * 31 + key.charCodeAt(i)) >>> 0;
+    const pair = palette[sum % palette.length];
+    return 'background: linear-gradient(135deg,' + pair[0] + ',' + pair[1] + ')';
   }
 
-  function pageWidth() {
-    const stage = $('stage');
-    return Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 320);
-  }
-
-  function pageStep() {
-    return pageWidth() + PAGE_GAP;
-  }
-
-  function placeTrack(index, animate) {
-    const track = $('track');
-    if (!track) return;
-    pageIndex = Math.max(0, Math.min(PAGE_NAMES.length - 1, index));
-    updatePager();
-    const x = -pageIndex * pageStep();
-    const tr = 'transform .42s cubic-bezier(.22,.7,.25,1)';
-    if (animate) {
-      pageAnimating = true;
-      track.style.transition = tr;
-      track.style.transform = 'translate3d(' + x + 'px,0,0)';
-      setTimeout(() => {
-        pageAnimating = false;
-        if (!pageDrag) track.style.transition = '';
-      }, PAGE_MS + 30);
-    } else {
-      track.style.transition = 'none';
-      track.style.transform = 'translate3d(' + x + 'px,0,0)';
-      void track.offsetWidth;
-      track.style.transition = '';
-    }
-  }
-
-  function switchPage(delta) {
-    if (pageAnimating || pageDrag) return;
-    const n = PAGE_NAMES.length;
-    const target = (pageIndex + delta + n) % n;
-    if (target === pageIndex) return;
-    placeTrack(target, true);
-    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+  function avatarLetter(name) {
+    const clean = String(name || '?').trim();
+    return clean ? clean.charAt(0).toUpperCase() : '?';
   }
 
   function renderPlayers(round) {
     const box = $('playersList');
     const players = Array.isArray(round.players) ? round.players : [];
     $('playersCount').textContent = String(players.length);
+    const summary = $('playersSummary');
+    if (summary) {
+      if (!players.length) {
+        summary.textContent = 'Пока никто не ставил';
+      } else {
+        let bank = 0;
+        for (let i = 0; i < players.length; i++) bank += Number(players[i].amount || 0);
+        summary.textContent = 'Игроков ' + players.length + ' · банк $' + formatDots(bank);
+      }
+    }
     if (!players.length) {
-      box.innerHTML = '<div class="players-empty">Пока никто не поставил — будь первым!</div>';
+      box.innerHTML = '<div class="players-empty"><span>🚀</span><b>Пока пусто</b><span>Сделай первую ставку — начни раунд!</span></div>';
       return;
     }
     box.innerHTML = players.map((player) => {
@@ -1024,20 +1065,22 @@
           ' · $' + escapeHtml(player.payout_text) + '</span>';
       } else if (round.status === 'crashed') {
         rowState = ' lose';
-        stateHtml = '<span class="player-lose">💥 сгорела</span>';
+        stateHtml = '<span class="player-lose">💥 ставка сгорела</span>';
       } else {
         if (round.status === 'flying') rowState = ' live';
-        stateHtml = '<span class="player-wait">⏳ в игре' + autoText + '</span>';
+        const waitingText = round.status === 'flying' ? '⏳ летит' : '⏳ ждёт старт';
+        stateHtml = '<span class="player-wait">' + waitingText + autoText + '</span>';
       }
       const link = player.link || (player.uid ? 'tg://user?id=' + encodeURIComponent(player.uid) : '');
       const nameHtml = link
         ? '<a class="player-link" href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' + escapeHtml(player.name) + '</a>'
         : escapeHtml(player.name);
       return '<div class="player-row' + rowState + (player.is_me ? ' me' : '') + '">' +
-        '<div class="player-name">' + nameHtml +
+        '<span class="player-avatar" style="' + avatarStyle(player) + '">' + escapeHtml(avatarLetter(player.name)) + '</span>' +
+        '<div class="player-main"><div class="player-name">' + nameHtml +
         (player.is_me ? ' <span class="you">ты</span>' : '') + '</div>' +
-        '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div>' +
-        stateHtml + '</div>';
+        '<div class="player-state">' + stateHtml + '</div></div>' +
+        '<div class="player-bet">$' + escapeHtml(player.amount_text) + '</div></div>';
     }).join('');
   }
 
@@ -1052,11 +1095,11 @@
     const list = $('historyList');
     const items = Array.isArray(history) ? history : [];
     if (!items.length) {
-      chips.innerHTML = '<span class="history-empty">Пока пусто</span>';
+      chips.innerHTML = '<span class="history-empty">История появится после первого раунда</span>';
       list.innerHTML = '<div class="history-empty">Сыграй первый раунд — тут появится история.</div>';
       return;
     }
-    chips.innerHTML = items.slice(0, 8).map((item) => {
+    chips.innerHTML = items.slice(0, 12).map((item) => {
       const mult = Number(item.multiplier) || 1;
       return '<span class="history-chip' + historyClass(mult) + '">x' + mult.toFixed(2) + '</span>';
     }).join('');
@@ -1135,6 +1178,8 @@
     const info = $('betInfo');
     const nextInfo = $('nextBetInfo');
     const cancelBtn = $('cancelBetBtn');
+    const sheetTitle = $('sheetTitle');
+    if (sheetTitle) sheetTitle.textContent = status === 'betting' ? 'Ставка в Ракетке' : 'Ставка на следующий раунд';
     const autoMult = bet && Number(bet.auto_cashout || 0) > 0 ? Number(bet.auto_cashout) : 0;
     const autoText = autoMult > 0 ? ' · авто x' + autoMult.toFixed(2) : '';
     if (nextInfo) {
@@ -1224,6 +1269,8 @@
     }
     $('balanceText').textContent = '$' + (data.balance_text || '0');
     const round = data.round;
+    const badge = $('roundBadge');
+    if (badge) badge.textContent = 'Раунд #' + (round.id || '—');
     renderPlayers(round);
     renderHistory(data.history || []);
     renderControls(round);
@@ -1290,11 +1337,11 @@
       const mult = Math.min(maxMult, multiplierFor(round, now));
       multEl.textContent = 'x' + mult.toFixed(2);
       multEl.classList.toggle('hot', mult >= 5);
-      statusPill.textContent = 'Ракета в игре';
+      statusPill.textContent = '🚀 Ракета летит';
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
-      const sway = Math.sin(elapsed * 2.3) * 3.8 + Math.sin(elapsed * 5.6) * 1.3;
-      const bob = Math.sin(elapsed * 3.1) * 1.2;
+      const sway = Math.sin(elapsed * 2.3) * 4.2 + Math.sin(elapsed * 5.1) * 1.4;
+      const bob = Math.sin(elapsed * 3.1) * 1.4;
       const left = 50 + sway;
       const bottom = 10 + 57 * ratio + bob;
       lastRocketLeft = left.toFixed(2) + '%';
@@ -1302,8 +1349,8 @@
       rocket.style.left = lastRocketLeft;
       rocket.style.bottom = lastRocketBottom;
       rocket.style.transform = 'rotate(' +
-        (sway * 1.6 + Math.sin(elapsed * 4.2) * 1.6).toFixed(1) + 'deg) scale(' +
-        (1 + Math.min(0.18, ratio * 0.18)).toFixed(3) + ')';
+        (sway * 1.1 + Math.sin(elapsed * 4.2) * 1.2).toFixed(1) + 'deg) scale(' +
+        (1 + Math.min(0.16, ratio * 0.16)).toFixed(3) + ')';
       fill.style.width = '100%';
       note.textContent = '';
       if (flightBar) {
@@ -1331,7 +1378,7 @@
     const atMax = crash >= maxMult - 0.001;
     multEl.textContent = 'x' + crash.toFixed(2);
     statusPill.textContent = atMax
-      ? '🏁 Максимум x' + maxMult.toFixed(0) + ' — ставки выведены'
+      ? '🏁 Максимум x' + maxMult.toFixed(0)
       : '💥 Ракета взорвалась';
     boom.style.left = lastRocketLeft;
     boom.style.bottom = lastRocketBottom;
@@ -1416,7 +1463,6 @@
         contentShown = true;
         $('loading').style.display = 'none';
         $('content').style.display = '';
-        placeTrack(pageIndex, false);
         startPolling();
         startAnim();
       } else {
@@ -1563,82 +1609,10 @@
     loadState(false);
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
   });
-  $('pagePrev').addEventListener('click', () => switchPage(-1));
-  $('pageNext').addEventListener('click', () => switchPage(1));
+  window.addEventListener('resize', () => {
+    if (contentShown) drawFx();
+  });
 
-  const stage = $('stage');
-  const track = $('track');
-  if (stage && track) {
-    stage.addEventListener('touchstart', (event) => {
-      if (pageAnimating || pageDrag || event.touches.length !== 1) return;
-      const target = event.target;
-      if (target && target.closest && target.closest('input, textarea, select')) return;
-      const t = event.touches[0];
-      pageDrag = {
-        startX: t.clientX, startY: t.clientY,
-        startT: performance.now(), startIndex: pageIndex, axis: null,
-      };
-    }, { passive: true });
-    stage.addEventListener('touchmove', (event) => {
-      if (!pageDrag || pageAnimating || event.touches.length !== 1) return;
-      const t = event.touches[0];
-      const dx = t.clientX - pageDrag.startX;
-      const dy = t.clientY - pageDrag.startY;
-      if (pageDrag.axis === null) {
-        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
-        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-          pageDrag.axis = 'y';
-          return;
-        }
-        pageDrag.axis = 'x';
-      }
-      if (pageDrag.axis !== 'x') return;
-      if (event.cancelable) event.preventDefault();
-      const step = pageStep();
-      let raw = t.clientX - pageDrag.startX;
-      if (raw > step) raw = step + (raw - step) * 0.14;
-      else if (raw < -step) raw = -step + (raw + step) * 0.14;
-      const baseX = -pageDrag.startIndex * step;
-      track.style.transition = 'none';
-      track.style.transform = 'translate3d(' + (baseX + raw) + 'px,0,0)';
-    }, { passive: false });
-    stage.addEventListener('touchend', (event) => {
-      if (!pageDrag) return;
-      const drag = pageDrag;
-      pageDrag = null;
-      if (drag.axis !== 'x') return;
-      pageSuppressClickUntil = Date.now() + 420;
-      const t = event.changedTouches && event.changedTouches[0];
-      if (!t) { placeTrack(pageIndex, true); return; }
-      const dx = t.clientX - drag.startX;
-      const dt = Math.max(1, performance.now() - drag.startT);
-      const velocity = Math.abs(dx) / dt;
-      const threshold = Math.min(pageWidth() * 0.18, 64);
-      let target = drag.startIndex;
-      if (Math.abs(dx) > 12 && (Math.abs(dx) >= threshold || velocity > 0.45)) {
-        const delta = dx < 0 ? 1 : -1;
-        target = (drag.startIndex + delta + PAGE_NAMES.length) % PAGE_NAMES.length;
-      }
-      if (target !== drag.startIndex) placeTrack(target, true);
-      else placeTrack(drag.startIndex, true);
-    }, { passive: true });
-    stage.addEventListener('touchcancel', () => {
-      if (!pageDrag) return;
-      pageDrag = null;
-      placeTrack(pageIndex, true);
-    }, { passive: true });
-    stage.addEventListener('click', (event) => {
-      if (Date.now() < pageSuppressClickUntil) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    }, true);
-    window.addEventListener('resize', () => {
-      if (!pageDrag) placeTrack(pageIndex, false);
-    });
-  }
-
-  updatePager();
   loadState(true);
 })();
 </script>
