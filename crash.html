@@ -1021,6 +1021,14 @@
   let lastRocketLeft = '50%';
   let lastRocketBottom = '4%';
   let lastBgUpdate = 0;
+  let lastSkyStatus = '';
+  let lastPlayersHtml = '';
+  let lastHistoryHtml = '';
+  let fxCtx = null;
+  let fxCanvasW = 0;
+  let fxCanvasH = 0;
+  let fxCanvasDpr = 0;
+  let fxDirty = false;
   let skyW = 360;
   let skyH = 400;
   function refreshSkySize() {
@@ -1122,21 +1130,27 @@
 
   function fxResizeCanvas() {
     const canvas = $('fxCanvas');
-    const sky = $('sky');
-    if (!canvas || !sky) return null;
+    if (!canvas) return null;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, sky.clientWidth || 360);
-    const h = Math.max(1, sky.clientHeight || 400);
+    const w = Math.max(1, skyW || 360);
+    const h = Math.max(1, skyH || 400);
     const tw = Math.round(w * dpr);
     const th = Math.round(h * dpr);
-    if (canvas.width !== tw || canvas.height !== th) {
+    const resized = canvas.width !== tw || canvas.height !== th;
+    if (resized) {
       canvas.width = tw;
       canvas.height = th;
     }
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return { ctx: ctx, w: w, h: h };
+    if (!fxCtx) fxCtx = canvas.getContext('2d');
+    if (!fxCtx) return null;
+    if (resized || fxCanvasDpr !== dpr || fxCanvasW !== w || fxCanvasH !== h) {
+      fxCanvasDpr = dpr;
+      fxCanvasW = w;
+      fxCanvasH = h;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxDirty = true;
+    }
+    return { ctx: fxCtx, w: w, h: h };
   }
 
   function drawFire(ctx, dt) {
@@ -1172,6 +1186,29 @@
   }
 
   function drawFx() {
+    const round = currentState && currentState.round;
+    const status = round ? round.status : 'betting';
+    const prevStatus = fxState.lastStatus;
+    const hasFx = fxState.particles.length > 0 || fxState.fire.length > 0 || fxState.trail.length > 0;
+    const needDraw = status === 'flying' || prevStatus !== status || hasFx || fxDirty;
+    let idleSpawnChecked = false;
+    if (!needDraw) {
+      if (status === 'betting') {
+        const idleLeft = parseFloat(lastRocketLeft);
+        const idleBottom = parseFloat(lastRocketBottom);
+        const idleRx = skyW * (isFinite(idleLeft) ? idleLeft : 50) / 100;
+        const idleRy = skyH - skyH * (isFinite(idleBottom) ? idleBottom : 4) / 100 - 22;
+        if (Math.random() < 0.16) {
+          fxAddSpark(idleRx + (Math.random() - 0.5) * 72, idleRy + 34 + Math.random() * 22,
+            (Math.random() - 0.5) * 14, -14 - Math.random() * 20,
+            0.6 + Math.random() * 0.5, 0.8 + Math.random() * 1.8, '#7fd8ff');
+        }
+        idleSpawnChecked = true;
+        if (!fxState.particles.length) return;
+      } else {
+        return;
+      }
+    }
     const cv = fxResizeCanvas();
     if (!cv) return;
     const ctx = cv.ctx;
@@ -1179,8 +1216,6 @@
     const h = cv.h;
     const tick = Date.now();
     const dt = fxState.lastNow ? Math.min(0.05, Math.max(0, (tick - fxState.lastNow) / 1000)) : 0.016;
-    const round = currentState && currentState.round;
-    const status = round ? round.status : 'betting';
     const leftPct = parseFloat(lastRocketLeft);
     const bottomPct = parseFloat(lastRocketBottom);
     const rx = w * (isFinite(leftPct) ? leftPct : 50) / 100;
@@ -1224,7 +1259,7 @@
       }
     } else if (status === 'betting') {
       fxState.trail = [];
-      if (Math.random() < 0.16) {
+      if (!idleSpawnChecked && Math.random() < 0.16) {
         fxAddSpark(rx + (Math.random() - 0.5) * 72, ry + 34 + Math.random() * 22,
           (Math.random() - 0.5) * 14, -14 - Math.random() * 20,
           0.6 + Math.random() * 0.5, 0.8 + Math.random() * 1.8, '#7fd8ff');
@@ -1311,6 +1346,8 @@
       fxState.particles = next;
     }
     fxState.lastNow = tick;
+    fxDirty = status === 'flying' || fxState.particles.length > 0 ||
+      fxState.fire.length > 0 || fxState.trail.length > 0;
   }
 
   function toast(text, bad) {
@@ -1376,22 +1413,30 @@
   function renderPlayers(round) {
     const box = $('playersList');
     const players = Array.isArray(round.players) ? round.players : [];
-    $('playersCount').textContent = String(players.length);
+    const countEl = $('playersCount');
+    const countText = String(players.length);
+    if (countEl.textContent !== countText) countEl.textContent = countText;
     const summary = $('playersSummary');
     if (summary) {
+      let summaryText;
       if (!players.length) {
-        summary.textContent = 'Пока никто не ставил';
+        summaryText = 'Пока никто не ставил';
       } else {
         let bank = 0;
         for (let i = 0; i < players.length; i++) bank += Number(players[i].amount || 0);
-        summary.textContent = 'Игроков ' + players.length + ' · банк $' + formatDots(bank);
+        summaryText = 'Игроков ' + players.length + ' · банк $' + formatDots(bank);
       }
+      if (summary.textContent !== summaryText) summary.textContent = summaryText;
     }
     if (!players.length) {
-      box.innerHTML = '<div class="players-empty"><span>🚀</span><b>Пока пусто</b><span>Сделай первую ставку — начни раунд!</span></div>';
+      const emptyHtml = '<div class="players-empty"><span>🚀</span><b>Пока пусто</b><span>Сделай первую ставку — начни раунд!</span></div>';
+      if (lastPlayersHtml !== emptyHtml) {
+        box.innerHTML = emptyHtml;
+        lastPlayersHtml = emptyHtml;
+      }
       return;
     }
-    box.innerHTML = players.map((player) => {
+    const playersHtml = players.map((player) => {
       let resultHtml;
       let rowState = '';
       const autoMult = Number(player.auto_cashout || 0);
@@ -1419,6 +1464,10 @@
         '<div class="player-bet">Ставка: $' + escapeHtml(player.amount_text) + '</div></div>' +
         '<div class="player-result">' + resultHtml + '</div></div>';
     }).join('');
+    if (playersHtml !== lastPlayersHtml) {
+      box.innerHTML = playersHtml;
+      lastPlayersHtml = playersHtml;
+    }
   }
 
   function historyClass(mult) {
@@ -1431,13 +1480,21 @@
     const chips = $('historyChips');
     const items = Array.isArray(history) ? history : [];
     if (!items.length) {
-      chips.innerHTML = '<span class="history-empty">История появится после первого раунда</span>';
+      const emptyHtml = '<span class="history-empty">История появится после первого раунда</span>';
+      if (lastHistoryHtml !== emptyHtml) {
+        chips.innerHTML = emptyHtml;
+        lastHistoryHtml = emptyHtml;
+      }
       return;
     }
-    chips.innerHTML = items.slice(0, 12).map((item) => {
+    const historyHtml = items.slice(0, 12).map((item) => {
       const mult = Number(item.multiplier) || 1;
       return '<span class="history-chip' + historyClass(mult) + '">x' + mult.toFixed(2) + '</span>';
     }).join('');
+    if (historyHtml !== lastHistoryHtml) {
+      chips.innerHTML = historyHtml;
+      lastHistoryHtml = historyHtml;
+    }
   }
 
   function positionFlightRange(maxMult) {
@@ -1629,30 +1686,40 @@
     const flightFill = $('flightBarFill');
     const flightDot = $('flightBarDot');
     const flightText = $('flightBarText');
+    const phaseChanged = lastSkyStatus !== round.status;
+    if (phaseChanged) lastSkyStatus = round.status;
     if (round.status === 'betting') {
-      sky.classList.remove('flying', 'crashed');
-      sky.classList.add('betting');
-      sky.style.setProperty('--ascent', '0');
-      lastBgUpdate = 0;
-      rocket.style.display = '';
-      rocket.style.left = '';
-      rocket.style.bottom = '';
-      rocket.style.transform = '';
-      boom.classList.remove('show');
-      multEl.classList.remove('hot');
-      multEl.textContent = 'x1.00';
-      if (flightBar) flightBar.classList.remove('show');
+      if (phaseChanged) {
+        sky.classList.remove('flying', 'crashed');
+        sky.classList.add('betting');
+        sky.style.setProperty('--ascent', '0');
+        lastBgUpdate = 0;
+        rocket.style.display = '';
+        rocket.style.left = '';
+        rocket.style.bottom = '';
+        rocket.style.transform = '';
+        boom.classList.remove('show');
+        multEl.classList.remove('hot');
+        if (flightBar) flightBar.classList.remove('show');
+        statusPill.textContent = 'Приём ставок';
+        note.textContent = '';
+        if (countdownCircle) countdownCircle.classList.add('show');
+        lastCountdownRound = null;
+        lastCountdownSecond = null;
+      }
+      if (multEl.textContent !== 'x1.00') multEl.textContent = 'x1.00';
       const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
       const total = Math.max(0.1, Number(round.betting_seconds) || 10);
       sky.classList.toggle('ignite', remaining > 0 && remaining <= 1);
-      statusPill.textContent = 'Приём ставок';
-      note.textContent = '';
       if (countdownCircle) {
-        countdownCircle.classList.add('show');
         const sec = Math.max(0, Math.ceil(remaining));
         const pct = Math.max(0, Math.min(1, remaining / total));
-        if (countdownNumber) countdownNumber.textContent = String(sec);
-        if (ringFill) ringFill.style.strokeDashoffset = (339.292 * (1 - pct)).toFixed(2);
+        const secText = String(sec);
+        if (countdownNumber && countdownNumber.textContent !== secText) countdownNumber.textContent = secText;
+        if (ringFill) {
+          const offset = (339.292 * (1 - pct)).toFixed(2);
+          if (ringFill.style.strokeDashoffset !== offset) ringFill.style.strokeDashoffset = offset;
+        }
         const phase = sec > 5 ? 'green' : (sec > 3 ? 'yellow' : 'red');
         countdownCircle.classList.toggle('green', phase === 'green');
         countdownCircle.classList.toggle('yellow', phase === 'yellow');
@@ -1668,22 +1735,27 @@
       return;
     }
     if (round.status === 'flying') {
-      sky.classList.remove('betting', 'crashed', 'ignite');
-      sky.classList.add('flying');
-      rocket.style.display = '';
-      boom.classList.remove('show');
-      if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
-      lastCountdownSecond = null;
-      lastCountdownRound = null;
+      if (phaseChanged) {
+        sky.classList.remove('betting', 'crashed', 'ignite');
+        sky.classList.add('flying');
+        rocket.style.display = '';
+        boom.classList.remove('show');
+        if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
+        if (flightBar) flightBar.classList.add('show');
+        lastCountdownSecond = null;
+        lastCountdownRound = null;
+        statusPill.textContent = '🚀 Ракета летит';
+        note.textContent = '';
+      }
       const maxMult = Number(round.max_multiplier) || 20;
       if (lastRangeMax !== maxMult) {
         lastRangeMax = maxMult;
         positionFlightRange(maxMult);
       }
       const mult = Math.min(maxMult, multiplierFor(round, now));
-      multEl.textContent = 'x' + mult.toFixed(2);
+      const multText = 'x' + mult.toFixed(2);
+      if (multEl.textContent !== multText) multEl.textContent = multText;
       multEl.classList.toggle('hot', mult >= 5);
-      statusPill.textContent = '🚀 Ракета летит';
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
       const bgNow = performance.now();
@@ -1702,41 +1774,43 @@
         (-climbPx + bobPx).toFixed(2) + 'px,0) rotate(' +
         (Math.sin(elapsed * 1.7) * 4.5 + Math.sin(elapsed * 3.4) * 1.5).toFixed(1) + 'deg) scale(' +
         (1 + Math.min(0.14, ratio * 0.14)).toFixed(3) + ')';
-      note.textContent = '';
       if (flightBar) {
-        flightBar.classList.add('show');
         const barPct = (ratio * 100).toFixed(1) + '%';
-        if (flightFill) flightFill.style.width = barPct;
-        if (flightDot) flightDot.style.left = barPct;
-        if (flightText) flightText.textContent = 'x' + mult.toFixed(2) + ' / x' + maxMult.toFixed(0);
+        if (flightFill && flightFill.style.width !== barPct) flightFill.style.width = barPct;
+        if (flightDot && flightDot.style.left !== barPct) flightDot.style.left = barPct;
+        const flightLabel = multText + ' / x' + maxMult.toFixed(0);
+        if (flightText && flightText.textContent !== flightLabel) flightText.textContent = flightLabel;
       }
       const bet = round.my_bet;
       const cashBtn = $('cashBtn');
       if (bet && !bet.cashed && cashBtn && !cashBtn.classList.contains('hidden')) {
         const payout = Math.floor(Number(bet.amount || 0) * mult);
-        cashBtn.textContent = 'Забрать x' + mult.toFixed(2) + ' · $' + formatDots(payout);
+        const cashText = 'Забрать ' + multText + ' · $' + formatDots(payout);
+        if (cashBtn.textContent !== cashText) cashBtn.textContent = cashText;
       }
       return;
     }
-    sky.classList.remove('betting', 'ignite');
-    sky.classList.add('flying', 'crashed');
-    rocket.style.display = 'none';
-    multEl.classList.remove('hot');
-    if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
-    lastCountdownSecond = null;
-    lastCountdownRound = null;
-    if (flightBar) flightBar.classList.remove('show');
     const maxMult = Number(round.max_multiplier) || 20;
     const crash = Math.min(Number(round.crash_multiplier) || 1, maxMult);
     const atMax = crash >= maxMult - 0.001;
-    multEl.textContent = 'x' + crash.toFixed(2);
-    statusPill.textContent = atMax
-      ? '🏁 Максимум x' + maxMult.toFixed(0)
-      : '💥 Ракета взорвалась';
-    boom.style.left = lastRocketLeft;
-    boom.style.bottom = lastRocketBottom;
-    if (atMax) boom.classList.remove('show');
-    else boom.classList.add('show');
+    if (phaseChanged) {
+      sky.classList.remove('betting', 'ignite');
+      sky.classList.add('flying', 'crashed');
+      rocket.style.display = 'none';
+      multEl.classList.remove('hot');
+      if (countdownCircle) countdownCircle.classList.remove('show', 'green', 'yellow', 'red');
+      lastCountdownSecond = null;
+      lastCountdownRound = null;
+      if (flightBar) flightBar.classList.remove('show');
+      statusPill.textContent = atMax
+        ? '🏁 Максимум x' + maxMult.toFixed(0)
+        : '💥 Ракета взорвалась';
+      boom.style.left = lastRocketLeft;
+      boom.style.bottom = lastRocketBottom;
+      if (atMax) boom.classList.remove('show');
+      else boom.classList.add('show');
+    }
+    if (multEl.textContent !== 'x' + crash.toFixed(2)) multEl.textContent = 'x' + crash.toFixed(2);
     const remaining = Math.max(0, (Number(round.phase_end_at || now) - now) / 1000);
     note.textContent = 'Следующий раунд через ' + remaining.toFixed(1) + ' с';
   }
@@ -1968,6 +2042,7 @@
   window.addEventListener('resize', () => {
     if (contentShown) {
       refreshSkySize();
+      fxDirty = true;
       drawFx();
     }
   });
