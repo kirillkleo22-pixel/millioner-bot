@@ -184,14 +184,17 @@
     0% { filter: brightness(1.7); }
     100% { filter: brightness(1); }
   }
-  .sky.swipe-clone {
-    position: absolute; left: 0; right: 0; top: 0; z-index: 15;
-    pointer-events: none; will-change: transform;
-    animation: skySwipeDown .85s cubic-bezier(.25,.85,.3,1) forwards;
+  .sky.returning .day-sky,
+  .sky.returning .clouds-day,
+  .sky.returning .birds,
+  .sky.returning .ground,
+  .sky.returning .pad {
+    transition: transform .9s cubic-bezier(.22,.85,.28,1);
   }
-  @keyframes skySwipeDown {
-    0% { transform: translate3d(0, 0, 0); opacity: 1; }
-    100% { transform: translate3d(0, 100%, 0); opacity: .92; }
+  .sky.returning .rocket-wrap { animation: rocketPadIn .45s ease-out both; }
+  @keyframes rocketPadIn {
+    from { opacity: 0; transform: translateY(14px) scale(.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
   .nebula {
     position: absolute; inset: -18%; z-index: 0; pointer-events: none;
@@ -1048,8 +1051,9 @@
   let fxCanvasH = 0;
   let fxCanvasDpr = 0;
   let fxDirty = false;
-  let crashSwipeRoundId = null;
-  let crashSwipeTimer = null;
+  let lastAscent = 0;
+  let padReturnRoundId = null;
+  let padReturnTimer = null;
   let skyW = 360;
   let skyH = 400;
   function refreshSkySize() {
@@ -1658,7 +1662,7 @@
     }
   }
 
-  function resetSkyForNextRoundPreview() {
+  function resetSkyForNextRoundPreview(startAscent) {
     const sky = $('sky');
     if (!sky) return;
     const statusPill = $('statusPill');
@@ -1670,7 +1674,13 @@
     const flightBar = $('flightBar');
     sky.classList.remove('flying', 'crashed', 'ignite');
     sky.classList.add('betting');
-    sky.style.setProperty('--ascent', '0');
+    if (typeof startAscent === 'number') {
+      sky.classList.add('returning');
+      sky.style.setProperty('--ascent', startAscent.toFixed(3));
+    } else {
+      sky.classList.remove('returning');
+      sky.style.setProperty('--ascent', '0');
+    }
     lastBgUpdate = 0;
     if (rocket) {
       rocket.style.display = '';
@@ -1689,6 +1699,7 @@
     if (note) note.textContent = '';
     lastRocketLeft = '50%';
     lastRocketBottom = '4%';
+    lastAscent = 0;
     fxState.fire = [];
     fxState.particles = [];
     fxState.trail = [];
@@ -1696,29 +1707,18 @@
     if (fxCtx) fxCtx.clearRect(0, 0, skyW, skyH);
   }
 
-  function startCrashSwipe(round) {
+  function startPadReturn(round) {
     const sky = $('sky');
-    const arena = sky && sky.closest ? sky.closest('.arena-card') : null;
-    if (!sky || !arena) return;
-    const old = arena.querySelector('.swipe-clone');
-    if (old) old.remove();
-    const clone = sky.cloneNode(true);
-    clone.removeAttribute('id');
-    const clonedIds = clone.querySelectorAll('[id]');
-    for (let i = 0; i < clonedIds.length; i++) clonedIds[i].removeAttribute('id');
-    clone.classList.add('swipe-clone');
-    clone.setAttribute('aria-hidden', 'true');
-    const clonedBoom = clone.querySelector('.boom');
-    if (clonedBoom) clonedBoom.classList.remove('show');
-    arena.appendChild(clone);
-    resetSkyForNextRoundPreview();
-    crashSwipeRoundId = round.id;
-    if (crashSwipeTimer) clearTimeout(crashSwipeTimer);
-    const done = () => {
-      if (clone.parentNode) clone.parentNode.removeChild(clone);
-    };
-    clone.addEventListener('animationend', done, { once: true });
-    crashSwipeTimer = setTimeout(done, 1200);
+    if (!sky) return;
+    const startAscent = Math.max(0, Math.min(1, lastAscent || 0));
+    padReturnRoundId = round.id;
+    resetSkyForNextRoundPreview(startAscent);
+    void sky.offsetHeight;
+    sky.style.setProperty('--ascent', '0');
+    if (padReturnTimer) clearTimeout(padReturnTimer);
+    padReturnTimer = setTimeout(() => {
+      sky.classList.remove('returning');
+    }, 1050);
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('soft'); } catch (e) {}
   }
 
@@ -1844,6 +1844,7 @@
       multEl.classList.toggle('hot', mult >= 5);
       const elapsed = Math.max(0, (now - Number(round.started_at || now)) / 1000);
       const ratio = Math.max(0, Math.min(1, Math.log(Math.max(1, mult)) / Math.log(maxMult)));
+      lastAscent = ratio;
       const bgNow = performance.now();
       if (bgNow - lastBgUpdate >= 33) {
         sky.style.setProperty('--ascent', ratio.toFixed(3));
@@ -1876,7 +1877,7 @@
       }
       return;
     }
-    if (crashSwipeRoundId === round.id) return;
+    if (padReturnRoundId === round.id) return;
     const maxMult = Number(round.max_multiplier) || 20;
     const crash = Math.min(Number(round.crash_multiplier) || 1, maxMult);
     const atMax = crash >= maxMult - 0.001;
@@ -1900,9 +1901,9 @@
     if (multEl.textContent !== 'x' + crash.toFixed(2)) multEl.textContent = 'x' + crash.toFixed(2);
     const remainingMs = Math.max(0, Number(round.phase_end_at || now) - now);
     const crashedSeconds = Number(round.crashed_seconds) || 3;
-    const swipeLeadMs = Math.max(400, (crashedSeconds - 2) * 1000);
-    if (remainingMs <= swipeLeadMs) {
-      startCrashSwipe(round);
+    const returnLeadMs = Math.max(400, (crashedSeconds - 2) * 1000);
+    if (remainingMs <= returnLeadMs) {
+      startPadReturn(round);
       return;
     }
     note.textContent = 'Следующий раунд через ' + (remainingMs / 1000).toFixed(1) + ' с';
