@@ -760,8 +760,12 @@
     bankAnimating = false;
     bankDrag = null;
     bankIndex = 0;
+    kopilkaIndex = 0;
+    kopilkaAnimating = false;
+    kopilkaDrag = null;
     updateBankPager();
     placeBankTrack(0, false);
+    placeKopilkaTrack(0, false);
   }
 
   function kopilkaSlidesCount() {
@@ -909,6 +913,7 @@
       $('loading').style.display = 'none';
       $('content').style.display = '';
       render(data);
+      if (showLoading !== false) resetBankToStart();
       loadBankPhoto();
       loadMlkChart();
     } catch (err) {
@@ -1161,8 +1166,10 @@
     if (chart && chart.getAttribute('src')) openZoom(chart.getAttribute('src'));
   });
 
-  $('refresh').addEventListener('click', () => {
-    loadBank(true);
+  $('refresh').addEventListener('click', async () => {
+    resetBankToStart();
+    await loadBank(true);
+    resetBankToStart();
     try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
   });
 
