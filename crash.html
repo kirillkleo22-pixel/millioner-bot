@@ -284,6 +284,14 @@
     border-radius: 14px; padding: 10px 12px;
     font-size: 13.5px; font-weight: 650; color: #e5e2ff;
   }
+  .next-bet {
+    background: rgba(69,214,138,.10); border-color: rgba(69,214,138,.30);
+    color: #d7ffe9;
+  }
+  .cancel-bet {
+    width: 100%; background: rgba(255,107,117,.10);
+    border-color: rgba(255,107,117,.38); color: #ffb3bb; box-shadow: none;
+  }
   .bet-auto-row { display: flex; align-items: center; gap: 8px; }
   .bet-auto-row .field { margin-bottom: 0; }
   .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 0; }
@@ -619,8 +627,10 @@
             </div>
             <div class="bet-panel">
               <div id="betInfo" class="bet-info hidden"></div>
+              <div id="nextBetInfo" class="bet-info next-bet hidden"></div>
               <button id="openBetBtn" class="btn blue open-bet-btn" type="button">Сделать ставку</button>
               <button id="cashBtn" class="btn primary hidden" type="button">Забрать</button>
+              <button id="cancelBetBtn" class="btn cancel-bet hidden" type="button">Снять ставку</button>
               <p class="hint">Ставка списывается с кармана. Максимальная ставка — 1мм. Успей забрать до взрыва ракеты! Максимум — x20, на x20 ставка выводится сама.</p>
             </div>
           </section>
@@ -1084,17 +1094,21 @@
     const input = $('betAmount');
     const btn = $('betBtn');
     if (!btn) return;
+    const round = currentState && currentState.round;
+    const nextRound = !!(round && round.status !== 'betting');
+    const base = nextRound ? 'Поставить на следующий раунд' : 'Поставить';
     const raw = input ? (input.value || '').trim() : '';
     if (!raw) {
-      btn.textContent = 'Поставить';
+      btn.textContent = base;
       return;
     }
-    btn.textContent = 'Поставить ' + (/^[\d.,]+$/.test(raw) ? '$' + raw : raw);
+    btn.textContent = base + ' ' + (/^[\d.,]+$/.test(raw) ? '$' + raw : raw);
   }
 
   function openBetSheet() {
-    if (!currentState || !currentState.round || currentState.round.status !== 'betting'
-        || currentState.round.my_bet) return;
+    if (!currentState || !currentState.round) return;
+    const round = currentState.round;
+    if (round.next_bet || (round.status === 'betting' && round.my_bet)) return;
     const backdrop = $('betSheetBackdrop');
     if (!backdrop) return;
     backdrop.classList.remove('hidden');
@@ -1113,13 +1127,28 @@
 
   function renderControls(round) {
     const bet = round.my_bet;
+    const nextBet = round.next_bet;
     const status = round.status;
     const openBtn = $('openBetBtn');
     const betBtn = $('betBtn');
     const cashBtn = $('cashBtn');
     const info = $('betInfo');
+    const nextInfo = $('nextBetInfo');
+    const cancelBtn = $('cancelBetBtn');
     const autoMult = bet && Number(bet.auto_cashout || 0) > 0 ? Number(bet.auto_cashout) : 0;
     const autoText = autoMult > 0 ? ' · авто x' + autoMult.toFixed(2) : '';
+    if (nextInfo) {
+      if (nextBet) {
+        nextInfo.classList.remove('hidden');
+        nextInfo.textContent = 'Ставка на следующий раунд: $' + (nextBet.amount_text || '0') +
+          ' · ждём старт ракеты';
+      } else {
+        nextInfo.classList.add('hidden');
+      }
+    }
+    if (cancelBtn) {
+      cancelBtn.classList.toggle('hidden', !(nextBet || (status === 'betting' && bet && !bet.cashed)));
+    }
     if (status === 'betting') {
       cashBtn.classList.add('hidden');
       if (bet) {
@@ -1128,14 +1157,24 @@
         info.classList.remove('hidden');
         info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + ' · ждём старт ракеты' + autoText;
       } else {
-        if (openBtn) openBtn.classList.remove('hidden');
+        if (openBtn) {
+          openBtn.classList.remove('hidden');
+          openBtn.textContent = 'Сделать ставку';
+        }
         info.classList.add('hidden');
         if (betBtn) betBtn.disabled = false;
         updateBetButtonLabel();
       }
     } else if (status === 'flying') {
-      if (openBtn) openBtn.classList.add('hidden');
-      closeBetSheet();
+      if (nextBet) closeBetSheet();
+      if (openBtn) {
+        if (nextBet) {
+          openBtn.classList.add('hidden');
+        } else {
+          openBtn.classList.remove('hidden');
+          openBtn.textContent = 'Сделать ставку на следующий раунд';
+        }
+      }
       info.classList.remove('hidden');
       if (bet && !bet.cashed) {
         info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + autoText;
@@ -1147,12 +1186,20 @@
           Number(bet.multiplier || 1).toFixed(2) + (bet.auto_cashed ? ' (авто)' : '');
         cashBtn.classList.add('hidden');
       } else {
-        info.textContent = 'Раунд уже идёт — жди следующий';
+        info.textContent = nextBet ? 'Раунд уже идёт — ставка на следующий раунд принята' : 'Раунд уже идёт — жди следующий';
         cashBtn.classList.add('hidden');
       }
+      updateBetButtonLabel();
     } else {
-      if (openBtn) openBtn.classList.add('hidden');
-      closeBetSheet();
+      if (nextBet) closeBetSheet();
+      if (openBtn) {
+        if (nextBet) {
+          openBtn.classList.add('hidden');
+        } else {
+          openBtn.classList.remove('hidden');
+          openBtn.textContent = 'Сделать ставку на следующий раунд';
+        }
+      }
       cashBtn.classList.add('hidden');
       info.classList.remove('hidden');
       if (bet) {
@@ -1163,8 +1210,9 @@
           info.textContent = '💥 Ставка $' + (bet.amount_text || '0') + ' сгорела';
         }
       } else {
-        info.textContent = 'Раунд завершён — следующий скоро начнётся';
+        info.textContent = nextBet ? 'Ставка на следующий раунд уже принята' : 'Раунд завершён — следующий скоро начнётся';
       }
+      updateBetButtonLabel();
     }
   }
 
@@ -1388,8 +1436,10 @@
   function setActionButtonsDisabled(disabled) {
     const betBtn = $('betBtn');
     const cashBtn = $('cashBtn');
+    const cancelBtn = $('cancelBetBtn');
     if (betBtn) betBtn.disabled = !!disabled;
     if (cashBtn) cashBtn.disabled = !!disabled;
+    if (cancelBtn) cancelBtn.disabled = !!disabled;
   }
 
   async function placeBet() {
@@ -1442,8 +1492,28 @@
     }
   }
 
+  async function cancelBet() {
+    if (actionBusy || refreshInFlight) return;
+    actionBusy = true;
+    setActionButtonsDisabled(true);
+    try {
+      const data = await api('/api/crash/cancel', { method: 'POST', body: {} });
+      applyState(data);
+      if (data.message) toast(data.message);
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+    } catch (err) {
+      toast(err.message || 'Не получилось снять ставку.', true);
+      if (currentState && currentState.round) renderControls(currentState.round);
+    } finally {
+      actionBusy = false;
+      setActionButtonsDisabled(false);
+    }
+  }
+
   $('betBtn').addEventListener('click', placeBet);
   $('cashBtn').addEventListener('click', cashout);
+  const cancelBetBtn = $('cancelBetBtn');
+  if (cancelBetBtn) cancelBetBtn.addEventListener('click', cancelBet);
   $('betAmount').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();

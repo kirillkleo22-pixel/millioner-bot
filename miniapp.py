@@ -1080,6 +1080,9 @@ def _crash_next_round(now):
     _crash_check_daily_reset(now)
     _CRASH_ROUND_SEQ += 1
     _crash_save_meta()
+    old_pending = []
+    if _CRASH_STATE is not None:
+        old_pending = list(_CRASH_STATE.get("pending_bets") or [])
     _CRASH_STATE = {
         "id": _CRASH_ROUND_SEQ,
         "status": "betting",
@@ -1087,7 +1090,8 @@ def _crash_next_round(now):
         "started_at": None,
         "crash_multiplier": None,
         "crash_time": None,
-        "bets": [],
+        "bets": old_pending,
+        "pending_bets": [],
     }
     return _CRASH_STATE
 
@@ -1150,40 +1154,51 @@ def _crash_profile_link(uid, username=""):
     return "tg://user?id={}".format(uid)
 
 
+def _crash_bet_entry(bet, uid, usernames):
+    m = botmod
+    player_uid = int(bet.get("uid") or 0)
+    is_me = player_uid == int(uid)
+    username = str(usernames.get(player_uid) or "").strip().lstrip("@")
+    auto_target = bet.get("auto_cashout")
+    try:
+        auto_target = round(float(auto_target), 2) if auto_target else None
+    except Exception:
+        auto_target = None
+    amount = int(bet.get("amount") or 0)
+    return {
+        "uid": player_uid,
+        "username": username,
+        "link": _crash_profile_link(player_uid, username),
+        "name": str(bet.get("name") or "Игрок"),
+        "amount": amount,
+        "amount_text": m.dotted(amount),
+        "cashed": bool(bet.get("cashed")),
+        "auto_cashed": bool(bet.get("auto_cashed")),
+        "auto_cashout": auto_target,
+        "multiplier": float(bet.get("multiplier") or 0),
+        "payout": int(bet.get("payout") or 0),
+        "payout_text": m.dotted(int(bet.get("payout") or 0)),
+        "is_me": is_me,
+    }
+
+
 def _crash_json(uid):
     m = botmod
     now = time.time()
     st = _crash_tick(now)
     players = []
     my_bet = None
+    next_bet = None
     usernames = getattr(m, "usernames", {}) or {}
     for bet in st["bets"]:
-        player_uid = int(bet.get("uid") or 0)
-        is_me = player_uid == int(uid)
-        username = str(usernames.get(player_uid) or "").strip().lstrip("@")
-        auto_target = bet.get("auto_cashout")
-        try:
-            auto_target = round(float(auto_target), 2) if auto_target else None
-        except Exception:
-            auto_target = None
-        entry = {
-            "uid": player_uid,
-            "username": username,
-            "link": _crash_profile_link(player_uid, username),
-            "name": str(bet.get("name") or "Игрок"),
-            "amount": int(bet.get("amount") or 0),
-            "amount_text": m.dotted(int(bet.get("amount") or 0)),
-            "cashed": bool(bet.get("cashed")),
-            "auto_cashed": bool(bet.get("auto_cashed")),
-            "auto_cashout": auto_target,
-            "multiplier": float(bet.get("multiplier") or 0),
-            "payout": int(bet.get("payout") or 0),
-            "payout_text": m.dotted(int(bet.get("payout") or 0)),
-            "is_me": is_me,
-        }
+        entry = _crash_bet_entry(bet, uid, usernames)
         players.append(entry)
-        if is_me:
+        if entry["is_me"]:
             my_bet = entry
+    for bet in st.get("pending_bets") or []:
+        if int(bet.get("uid") or 0) == int(uid):
+            next_bet = _crash_bet_entry(bet, uid, usernames)
+            break
     phase_end_ms = None
     if st["status"] in ("betting", "crashed"):
         phase_end_ms = int(float(st["phase_end_at"]) * 1000)
@@ -1210,6 +1225,7 @@ def _crash_json(uid):
             "growth_rate": CRASH_GROWTH_RATE,
             "players": players,
             "my_bet": my_bet,
+            "next_bet": next_bet,
             "betting_seconds": CRASH_BETTING_SECONDS,
             "crashed_seconds": CRASH_CRASHED_SECONDS,
         },
@@ -1230,11 +1246,16 @@ def _crash_bet(handler, body):
         uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
         now = time.time()
         st = _crash_tick(now)
-        if st["status"] != "betting":
-            raise ApiError(400, "Ставки уже закрыты — жди следующий раунд.")
-        for bet in st["bets"]:
+        betting_now = st["status"] == "betting"
+        if betting_now:
+            target_bets = st["bets"]
+        else:
+            target_bets = st.setdefault("pending_bets", [])
+        for bet in target_bets:
             if int(bet.get("uid") or 0) == int(uid):
-                raise ApiError(400, "Ты уже поставил в этом раунде.")
+                if betting_now:
+                    raise ApiError(400, "Ты уже поставил в этом раунде.")
+                raise ApiError(400, "Ты уже поставил на следующий раунд.")
         raw_auto = str(body.get("auto_cashout") or "").strip().lower()
         raw_auto = raw_auto.replace(",", ".").replace("x", "").replace("х", "")
         auto_cashout = None
@@ -1260,7 +1281,7 @@ def _crash_bet(handler, body):
                 m.dotted(balance)))
         m.balances[uid] = balance - amount
         name = str(m.names.get(uid) or "Игрок")
-        st["bets"].append({
+        target_bets.append({
             "uid": uid,
             "name": name,
             "amount": amount,
@@ -1271,9 +1292,53 @@ def _crash_bet(handler, body):
         })
         m.save_data()
         result = _crash_json(uid)
-        result["message"] = "🚀 Ставка ${} принята".format(m.dotted(amount))
+        if betting_now:
+            result["message"] = "🚀 Ставка ${} принята".format(m.dotted(amount))
+        else:
+            result["message"] = "🚀 Ставка на следующий раунд: ${}".format(
+                m.dotted(amount))
         if auto_cashout is not None:
             result["message"] += " · авто-вывод x{}".format(auto_cashout)
+        return result
+
+
+def _crash_cancel(handler, body):
+    with _LOCK:
+        m = botmod
+        uid = _auth_bank(handler, "Открой ракетку заново через кнопку «🚀 Ракетка» в казино.")
+        now = time.time()
+        st = _crash_tick(now)
+        refund = 0
+        removed = False
+        if st["status"] == "betting":
+            for idx, bet in enumerate(st.get("bets") or []):
+                if int(bet.get("uid") or 0) != int(uid):
+                    continue
+                if bet.get("cashed"):
+                    raise ApiError(400, "Ставку уже нельзя снять.")
+                refund = int(bet.get("amount") or 0)
+                st["bets"].pop(idx)
+                removed = True
+                break
+            if not removed:
+                raise ApiError(400, "У тебя нет ставки в этом раунде.")
+        else:
+            pending = st.setdefault("pending_bets", [])
+            for idx, bet in enumerate(pending):
+                if int(bet.get("uid") or 0) != int(uid):
+                    continue
+                refund = int(bet.get("amount") or 0)
+                pending.pop(idx)
+                removed = True
+                break
+            if not removed:
+                raise ApiError(400, "У тебя нет ставки на следующий раунд.")
+        if refund > 0:
+            m.balances[uid] = int(m.balances.get(uid, 0) or 0) + refund
+        m.save_data()
+        result = _crash_json(uid)
+        result["message"] = "↩️ Ставка снята · возвращено ${}".format(
+            m.dotted(refund))
         return result
 
 
@@ -1977,6 +2042,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/crash/cashout":
                 self._json(200, _crash_cashout(self, body))
+                return
+            if self.path == "/api/crash/cancel":
+                self._json(200, _crash_cancel(self, body))
                 return
             if self.path == "/api/buy":
                 self._json(200, _buy(self, body))
