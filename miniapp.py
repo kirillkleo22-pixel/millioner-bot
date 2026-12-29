@@ -302,7 +302,8 @@ def _sellable_json(uid, kind):
             and str(c) not in m.pet_list(uid)]
         for pcode in all_pets:
             pet = m.pet_by_code(pcode)
-            if pet is None or m.my_lot_of(uid, pcode):
+            if (pet is None or m.my_lot_of(uid, pcode)
+                    or pet.get("not_for_sale")):
                 continue
             is_shop = bool(pet.get("shop")) and not pet.get("custom_resale")
             if is_shop == want_shop:
@@ -1670,6 +1671,8 @@ def _do_buy(m, uid, lot):
         pet = m.pet_by_code(code)
         if pet is None:
             raise ApiError(400, "Такого питомца нет.")
+        if pet.get("not_for_sale"):
+            raise ApiError(400, "Этого питомца нельзя купить.")
         place = m.pet_place_free(uid, pet)
         if place is None:
             if self_buy:
@@ -1788,6 +1791,8 @@ def _list_lot(handler, body):
             pet = m.pet_by_code(code)
             if pet is None:
                 raise ApiError(400, "Такого питомца нет.")
+            if pet.get("not_for_sale"):
+                raise ApiError(400, "Этот питомец не продаётся.")
             if not m.has_pet_anywhere(uid, code):
                 raise ApiError(400, "Этого питомца у тебя нет.")
             m.pet_remove(uid, code)
