@@ -889,6 +889,7 @@ def _bank_kopilka(handler, body):
 
 CRASH_GROWTH_RATE = 0.18
 CRASH_MIN_MULTIPLIER = 1.20
+CRASH_MIN_CASHOUT = 1.50
 CRASH_MIN_AUTO_CASHOUT = 1.50
 CRASH_MAX_MULTIPLIER = 20.0
 CRASH_CASHOUT_LATENCY_MS = 350
@@ -1487,14 +1488,16 @@ def _crash_cashout(handler, body):
             elapsed_grace = max(0.0, min(now, crash_time) - float(st.get("started_at") or now))
             ride_mult = min(crash_floor, round(
                 math.exp(CRASH_GROWTH_RATE * elapsed_grace), 2))
-            mult = round(max(CRASH_MIN_MULTIPLIER,
+            if ride_mult + 1e-9 < CRASH_MIN_CASHOUT:
+                raise ApiError(400, "Подожди x1,50 — раньше забрать нельзя.")
+            mult = round(max(CRASH_MIN_CASHOUT,
                              min(ride_mult, crash_floor)), 2)
         else:
             elapsed = max(0.0, now - float(st["started_at"] or now))
             raw_mult = min(crash_floor, CRASH_MAX_MULTIPLIER,
                            math.exp(CRASH_GROWTH_RATE * elapsed))
-            if raw_mult + 1e-9 < CRASH_MIN_MULTIPLIER:
-                raise ApiError(400, "Подожди x1,20 — раньше забрать нельзя.")
+            if raw_mult + 1e-9 < CRASH_MIN_CASHOUT:
+                raise ApiError(400, "Подожди x1,50 — раньше забрать нельзя.")
             mult = round(max(1.0, raw_mult), 2)
         payout = max(int(bet.get("amount") or 0),
                      int(int(bet.get("amount") or 0) * mult))

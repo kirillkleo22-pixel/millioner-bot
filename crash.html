@@ -1017,7 +1017,7 @@
         <input id="autoCashout" class="auto-mult" type="text" value="2.00" inputmode="decimal" autocomplete="off">
       </div>
     </div>
-    <p class="sheet-limits">Максимальная ставка — 1мм · минимум x1,20 · автовывод от x1,50 · максимум x20</p>
+    <p class="sheet-limits">Максимальная ставка — 1мм · вывод от x1,50 · максимум x20</p>
     <button id="betBtn" class="sheet-submit" type="button">Поставить</button>
   </div>
 </div>
@@ -1062,7 +1062,7 @@
   let fxCanvasH = 0;
   let fxCanvasDpr = 0;
   let fxDirty = false;
-  const CASH_MIN_MULTIPLIER = 1.2;
+  const CASH_MIN_MULTIPLIER = 1.5;
   let cashLockedWas = true;
   let skyW = 360;
   let skyH = 400;
@@ -1661,7 +1661,7 @@
         const cashLocked = startMult + 1e-9 < CASH_MIN_MULTIPLIER;
         cashBtn.classList.toggle('locked', cashLocked);
         cashBtn.textContent = cashLocked
-          ? 'Забрать с x1,20'
+          ? 'Забрать с x1,50'
           : 'Забрать x' + startMult.toFixed(2);
       } else if (bet && bet.cashed) {
         info.classList.remove('hidden');
@@ -1856,7 +1856,7 @@
         cashBtn.classList.toggle('locked', cashLocked);
         const payout = Math.floor(Number(bet.amount || 0) * mult);
         const cashText = cashLocked
-          ? 'Забрать с x1,20'
+          ? 'Забрать с x1,50'
           : 'Забрать ' + multText + ' · $' + formatDots(payout);
         if (cashBtn.textContent !== cashText) cashBtn.textContent = cashText;
       }
@@ -2038,7 +2038,7 @@
       const multNow = Math.min(Number(roundNow.max_multiplier) || 20,
         multiplierFor(roundNow, Date.now() + serverOffset));
       if (multNow + 1e-9 < CASH_MIN_MULTIPLIER) {
-        toast('Подожди x1,20 — раньше забрать нельзя.', true);
+        toast('Подожди x1,50 — раньше забрать нельзя.', true);
         return;
       }
     }
