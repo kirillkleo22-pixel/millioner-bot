@@ -891,6 +891,7 @@ CRASH_GROWTH_RATE = 0.18
 CRASH_MIN_MULTIPLIER = 1.20
 CRASH_MIN_AUTO_CASHOUT = 1.50
 CRASH_MAX_MULTIPLIER = 20.0
+CRASH_CASHOUT_LATENCY_MS = 350
 CRASH_MAX_BET = 10 ** 12
 CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "10"))
 CRASH_CRASHED_SECONDS = float(os.environ.get("CRASH_CRASHED_SECONDS", "3"))
@@ -1106,6 +1107,7 @@ def _crash_next_round(now):
     _CRASH_STATE = {
         "id": _CRASH_ROUND_SEQ,
         "status": "betting",
+        "prev_status": "betting",
         "phase_end_at": now + CRASH_BETTING_SECONDS,
         "started_at": None,
         "crash_multiplier": None,
@@ -1125,6 +1127,7 @@ def _crash_tick(now=None):
         return _crash_next_round(now)
     st = _CRASH_STATE
     if st["status"] == "betting" and now >= st["phase_end_at"]:
+        st["prev_status"] = "betting"
         st["status"] = "flying"
         st["started_at"] = now
         point = min(float(_crash_crash_point()), float(CRASH_MAX_MULTIPLIER))
@@ -1140,6 +1143,7 @@ def _crash_tick(now=None):
         if float(st["crash_multiplier"]) >= CRASH_MAX_MULTIPLIER - 1e-9:
             _crash_auto_cashout_max(st)
         crash_value = round(float(st["crash_multiplier"]), 2)
+        st["prev_status"] = "flying"
         st["status"] = "crashed"
         st["phase_end_at"] = now + CRASH_CRASHED_SECONDS
         _CRASH_HISTORY.insert(0, {
@@ -1448,8 +1452,15 @@ def _crash_cashout(handler, body):
         st = _crash_tick(now)
         if st["status"] == "betting":
             raise ApiError(400, "Ракета ещё не стартовала.")
+        in_latency_grace = False
         if st["status"] == "crashed":
-            raise ApiError(400, "Ракета уже взорвалась.")
+            crash_time = float(st.get("crash_time") or 0)
+            grace = CRASH_CASHOUT_LATENCY_MS / 1000.0
+            if (st.get("prev_status") == "flying" and grace > 0
+                    and crash_time > 0 and now <= crash_time + grace):
+                in_latency_grace = True
+            if not in_latency_grace:
+                raise ApiError(400, "Ракета уже взорвалась.")
         bet = None
         for item in st["bets"]:
             if int(item.get("uid") or 0) == int(uid):
@@ -1459,13 +1470,21 @@ def _crash_cashout(handler, body):
             raise ApiError(400, "Ты не делал ставку в этом раунде.")
         if bet.get("cashed"):
             raise ApiError(400, "Ты уже забрал выигрыш.")
-        elapsed = max(0.0, now - float(st["started_at"] or now))
-        raw_mult = min(float(st["crash_multiplier"]),
-                       float(CRASH_MAX_MULTIPLIER),
-                       math.exp(CRASH_GROWTH_RATE * elapsed))
-        if raw_mult + 1e-9 < CRASH_MIN_MULTIPLIER:
-            raise ApiError(400, "Подожди x1,20 — раньше забрать нельзя.")
-        mult = round(max(1.0, raw_mult), 2)
+        crash_point = float(st["crash_multiplier"])
+        crash_floor = min(round(crash_point, 2), CRASH_MAX_MULTIPLIER)
+        if in_latency_grace:
+            elapsed_grace = max(0.0, min(now, crash_time) - float(st.get("started_at") or now))
+            ride_mult = min(crash_floor, round(
+                math.exp(CRASH_GROWTH_RATE * elapsed_grace), 2))
+            mult = round(max(CRASH_MIN_MULTIPLIER,
+                             min(ride_mult, crash_floor)), 2)
+        else:
+            elapsed = max(0.0, now - float(st["started_at"] or now))
+            raw_mult = min(crash_floor, CRASH_MAX_MULTIPLIER,
+                           math.exp(CRASH_GROWTH_RATE * elapsed))
+            if raw_mult + 1e-9 < CRASH_MIN_MULTIPLIER:
+                raise ApiError(400, "Подожди x1,20 — раньше забрать нельзя.")
+            mult = round(max(1.0, raw_mult), 2)
         payout = max(int(bet.get("amount") or 0),
                      int(int(bet.get("amount") or 0) * mult))
         bet["cashed"] = True
