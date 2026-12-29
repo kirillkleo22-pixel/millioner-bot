@@ -892,6 +892,9 @@ CRASH_MIN_MULTIPLIER = 1.20
 CRASH_MIN_AUTO_CASHOUT = 1.50
 CRASH_MAX_MULTIPLIER = 20.0
 CRASH_CASHOUT_LATENCY_MS = 350
+CRASH_JACKPOT_CHANCE = 0.01
+CRASH_TEN_CHANCE = 0.09
+CRASH_FOUR_CHANCE = 0.25
 CRASH_MAX_BET = 10 ** 12
 CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "10"))
 CRASH_CRASHED_SECONDS = float(os.environ.get("CRASH_CRASHED_SECONDS", "3"))
@@ -1013,7 +1016,15 @@ def _crash_check_daily_reset(now=None):
 
 
 def _crash_crash_point():
-    point = random.uniform(CRASH_MIN_MULTIPLIER, CRASH_MAX_MULTIPLIER)
+    roll = random.random()
+    if roll < CRASH_JACKPOT_CHANCE:
+        return CRASH_MAX_MULTIPLIER
+    if roll < CRASH_JACKPOT_CHANCE + CRASH_TEN_CHANCE:
+        point = random.uniform(10.01, CRASH_MAX_MULTIPLIER - 0.01)
+    elif roll < CRASH_JACKPOT_CHANCE + CRASH_TEN_CHANCE + CRASH_FOUR_CHANCE:
+        point = random.uniform(4.01, 10.0)
+    else:
+        point = random.uniform(CRASH_MIN_MULTIPLIER, 4.0)
     point = int(point * 100) / 100.0
     if point < CRASH_MIN_MULTIPLIER:
         point = CRASH_MIN_MULTIPLIER
