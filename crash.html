@@ -608,6 +608,12 @@
     transition: transform .06s, filter .15s;
   }
   .btn-cash:active { transform: scale(.985); filter: brightness(1.06); }
+  .btn-cash.locked {
+    color: #9aa3bd; cursor: default;
+    background: linear-gradient(135deg, #3a3f55 0%, #2a2e42 100%);
+    box-shadow: none;
+  }
+  .btn-cash.locked:active { transform: none; filter: none; }
   .btn-cancel {
     width: 100%; border-radius: 16px; padding: 13px 16px;
     font-size: 14px; font-weight: 800; cursor: pointer;
@@ -1004,14 +1010,14 @@
       <label for="autoToggle" class="switch" aria-label="Автовывод"></label>
       <div class="auto-text">
         <span class="auto-title">Автовывод</span>
-        <span class="auto-sub">Заберёт само на этом множителе</span>
+        <span class="auto-sub">От x1,50 · Заберёт само на этом множителе</span>
       </div>
       <div class="auto-mult-wrap">
         <span>x</span>
         <input id="autoCashout" class="auto-mult" type="text" value="2.00" inputmode="decimal" autocomplete="off">
       </div>
     </div>
-    <p class="sheet-limits">Максимальная ставка — 1мм · множитель до x20</p>
+    <p class="sheet-limits">Максимальная ставка — 1мм · минимум x1,20 · автовывод от x1,50 · максимум x20</p>
     <button id="betBtn" class="sheet-submit" type="button">Поставить</button>
   </div>
 </div>
@@ -1056,6 +1062,8 @@
   let fxCanvasH = 0;
   let fxCanvasDpr = 0;
   let fxDirty = false;
+  const CASH_MIN_MULTIPLIER = 1.2;
+  let cashLockedWas = true;
   let skyW = 360;
   let skyH = 400;
   function refreshSkySize() {
@@ -1649,7 +1657,12 @@
         info.textContent = 'Твоя ставка: $' + (bet.amount_text || '0') + autoText;
         cashBtn.classList.remove('hidden');
         cashBtn.disabled = false;
-        cashBtn.textContent = 'Забрать x' + Number(round.current_multiplier || 1).toFixed(2);
+        const startMult = Number(round.current_multiplier || 1);
+        const cashLocked = startMult + 1e-9 < CASH_MIN_MULTIPLIER;
+        cashBtn.classList.toggle('locked', cashLocked);
+        cashBtn.textContent = cashLocked
+          ? 'Забрать с x1,20'
+          : 'Забрать x' + startMult.toFixed(2);
       } else if (bet && bet.cashed) {
         info.classList.remove('hidden');
         info.textContent = '✅ Забрал $' + (bet.payout_text || '0') + ' на x' +
@@ -1796,6 +1809,7 @@
         if (flightBar) flightBar.classList.add('show');
         lastCountdownSecond = null;
         lastCountdownRound = null;
+        cashLockedWas = true;
         statusPill.textContent = '🚀 Ракета летит';
         note.textContent = '';
       }
@@ -1805,6 +1819,8 @@
         positionFlightRange(maxMult);
       }
       const mult = Math.min(maxMult, multiplierFor(round, now));
+      const cashUnlocked = mult + 1e-9 >= CASH_MIN_MULTIPLIER;
+      const cashJustUnlocked = cashUnlocked && cashLockedWas;
       const multText = 'x' + mult.toFixed(2);
       if (multEl.textContent !== multText) multEl.textContent = multText;
       multEl.classList.toggle('hot', mult >= 5);
@@ -1836,10 +1852,18 @@
       const bet = round.my_bet;
       const cashBtn = $('cashBtn');
       if (bet && !bet.cashed && cashBtn && !cashBtn.classList.contains('hidden')) {
+        const cashLocked = !cashUnlocked;
+        cashBtn.classList.toggle('locked', cashLocked);
         const payout = Math.floor(Number(bet.amount || 0) * mult);
-        const cashText = 'Забрать ' + multText + ' · $' + formatDots(payout);
+        const cashText = cashLocked
+          ? 'Забрать с x1,20'
+          : 'Забрать ' + multText + ' · $' + formatDots(payout);
         if (cashBtn.textContent !== cashText) cashBtn.textContent = cashText;
       }
+      if (cashJustUnlocked) {
+        try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      }
+      cashLockedWas = !cashUnlocked;
       return;
     }
     const maxMult = Number(round.max_multiplier) || 20;
@@ -1978,7 +2002,16 @@
     const autoInput = $('autoCashout');
     const autoToggle = $('autoToggle');
     const autoRaw = autoInput ? (autoInput.value || '').trim() : '';
-    const autoValue = (autoToggle && autoToggle.checked) ? (autoRaw || '2.00') : '';
+    let autoValue = '';
+    if (autoToggle && autoToggle.checked) {
+      const autoNorm = (autoRaw || '2.00').replace(',', '.').replace(/[xх]/gi, '').trim();
+      const autoNum = Number(autoNorm);
+      if (!isFinite(autoNum) || autoNum < 1.5 || autoNum > 20) {
+        toast('Авто-вывод: от 1.50 до 20.', true);
+        return;
+      }
+      autoValue = autoNum.toFixed(2);
+    }
     actionBusy = true;
     setActionButtonsDisabled(true);
     try {
@@ -2000,6 +2033,15 @@
 
   async function cashout() {
     if (actionBusy || refreshInFlight) return;
+    const roundNow = currentState && currentState.round;
+    if (roundNow && roundNow.my_bet && !roundNow.my_bet.cashed) {
+      const multNow = Math.min(Number(roundNow.max_multiplier) || 20,
+        multiplierFor(roundNow, Date.now() + serverOffset));
+      if (multNow + 1e-9 < CASH_MIN_MULTIPLIER) {
+        toast('Подожди x1,20 — раньше забрать нельзя.', true);
+        return;
+      }
+    }
     actionBusy = true;
     setActionButtonsDisabled(true);
     try {
@@ -2035,7 +2077,14 @@
   }
 
   $('betBtn').addEventListener('click', placeBet);
-  $('cashBtn').addEventListener('click', cashout);
+  const cashBtnEl = $('cashBtn');
+  if (cashBtnEl) cashBtnEl.addEventListener('click', () => {
+    if (cashBtnEl.classList.contains('locked')) {
+      toast('Подожди x1,20 — раньше забрать нельзя.', true);
+      return;
+    }
+    cashout();
+  });
   const cancelBetBtn = $('cancelBetBtn');
   if (cancelBetBtn) cancelBetBtn.addEventListener('click', cancelBet);
   $('betAmount').addEventListener('keydown', (event) => {
@@ -2076,6 +2125,12 @@
     autoCashoutInput.disabled = !autoToggle.checked;
     autoToggle.addEventListener('change', () => {
       autoCashoutInput.disabled = !autoToggle.checked;
+    });
+    autoCashoutInput.addEventListener('input', () => {
+      if (!autoToggle.checked && autoCashoutInput.value.trim()) {
+        autoToggle.checked = true;
+        autoCashoutInput.disabled = false;
+      }
     });
   }
   document.addEventListener('error', (event) => {

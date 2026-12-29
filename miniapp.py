@@ -888,6 +888,8 @@ def _bank_kopilka(handler, body):
 
 
 CRASH_GROWTH_RATE = 0.18
+CRASH_MIN_MULTIPLIER = 1.20
+CRASH_MIN_AUTO_CASHOUT = 1.50
 CRASH_MAX_MULTIPLIER = 20.0
 CRASH_MAX_BET = 10 ** 12
 CRASH_BETTING_SECONDS = float(os.environ.get("CRASH_BETTING_SECONDS", "10"))
@@ -1010,26 +1012,23 @@ def _crash_check_daily_reset(now=None):
 
 
 def _crash_crash_point():
-    u = random.random()
-    if u >= 0.999:
-        point = 1000.0
-    else:
-        point = 0.95 / max(0.001, 1.0 - u)
+    point = random.uniform(CRASH_MIN_MULTIPLIER, CRASH_MAX_MULTIPLIER)
     point = int(point * 100) / 100.0
-    if point < 1.01:
-        point = 1.01
+    if point < CRASH_MIN_MULTIPLIER:
+        point = CRASH_MIN_MULTIPLIER
     return min(point, CRASH_MAX_MULTIPLIER)
 
 
-def _crash_auto_cashout_bets(st, now):
+def _crash_auto_cashout_bets(st, now, force_point=False):
     """Авто-вывод ставок, у которых указан целевой множитель."""
     m = botmod
-    if m is None or st.get("status") != "flying":
+    if m is None or st.get("status") not in ("flying", "crashed"):
         return False
     elapsed = max(0.0, now - float(st.get("started_at") or now))
     crash_point = float(st.get("crash_multiplier") or CRASH_MAX_MULTIPLIER)
-    current = min(math.exp(CRASH_GROWTH_RATE * elapsed), crash_point,
-                  float(CRASH_MAX_MULTIPLIER))
+    current = crash_point if force_point else min(
+        math.exp(CRASH_GROWTH_RATE * elapsed), crash_point,
+        float(CRASH_MAX_MULTIPLIER))
     paid = False
     for bet in st.get("bets") or []:
         if bet.get("cashed"):
@@ -1041,7 +1040,7 @@ def _crash_auto_cashout_bets(st, now):
             target = float(target)
         except Exception:
             continue
-        if target < 1.01 or target > CRASH_MAX_MULTIPLIER:
+        if target < CRASH_MIN_AUTO_CASHOUT or target > CRASH_MAX_MULTIPLIER:
             continue
         if current + 1e-9 < target:
             continue
@@ -1130,13 +1129,14 @@ def _crash_tick(now=None):
         st["started_at"] = now
         point = min(float(_crash_crash_point()), float(CRASH_MAX_MULTIPLIER))
         point = int(point * 100) / 100.0
-        if point < 1.01:
-            point = 1.01
+        if point < CRASH_MIN_MULTIPLIER:
+            point = CRASH_MIN_MULTIPLIER
         st["crash_multiplier"] = point
         st["crash_time"] = now + max(0.0, math.log(point) / CRASH_GROWTH_RATE)
     if st["status"] == "flying":
         _crash_auto_cashout_bets(st, now)
     if st["status"] == "flying" and now >= st["crash_time"]:
+        _crash_auto_cashout_bets(st, now, force_point=True)
         if float(st["crash_multiplier"]) >= CRASH_MAX_MULTIPLIER - 1e-9:
             _crash_auto_cashout_max(st)
         crash_value = round(float(st["crash_multiplier"]), 2)
@@ -1361,9 +1361,9 @@ def _crash_bet(handler, body):
             try:
                 auto_val = float(raw_auto)
             except Exception:
-                raise ApiError(400, "Авто-вывод: напиши число от 1.01 до 20.")
-            if not math.isfinite(auto_val) or auto_val < 1.01 or auto_val > CRASH_MAX_MULTIPLIER:
-                raise ApiError(400, "Авто-вывод: от 1.01 до 20.")
+                raise ApiError(400, "Авто-вывод: напиши число от 1.50 до 20.")
+            if not math.isfinite(auto_val) or auto_val < CRASH_MIN_AUTO_CASHOUT or auto_val > CRASH_MAX_MULTIPLIER:
+                raise ApiError(400, "Авто-вывод: от 1.50 до 20.")
             auto_cashout = round(auto_val, 2)
         balance = int(m.balances.get(uid, 0) or 0)
         parsed = m.parse_amount(raw) if raw else None
@@ -1460,10 +1460,12 @@ def _crash_cashout(handler, body):
         if bet.get("cashed"):
             raise ApiError(400, "Ты уже забрал выигрыш.")
         elapsed = max(0.0, now - float(st["started_at"] or now))
-        mult = min(float(st["crash_multiplier"]),
-                   float(CRASH_MAX_MULTIPLIER),
-                   math.exp(CRASH_GROWTH_RATE * elapsed))
-        mult = round(max(1.0, mult), 2)
+        raw_mult = min(float(st["crash_multiplier"]),
+                       float(CRASH_MAX_MULTIPLIER),
+                       math.exp(CRASH_GROWTH_RATE * elapsed))
+        if raw_mult + 1e-9 < CRASH_MIN_MULTIPLIER:
+            raise ApiError(400, "Подожди x1,20 — раньше забрать нельзя.")
+        mult = round(max(1.0, raw_mult), 2)
         payout = max(int(bet.get("amount") or 0),
                      int(int(bet.get("amount") or 0) * mult))
         bet["cashed"] = True
