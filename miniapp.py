@@ -1685,6 +1685,8 @@ def _do_buy(m, uid, lot):
             if seller:
                 m.balances[seller] = int(m.balances.get(seller, 0) or 0) + price
         m.pet_take(uid, code)
+        if pet.get("one_time_market"):
+            m.one_shot.add(m.ANNA_ASTI_SOLD_MARK)
         if place != "wear":
             m.wardrobe_put_cell(uid, code)
         m.resale.remove(lot)

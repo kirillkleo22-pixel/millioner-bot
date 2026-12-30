@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1763"
+BUILD = "2026-12-21 war1764"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -29435,10 +29435,11 @@ PETS += [
      "price": 700_000_000_000, "attack": 400, "emoji": "\U0001f985",
      "side": "right", "shop": False, "scale": 0.95, "custom_resale": True,
      "unique": True, "market_price": 2_000_000_000},
-    {"code": "girl", "name": "\u0414\u0435\u0432\u0443\u0448\u043a\u0430",
-     "price": 0, "attack": 0, "emoji": "\U0001f467",
-     "side": "left", "scale": 0.94, "not_for_sale": True,
-     "visible_always": True},
+    {"code": "girl", "name": "Анна Асти",
+     "price": 600_000_000, "attack": 250, "emoji": "\U0001f467",
+     "side": "left", "shop": False, "scale": 0.94,
+     "market_price": 1, "one_time_market": True,
+     "closer_to_skin": 0.16},
 ]
 
 PET_CUT_B64 = {
@@ -29964,9 +29965,13 @@ def market_photo(code):
                     w = room
                     h = max(1, int(cut.height * w / float(cut.width)))
                 cut = cut.resize((w, h), Image.LANCZOS)
-                # как в сцене: ровно по центру между человечком и краем
-                cx = (x0 + x1) // 2
+                # чуть ближе к человечку, если у пета задан сдвиг
+                shift = float(pet.get("closer_to_skin", 0) or 0)
+                frac = 0.5 + shift if side == "left" else 0.5 - shift
+                frac = max(0.0, min(1.0, frac))
+                cx = int(x0 + room * frac)
                 px = cx - w // 2
+                px = max(x0, min(px, max(x0, x1 - w)))
                 if pet.get("behind"):
                     px = max(frame, min(px, slot_l - w // 2))
                 img.paste(cut, (px, slot_b - h), cut)
@@ -30577,6 +30582,8 @@ def on_pets_shop(call):
         instance = pet_instance_code(uid, code)
         free_side = pet_side_taken(uid, pet.get("side")) is None
         pet_take(uid, instance)
+        if pet.get("one_time_market"):
+            one_shot.add(ANNA_ASTI_SOLD_MARK)
         if pet.get("unique"):
             burn_custom(pet["code"])
             burn_custom(instance)
@@ -31623,6 +31630,8 @@ def buy_lot(chat_id, uid, code, call=None):
         instance = pet_instance_code(uid, code)
         free_side = pet_side_taken(uid, pet.get("side")) is None
         pet_take(uid, instance)
+        if pet.get("one_time_market"):
+            one_shot.add(ANNA_ASTI_SOLD_MARK)
         if pet.get("unique"):
             burn_custom(pet["code"])
             burn_custom(instance)
@@ -32597,10 +32606,17 @@ def market_try_photo(code, uid):
                 ph = int(H * 0.56)
                 pw = max(1, int(mate.width * ph / float(mate.height)))
                 mate = mate.resize((pw, ph), Image.LANCZOS)
-                if str(pet.get("side") or "right") == "left":
-                    x = 60
+                side = str(pet.get("side") or "right")
+                shift = float(pet.get("closer_to_skin", 0) or 0)
+                person_left = (W - w) // 2
+                person_right = person_left + w
+                if side == "left":
+                    max_x = max(60, person_left - pw - 10)
+                    x = 60 + int((max_x - 60) * shift)
                 else:
-                    x = W - pw - 60
+                    min_x = min(W - pw - 60, person_right + 10)
+                    x = W - pw - 60 - int(((W - pw - 60) - min_x) * shift)
+                x = max(60, min(x, W - pw - 60))
                 img.paste(mate, (x, H - ph - 40), mate)
         out = io.BytesIO()
         img.save(out, "JPEG", quality=90)
@@ -33102,6 +33118,8 @@ def on_resale_buy(call):
             if lot["seller"]:
                 balances[lot["seller"]] = balances.get(lot["seller"], 0) + price
             pet_take(uid, lot["code"])
+            if pet.get("one_time_market"):
+                one_shot.add(ANNA_ASTI_SOLD_MARK)
             if place != "wear":
                 wardrobe_put_cell(uid, lot["code"])
             resale.remove(lot)
@@ -36854,6 +36872,30 @@ def grant_girl_pet_once():
     save_data()
     return True
 
+ANNA_ASTI_MARKET_MARK = "anna_asti_market_once_1"
+ANNA_ASTI_SOLD_MARK = "anna_asti_sold_1"
+
+
+def anna_asti_market_once():
+    """Убирает «Девушку» у владельца и один раз выставляет «Анну Асти» на рынок за $1."""
+    if ANNA_ASTI_MARKET_MARK in one_shot:
+        return False
+    for uid in sorted(OWNER_IDS):
+        uid = int(uid)
+        pet_remove(uid, "girl")
+        if "girl" in [str(c) for c in wardrobe.get(uid, [])]:
+            wardrobe[uid] = [str(c) for c in wardrobe.get(uid, [])
+                             if str(c) != "girl"]
+        wo = wear_order.get(uid)
+        if wo and "girl" in [str(c) for c in wo]:
+            wear_order[uid] = [c for c in wo if str(c) != "girl"]
+    for lot in list(resale):
+        if str(lot.get("code")) == "girl" and not lot.get("seller"):
+            resale.remove(lot)
+    one_shot.add(ANNA_ASTI_MARKET_MARK)
+    save_data()
+    return True
+
 def house_detach_for_sale(uid, code, market=False):
     """Убирает дом у игрока: переключает на другой дом или выселяет жильцов."""
     uid = int(uid)
@@ -37343,9 +37385,14 @@ def house_compose(code, variant, uid=None, show_guests=False, try_pet=None):
                             limit = char_x + int(cut.size[0] * 0.56)
                             px_pos = limit
                     else:
-                        # ровно по центру между человечком и краем картинки
-                        center = int(space0 + part * (idx + 0.5))
+                        # чуть ближе к человечку, если у пета задан сдвиг
+                        shift = float(pet.get("closer_to_skin", 0) or 0)
+                        frac = 0.5 + (shift if side == "left" else -shift)
+                        center = int(space0 + part * (idx + frac))
                         px_pos = center - pet_im.size[0] // 2
+                        px_pos = max(int(space0), min(
+                            px_pos, max(int(space0),
+                                        int(space1) - pet_im.size[0])))
                     px_pos = max(0, min(px_pos, photo.size[0] - pet_im.size[0]))
                     py_pos = bottom - pet_im.size[1]
                     py_pos = max(0, min(py_pos, photo.size[1] - pet_im.size[1]))
@@ -37740,7 +37787,11 @@ def _pair_pet_layer(canvas, code, side, char_left, char_right, char_h,
         w = room
         h = max(1, int(im.height * w / float(im.width)))
     im2 = im.resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
-    x = x0 + (room - im2.width) // 2
+    shift = float(pet.get("closer_to_skin", 0) or 0)
+    free = max(0, room - im2.width)
+    frac = 0.5 + (shift if side == "left" else -shift)
+    frac = max(0.0, min(1.0, frac))
+    x = x0 + int(free * frac)
     canvas.alpha_composite(
         im2, (max(0, int(x)), max(0, int(PAIR_BASE - im2.height))))
     return canvas
@@ -47066,9 +47117,9 @@ except Exception as err:
     print("SAKR RELIST FAIL: {}: {}".format(type(err).__name__, err),
           flush=True)
 try:
-    grant_girl_pet_once()
+    anna_asti_market_once()
 except Exception as err:
-    print("GIRL PET GRANT FAIL: {}: {}".format(type(err).__name__, err),
+    print("ANNA ASTI MARKET FAIL: {}: {}".format(type(err).__name__, err),
           flush=True)
 try:
     city_cleanup(max_age=3600)
@@ -47200,6 +47251,12 @@ def seed_custom_lots():
         added = True
     for pet in PETS:
         if pet.get("shop"):
+            for lot in list(resale):
+                if lot["code"] == pet["code"] and not lot["seller"]:
+                    resale.remove(lot)
+                    added = True
+            continue
+        if pet.get("one_time_market") and ANNA_ASTI_SOLD_MARK in one_shot:
             for lot in list(resale):
                 if lot["code"] == pet["code"] and not lot["seller"]:
                     resale.remove(lot)
