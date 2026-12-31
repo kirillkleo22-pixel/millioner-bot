@@ -3704,7 +3704,7 @@ def casino_photo():
     return io.BytesIO(base64.b64decode(CASINO_IMAGE_B64))
 
 
-BUILD = "2026-12-21 war1764"
+BUILD = "2026-12-21 war1765"
 
 _top_photo_cache = {"ts": 0, "data": b""}
 
@@ -42391,6 +42391,66 @@ def monday_broadcast():
     print("MONDAY X2: отправлено {}".format(ok), flush=True)
 
 
+NEW_YEAR_GREET_MARK = "new_year_2027_greet_sent"
+NEW_YEAR_GREET_TEXT = ("\U0001f384 <b>С Новым годом!</b>\n\n"
+                       "Пусть 2027 год принесёт удачу, здоровье, "
+                       "большие деньги и только яркие победы. "
+                       "Спасибо, что ты с нами! \U0001f389")
+
+
+def new_year_targets():
+    """Все известные чаты (отрицательные id) и все игроки для ЛС."""
+    ids = set()
+    for var in ("chat_titles", "CHAT_SETTINGS", "chat_stats",
+                "chat_members_seen"):
+        mapping = globals().get(var) or {}
+        if not isinstance(mapping, dict):
+            continue
+        for cid in list(mapping.keys()):
+            try:
+                cid = int(cid)
+            except Exception:
+                continue
+            if cid < 0:
+                ids.add(cid)
+    for uid in list(names.keys()):
+        try:
+            ids.add(int(uid))
+        except Exception:
+            pass
+    return sorted(ids, key=lambda x: (x > 0, x))
+
+
+def new_year_broadcast():
+    targets = new_year_targets()
+    print("NEW YEAR: рассылка {} адресатам".format(len(targets)), flush=True)
+    ok = 0
+    for cid in targets:
+        try:
+            bot.send_message(cid, NEW_YEAR_GREET_TEXT, parse_mode="HTML")
+            ok += 1
+        except Exception as err:
+            print("NEW YEAR SEND FAIL {}: {}".format(cid, err), flush=True)
+        time.sleep(0.05)
+    print("NEW YEAR: отправлено {}".format(ok), flush=True)
+
+
+def new_year_loop():
+    while True:
+        try:
+            now = datetime.now(MSK)
+            if (now.year == 2027 and now.month == 1 and now.day == 1
+                    and now.hour == 0 and now.minute < 10
+                    and NEW_YEAR_GREET_MARK not in one_shot):
+                one_shot.add(NEW_YEAR_GREET_MARK)
+                save_data()
+                threading.Thread(target=new_year_broadcast,
+                                 daemon=True).start()
+        except Exception as err:
+            print("NEW YEAR LOOP FAIL: {}: {}".format(
+                type(err).__name__, err), flush=True)
+        time.sleep(30)
+
 def weekend_loop():
     while True:
         try:
@@ -48436,6 +48496,7 @@ if __name__ == "__main__":
     threading.Thread(target=mlk_loop, daemon=True).start()
     threading.Thread(target=riddle_loop, daemon=True).start()
     threading.Thread(target=weekend_loop, daemon=True).start()
+    threading.Thread(target=new_year_loop, daemon=True).start()
     threading.Thread(target=gang_loop, daemon=True).start()
     threading.Thread(target=war_loop, daemon=True).start()
     threading.Thread(target=city_loop, daemon=True).start()
